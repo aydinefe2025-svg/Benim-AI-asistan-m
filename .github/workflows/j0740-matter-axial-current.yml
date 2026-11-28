@@ -1,4 +1,4 @@
-name: J0740 high-order axial source closure diagnostic
+name: J0740 axial FD12 source closure
 on:
   pull_request:
     branches: [main]
@@ -25,6 +25,10 @@ jobs:
       OPENBLAS_NUM_THREADS: '1'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Preflight before source download
+        run: |
+          python3 -m pip install numpy scipy h5py
+          python3 research/j0740/matter_axial_current.py --preflight
       - name: Verify and extract only required immutable spatial fields
         env:
           GH_TOKEN: ${{ github.token }}
@@ -45,11 +49,11 @@ jobs:
               for n in ns:z.extract(n,'source')
           PY
           rm source.zip
-      - name: Measure FD4 FD6 FD8 source closure on identical snapshots
+      - name: Measure FD8 FD10 FD12 on identical snapshots
         run: python3 research/j0740/matter_axial_current.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: j0740-axial-high-order-${{ matrix.stage }}
+          name: j0740-axial-fd12-${{ matrix.stage }}
           path: evidence/
           if-no-files-found: error
