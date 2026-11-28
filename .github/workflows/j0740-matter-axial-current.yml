@@ -1,4 +1,4 @@
-name: J0740 final-stage temporal matter axial current balance
+name: J0740 high-order axial source closure diagnostic
 on:
   pull_request:
     branches: [main]
@@ -45,11 +45,11 @@ jobs:
               for n in ns:z.extract(n,'source')
           PY
           rm source.zip
-      - name: Integrate matter axial-current source and boundary flux
+      - name: Measure FD4 FD6 FD8 source closure on identical snapshots
         run: python3 research/j0740/matter_axial_current.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: j0740-matter-axial-current-${{ matrix.stage }}
+          name: j0740-axial-high-order-${{ matrix.stage }}
           path: evidence/
           if-no-files-found: error
