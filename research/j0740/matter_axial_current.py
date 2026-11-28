@@ -5,16 +5,19 @@ import json,pathlib,re
 import numpy as np,h5py
 from full_turn_amr_conservation import grid,effective_weights,volume,intersection
 from adm_surface_audit import flux
+from math import factorial
 # Centered stencils; only x/y are used, with >=4 cells trimmed.
 def d(a,j,h,order):
-    coeff={4:(2/3,-1/12),6:(3/4,-3/20,1/60),8:(4/5,-1/5,4/105,-1/280)}[order]
+    k=order//2
+    assert order in (4,6,8,10,12)
+    coeff=[(-1)**(j+1)*factorial(k)**2/(j*factorial(k-j)*factorial(k+j)) for j in range(1,k+1)]
     ax=2-j
     return sum(c*(np.roll(a,-k,ax)-np.roll(a,k,ax)) for k,c in enumerate(coeff,1))/h[j]
 
 def stencil_controls():
-    x=np.linspace(-1,1,33); h=[x[1]-x[0]]*3
+    x=np.linspace(-1,1,65); h=[x[1]-x[0]]*3
     X=x[None,None,:]; Y=x[None,:,None]
-    for order in (4,6,8):
+    for order in (8,10,12):
         k=order//2
         for j,a in ((0,X),(1,Y)):
             for degree in range(1,order+1):
@@ -57,7 +60,7 @@ def controls():
     h=[.25]*3;z,y,x=np.meshgrid(c[2],c[1],c[0],indexing='ij')
     g=np.broadcast_to(np.eye(3),x.shape+(3,3)).copy();v=np.zeros(x.shape+(3,))
     beta=v.copy();rho=np.ones_like(x);eps=np.zeros_like(x);p=np.full_like(x,.1)
-    for order in (4,6,8):
+    for order in (8,10,12):
         J,T,F=axial(g,np.ones_like(x),beta,rho,eps,p,v,c,h,order)
         assert np.max(abs(J))==0 and np.max(abs(T))==0
         assert abs(flux(F,c,h,2,'simpson')[0])<1e-12
@@ -98,16 +101,16 @@ def main():
     for l in range(3):
         _,shape,o,h,_=meta['rho',times[0],l]
         assert np.allclose(h,3/2**l)
-        for trim in (4,5):geo[l,trim]=grid(shape,o,h,trim)
+        for trim in (6,7):geo[l,trim]=grid(shape,o,h,trim)
     boxes={L:[(-float(L),float(L)),(-float(L),float(L)),(0.,float(L))] for L in radii}
     for L,box in boxes.items():
-        for trim in (4,5):
+        for trim in (6,7):
             assert intersection(geo[0,trim][2],box)==box
             assert all(geo[1,trim][2][i][0]>box[i][0] and geo[1,trim][2][i][1]<box[i][1] for i in (0,1))
             assert geo[1,trim][2][2][1]<L
     rows=[]
     for it in times:
-        totals={f'{L}_{order}_{trim}':dict(J=0.,source=0.,volume=0.) for L in radii for order in (4,6,8) for trim in (4,5)}
+        totals={f'{L}_{order}_{trim}':dict(J=0.,source=0.,volume=0.) for L in radii for order in (8,10,12) for trim in (6,7)}
         for l in range(3):
             _,shape,o,h,patch=meta['rho',it,l]
             _,s0,o0,h0,_=meta['rho',times[0],l]
@@ -124,10 +127,10 @@ def main():
             v=np.stack([data.pop('vel[%d]'%i) for i in range(3)],axis=-1)
             beta=np.stack([data.pop('beta'+k) for k in 'xyz'],axis=-1)
             c=[o[i]+h[i]*np.arange(shape[2-i]) for i in range(3)]
-            for order in (4,6,8):
+            for order in (8,10,12):
                 J,T,F=axial(g,data['alp'],beta,data['rho'],data['eps'],data['press'],v,c,h,order)
                 for L,box in boxes.items():
-                    for trim in (4,5):
+                    for trim in (6,7):
                         sl,coords,b=geo[l,trim]
                         w=effective_weights(coords,h,intersection(box,b),geo[l+1,trim][2] if l<2 else None)
                         q=totals[f'{L}_{order}_{trim}']
@@ -149,8 +152,8 @@ def main():
         ds=integ(src,t);df=integ(f,t);pred=ds-df;observed=float(j[-1]-j[0])
         ids=[0,2,4,5]
         summary[key]={'observed_delta_J':observed,'source_integral':ds,'outward_flux_integral':df,'predicted_delta_J':pred,'unclosed_delta':observed-pred,'initial_J':float(j[0]),'subsample_rate_integral_difference':integ((src-f)[ids],t[ids])-pred,'absolute_flux_quadrature_difference_max':max(abs(x['flux']-x['flux_trap']) for x in q)}
-    result={'scope':'finite-radius matter axial current; FD4/FD6/FD8, AMR composite quadrature, sparse-time trapezoid sensitivity; residual is not uniquely attributable to numerical error or a physical cause','snapshots':rows,'summary':summary,'physical_stability_certified':False}
-    pathlib.Path('evidence/axial_current_high_order.json').write_text(json.dumps(result,indent=2,allow_nan=False))
+    result={'scope':'finite-radius matter axial current; FD8/FD10/FD12, AMR composite quadrature, sparse-time trapezoid sensitivity; residual is not uniquely attributable to numerical error or a physical cause','snapshots':rows,'summary':summary,'physical_stability_certified':False}
+    pathlib.Path('evidence/axial_current_fd12.json').write_text(json.dumps(result,indent=2,allow_nan=False))
     print('AXIAL_CURRENT_BALANCE',json.dumps(summary,allow_nan=False),flush=True)
 if __name__=='__main__':
     import sys
