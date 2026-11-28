@@ -4,7 +4,27 @@ Finite-radius, sparse-time diagnostic, not total ADM angular momentum.
 import json,pathlib,re
 import numpy as np,h5py
 from full_turn_amr_conservation import grid,effective_weights,volume,intersection
-from adm_surface_audit import d,flux
+from adm_surface_audit import flux
+# Centered stencils; only x/y are used, with >=4 cells trimmed.
+def d(a,j,h,order):
+    coeff={4:(2/3,-1/12),6:(3/4,-3/20,1/60),8:(4/5,-1/5,4/105,-1/280)}[order]
+    ax=2-j
+    return sum(c*(np.roll(a,-k,ax)-np.roll(a,k,ax)) for k,c in enumerate(coeff,1))/h[j]
+
+def stencil_controls():
+    x=np.linspace(-1,1,33); h=[x[1]-x[0]]*3
+    X=x[None,None,:]; Y=x[None,:,None]
+    for order in (4,6,8):
+        k=order//2
+        for j,a in ((0,X),(1,Y)):
+            for degree in range(1,order+1):
+                out=d(a**degree,j,h,order)
+                sl=[slice(None)]*3;sl[2-j]=slice(k,-k);sl=tuple(sl)
+                assert np.max(np.abs(out[sl]-(degree*a**(degree-1))[sl]))<2e-12
+    # FD4 is not exact on a degree-6 polynomial; negative control.
+    assert np.max(abs((d(X**6,0,h,4)-6*X**5)[...,4:-4]))>1e-6
+    print('AXIAL_HIGH_ORDER_POLYNOMIAL_CONTROLS_PASS',flush=True)
+
 
 def axial(g,alpha,beta,rho,eps,p,v,c,h,order):
     # sqrt(-g) T^mu_nu phi^nu current, phi=(-y,x,0).
@@ -37,12 +57,12 @@ def controls():
     h=[.25]*3;z,y,x=np.meshgrid(c[2],c[1],c[0],indexing='ij')
     g=np.broadcast_to(np.eye(3),x.shape+(3,3)).copy();v=np.zeros(x.shape+(3,))
     beta=v.copy();rho=np.ones_like(x);eps=np.zeros_like(x);p=np.full_like(x,.1)
-    for order in (2,4):
+    for order in (4,6,8):
         J,T,F=axial(g,np.ones_like(x),beta,rho,eps,p,v,c,h,order)
         assert np.max(abs(J))==0 and np.max(abs(T))==0
         assert abs(flux(F,c,h,2,'simpson')[0])<1e-12
         J,T,F=axial(g,1+.01*x,beta,rho,eps,p,v,c,h,order)
-        assert np.max(abs((T-.01*y)[:,2:-2,2:-2]))<1e-12
+        assert np.max(abs((T-.01*y)[:,4:-4,4:-4]))<1e-12
         beta[...,0]=-.02*y;beta[...,1]=.02*x
         vv=v.copy();vv[...,0]=.03
         J,T,F=axial(g,np.ones_like(x),beta,rho,eps,p,vv,c,h,order)
@@ -51,6 +71,7 @@ def controls():
     print('AXIAL_CURRENT_ANALYTIC_CONTROLS_PASS',flush=True)
 
 def main():
+    stencil_controls()
     controls()
     required={'gxx','gxy','gxz','gyy','gyz','gzz','rho','eps','press','vel[0]','vel[1]','vel[2]','dens','alp','betax','betay','betaz'}
     files={p.name.removesuffix('.xyz.h5'):p for p in pathlib.Path('source').rglob('*.xyz.h5')}
@@ -74,16 +95,16 @@ def main():
     for l in range(3):
         _,shape,o,h,_=meta['rho',times[0],l]
         assert np.allclose(h,3/2**l)
-        for trim in (3,4):geo[l,trim]=grid(shape,o,h,trim)
+        for trim in (4,5):geo[l,trim]=grid(shape,o,h,trim)
     boxes={L:[(-float(L),float(L)),(-float(L),float(L)),(0.,float(L))] for L in radii}
     for L,box in boxes.items():
-        for trim in (3,4):
+        for trim in (4,5):
             assert intersection(geo[0,trim][2],box)==box
             assert all(geo[1,trim][2][i][0]>box[i][0] and geo[1,trim][2][i][1]<box[i][1] for i in (0,1))
             assert geo[1,trim][2][2][1]<L
     rows=[]
     for it in times:
-        totals={f'{L}_{order}_{trim}':dict(J=0.,source=0.,volume=0.) for L in radii for order in (2,4) for trim in (3,4)}
+        totals={f'{L}_{order}_{trim}':dict(J=0.,source=0.,volume=0.) for L in radii for order in (4,6,8) for trim in (4,5)}
         for l in range(3):
             _,shape,o,h,patch=meta['rho',it,l]
             _,s0,o0,h0,_=meta['rho',times[0],l]
@@ -100,10 +121,10 @@ def main():
             v=np.stack([data.pop('vel[%d]'%i) for i in range(3)],axis=-1)
             beta=np.stack([data.pop('beta'+k) for k in 'xyz'],axis=-1)
             c=[o[i]+h[i]*np.arange(shape[2-i]) for i in range(3)]
-            for order in (2,4):
+            for order in (4,6,8):
                 J,T,F=axial(g,data['alp'],beta,data['rho'],data['eps'],data['press'],v,c,h,order)
                 for L,box in boxes.items():
-                    for trim in (3,4):
+                    for trim in (4,5):
                         sl,coords,b=geo[l,trim]
                         w=effective_weights(coords,h,intersection(box,b),geo[l+1,trim][2] if l<2 else None)
                         q=totals[f'{L}_{order}_{trim}']
@@ -125,7 +146,7 @@ def main():
         ds=integ(src,t);df=integ(f,t);pred=ds-df;observed=float(j[-1]-j[0])
         ids=[0,2,4,5]
         summary[key]={'observed_delta_J':observed,'source_integral':ds,'outward_flux_integral':df,'predicted_delta_J':pred,'unclosed_delta':observed-pred,'initial_J':float(j[0]),'subsample_rate_integral_difference':integ((src-f)[ids],t[ids])-pred,'absolute_flux_quadrature_difference_max':max(abs(x['flux']-x['flux_trap']) for x in q)}
-    result={'scope':'finite-radius matter axial current; FD2/FD4, AMR composite quadrature, sparse-time trapezoid sensitivity; residual is not uniquely attributable to numerical error or a physical cause','snapshots':rows,'summary':summary,'physical_stability_certified':False}
-    pathlib.Path('evidence/axial_current.json').write_text(json.dumps(result,indent=2,allow_nan=False))
+    result={'scope':'finite-radius matter axial current; FD4/FD6/FD8, AMR composite quadrature, sparse-time trapezoid sensitivity; residual is not uniquely attributable to numerical error or a physical cause','snapshots':rows,'summary':summary,'physical_stability_certified':False}
+    pathlib.Path('evidence/axial_current_high_order.json').write_text(json.dumps(result,indent=2,allow_nan=False))
     print('AXIAL_CURRENT_BALANCE',json.dumps(summary,allow_nan=False),flush=True)
 if __name__=='__main__':main()
