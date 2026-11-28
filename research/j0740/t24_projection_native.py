@@ -17,7 +17,35 @@ def transform(phi,gt,at,tr,u):
     aa=at*np.exp(-6*u)[...,None,None]
     KK=G*tr[...,None,None]/3+aa*np.exp(4*(phi+u))[...,None,None]
     return g,K,G,KK,aa
+def same(a,b):
+    a,b=np.asarray(a),np.asarray(b)
+    if a.dtype!=b.dtype or a.shape!=b.shape:return False
+    if a.dtype.names:return all(same(a[k],b[k]) for k in a.dtype.names)
+    if not a.dtype.hasobject:return a.tobytes()==b.tobytes()
+    for x,y in zip(a.flat,b.flat):
+        if isinstance(x,np.ndarray) and isinstance(y,np.ndarray):
+            if not same(x,y):return False
+        elif isinstance(x,(str,bytes)) and type(x)==type(y):
+            if x!=y:return False
+        else:raise TypeError(f'unsupported metadata type: {type(x)}')
+    return True
+def metadata_controls():
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        with h5py.File(tmp+'/a.h5','w') as f:
+            f['fixed']=np.array([b'abc',b'def'])
+            f.create_dataset('vlen',data=['abc','def'],dtype=h5py.string_dtype())
+            f['num']=np.array([np.nan,-0.,1.]);f['int']=np.array([1,2])
+        with h5py.File(tmp+'/a.h5') as f:
+            for k in f:
+                a=f[k][...];assert same(a,a.copy()),k
+            assert not same(f['num'][...],np.array([np.nan,0.,1.]))
+            assert not same(f['fixed'][...],np.array([b'abc',b'xyz']))
+            assert not same(f['vlen'][...],np.array([b'abc',b'xyz'],dtype=object))
+            assert not same(f['int'][...],np.array([1,3]))
+    print('CHECKPOINT_METADATA_CONTROLS_PASS',flush=True)
 def controls():
+    metadata_controls()
     gt=np.broadcast_to(np.eye(3),(2,3,3)).copy()
     at=gt.copy()*0;at[:,0,0]=.01;at[:,1,1]=-.01
     tr=np.array([.1,.2]);p=np.array([.03,.04]);u=np.array([.001,-.002])
@@ -90,7 +118,7 @@ def main():
         changed={idx[k] for k in changes}
         for n in names:
             if n in changed:assert np.array_equal(f[n][...][~mask],w[n][...][~mask])
-            else:assert np.array_equal(f[n][...],w[n][...],equal_nan=True),n
+            else:assert same(f[n][...],w[n][...]),(n,str(f[n].dtype))
     receipt={'changed_fields':len(changes),'unchanged_datasets':860-len(changes),'changed_points':int(mask.sum()),'representation_errors':errors,'scope':'fine current timelevel only; unchanged old timelevels; native diagnostics not overwritten; not certified restart'}
     (d/'transfer.json').write_text(json.dumps(receipt,indent=2,allow_nan=False))
     print('NATIVE_TRANSFER',json.dumps(receipt),flush=True)
