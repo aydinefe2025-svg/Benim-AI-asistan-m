@@ -2,6 +2,9 @@ name: EPS common-mode loss candidate
 on:
   pull_request:
     paths:
+      - research/eps_lab_v4/common_loss_calibrated.py
+      - research/eps_lab_v4/test_calibrated.py
+      - research/eps_lab_v4/evaluate_calibrated_loss.py
       - research/eps_lab_v4/common_loss.py
       - research/eps_lab_v4/test_common_loss.py
       - research/eps_lab_v4/evaluate_common_loss.py
@@ -24,8 +27,12 @@ jobs:
       - run: python -m pip install numpy==1.26.4 scipy==1.13.1
       - run: python -m unittest -v test_common_loss.py
       - run: python evaluate_common_loss.py
+      - run: python -m unittest -v test_calibrated.py
+      - run: python evaluate_calibrated_loss.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: EPS-common-loss-evidence
-          path: research/eps_lab_v4/EPS_COMMON_LOSS.json
+          path: |
+            research/eps_lab_v4/EPS_COMMON_LOSS.json
+            research/eps_lab_v4/EPS_CALIBRATED_LOSS.json
           if-no-files-found: error
