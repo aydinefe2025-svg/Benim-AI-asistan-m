@@ -68,7 +68,9 @@ def main():
         gorig=tensor('admbase::g',nk);Korig=tensor('admbase::k',nk)
         errors={'old_g':rel(g,gorig),'old_K':rel(K,Korig),'new_g':rel(G,Gref[mask]),'new_K':rel(KK,Kref[mask])}
         assert max(errors.values())<=1e-8,errors
-        assert rel(Gref[~mask],np.stack([Gref[~mask][...,i,:] for i in range(3)],axis=-2))==0
+        for (i,j),k in zip(comp,nk):
+            assert np.array_equal(Gref[...,i,j][~mask],raw('admbase::g'+k)[~mask])
+            assert rel(Kref[...,i,j][~mask],raw('admbase::k'+k)[~mask])<=1e-8
         rho,eps,p=[get('hydrobase::'+k) for k in ('rho','eps','press')]
         v=np.stack([get(f'hydrobase::vel[{i}]') for i in range(3)],axis=-1)
         old,new=hydro(gorig,rho,eps,p,v),hydro(Gref[mask],rho,eps,p,v)
