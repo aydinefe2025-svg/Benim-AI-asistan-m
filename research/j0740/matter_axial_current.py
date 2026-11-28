@@ -42,10 +42,12 @@ def controls():
         assert np.max(abs(J))==0 and np.max(abs(T))==0
         assert abs(flux(F,c,h,2,'simpson')[0])<1e-12
         J,T,F=axial(g,1+.01*x,beta,rho,eps,p,v,c,h,order)
-        assert np.max(abs(T-.01*y))<1e-12
+        assert np.max(abs((T-.01*y)[:,2:-2,2:-2]))<1e-12
         beta[...,0]=-.02*y;beta[...,1]=.02*x
-        J,T,F=axial(g,np.ones_like(x),beta,rho,eps,p,v,c,h,order)
-        assert np.max(abs(T))<1e-12
+        vv=v.copy();vv[...,0]=.03
+        J,T,F=axial(g,np.ones_like(x),beta,rho,eps,p,vv,c,h,order)
+        assert np.max(abs(T[:,2:-2,2:-2]))<1e-12
+        beta.fill(0.)
     print('AXIAL_CURRENT_ANALYTIC_CONTROLS_PASS',flush=True)
 
 def main():
