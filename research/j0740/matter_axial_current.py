@@ -62,11 +62,14 @@ def controls():
         assert np.max(abs(J))==0 and np.max(abs(T))==0
         assert abs(flux(F,c,h,2,'simpson')[0])<1e-12
         J,T,F=axial(g,1+.01*x,beta,rho,eps,p,v,c,h,order)
-        assert np.max(abs((T-.01*y)[:,4:-4,4:-4]))<1e-12
+        k=order//2
+        assert np.max(abs((T-.01*y)[:,k:-k,k:-k]))<1e-12
         beta[...,0]=-.02*y;beta[...,1]=.02*x
         vv=v.copy();vv[...,0]=.03
         J,T,F=axial(g,np.ones_like(x),beta,rho,eps,p,vv,c,h,order)
-        assert np.max(abs(T[:,2:-2,2:-2]))<1e-12
+        if order>4:
+            assert np.max(abs(T[:,2:-2,2:-2]))>1e-12, 'negative control must expose wrapped boundary'
+        assert np.max(abs(T[:,k:-k,k:-k]))<1e-12
         beta.fill(0.)
     print('AXIAL_CURRENT_ANALYTIC_CONTROLS_PASS',flush=True)
 
@@ -149,4 +152,11 @@ def main():
     result={'scope':'finite-radius matter axial current; FD4/FD6/FD8, AMR composite quadrature, sparse-time trapezoid sensitivity; residual is not uniquely attributable to numerical error or a physical cause','snapshots':rows,'summary':summary,'physical_stability_certified':False}
     pathlib.Path('evidence/axial_current_high_order.json').write_text(json.dumps(result,indent=2,allow_nan=False))
     print('AXIAL_CURRENT_BALANCE',json.dumps(summary,allow_nan=False),flush=True)
-if __name__=='__main__':main()
+if __name__=='__main__':
+    import sys
+    if sys.argv[1:]==['--preflight']:
+        stencil_controls()
+        controls()
+    else:
+        assert not sys.argv[1:]
+        main()
