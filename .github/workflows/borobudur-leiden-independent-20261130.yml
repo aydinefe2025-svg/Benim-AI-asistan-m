@@ -1,0 +1,96 @@
+name: Leiden independent Borobudur panel validation
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: ['.github/workflows/borobudur-leiden-independent-20261130.yml']
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - run: python -m pip install --disable-pip-version-check Pillow==11.3.0 opencv-python-headless==4.13.0.92
+      - name: Retrieve verified Leiden image services and independent modern photographs
+        run: |
+          mkdir -p evidence
+          python - <<'PY'
+          import json, hashlib, urllib.request, io, traceback
+          from pathlib import Path
+          from PIL import Image
+          import cv2, numpy as np
+          cv2.setNumThreads(2)
+          cv2.setRNGSeed(86)
+          out=Path("evidence")
+          specs=[
+            (53,"12520576310002711","101531","I.53.b","https://upload.wikimedia.org/wikipedia/commons/3/3b/Borobudur_-_Divyavadana_-_053_W_%2811699998993%29.jpg"),
+            (86,"12519782150002711","101565","I.b.86","https://upload.wikimedia.org/wikipedia/commons/3/34/Borobudur_-_Divyavadana_-_086_N%2C_The_Landing_of_Hiru_and_foundation_of_Hiruka_%2811705929263%29.jpg"),
+            (88,"12520122880002711","101567","I.b.88","https://upload.wikimedia.org/wikipedia/commons/f/f8/Borobudur_-_Divyavadana_-_088_N%2C_The_Landing_of_Bhiru_and_foundation_of_Bhiruka_%2811705661115%29.jpg")]
+          report={"method":"SIFT mutual ratio .75, width 2400, fixed seed 86, 25% heldout, 4.5px threshold, >=12 holdout inliers and >=35% fraction and >=15% target convex hull area; adjacent panel negative","panels":{}}
+          def get(url):
+              req=urllib.request.Request(url,headers={"User-Agent":"HeritageResearchAudit/1.0 (academic image validation)"})
+              with urllib.request.urlopen(req,timeout=25) as r: d=r.read(35*1024*1024+1)
+              assert len(d)<=35*1024*1024
+              return d
+          def image(url,name):
+              d=get(url)
+              with Image.open(io.BytesIO(d)) as im:
+                  im.load(); assert im.format=="JPEG"; size=im.size
+              (out/(name+".jpg")).write_bytes(d)
+              a=cv2.imdecode(np.frombuffer(d,np.uint8),cv2.IMREAD_GRAYSCALE)
+              assert a is not None
+              w=2400; a=cv2.resize(a,(w,round(a.shape[0]*w/a.shape[1])),interpolation=cv2.INTER_AREA)
+              return a,{"url":url,"sha256":hashlib.sha256(d).hexdigest(),"bytes":len(d),"size":size}
+          data={}
+          sift=cv2.SIFT_create(nfeatures=9000,contrastThreshold=.015)
+          for n,mid,kit,label,modern in specs:
+              rec=report["panels"][str(n)]={}
+              try:
+                  mu="https://catalogue.leidenuniv.nl/view/iiif/presentation/31UKB_LEU/"+mid+"/manifest?iiifVersion=3"
+                  raw=get(mu); m=json.loads(raw); (out/(str(n)+"-manifest.json")).write_bytes(raw)
+                  mt=json.dumps(m["metadata"],ensure_ascii=False)
+                  assert "KITLV "+kit in mt and label in mt
+                  service=m["items"][0]["items"][0]["items"][0]["body"]["service"][0]["id"]
+                  h,rec["historical"]=image(service+"/full/2400,/0/default.jpg",str(n)+"-leiden")
+                  p,rec["modern"]=image(modern,str(n)+"-modern")
+                  data[n]=(h,p)
+              except Exception as exc: rec["acquisition_error"]=repr(exc)
+          def match(a,b):
+              ka,da=sift.detectAndCompute(a,None); kb,db=sift.detectAndCompute(b,None)
+              if da is None or db is None: return {"matches":0,"pass":False}
+              bf=cv2.BFMatcher()
+              def ratio(x,y):
+                  return {m.queryIdx:m.trainIdx for pair in bf.knnMatch(x,y,k=2) if len(pair)==2 for m,n in [pair] if m.distance<.75*n.distance}
+              ab,ba=ratio(da,db),ratio(db,da)
+              pairs=[(i,j) for i,j in sorted(ab.items()) if ba.get(j)==i]
+              rec={"matches":len(pairs),"pass":False}
+              if len(pairs)<16: return rec
+              x=np.float32([ka[i].pt for i,j in pairs]); y=np.float32([kb[j].pt for i,j in pairs])
+              ix=np.random.default_rng(86).permutation(len(x)); nh=max(4,len(x)//4); te,tr=ix[:nh],ix[nh:]
+              cv2.setRNGSeed(86)
+              H,mask=cv2.findHomography(x[tr],y[tr],cv2.RANSAC,4.5)
+              if H is None: return rec
+              z=cv2.perspectiveTransform(x[te,None,:],H)[:,0]; e=np.linalg.norm(z-y[te],axis=1); ok=e<=4.5
+              k=int(ok.sum()); hull=cv2.contourArea(cv2.convexHull(y[te][ok]))/(b.shape[0]*b.shape[1]) if k>=3 else 0.
+              rec.update(holdout=len(te),inliers=k,fraction=k/len(te),median_px=float(np.median(e)),coverage=float(hull),pass_=bool(k>=12 and k/len(te)>=.35 and hull>=.15))
+              rec["pass"]=rec.pop("pass_")
+              return rec
+          for n,(h,p) in data.items():
+              rec=report["panels"][str(n)]
+              rec["positive"]=match(h,p)
+              rec["negative"]={str(j):match(h,q) for j,(g,q) in data.items() if j!=n}
+              rec["accepted"]=rec["positive"]["pass"] and len(rec["negative"])==2 and not any(k["pass"] for k in rec["negative"].values())
+          report["all_accepted"]=len(data)==3 and all(v.get("accepted",False) for v in report["panels"].values())
+          (out/"report.json").write_text(json.dumps(report,indent=2))
+          (out/"ATTRIBUTION.txt").write_text("Historical: Leiden University KITLV A764, public domain per IIIF manifest. Modern: Anandajoti / Photo Dharma, CC BY 2.0, https://creativecommons.org/licenses/by/2.0/ . Source URLs and hashes in report. Historical images are IIIF JPEG derivatives, not original TIFF bytes. No physical metric scale.")
+          print(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: borobudur-leiden-independent
+          path: evidence/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Fail if independent validation not accepted
+        run: python -c 'import json; assert json.load(open("evidence/report.json"))["all_accepted"]'
