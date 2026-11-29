@@ -2,6 +2,7 @@ name: EPS independent FHC transfer
 on:
   pull_request:
     paths:
+      - research/eps_lab_v4/evaluate_fhc_paired.py
       - research/eps_lab_v4/evaluate_fhc_transfer.py
       - .github/workflows/eps-fhc-transfer.yml
   workflow_dispatch:
@@ -21,8 +22,11 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install numpy==1.26.4 pandas==2.2.3
       - run: python evaluate_fhc_transfer.py
+      - run: python evaluate_fhc_paired.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: EPS-FHC-transfer
-          path: research/eps_lab_v4/EPS_FHC_TRANSFER.json
+          path: |
+            research/eps_lab_v4/EPS_FHC_TRANSFER.json
+            research/eps_lab_v4/EPS_FHC_PAIRED.json
           if-no-files-found: error
