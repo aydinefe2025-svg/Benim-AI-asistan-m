@@ -48,7 +48,7 @@ class AnchorDayWatchdogTests(unittest.TestCase):
         forged.pop("sha256")
         forged["sha256"] = _hash(forged)
         self.day26.write_text(json.dumps(forged), encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "Daily report"):
+        with self.assertRaisesRegex(ValueError, r"Daily (?:V2 )?report"):
             inspect_day_v2(self.root, day="2026-11-26")
         self.assertEqual(self.state.read_bytes(), before)
 
