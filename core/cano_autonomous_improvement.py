@@ -14,6 +14,7 @@ from core.provider_failure import failure_category
 from core.benchmark_harness import (
     BenchmarkCase,
     parse_memory_benchmark_cases,
+    reject_deterministic_memory_cases,
     run_paired_benchmark,
 )
 
@@ -94,6 +95,7 @@ def evaluate_lesson_candidate(
         raise ValueError("Invalid benchmark case")
     for case in cases:
         _reject_obvious_sensitive_text(case.prompt + "\n" + case.expected)
+    reject_deterministic_memory_cases(cases)
     baseline_responder = lambda prompt: colony.run(
         agent_id, prompt, client=client, model=model,
         include_lessons=True,
@@ -162,6 +164,9 @@ def run_bounded_improvement_cycle(
             raise ValueError("Holdout prompts overlap primary suite")
     for case in (*cases, *(holdout or ())):
         _reject_obvious_sensitive_text(case.prompt + "\n" + case.expected)
+    reject_deterministic_memory_cases(cases)
+    if holdout is not None:
+        reject_deterministic_memory_cases(holdout)
     call_cap = 44 if holdout is not None else 24
     try:
         review = AgentReviewLoop(colony).execute(
