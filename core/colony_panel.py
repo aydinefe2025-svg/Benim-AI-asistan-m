@@ -438,9 +438,10 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
         if answer is not None and len(agents) >= 2:
             st.caption(
                 "Sınırlı CANO gelişim döngüsü: 4 inceleme/aday çağrısı + en fazla "
-                "20 kıyas çağrısı. Sağlayıcı kotası veya ücret doğabilir; yalnızca "
+                "40 kıyas çağrısı (toplam en fazla 44). Sağlayıcı kotası veya ücret doğabilir; yalnızca "
                 "aşağıdaki onay kutusu ve düğmeyle çalışır. Aday kazansa bile belleğe "
-                "eklenmesi için ayrıca sen onay verirsin.")
+                "eklenmesi için ayrıca sen onay verirsin. Model çağrısı olmadan çözülen kesin adet "
+                "soruları hafıza ölçümüne dahil edilmez; model gerektiren farklı sorular kullan.")
             with st.form("colony_review_form"):
                 reviewer = st.selectbox("Eleştiren uzman",
                                         [a["id"] for a in agents if a["id"] != selected],

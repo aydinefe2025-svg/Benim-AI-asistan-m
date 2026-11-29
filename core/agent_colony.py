@@ -15,6 +15,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from core.cano_remaining_count import remaining_count
+
 
 def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -432,6 +434,13 @@ class AgentColony:
                 not internal_review or not isinstance(final_owner_task, str)
                 or not final_owner_task.strip() or len(final_owner_task) > 3000):
             raise ValueError("Final revision requires a bounded original owner task")
+        if not internal_review:
+            calculated = remaining_count(task)
+            if calculated is not None:
+                return {"agent_id": agent_id, "output": str(calculated),
+                        "status": "draft_unverified", "lessons_used": 0,
+                        "model": model, "execution_mode": "deterministic_arithmetic",
+                        "model_called": False}
         memory_task = final_owner_task if final_owner_task is not None else task
         lessons = self.lessons(agent_id, task=memory_task) if include_lessons else []
         if additional_lessons:
@@ -480,6 +489,25 @@ class AgentColony:
             raise RuntimeError("Empty model response")
         if len(output) > 12000:
             raise RuntimeError("Model response exceeds review storage limit")
+        # Only render a fully matched, arithmetically consistent integer
+        # equation for an explicit integer-only request. This checks the
+        # equation, not the truth or relevance of its operands to the task.
+        if short_contract and re.search(
+                r"(?:\b(?:yalnızca|yalnız|yalnizca|yalniz|sadece)\s+"
+                r"(?:tam\s+)?(?:sayı|sayi)(?:\s+olarak)?\s+yaz"
+                r"|\b(?:return|write|answer)\s+only\s+(?:the\s+)?(?:integer|number))"
+                r"\s*[.!?]?\s*$", task, re.IGNORECASE):
+            equation = re.fullmatch(
+                r"\s*([+-]?[0-9]{1,18})\s*([+*×−-])\s*"
+                r"([+-]?[0-9]{1,18})\s*=\s*([+-]?[0-9]{1,36})\s*",
+                output)
+            if equation:
+                left, op, right, claimed = equation.groups()
+                a, b, result = int(left), int(right), int(claimed)
+                calculated = (a + b if op == "+" else
+                              a - b if op in ("-", "−") else a * b)
+                if calculated == result:
+                    output = str(result)
         return {"agent_id": agent_id, "output": output, "status": "draft_unverified",
                 "lessons_used": len(lessons), "model": model}
 
