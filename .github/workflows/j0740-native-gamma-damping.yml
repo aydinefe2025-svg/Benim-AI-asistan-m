@@ -1,4 +1,4 @@
-name: J0740 native connection constraint damping after determinant repair
+name: J0740 gauge-decoupled connection RHS adjustment
 on:
   pull_request:
     branches: [main]
@@ -16,8 +16,8 @@ jobs:
       matrix:
         include:
           - {label: reference, damping: '0'}
-          - {label: weak, damping: '0.1'}
-          - {label: strong, damping: '1.0'}
+          - {label: weak, damping: '0.001'}
+          - {label: strong, damping: '0.01'}
     env:
       LABEL: ${{ matrix.label }}
       DAMPING: ${{ matrix.damping }}
@@ -152,9 +152,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p evidence/checkpoints
-          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15316584074/zip > diag.zip
-          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15316417880/zip > endpoint.zip
-          printf '%s\n' 'a8d87d60827657c09298edf259317304fc0292ffbc1f3e758b3eb6857d0f17db  diag.zip' 'cb44cef388c5f4e5ec07b792522335eb59991abfad52b7bf5b86f39b5a3f6326  endpoint.zip' | sha256sum -c -
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15317715744/zip > diag.zip
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15318170153/zip > endpoint.zip
+          printf '%s\n' 'd8da6facd2df5d320ca1d1ad28de1fd1a1e53d9b8b076872c4b68a566ed48126  diag.zip' 'cb44cef388c5f4e5ec07b792522335eb59991abfad52b7bf5b86f39b5a3f6326  endpoint.zip' | sha256sum -c -
           unzip -q diag.zip -d evidence
           unzip -q endpoint.zip -d evidence/checkpoints
           python3 -m pip install numpy h5py
@@ -190,7 +190,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: j0740-gamma-diag-${{ matrix.label }}
+          name: j0740-gamma-decoupled-diag-${{ matrix.label }}
           path: |
             evidence/input.sha256
             evidence/checkpoint_inputs.sha256
@@ -209,7 +209,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: j0740-gamma-endpoint-${{ matrix.label }}
+          name: j0740-gamma-decoupled-endpoint-${{ matrix.label }}
           path: evidence/checkpoints/checkpoint.it_165888.h5
           if-no-files-found: warn
   accept:
@@ -218,7 +218,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          pattern: j0740-gamma-diag-*
+          pattern: j0740-gamma-decoupled-diag-*
           path: inputs
       - name: Strict native comparison
         run: |
@@ -248,6 +248,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: j0740-gamma-acceptance
+          name: j0740-gamma-decoupled-acceptance
           path: acceptance.json
           if-no-files-found: error
