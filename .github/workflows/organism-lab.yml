@@ -156,7 +156,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Verify atomic no-clobber V2 report and Windows restart
-        run: python -m unittest organism_lab.tests.test_versioned_calendar organism_lab.tests.test_versioned_calendar_workflows -v
+        run: python -m unittest organism_lab.tests.test_versioned_calendar organism_lab.tests.test_versioned_calendar_workflows organism_lab.tests.test_versioned_anchor_day_watchdog -v
       - name: Verify actual OS worker processes and durable receipts on Windows
         run: python -m unittest organism_lab.tests.test_verified_worker_pool organism_lab.tests.test_verified_worker_pool_real_tasks -v
       - name: Verify V4 lineage-to-OS worker bridge and negative controls on Windows
