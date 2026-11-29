@@ -98,6 +98,30 @@ class OwnerCodeStatusTests(unittest.TestCase):
         self.assertIn("En yeni kod işi: çalışıyor", " ".join(st.messages))
         self.assertEqual(1, len(st.messages))
 
+    def test_newest_pr_ci_or_blocked_job_is_distinguished_from_old_release(self):
+        # The live mobile view currently distinguishes only queued/running.
+        # A newer blocked job or intermediate receipt must not be obscured
+        # by older successful deployment counts.
+        for status, label in (
+            ("pr_open", "En yeni kod işi: PR taslağı kaydı."),
+            ("ci_verified", "En yeni kod işi: CI doğrulama etiketi."),
+            ("blocked", "En yeni kod işi: engellendi."),
+        ):
+            with self.subTest(status=status):
+                st = FakeStreamlit()
+                stats = render_owner_code_status(st, [
+                    {"status": status, "goal": "PRIVATE NEW GOAL",
+                     "owner_key": "PRIVATE OWNER", "reason_code": "PRIVATE REASON"},
+                    {"status": "deployed", "pr_url": CANONICAL_PR,
+                     "ci_run_url": "https://github.com/aydinefe2025-svg/Benim-AI-asistan-m/actions/runs/44717625508",
+                     "deploy_id": "dep-dc01u0v40ujc73f694rg"},
+                ])
+                self.assertEqual(1, len(st.messages))
+                self.assertTrue(st.messages[0].startswith(label))
+                self.assertNotIn("PRIVATE", st.messages[0])
+                self.assertEqual(1, stats["deployed"])
+                self.assertEqual(3, len(st.links))
+
     def test_unrecognized_latest_status_is_not_echoed(self):
         st = FakeStreamlit()
         render_owner_code_status(st, [{"status": "PRIVATE UNKNOWN STATUS"}])
