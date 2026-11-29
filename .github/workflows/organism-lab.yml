@@ -159,3 +159,5 @@ jobs:
         run: python -m unittest organism_lab.tests.test_versioned_calendar organism_lab.tests.test_versioned_calendar_workflows -v
       - name: Verify actual OS worker processes and durable receipts on Windows
         run: python -m unittest organism_lab.tests.test_verified_worker_pool organism_lab.tests.test_verified_worker_pool_real_tasks -v
+      - name: Verify V4 lineage-to-OS worker bridge and negative controls on Windows
+        run: python -m unittest organism_lab.tests.test_lineage_worker_bridge -v

@@ -44,7 +44,8 @@ def _engine_sha():
     """Tie cached receipts to the exact task/pool code, not just task arguments."""
     root = Path(__file__).parent
     relevant = ("bounded_task_execution.py", "verified_task_runner.py",
-                "local_candidate_evaluation.py", "verified_worker_pool.py")
+                "local_candidate_evaluation.py", "verified_worker_pool.py",
+                "lineage_task_primitives.py")
     entries = [(name, hashlib.sha256((root / name).read_bytes()).hexdigest())
                for name in relevant if (root / name).is_file()]
     return _digest(entries)
