@@ -1,0 +1,210 @@
+name: J0740 bounded quadratic native response validation
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-t96-native-response.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  continuation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {tag: quadratic_center, phi: '0.11', k: '-0.83'}
+          - {tag: quadratic_lower, phi: '0.08', k: '-0.55'}
+          - {tag: quadratic_upper, phi: '0.14', k: '-1'}
+    env:
+      PHI_SCALE: ${{ matrix.phi }}
+      K_SCALE: ${{ matrix.k }}
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate transfer algebra
+        run: |
+          python3 -m pip install numpy h5py
+          python3 research/j0740/t96_native_response.py --preflight
+      - name: Recover exact accepted projected and matched reference endpoint checkpoints
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/reference/incoming evidence/projected/incoming engine
+          for pair in '15177726961 source' '15222698787 engine' '15293720891 previous' '15303824722 projection'; do
+              read -r id name <<< "$pair"
+              gh api repos/${{ github.repository }}/actions/artifacts/"$id"/zip > "$name.zip"
+          done
+          printf '%s\n' 'c34ef2530dad60bd22e0009b0aa7f298909371023ec94cdde88bfef892d63073  source.zip' '659f80b0c12d13a322abe97d2724eda394dc0219e4f20f816b94c21e02f16f6a  engine.zip' '482200d5266ce8375afde6a71497f54f0272fae5afbdf864f3ad4e4909348670  previous.zip' '98d9b3e18da3f4ddd67ba7380c7413bb79bae45284f91660634905fc4c93fdf8  projection.zip' > evidence/input.sha256
+          sha256sum -c evidence/input.sha256
+          unzip -q source.zip control.par model_rnsid_crust.rns mpa1_eos_omni_fixed.dat image-digest.txt -d evidence
+          unzip -q engine.zip -d engine
+          (cd engine && sha256sum -c SHA256SUMS)
+          cmp evidence/image-digest.txt engine/image-digest.txt
+          cp engine/cactus_sim evidence/cactus_sim
+          chmod +x evidence/cactus_sim
+          python3 -m pip install numpy h5py
+          python3 - <<'PY'
+          import zipfile,pathlib,shutil,json,re,h5py
+          d=pathlib.Path('evidence')
+          (d/'projection').mkdir()
+          with zipfile.ZipFile('previous.zip') as z:
+              n=[n for n in z.namelist() if n.endswith('corrected/checkpoints/checkpoint.it_131072.h5')]
+              assert len(n)==1
+              with z.open(n[0]) as r,(d/'reference/incoming/checkpoint.it_131072.h5').open('wb') as w:shutil.copyfileobj(r,w,1024*1024)
+              for name,dst in [('continuation_result.json','reference/previous.json'),('corrected.par','reference/previous.par')]:
+                  n=[n for n in z.namelist() if pathlib.PurePosixPath(n).name==name];assert len(n)==1
+                  (d/dst).write_bytes(z.read(n[0]))
+          assert json.loads((d/'reference/previous.json').read_text())['continued_pointwise_non_growth']
+          for name in ('previous.json','previous.par'):shutil.copyfile(d/'reference'/name,d/'projected'/name)
+          with zipfile.ZipFile('projection.zip') as z:
+              for name in ('t96_regional_projection.json','accepted_projection.npz'):
+                  n=[n for n in z.namelist() if pathlib.PurePosixPath(n).name==name];assert len(n)==1
+                  (d/'projection'/name).write_bytes(z.read(n[0]))
+          for label in ('reference','projected'):
+              s=(d/label/'previous.par').read_text()
+              vals={'Cactus::cctk_final_time':'96.375','IO::out_dir':'"/evidence/'+label+'/run"','IO::checkpoint_dir':'"/evidence/'+label+'/checkpoints"','IO::recover_dir':'"/evidence/'+label+'/incoming"','IO::recover':'"auto"','IO::recover_and_remove':'no'}
+              for k,v in vals.items():
+                  s,n=re.subn(r'^\s*'+re.escape(k)+r'\s*=.*$',lambda _:k+' = '+v,s,flags=re.M);assert n==1,(label,k,n)
+              (d/(label+'.par')).write_text(s)
+              (d/label/'run').mkdir()
+              (d/label/'checkpoints').mkdir()
+          PY
+          python3 research/j0740/t96_native_response.py
+          sha256sum evidence/{reference,projected}/incoming/checkpoint.it_131072.h5 > evidence/checkpoint_inputs.sha256
+          rm source.zip engine.zip previous.zip projection.zip
+      - name: Recover immutable reference history instead of repeating the baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/15305278857/zip > reference-history.zip
+          echo '7941120ceb5d63ccecd6776fa94009bb19ee34742cdc73e72716d61ba0b943ad  reference-history.zip' | sha256sum -c -
+          python3 - <<'PY'
+          import zipfile,pathlib,json
+          d=pathlib.Path('evidence')
+          with zipfile.ZipFile('reference-history.zip') as z:
+              names=z.namelist()
+              report=[n for n in names if n.endswith('continuation_result.json')];assert len(report)==1
+              r=json.loads(z.read(report[0]));assert r['candidate']=={'phi_scale':0.0,'curvature_scale':1.0}
+              for n in names:
+                  if '/reference/run/' in '/'+n and n.endswith('.asc'):
+                      dst=d/'reference/run'/pathlib.PurePosixPath(n).name;assert not dst.exists();dst.write_bytes(z.read(n))
+              n=[n for n in names if n.endswith('reference/native.log')];assert len(n)==1
+              (d/'reference/native.log').write_bytes(z.read(n[0]))
+          (d/'archived_reference_result.json').write_text(json.dumps(r))
+          PY
+          rm reference-history.zip
+      - name: Continue only new projected native state
+        run: |
+          set -euo pipefail
+          docker pull "$(cat evidence/image-digest.txt)"
+          for label in projected; do
+              docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$(cat evidence/image-digest.txt)" -c 'set -euo pipefail; export OMP_NUM_THREADS=2 OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1; cd /evidence; ./cactus_sim "/evidence/$1.par" 2>&1 | tee "/evidence/$1/native.log"' _ "$label"
+              grep -F 'Recovering parameters from checkpoint file' "evidence/$label/native.log"
+              grep -F 'checkpoint.it_131072.h5' "evidence/$label/native.log"
+              test -s "evidence/$label/checkpoints/checkpoint.it_131584.h5"
+              if grep -Eq 'NaN/Inf value\(s\) found|scheduling graceful termination of Cactus|count > GRHydro_countmax|Setting the point to atmosphere|Could not solve quadratic equation' "evidence/$label/native.log"; then exit 8; fi
+          done
+          sha256sum -c evidence/checkpoint_inputs.sha256
+      - name: Verify exact checkpoint seam and all newly evolved pointwise constraints
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import pathlib,json,numpy as np,h5py,re,os
+          d=pathlib.Path('evidence');out={}
+          old=json.loads((d/'projected/previous.json').read_text())
+          for token,red in [('ham','norm2'),('mom','norm2'),('rho','maximum'),('dens','sum')]:
+              hist={};seams={}
+              for label in ('reference','projected'):
+                  files=[p for p in (d/label/'run').rglob('*.asc') if token in p.name.lower() and red in p.name.lower()]
+                  assert len(files)==1,(label,token,files)
+                  a=np.array([list(map(float,l.split())) for l in files[0].read_text().splitlines() if l.strip() and not l.lstrip().startswith('#')])
+                  assert np.isfinite(a).all() and a[:,0].tolist()==list(range(131072,131585,128)),(label,token,a[:,0])
+                  p=np.asarray(old['histories'][token]['corrected'][-1])
+                  assert np.array_equal(p[:2],a[0,:2]) and a[-1,1]==96.375
+                  seam=float(np.max(abs(p[2:]-a[0,2:])/np.maximum(abs(p[2:]),1e-30)))
+                  if label=='reference':assert seam<=1e-10,(label,token,seam)
+                  seams[label]=seam;hist[label]=a[1:]
+              b,c=hist['reference'],hist['projected'];assert np.array_equal(b[:,:2],c[:,:2])
+              ratio=abs(c[:,2:])/np.maximum(abs(b[:,2:]),1e-30)
+              out[token]={'reference':b.tolist(),'projected':c.tolist(),'seam_relative':seams,'worst_pointwise_relative':np.max(ratio,axis=0).tolist(),'final_relative':ratio[-1].tolist(),'first_worse_iteration':[int(b[idx[0],0]) if len(idx:=np.flatnonzero(ratio[:,i]>1)) else None for i in range(ratio.shape[1])],'passing_count':int(np.count_nonzero(ratio<=1)),'comparison_count':int(ratio.size)}
+          archived=json.loads((d/'archived_reference_result.json').read_text())
+          for q in ('ham','mom','rho','dens'):
+              assert np.array_equal(out[q]['reference'],archived['histories'][q]['reference']),q
+          inventory={'reference':archived['checkpoint_inventory']['reference']}
+          for label in ('projected',):
+              p=d/label/'checkpoints/checkpoint.it_131584.h5';names=[]
+              with h5py.File(p,'r') as h:
+                  h.visititems(lambda n,o:names.append(n) if isinstance(o,h5py.Dataset) else None)
+              groups={q:sum(bool(re.search(r'::'+q+r'(\s|$|\[)',n,re.I)) for n in names) for q in ('H','M1','M2','M3')}
+              assert len(names)==860 and groups=={'H':9,'M1':9,'M2':9,'M3':9},(label,len(names),groups)
+              inventory[label]={'datasets':len(names),'constraints':groups}
+          count=sum(out[k]['passing_count'] for k in ('ham','mom'));total=sum(out[k]['comparison_count'] for k in ('ham','mom'))
+          assert total==16
+          result={'scope':'isolated native comparison from t96 to t96.375; reference is prior corrected state; modified seam excluded','candidate':{'phi_scale':float(os.environ['PHI_SCALE']),'curvature_scale':float(os.environ['K_SCALE'])},'passing_count':count,'comparison_count':total,'continued_pointwise_non_growth':count==total,'histories':out,'checkpoint_inventory':inventory,'physical_stability_certified':False}
+          (d/'continuation_result.json').write_text(json.dumps(result,indent=2,allow_nan=False))
+          print('NATIVE_PROJECTION_RESULT',json.dumps(result,allow_nan=False),flush=True)
+          # Signed probes intentionally include failing directions; the final job applies the strict gate.
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-response-${{ matrix.tag }}
+          path: |
+            evidence/input.sha256
+            evidence/transfer.json
+            evidence/checkpoint_inputs.sha256
+            evidence/reference/previous.json
+            evidence/projected/previous.json
+            evidence/reference.par
+            evidence/projected.par
+            evidence/reference/native.log
+            evidence/projected/native.log
+            evidence/reference/run/*.asc
+            evidence/projected/run/*.asc
+            evidence/continuation_result.json
+            evidence/archived_reference_result.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-endpoint-${{ matrix.tag }}
+          path: evidence/projected/checkpoints/checkpoint.it_131584.h5
+          if-no-files-found: warn
+
+  select:
+    needs: continuation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: j0740-response-*
+          path: inputs
+      - name: Select only actual native non-regressing results and fit signed response
+        run: |
+          python3 -m pip install numpy scipy
+          python3 - <<'PY'
+          import json,pathlib,numpy as np
+          rows=[json.loads(p.read_text()) for p in pathlib.Path('inputs').rglob('continuation_result.json')]
+          assert len(rows)==3
+          def key(r):return (r['candidate']['phi_scale'],r['candidate']['curvature_scale'])
+          assert {key(r) for r in rows}=={(.11,-.83),(.08,-.55),(.14,-1.)}
+          for q in ('ham','mom','rho','dens'):
+              assert all(np.array_equal(r['histories'][q]['reference'],rows[0]['histories'][q]['reference']) for r in rows)
+          accepted=[r for r in rows if r['passing_count']==16 and r['comparison_count']==16]
+          report={'scope':'actual bounded quadratic-response candidates; archive-only reference; no full-turn certification','probes':[{'candidate':r['candidate'],'passing':r['passing_count'],'worst':max(max(r['histories'][q]['worst_pointwise_relative']) for q in ('ham','mom'))} for r in rows],'accepted':[r['candidate'] for r in accepted],'physical_stability_certified':False}
+          pathlib.Path('response_result.json').write_text(json.dumps(report,indent=2))
+          print('NATIVE_RESPONSE_RESULT',json.dumps(report),flush=True)
+          assert accepted,'no tested quadratic candidate passed all 16 native comparisons'
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-native-response-summary
+          path: response_result.json
+          if-no-files-found: error
