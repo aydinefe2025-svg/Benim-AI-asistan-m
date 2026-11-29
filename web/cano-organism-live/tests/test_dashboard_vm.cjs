@@ -11,7 +11,10 @@ function test(broken){let nodes=new Map();let logs=[];let dayReqs=0;let stateReq
   if(url.endsWith('/daily/2026-11-07.json')){dayReqs++;return {ok:true,json:async()=>report}}
   return {ok:false,status:404}
  };
- const ctx={document:doc,fetch,console,Date,Intl,TextEncoder,crypto:crypto.webcrypto,AbortController,setTimeout,clearTimeout,setInterval:()=>0,URL,Error};
+ // Replay the historical fixture at its actual observation time, not today's clock.
+ const fixedNow=Date.UTC(2026,10,7,21,15);
+ class FixtureDate extends Date{constructor(...args){super(...(args.length?args:[fixedNow]));}static now(){return fixedNow;}}
+ const ctx={document:doc,fetch,console,Date:FixtureDate,Intl,TextEncoder,crypto:crypto.webcrypto,AbortController,setTimeout,clearTimeout,setInterval:()=>0,URL,Error};
  vm.runInNewContext(src,ctx,{filename:'dashboard.js'});
  return new Promise((resolve,reject)=>{
   let attempts=0;let t=setInterval(()=>{
