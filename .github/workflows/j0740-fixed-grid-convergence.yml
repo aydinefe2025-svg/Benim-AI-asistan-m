@@ -34,11 +34,26 @@ jobs:
           unzip -q fixed.zip -d fixed
           (cd fixed && sha256sum -c SHA256SUMS)
           cmp evidence/image-digest.txt fixed/image-digest.txt
+          # The older engine bundle and the accepted determinant-fixed bundle
+          # have different RNS file bytes. Use the latter as the sole common
+          # physical input on every grid; preserve both hashes and the diff.
+          python3 - <<'PY'
+          import pathlib,hashlib,json
+          d=pathlib.Path('evidence');f=pathlib.Path('fixed')
+          out={}
+          for name in ('model_rnsid_crust.rns','mpa1_eos_omni_fixed.dat'):
+              a,b=(d/name).read_bytes(),(f/name).read_bytes()
+              assert len(a)>0 and len(b)>0
+              out[name]={'older_sha256':hashlib.sha256(a).hexdigest(),'fixed_sha256':hashlib.sha256(b).hexdigest(),'byte_identical':a==b,'older_bytes':len(a),'fixed_bytes':len(b),'selected':'determinant-fixed bundle'}
+              (d/name).write_bytes(b)
+          (d/'input_provenance.json').write_text(json.dumps(out,indent=2))
+          print('INPUT_PROVENANCE',json.dumps(out),flush=True)
+          PY
           cmp evidence/model_rnsid_crust.rns fixed/model_rnsid_crust.rns
           cmp evidence/mpa1_eos_omni_fixed.dat fixed/mpa1_eos_omni_fixed.dat
           cp fixed/cactus_sim evidence/cactus_sim
           chmod +x evidence/cactus_sim
-          sha256sum evidence/cactus_sim > evidence/fixed-engine.sha256
+          sha256sum evidence/cactus_sim evidence/model_rnsid_crust.rns evidence/mpa1_eos_omni_fixed.dat > evidence/fixed-engine.sha256
           cp fixed/engine_replay.json evidence/
           rm -rf engine.zip fixed.zip fixed
           python3 - <<'PY'
@@ -67,6 +82,7 @@ jobs:
           set -euo pipefail
           docker pull "$(cat evidence/image-digest.txt)"
           docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$(cat evidence/image-digest.txt)" -c 'set -euo pipefail; export OMP_NUM_THREADS=2 OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1; cd /evidence; ./cactus_sim /evidence/grid.par 2>&1 | tee native.log'
+          sha256sum -c evidence/fixed-engine.sha256
           if grep -Eq 'NaN/Inf value\(s\) found|scheduling graceful termination of Cactus|count > GRHydro_countmax|Setting the point to atmosphere|Could not solve quadratic equation' evidence/native.log; then exit 8; fi
       - name: Validate physical time and preserve absolute constraints
         run: |
@@ -93,6 +109,7 @@ jobs:
           path: |
             evidence/fixed-engine.sha256
             evidence/engine_replay.json
+            evidence/input_provenance.json
             evidence/grid.par
             evidence/grid_result.json
             evidence/native.log
@@ -106,6 +123,18 @@ jobs:
         with:
           pattern: j0740-fixed-grid-*
           path: inputs
+      - name: Require identical selected model and EOS across all grids
+        run: |
+          python3 - <<'PY'
+          import json,pathlib
+          p=list(pathlib.Path('inputs').rglob('input_provenance.json'))
+          assert len(p)==3,p
+          rows=[json.loads(x.read_text()) for x in p]
+          assert all(x==rows[0] for x in rows)
+          h=list(pathlib.Path('inputs').rglob('fixed-engine.sha256'))
+          assert len(h)==3 and len({x.read_text() for x in h})==1
+          print('COMMON_FIXED_INPUT_PASS',json.dumps(rows[0]),flush=True)
+          PY
       - name: Compare native absolute norms at identical physical time
         run: |
           python3 - <<'PY'
