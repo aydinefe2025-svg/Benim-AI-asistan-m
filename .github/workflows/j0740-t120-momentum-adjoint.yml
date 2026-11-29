@@ -1,0 +1,171 @@
+name: J0740 dense-core signed native curvature response
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-t120-momentum-adjoint.yml','research/j0740/t120_momentum_adjoint.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  repair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {mode: trace, scale: '0.1', label: trace_plus}
+          - {mode: trace, scale: '-0.1', label: trace_minus}
+          - {mode: tf, scale: '0.1', label: tf_plus}
+          - {mode: tf, scale: '-0.1', label: tf_minus}
+    env:
+      PROBE_MODE: ${{ matrix.mode }}
+      PROBE_SCALE: ${{ matrix.scale }}
+      PROBE_LABEL: ${{ matrix.label }}
+      GH_TOKEN: ${{ github.token }}
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Recover immutable t120 state and determinant fixed executable
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/incoming evidence/checkpoints evidence/run ref
+          for pair in '15314862997 state ffc4a11bd30802e56f4b78630dc8b850d206bef77291f4e91560cca817fca738' '15313662609 engine 5f204eab0e25787ea42a68b457e69298b2793e62ab586dee3b15067bb0a90c2a' '15317715744 ref d8da6facd2df5d320ca1d1ad28de1fd1a1e53d9b8b076872c4b68a566ed48126'; do
+              read -r id label digest <<< "$pair"
+              gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$id"/zip > "$label.zip"
+              echo "$digest  $label.zip" >> evidence/archives.sha256
+          done
+          sha256sum -c evidence/archives.sha256
+          unzip -q state.zip -d state
+          (cd state && sha256sum -c SHA256SUMS)
+          mv state/checkpoint.it_163840.h5 evidence/incoming/
+          unzip -q engine.zip -d evidence
+          (cd evidence && sha256sum -c SHA256SUMS)
+          unzip -q ref.zip -d ref
+          chmod +x evidence/cactus_sim
+          cp ref/continue.par evidence/continue.par
+          sha256sum evidence/incoming/checkpoint.it_163840.h5 > evidence/original.sha256
+          rm state.zip engine.zip ref.zip
+          python3 -m pip install numpy scipy h5py
+      - name: Check density localization and compute physical correction
+        run: |
+          CORE_PREFLIGHT=1 python3 research/j0740/t120_momentum_adjoint.py
+          python3 research/j0740/t120_momentum_adjoint.py
+      - name: Verify unchanged matter, metric, history and diagnostics
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import h5py,numpy as np,pathlib,re
+          p=pathlib.Path('evidence')
+          with h5py.File(p/'incoming/checkpoint.it_163840.h5','r') as a,h5py.File(p/'candidate.h5','r') as b:
+              names=[];a.visititems(lambda n,o:names.append(n) if isinstance(o,h5py.Dataset) else None)
+              changed=[]
+              for n in names:
+                  x,y=a[n][...],b[n][...]
+                  if x.dtype.hasobject:
+                      assert x.shape==y.shape and all(str(q)==str(r) for q,r in zip(x.flat,y.flat)),n
+                  elif x.tobytes()!=y.tobytes():
+                      assert re.fullmatch(r'(ADMBASE::k(?:xx|xy|xz|yy|yz|zz)|ML_BSSN::(?:At(?:11|12|13|22|23|33)|trK)) it=163840 tl=0 rl=2',n,re.I),n
+                      changed.append(n)
+              assert 0<len(changed)<=13,changed
+              print('CHANGED_CURVATURE_ONLY',changed,flush=True)
+          PY
+          sha256sum -c evidence/original.sha256
+          mv evidence/incoming/checkpoint.it_163840.h5 evidence/original.h5
+          mv evidence/candidate.h5 evidence/incoming/checkpoint.it_163840.h5
+          sha256sum evidence/incoming/checkpoint.it_163840.h5 > evidence/candidate.sha256
+      - name: Evolve actual corrected state with unchanged determinant fixed motor
+        run: |
+          set -euo pipefail
+          docker pull "$(cat evidence/image-digest.txt)"
+          docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$(cat evidence/image-digest.txt)" -c 'set -euo pipefail; export OMP_NUM_THREADS=2 OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1; cd /evidence; ./cactus_sim /evidence/continue.par 2>&1 | tee /evidence/native.log'
+          grep -F 'Recovering parameters from checkpoint file' evidence/native.log
+          grep -F 'checkpoint.it_163840.h5' evidence/native.log
+          test -s evidence/checkpoints/checkpoint.it_165888.h5
+          if grep -Eq 'NaN/Inf value\(s\) found|scheduling graceful termination of Cactus|count > GRHydro_countmax|Setting the point to atmosphere|Could not solve quadratic equation' evidence/native.log; then exit 8; fi
+          sha256sum -c evidence/candidate.sha256
+      - name: Strict actual native comparisons against preserved reference
+        run: |
+          python3 - <<'PY'
+          import json,pathlib,numpy as np,h5py,os
+          d=pathlib.Path('evidence');old=json.loads(pathlib.Path('ref/segment.json').read_text())
+          result={}
+          for q,red in [('ham','norm2'),('mom','norm2'),('rho','maximum'),('dens','sum')]:
+              files=[p for p in (d/'run').rglob('*.asc') if q in p.name.lower() and red in p.name.lower()]
+              assert len(files)==1,(q,files)
+              a=np.array([list(map(float,l.split())) for l in files[0].read_text().splitlines() if l.strip() and not l.lstrip().startswith('#')])
+              b=np.asarray(old['histories'][q]['rows']);assert np.isfinite(a).all() and a[:,0].tolist()==list(range(163840,165889,128))
+              a=a[1:];assert np.array_equal(a[:,:2],b[:,:2])
+              ratio=abs(a[:,2:])/np.maximum(abs(b[:,2:]),1e-30)
+              result[q]={'passing':int(np.count_nonzero(ratio<=1)),'total':ratio.size,'worst':ratio.max(axis=0).tolist(),'final':ratio[-1].tolist(),'absolute_end':a[-1,2:].tolist(),'changed':not np.array_equal(a,b),'ratios':ratio.tolist()}
+          with h5py.File(d/'checkpoints/checkpoint.it_165888.h5','r') as f:
+              names=[];f.visititems(lambda n,o:names.append(n) if isinstance(o,h5py.Dataset) else None)
+              assert len(names)==860
+              fields={}
+              for k in ('gt11','gt12','gt13','gt22','gt23','gt33'):
+                  n=[n for n in names if n.lower()==f'ml_bssn::{k} it=165888 tl=0 rl=2'];assert len(n)==1
+                  fields[k]=f[n[0]][...]
+          a,b,c,e,f,g=[fields[k] for k in ('gt11','gt12','gt13','gt22','gt23','gt33')]
+          det=a*e*g+2*b*c*f-a*f*f-e*c*c-g*b*b
+          det_rms=float(np.sqrt(np.mean((det[4:-4,4:-4,4:-4]-1)**2)))
+          n=sum(result[q]['passing'] for q in ('ham','mom'));total=sum(result[q]['total'] for q in ('ham','mom'));assert total==64
+          r={'label':os.environ['PROBE_LABEL'],'passing':n,'total':total,'histories':result,'det_rms':det_rms,'physical_stability_certified':False}
+          (d/'acceptance.json').write_text(json.dumps(r,allow_nan=False));print('ADJOINT_NATIVE_RESULT',json.dumps(r),flush=True)
+          assert result['mom']['changed'] and np.isfinite(det_rms) and det_rms<1e-8
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-t120-core-response-${{ matrix.label }}
+          path: |
+            evidence/archives.sha256
+            evidence/original.sha256
+            evidence/candidate.sha256
+            evidence/projection.json
+            evidence/acceptance.json
+            evidence/native.log
+            evidence/run/*.asc
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-t120-core-response-endpoint-${{ matrix.label }}
+          path: evidence/checkpoints/checkpoint.it_165888.h5
+          if-no-files-found: warn
+  response:
+    needs: repair
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: j0740-t120-core-response-*
+          path: inputs
+      - name: Derive localized signed sensitivities and enforce unchanged 64-condition gate
+        run: |
+          python3 -m pip install numpy scipy
+          python3 - <<'PY'
+          import json,pathlib,numpy as np
+          from scipy.optimize import linprog
+          m={r['label']:r for p in pathlib.Path('inputs').rglob('acceptance.json') for r in [json.loads(p.read_text())]}
+          assert set(m)=={'trace_plus','trace_minus','tf_plus','tf_minus'}
+          def vec(r):return np.concatenate([np.asarray(r['histories'][q]['ratios']).ravel() for q in ('ham','mom')])
+          v={k:vec(r) for k,r in m.items()}
+          a=np.stack([(v['trace_plus']-v['trace_minus'])/.2,(v['tf_plus']-v['tf_minus'])/.2],axis=1)
+          nonlinear=np.stack([(v['trace_plus']+v['trace_minus']-2)/.02,(v['tf_plus']+v['tf_minus']-2)/.02],axis=1)
+          assert a.shape==(64,2) and np.isfinite(a).all()
+          lp=linprog([0.,0.,-1.],A_ub=np.column_stack([a,np.ones(64)]),b_ub=np.zeros(64),bounds=[(-.1,.1),(-.1,.1),(0,None)],method='highs')
+          assert lp.success
+          accepted=[k for k,r in m.items() if r['passing']==r['total']==64]
+          r={'directly_accepted_probes':accepted,'probe_counts':{k:r['passing'] for k,r in m.items()},'sensitivity':a.tolist(),'curvature_diagonal_estimate':nonlinear.tolist(),'linear_candidate':lp.x[:2].tolist(),'predicted_margin':float(lp.x[2]),'physical_stability_certified':False}
+          pathlib.Path('response.json').write_text(json.dumps(r,allow_nan=False))
+          print('NATIVE_RESPONSE_RESULT',json.dumps({k:v for k,v in r.items() if k not in ('sensitivity','curvature_diagonal_estimate')}),flush=True)
+          assert accepted,'No signed probe passed the native acceptance gate; response is diagnostic only'
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-t120-core-response-summary
+          path: response.json
+          if-no-files-found: error
