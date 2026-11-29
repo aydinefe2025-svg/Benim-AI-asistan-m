@@ -77,6 +77,12 @@ def render_owner_code_status(st, jobs):
         "En yeni kod işi: sırada. " if latest_status == "queued" else
         "En yeni kod işi: çalışıyor. " if latest_status == "running" else ""
     )
+    if latest_status == "pr_open":
+        latest_label = "En yeni kod işi: PR taslağı kaydı. "
+    elif latest_status == "ci_verified":
+        latest_label = "En yeni kod işi: CI doğrulama etiketi. "
+    elif latest_status == "blocked":
+        latest_label = "En yeni kod işi: engellendi. "
     st.info(
         f"{latest_label}"
         f"🛠️ CANO kod işleri — Son {stats['total']} kayıt: "
