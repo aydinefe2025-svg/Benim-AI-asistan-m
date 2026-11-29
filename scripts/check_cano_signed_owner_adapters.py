@@ -32,6 +32,8 @@ def main():
             login_clause = "NOLOGIN" if role == "cano_snapshot_runtime" else "LOGIN PASSWORD 'synthetic-role-only'"
             conn.execute(f"CREATE ROLE {role} {login_clause} NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB")
             conn.execute(f"GRANT USAGE ON SCHEMA public TO {role}")
+        # The cutover preflight checks this dormant role before the later extra-table tests.
+        conn.execute("CREATE ROLE cano_autodev_worker NOLOGIN NOBYPASSRLS")
         provision_sql = Path(__file__).with_name("cano_owner_proof_provision_candidate.sql").read_text()
         conn.execute(provision_sql)
         # Existing schema/table/extension/function state must validate safely on a second run.
@@ -191,7 +193,6 @@ def main():
     # The already-RLS-enabled tables need additive restrictive policies, not
     # the eight-table rollback that disables RLS.
     with psycopg.connect(ADMIN) as conn:
-        conn.execute("CREATE ROLE cano_autodev_worker NOLOGIN NOBYPASSRLS")
         conn.execute("CREATE TABLE public.cano_code_jobs (owner_key text NOT NULL,id text PRIMARY KEY,status text NOT NULL)")
         conn.execute("CREATE TABLE public.organism_lab_records (owner_key text NOT NULL,collection text NOT NULL,record_id text NOT NULL,payload jsonb NOT NULL,PRIMARY KEY(owner_key,collection,record_id))")
         conn.execute("INSERT INTO public.cano_code_jobs VALUES ('synthetic-a','a','queued'),('synthetic-b','b','queued')")
