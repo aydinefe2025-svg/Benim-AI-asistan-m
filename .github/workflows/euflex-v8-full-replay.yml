@@ -1,4 +1,4 @@
-name: EU-Flex V8 full product replay
+name: EU-Flex V9 full product replay
 on:
   pull_request:
     paths:
@@ -12,7 +12,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Verify exact V8 code and replay both frozen public NESO sources
+      - name: Verify exact V9 code and replay both frozen public NESO sources
         shell: bash
         run: |
           python3 - <<'PY'
@@ -21,8 +21,8 @@ jobs:
           from decimal import Decimal as D
           root=Path('research/euflex/v8').resolve()
           raw=base64.b64decode((root/'engine.zip.b64').read_text(),validate=True)
-          assert hashlib.sha256(raw).hexdigest()=='01d1e33dfcdf9852d3d3871c1933869e09181c1e5be60a73c21cd00c1db226e2'
-          expected={'V6_receipt.json':'2ed75af99ff5237329a575c7163efb425cc6c4e56e0334b9c80d7c09cc1a320e','fetch_neso.py':'65940a50dc1a25871a0f04e535b923914f191bb44b4dcb2a75bc0b43eb3dd2de','offline_replay.py':'3b33d581a0b3f0e08af84ad78b92aca9c60b77c5dbfc2a36a507674aea29e740','raw_ingest.py':'f34374c29e7cc99b7f75460db9a49b7692881082baeb669cc5d015b8e0fe8a77','settlement_gate_v1.py':'c627691df21864d517c7b442b1e117d2ba3d4a92aaca5a86ab7df708072649da','settlement_gate_v2.py':'d39abc5740662c4cdbaaa6096c561463ff2e5bf0e90bba7d91a45cc81ddfb809'}
+          assert hashlib.sha256(raw).hexdigest()=='e3610d32115e703d4409ffdd07586ff1d2d13ef91a0dec8da0cb7e92fecc283b'
+          expected={'V6_receipt.json':'2ed75af99ff5237329a575c7163efb425cc6c4e56e0334b9c80d7c09cc1a320e','fetch_neso.py':'65940a50dc1a25871a0f04e535b923914f191bb44b4dcb2a75bc0b43eb3dd2de','offline_replay.py':'b29ceb9646f4cba0ba5694d32ce6a3fa27abc71a51bb3fd0a960623706d320cd','raw_ingest.py':'f34374c29e7cc99b7f75460db9a49b7692881082baeb669cc5d015b8e0fe8a77','settlement_gate_v1.py':'c627691df21864d517c7b442b1e117d2ba3d4a92aaca5a86ab7df708072649da','settlement_gate_v2.py':'d39abc5740662c4cdbaaa6096c561463ff2e5bf0e90bba7d91a45cc81ddfb809'}
           with tempfile.TemporaryDirectory() as temp:
               with zipfile.ZipFile(io.BytesIO(raw)) as z:
                   assert set(z.namelist())==set(expected) and len(z.namelist())==len(expected)
