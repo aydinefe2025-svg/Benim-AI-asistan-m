@@ -1,0 +1,49 @@
+name: Ib86 licensed modern image preservation
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: ['.github/workflows/ib86-modern-preservation.yml']
+permissions:
+  contents: read
+jobs:
+  preserve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: python -m pip install --disable-pip-version-check Pillow==11.3.0
+      - name: Preserve exact licensed photographs
+        run: |
+          mkdir -p evidence
+          python - <<'PY'
+          import hashlib,io,json,urllib.request
+          from pathlib import Path
+          from PIL import Image
+          out=Path("evidence")
+          stem="https://photodharma.net/Indonesia/06-Divyavadana-Storyboard/images/086-N-The-Landing-of-Hiru-and-foundation-of-Hiruka"
+          specs=[("panel","-Original.jpg","1b27b0f11b0e11df781c428ccd8561c2aee32c0cc5c2ad2f6cf6fc8530d579dd"),("detail1","-%28detail-1%29-Original.jpg","8c323a51d384f14eb43b478f4d7bba0d67dac52ff481b533570d5452580f84b3"),("detail2","-%28detail-2%29-Original.jpg","3e5d9e872151f0ac04ee6433f2f5de90320c1970bc3268d64176db508a0facc9"),("detail3","-%28detail-3%29-Original.jpg","e7d1964ae4ed0015a74b56860be285347a4f698adfdfd373e310bbc03c7387cc")]
+          report={}
+          for name,suffix,expected in specs:
+              url=stem+suffix
+              req=urllib.request.Request(url,headers={"User-Agent":"HeritageResearchAudit/1.0"})
+              with urllib.request.urlopen(req,timeout=20) as r: data=r.read(50*1024*1024+1)
+              assert len(data)<=50*1024*1024
+              with Image.open(io.BytesIO(data)) as im:
+                  assert im.format=="JPEG"
+                  im.load()
+                  size=im.size
+              actual=hashlib.sha256(data).hexdigest()
+              assert actual==expected, (name,actual,expected)
+              p=out/(name+".jpg");p.write_bytes(data)
+              assert hashlib.sha256(p.read_bytes()).hexdigest()==expected
+              report[name]={"sha256":actual,"size":size,"url":url,"bytes":len(data)}
+          report["license"]={"creator":"Anandajoti Bhikkhu","license":"CC BY-SA 3.0","license_url":"https://creativecommons.org/licenses/by-sa/3.0/","source":"https://photodharma.net/Indonesia/06-Divyavadana-Storyboard/Divyavadana-Storyboard-3-Rudrayanavadana.htm","changes":"None to source JPEG files"}
+          (out/"receipt.json").write_text(json.dumps(report,indent=2))
+          (out/"ATTRIBUTION.txt").write_text("Photographs by Anandajoti Bhikkhu, Photo Dharma, CC BY-SA 3.0. https://creativecommons.org/licenses/by-sa/3.0/ . Source: "+report["license"]["source"]+" . Original JPEGs unchanged.")
+          print(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ib86-licensed-modern-originals
+          path: evidence/
+          retention-days: 7
+          if-no-files-found: error
