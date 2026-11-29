@@ -3,7 +3,7 @@ on:
   pull_request:
     paths:
       - 'research/hppc_scaled_cloud_20261125/**'
-      - '.github/workflows/hppc_scaled_cloud_20261125.yml'
+      - '.github/workflows/hppc_frozen_transfer_20261129.yml'
 permissions:
   contents: read
 concurrency:
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '1'
@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m pip install --disable-pip-version-check 'numpy==2.2.6'
+          python -m pip install --disable-pip-version-check 'numpy==2.2.6' 'scipy==1.15.3'
           python -m py_compile research/hppc_scaled_cloud_20261125/frozen_transfer.py
           mkdir -p "$RUNNER_TEMP/hppc"
           cd "$RUNNER_TEMP/hppc"
@@ -41,9 +41,18 @@ jobs:
           set -euo pipefail
           python research/hppc_scaled_cloud_20261125/frozen_transfer.py "$RUNNER_TEMP/hppc/extracted" "$RUNNER_TEMP/hppc-result"
           sha256sum "$RUNNER_TEMP/hppc-result/full_transfer.json"
+      - name: Causal passive nonlinear polarization audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m py_compile research/hppc_scaled_cloud_20261125/passive_nonlinear.py
+          python research/hppc_scaled_cloud_20261125/passive_nonlinear.py "$RUNNER_TEMP/hppc/extracted" "$RUNNER_TEMP/hppc-result"
+          sha256sum "$RUNNER_TEMP/hppc-result/passive_nonlinear.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: hppc-frozen-batch-transfer
-          path: ${{ runner.temp }}/hppc-result/full_transfer.json
+          path: |
+            ${{ runner.temp }}/hppc-result/full_transfer.json
+            ${{ runner.temp }}/hppc-result/passive_nonlinear.json
           if-no-files-found: error
           retention-days: 14
