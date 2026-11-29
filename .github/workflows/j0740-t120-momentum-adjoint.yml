@@ -38,7 +38,7 @@ jobs:
           sha256sum evidence/incoming/checkpoint.it_163840.h5 > evidence/original.sha256
           rm state.zip engine.zip ref.zip
           python3 -m pip install numpy scipy h5py
-      - name: Compute physical term budget and constrained tracefree correction
+      - name: Compute physical term budget and constrained trace and tracefree correction
         run: python3 research/j0740/t120_momentum_adjoint.py
       - name: Verify unchanged matter, metric, history and diagnostics
         run: |
@@ -54,9 +54,9 @@ jobs:
                   if x.dtype.hasobject:
                       assert x.shape==y.shape and all(str(q)==str(r) for q,r in zip(x.flat,y.flat)),n
                   elif x.tobytes()!=y.tobytes():
-                      assert re.fullmatch(r'(ADMBASE::k(?:xx|xy|xz|yy|yz|zz)|ML_BSSN::At(?:11|12|13|22|23|33)) it=163840 tl=0 rl=2',n,re.I),n
+                      assert re.fullmatch(r'(ADMBASE::k(?:xx|xy|xz|yy|yz|zz)|ML_BSSN::(?:At(?:11|12|13|22|23|33)|trK)) it=163840 tl=0 rl=2',n,re.I),n
                       changed.append(n)
-              assert 0<len(changed)<=12,changed
+              assert 0<len(changed)<=13,changed
               print('CHANGED_CURVATURE_ONLY',changed,flush=True)
           PY
           sha256sum -c evidence/original.sha256
