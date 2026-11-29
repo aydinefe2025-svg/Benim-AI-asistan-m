@@ -146,8 +146,13 @@ jobs:
             evidence/reference/run/*.asc
             evidence/projected/run/*.asc
             evidence/continuation_result.json
-            evidence/projected/checkpoints/checkpoint.it_131584.h5
           if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-endpoint-${{ matrix.tag }}
+          path: evidence/projected/checkpoints/checkpoint.it_131584.h5
+          if-no-files-found: warn
 
   select:
     needs: continuation
