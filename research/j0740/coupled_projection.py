@@ -423,9 +423,10 @@ def main():
             base[name]=b
             wm[m]=momentum_component_weights(b['initial_M_rms'],n)
             if name=='far_atmosphere':
-                # p=8 active-group IRLS proxy, seeded only from the converged failing M3 gate in run 46139257633.
-                # Row scale r^3 yields r^6 weighting in the squared objective; acceptance thresholds remain unchanged.
-                wm[m,2]*=1.2278096481810779**3
+                # p=8 IRLS update from the converged far-atmosphere component ratios in run 46144655841.
+                # Row scales r^(p-2)/2 implement r^(p-2) weighting in the squared objective.
+                # All three components remain measured against their unchanged initial-RMS acceptance gates.
+                wm[m,:]*=np.asarray([1.1034638563997015,1.1036472069020435,0.7686624016479142])**3
             wh[m]=1/(np.sqrt(n)*max(b['pre_H_rms'],1e-7))
         def op(lam):
             def forward(a):
