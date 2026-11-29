@@ -51,6 +51,14 @@ def benchmark_sha256(cases: Sequence[BenchmarkCase]) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def reject_deterministic_memory_cases(cases: Sequence[BenchmarkCase]) -> None:
+    """Memory scores must be measured on cases that actually reach the model."""
+    from core.cano_remaining_count import remaining_count
+
+    if any(remaining_count(case.prompt) is not None for case in cases):
+        raise ValueError("Memory benchmark contains a deterministic arithmetic case; use model-dependent questions")
+
+
 def parse_memory_benchmark_cases(raw: str, *, max_cases: int = 5) -> tuple[BenchmarkCase, ...]:
     """Parse a small user-labeled JSON suite before any provider call.
 
@@ -271,6 +279,7 @@ def run_colony_memory_benchmark(
     canonical = _canonical_cases(cases)
     if len(canonical) > 10:
         raise ValueError("Colony benchmark is limited to 10 cases (40 model calls)")
+    reject_deterministic_memory_cases(cases)
     # Fail before invoking the responder if the agent does not exist.
     colony.get(agent_id)
     lesson_count = len(colony.lessons(agent_id))
