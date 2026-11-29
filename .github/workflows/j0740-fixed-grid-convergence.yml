@@ -1,0 +1,145 @@
+name: J0740 determinant-fixed spatial resolution evolution to t12
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-fixed-grid-convergence.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        dx: ['3','2.4','2']
+    env:
+      DX: ${{ matrix.dx }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify engine and source
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/run
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15222698787/zip > engine.zip
+          echo '659f80b0c12d13a322abe97d2724eda394dc0219e4f20f816b94c21e02f16f6a  engine.zip' | sha256sum -c -
+          unzip -q engine.zip -d evidence
+          (cd evidence && sha256sum -c SHA256SUMS)
+          chmod +x evidence/cactus_sim
+          mkdir -p fixed
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15313662609/zip > fixed.zip
+          echo '5f204eab0e25787ea42a68b457e69298b2793e62ab586dee3b15067bb0a90c2a  fixed.zip' | sha256sum -c -
+          unzip -q fixed.zip -d fixed
+          (cd fixed && sha256sum -c SHA256SUMS)
+          cmp evidence/image-digest.txt fixed/image-digest.txt
+          cmp evidence/model_rnsid_crust.rns fixed/model_rnsid_crust.rns
+          cmp evidence/mpa1_eos_omni_fixed.dat fixed/mpa1_eos_omni_fixed.dat
+          cp fixed/cactus_sim evidence/cactus_sim
+          chmod +x evidence/cactus_sim
+          sha256sum evidence/cactus_sim > evidence/fixed-engine.sha256
+          cp fixed/engine_replay.json evidence/
+          rm -rf engine.zip fixed.zip fixed
+          python3 - <<'PY'
+          import pathlib,os,re,json,math
+          from fractions import Fraction
+          d=pathlib.Path('evidence')
+          s=(d/'control.par').read_text()
+          dx=Fraction(os.environ['DX'])
+          assert dx in (Fraction(3),Fraction(12,5),Fraction(2))
+          assert all((Fraction(r)/dx).denominator==1 for r in (12,24,120))
+          assert json.loads((d/'checkpoint_equivalence.json').read_text())['exploratory_replay_gate']
+          p={'Cactus::cctk_final_time':'12.0','ML_BSSN::other_timelevels':'3','IO::out_dir':'"/evidence/run"','IO::recover':'"no"','IO::checkpoint_on_terminate':'no','CarpetIOHDF5::checkpoint':'no'}
+          for a in 'xyz':
+              p['CoordBase::d'+a]=str(float(dx))
+              p['CoordBase::'+a+'max']='120.0'
+          for a in 'xy':p['CoordBase::'+a+'min']='-120.0'
+          for k,v in p.items():
+              s,n=re.subn(r'^\s*'+re.escape(k)+r'\s*=.*$',lambda _:k+' = '+v,s,flags=re.M)
+              assert n<=1,(k,n)
+              if not n:s+='\n'+k+' = '+v+'\n'
+          assert 'CarpetRegrid2::radius_1[1] = 24.0' in s and 'CarpetRegrid2::radius_1[2] = 12.0' in s
+          (d/'grid.par').write_text(s)
+          PY
+      - name: Execute fresh matched native equilibrium evolution
+        run: |
+          set -euo pipefail
+          docker pull "$(cat evidence/image-digest.txt)"
+          docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$(cat evidence/image-digest.txt)" -c 'set -euo pipefail; export OMP_NUM_THREADS=2 OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1; cd /evidence; ./cactus_sim /evidence/grid.par 2>&1 | tee native.log'
+          if grep -Eq 'NaN/Inf value\(s\) found|scheduling graceful termination of Cactus|count > GRHydro_countmax|Setting the point to atmosphere|Could not solve quadratic equation' evidence/native.log; then exit 8; fi
+      - name: Validate physical time and preserve absolute constraints
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,math,os
+          d=pathlib.Path('evidence');out={}
+          for token,red in [('ham','norm2'),('mom','norm2'),('rho','maximum'),('dens','sum'),('vel','maximum')]:
+              files=[p for p in (d/'run').rglob('*.asc') if token in p.name.lower() and red in p.name.lower()]
+              assert len(files)==1,(token,files)
+              a=[list(map(float,l.split())) for l in files[0].read_text().splitlines() if l.strip() and not l.lstrip().startswith('#')]
+              assert len(a)>2 and all(all(map(math.isfinite,row)) for row in a)
+              assert a[0][:2]==[0,0] and abs(a[-1][1]-12.0)<1e-10,(token,a[-1])
+              assert all(x[1]<y[1] for x,y in zip(a,a[1:]))
+              out[token]={'first':a[0],'last':a[-1],'peak':[max(abs(row[i]) for row in a) for i in range(2,len(a[0]))],'rows':a}
+          result={'dx':float(os.environ['DX']),'finest_dx':float(os.environ['DX'])/4,'outer_halfwidth':120,'histories':out,'absolute_non_growth':all(abs(b)<=abs(a) for q in ('ham','mom') for a,b in zip(out[q]['first'][2:],out[q]['last'][2:])),'scope':'fresh determinant-fixed matched evolution through t12, no checkpoint projection; not a full-turn or physical convergence certificate','physical_stability_certified':False}
+          (d/'grid_result.json').write_text(json.dumps(result,indent=2,allow_nan=False))
+          print('GRID_RESULT',json.dumps({k:v for k,v in result.items() if k!='histories'}),flush=True)
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-fixed-grid-${{ matrix.dx }}
+          path: |
+            evidence/fixed-engine.sha256
+            evidence/engine_replay.json
+            evidence/grid.par
+            evidence/grid_result.json
+            evidence/native.log
+            evidence/run/**/*.asc
+          if-no-files-found: warn
+  comparison:
+    needs: native
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: j0740-fixed-grid-*
+          path: inputs
+      - name: Compare native absolute norms at identical physical time
+        run: |
+          python3 - <<'PY'
+          import pathlib,json,math
+          files=list(pathlib.Path('inputs').rglob('grid_result.json'))
+          assert len(files)==3
+          a=sorted([json.loads(p.read_text()) for p in files],key=lambda q:q['dx'],reverse=True)
+          assert [x['dx'] for x in a]==[3.,2.4,2.]
+          out={}
+          for token in ('ham','mom'):
+              for mark in ('first','last','peak'):
+                  v=[q['histories'][token][mark][2:] if mark!='peak' else q['histories'][token][mark] for q in a]
+                  out[token+'_'+mark]={'values':v,'monotone_decrease':[abs(x)>abs(y)>abs(z) for x,y,z in zip(*v)]}
+          for token in ('ham','mom'):
+              for t in (1.5,3.,6.,9.,12.):
+                  v=[]
+                  for q in a:
+                      rows=q['histories'][token]['rows']
+                      # Interpolation of diagnostic histories only; no interpolation of evolved fields.
+                      near=min(rows,key=lambda r:abs(r[1]-t))
+                      if abs(near[1]-t)<1e-10:
+                          v.append(near[2:])
+                      else:
+                          lo=max((r for r in rows if r[1]<t),key=lambda r:r[1])
+                          hi=min((r for r in rows if r[1]>t),key=lambda r:r[1])
+                          w=(t-lo[1])/(hi[1]-lo[1])
+                          v.append([(1-w)*x+w*y for x,y in zip(lo[2:],hi[2:])])
+                  out[f'{token}_time_{t:g}']={'values':v,'monotone_decrease':[abs(x)>abs(y)>abs(z) for x,y,z in zip(*v)],'norm_scaling_3_to_2':[math.log(abs(x)/abs(z))/math.log(1.5) if x and z else None for x,z in zip(v[0],v[-1])]}
+          r={'scope':'same-domain determinant-fixed native scalar resolution screen through t12; not continuum field convergence','grids':[q['dx'] for q in a],'comparison':out,'absolute_non_growth':[q['absolute_non_growth'] for q in a],'physical_stability_certified':False}
+          pathlib.Path('grid_comparison.json').write_text(json.dumps(r,indent=2))
+          print('GRID_COMPARISON',json.dumps(r),flush=True)
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: j0740-fixed-grid-comparison
+          path: grid_comparison.json
+          if-no-files-found: error
