@@ -13,7 +13,11 @@ def normalize(phi,g,a,tr,weight):
     return P,G,A,errors
 def d(a,j,h):
     axis=2-j
-    return (np.roll(a,2,axis)-8*np.roll(a,1,axis)+8*np.roll(a,-1,axis)-np.roll(a,-2,axis))/(12*h[j])
+    result=(np.roll(a,2,axis)-8*np.roll(a,1,axis)+8*np.roll(a,-1,axis)-np.roll(a,-2,axis))/(12*h[j])
+    # One-sided physical storage edges, no periodic wrap.
+    r=np.moveaxis(result,axis,0);edge=np.moveaxis(np.gradient(a,h[j],axis=axis,edge_order=2),axis,0)
+    r[:2]=edge[:2];r[-2:]=edge[-2:]
+    return result
 def gamma(g,h):
     gi=np.linalg.inv(g);ld=np.log(np.linalg.det(g))
     return np.stack([-sum(d(gi[...,i,j],j,h)+.5*gi[...,i,j]*d(ld,j,h) for j in range(3)) for i in range(3)],axis=-1)
@@ -41,20 +45,9 @@ def main():
         q=np.clip((9-r)/3,0,1);weight=q**3*(10-15*q+6*q*q)
         P,G,A,e=normalize(phi,g,a,tr,weight)
         dg=gamma(G,h)-gamma(g,h)
-        # FD4 derivative can reach two cells beyond the support. Require no
-        # artificial periodic wrap in x/y or the outer z face; equatorial
-        # ghost cells are left as supplied by native checkpoint symmetry.
+        # FD4 support may expand by two cells, but not to outer AMR faces.
         assert np.max(abs(dg[:,:,:2]))==0 and np.max(abs(dg[:,:,-2:]))==0
         assert np.max(abs(dg[:,:2,:]))==0 and np.max(abs(dg[:,-2:,:]))==0 and np.max(abs(dg[-2:]))==0
-        # z lower ghost: use one-sided derivative via local finite differences,
-        # not a wrapped stencil. Only gamma delta is modified.
-        for zz in (0,1):
-            gi0=np.linalg.inv(g);gi1=np.linalg.inv(G)
-            ld0=np.log(np.linalg.det(g));ld1=np.log(np.linalg.det(G))
-            def term(gi,ld,i):
-                return -np.gradient(gi[...,i,2],h[2],axis=0,edge_order=2)[zz]-.5*gi[zz,...,i,2]*np.gradient(ld,h[2],axis=0,edge_order=2)[zz]
-            for i in range(3):
-                dg[zz,...,i]=term(gi1,ld1,i)-term(gi0,ld0,i)-sum((d(gi1[...,i,j],j,h)+.5*gi1[...,i,j]*d(ld1,j,h)-(d(gi0[...,i,j],j,h)+.5*gi0[...,i,j]*d(ld0,j,h)))[zz] for j in (0,1))
         out={'phi':P}
         for i,j in C:
             k=str(i+1)+str(j+1);out['gt'+k]=G[...,i,j];out['at'+k]=A[...,i,j]
