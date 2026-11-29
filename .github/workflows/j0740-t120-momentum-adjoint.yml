@@ -1,4 +1,4 @@
-name: J0740 signed native curvature response
+name: J0740 dense-core signed native curvature response
 on:
   pull_request:
     branches: [main]
@@ -49,8 +49,10 @@ jobs:
           sha256sum evidence/incoming/checkpoint.it_163840.h5 > evidence/original.sha256
           rm state.zip engine.zip ref.zip
           python3 -m pip install numpy scipy h5py
-      - name: Compute physical term budget and constrained trace and tracefree correction
-        run: python3 research/j0740/t120_momentum_adjoint.py
+      - name: Check density localization and compute physical correction
+        run: |
+          CORE_PREFLIGHT=1 python3 research/j0740/t120_momentum_adjoint.py
+          python3 research/j0740/t120_momentum_adjoint.py
       - name: Verify unchanged matter, metric, history and diagnostics
         run: |
           set -euo pipefail
@@ -116,7 +118,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: j0740-t120-response-${{ matrix.label }}
+          name: j0740-t120-core-response-${{ matrix.label }}
           path: |
             evidence/archives.sha256
             evidence/original.sha256
@@ -129,7 +131,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: j0740-t120-response-endpoint-${{ matrix.label }}
+          name: j0740-t120-core-response-endpoint-${{ matrix.label }}
           path: evidence/checkpoints/checkpoint.it_165888.h5
           if-no-files-found: warn
   response:
@@ -138,9 +140,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          pattern: j0740-t120-response-*
+          pattern: j0740-t120-core-response-*
           path: inputs
-      - name: Derive signed native sensitivities at every time sample and search joint descent
+      - name: Derive localized signed sensitivities and enforce unchanged 64-condition gate
         run: |
           python3 -m pip install numpy scipy
           python3 - <<'PY'
@@ -164,6 +166,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: j0740-t120-response-summary
+          name: j0740-t120-core-response-summary
           path: response.json
           if-no-files-found: error
