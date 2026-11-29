@@ -12,7 +12,7 @@ concurrency:
 jobs:
   replay:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       OPENBLAS_NUM_THREADS: '1'
       OMP_NUM_THREADS: '1'
@@ -48,11 +48,19 @@ jobs:
           python -m py_compile research/hppc_scaled_cloud_20261125/passive_nonlinear.py
           python research/hppc_scaled_cloud_20261125/passive_nonlinear.py "$RUNNER_TEMP/hppc/extracted" "$RUNNER_TEMP/hppc-result"
           sha256sum "$RUNNER_TEMP/hppc-result/passive_nonlinear.json"
+      - name: Full conditional feedback and prefix identifiability
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m py_compile research/hppc_scaled_cloud_20261125/feedback_identifiability.py
+          python research/hppc_scaled_cloud_20261125/feedback_identifiability.py "$RUNNER_TEMP/hppc/extracted" "$RUNNER_TEMP/hppc-result"
+          sha256sum "$RUNNER_TEMP/hppc-result/feedback_identifiability.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: hppc-frozen-batch-transfer
           path: |
             ${{ runner.temp }}/hppc-result/full_transfer.json
             ${{ runner.temp }}/hppc-result/passive_nonlinear.json
+            ${{ runner.temp }}/hppc-result/feedback_identifiability.json
           if-no-files-found: error
           retention-days: 14
