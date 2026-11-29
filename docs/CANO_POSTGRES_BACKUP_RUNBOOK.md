@@ -161,3 +161,8 @@ ephemeral SQLite, a second database with another URL, or GitHub/Notion research 
 Real scheduled off-site encrypted backups, owner login, credentials/access validation,
 independently inspected row readback, and the Render free PostgreSQL expiration risk
 must be addressed separately. No credentials or actual user data are present in tests.
+
+
+## Signing registry recovery boundary
+
+New ordinary PostgreSQL backup commands exclude data from `cano_context_proof.signing_key`, even when using encrypted output. The schema definition is retained; the receipt or manifest records the excluded table data. This is not a populated signing-key backup. Protected key recovery or fresh authorized provisioning must be validated separately before required signed-owner mode is enabled. Older archives must not be assumed to have this exclusion.
