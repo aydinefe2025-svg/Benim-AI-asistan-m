@@ -2,7 +2,7 @@
 import os, pathlib, json, shutil
 import numpy as np, h5py
 from scipy.ndimage import gaussian_filter
-from scipy.optimize import minimize
+from scipy.optimize import minimize, linprog
 from coupled_projection import Geometry, source, d, contract, ricci_scalar, tests
 D=pathlib.Path('evidence')
 COMP=((0,0),(0,1),(0,2),(1,1),(1,2),(2,2))
@@ -49,25 +49,34 @@ def main():
     report={'terms':{},'scope':'physical covariant ADM decomposition and candidate checkpoint; not a native evolution or physical certificate'}
     for label,m in masks.items():
         report['terms'][label]={k:np.sqrt(np.mean(a[m]**2,axis=0)).tolist() for k,a in {**terms,'independent_M':Mi,'native_M':Mn}.items()}
-    # Eight independent descent directions, each scaled in physical K units.
+    # Expand only the failed eight-direction subspace: separate regional
+    # gradients and isotropic trace from trace-free curvature directions.
     def tf(a):return a-g*(contract(geo.gi,a)/3)[...,None,None]
-    def smooth(a):
+    def smooth(a,mode):
         a=gaussian_filter(a,sigma=(1.,1.,1.,0.,0.),mode='nearest')
-        a=tf(a)*taper[...,None,None]
-        # enforce equatorial reflection on negative ghost points where mirrored coordinate exists
+        a=(tf(a) if mode=='tf' else g*(contract(geo.gi,a)/3)[...,None,None])*taper[...,None,None]
         for iz in np.where(z[:,0,0]<-1e-10)[0]:
             j=int(round((-z[iz,0,0]-o[2])/h[2]))
             if 0<=j<a.shape[0]:
                 sign=np.array([1,1,-1]);a[iz]=a[j]*sign[None,None,:,None]*sign[None,None,None,:]
         return a
-    directions=[]
-    for M,H in [(Mi,Hi),(Mn,Hn)]:
-        for j in range(3):
-            v0=np.zeros_like(M);v0[...,j]=M[...,j]*inside
-            directions.append(-smooth(geo.mom_adj(v0)))
-        directions.append(-smooth(geo.hgrad(K)*(H*inside)[...,None,None]))
-    directions=np.stack([a*(1e-6/max(np.max(abs(a)),1e-30)) for a in directions])
-    assert np.max(abs(contract(geo.gi,directions)))<1e-12
+    directions=[];labels=[]
+    for typ,M,H in [('independent',Mi,Hi),('native_proxy',Mn,Hn)]:
+        for region,mask in masks.items():
+            grads=[]
+            for j in range(3):
+                v0=np.zeros_like(M);v0[...,j]=M[...,j]*mask
+                grads.append(geo.mom_adj(v0))
+            grads.append(geo.hgrad(K)*(H*mask)[...,None,None])
+            for j,grad in enumerate(grads):
+                for mode in ('tf','trace'):
+                    a=-smooth(grad,mode)
+                    mx=float(np.max(abs(a)))
+                    if mx>1e-20:
+                        directions.append(a*(1e-6/mx));labels.append(f'{typ}_{region}_{j}_{mode}')
+    directions=np.stack(directions);n=len(directions)
+    assert n>8 and np.isfinite(directions).all()
+    report['direction_labels']=labels
     dm=np.stack([geo.mom(a) for a in directions])
     dh=np.stack([contract(geo.hgrad(K),a) for a in directions])
     # Each quadratic ratio is computed on fixed masks, separately for native and independent residuals.
@@ -78,12 +87,18 @@ def main():
                 a=base[m];b=change[:,m];den=float(a@a);assert den>0
                 qs.append((f'{label}_{typ}_{k}',b@a/den,b@b.T/den))
     def ratios(c):return np.array([1+2*u@c+c@Q@c for _,u,Q in qs])
+    # Linear max-min first, avoiding the zero initial point of SLSQP.
+    A=np.stack([np.r_[2*u,1.] for _,u,Q in qs])
+    # Scale each row by the same factor, retaining the common physical margin.
+    scaleA=1e6
+    lp=linprog(np.r_[np.zeros(n),-1.],A_ub=A*scaleA,b_ub=np.zeros(len(qs)),bounds=[(-1,1)]*n+[(0,1)],method='highs')
+    assert lp.success,lp.message
     def obj(w):return -w[-1]
-    opt=minimize(obj,np.zeros(9),method='SLSQP',bounds=[(-1,1)]*8+[(0,1)],constraints=[{'type':'ineq','fun':lambda w:1-ratios(w[:-1])-w[-1]}],options={'maxiter':250,'ftol':1e-12})
-    report['optimizer']={'success':bool(opt.success),'message':str(opt.message),'linear_margin':float(opt.x[-1])}
+    opt=minimize(obj,lp.x,method='SLSQP',bounds=[(-1,1)]*n+[(0,1)],constraints=[{'type':'ineq','fun':lambda w:(1-ratios(w[:-1])-w[-1])*scaleA}],options={'maxiter':350,'ftol':1e-10})
+    report['optimizer']={'success':bool(opt.success),'message':str(opt.message),'linear_margin':float(lp.x[-1]),'quadratic_margin':float(opt.x[-1]),'directions':n,'linear_response':{name:float(2*u@lp.x[:-1]) for name,u,Q in qs}}
     best=None
-    for scale in (1,.5,.25,.125,.0625):
-        c=opt.x[:-1]*scale
+    for scale in (1,.5,.25,.125,.0625,.03125,.015625,.0078125):
+        c=(opt.x[:-1] if opt.x[-1]>0 else lp.x[:-1])*scale
         delta=np.einsum('a,a...ij->...ij',c,directions)
         if not np.any(delta):continue
         deltaH=geo.hterm(K+delta)-geo.hterm(K);deltaM=geo.mom(delta)
@@ -98,13 +113,18 @@ def main():
         (D/'projection.json').write_text(json.dumps(report,allow_nan=False))
         raise SystemExit('No jointly improving local candidate; no native restart authorized')
     c,delta,rr=best
-    assert np.max(abs(contract(geo.gi,delta)))<1e-12 and np.max(abs(delta))<8.1e-6
-    report.update({'ratios':rr,'coefficients':c.tolist(),'max_K_delta':float(np.max(abs(delta)))})
+    assert np.max(abs(delta))<=n*1.000001e-6
+    dtr=contract(geo.gi,delta)
+    dat=np.exp(-4*phi)[...,None,None]*(delta-g*dtr[...,None,None]/3)
+    assert np.max(abs(contract(np.linalg.inv(gt),dat)))<1e-12
+    assert np.max(abs(np.exp(4*phi)[...,None,None]*dat+g*dtr[...,None,None]/3-delta))<1e-12
+    report.update({'ratios':rr,'coefficients':c.tolist(),'max_K_delta':float(np.max(abs(delta))),'max_trace_delta':float(np.max(abs(dtr)))})
     dst=D/'candidate.h5';shutil.copyfile(src,dst)
     with h5py.File(dst,'r+') as f:
         for (i,j),k,l in zip(COMP,nk,bk):
-            for key,inc in [('admbase::k'+k,delta[...,i,j]),('ml_bssn::at'+l,np.exp(-4*phi)*delta[...,i,j])]:
+            for key,inc in [('admbase::k'+k,delta[...,i,j]),('ml_bssn::at'+l,dat[...,i,j])]:
                 a=f[idx[key]][...];b=a+inc;assert np.isfinite(b).all();f[idx[key]][...]=b
+        f[idx['ml_bssn::trk']][...]=tr+dtr
     (D/'projection.json').write_text(json.dumps(report,allow_nan=False))
     print('T120_ADJOINT_CANDIDATE',json.dumps(report,allow_nan=False),flush=True)
 if __name__=='__main__':main()
