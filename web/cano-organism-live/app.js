@@ -56,29 +56,45 @@ async function load(){
   el('refresh').disabled=true;el('errorDetail').textContent='';setStatus('loading','Kaynak doğrulanıyor');
   try{
     const state=await fetchJSON(BASE+'/genome-state.json');
-    assert(state && state.schema==='genome-replay-checkpoint-v1','Genom şeması tanınmıyor');
+    const v2=state?.schema==='genome-replay-checkpoint-v2';
+    assert(v2 || state?.schema==='genome-replay-checkpoint-v1','Genom şeması tanınmıyor');
     assert(Number.isInteger(state.ticks)&&state.ticks>=0&&state.ticks<=10000,'Adım sınırı geçersiz');
-    assert(state.parameters?.capacity===24,'Beklenmeyen kapasite');
-    assert(state.parameters?.allow_replication===true,'Çoğalma ayarı doğrulanmadı');
-    assert(typeof state.sha256==='string','Durum özeti eksik');
-    const stateBody={schema:state.schema,parameters:state.parameters,ticks:state.ticks,state:state.state};
-    assert(await sha256(stateBody)===state.sha256,'Durum SHA-256 uyuşmuyor');
+    const anchor=v2?state.anchor:state;
+    assert(anchor?.schema==='genome-replay-checkpoint-v1','V1 geçmiş kaydı geçersiz');
+    const parameters=anchor.parameters;
+    assert(parameters?.capacity===24,'Beklenmeyen kapasite');
+    assert(parameters?.allow_replication===true,'Çoğalma ayarı doğrulanmadı');
+    const anchorBody={schema:anchor.schema,parameters,ticks:anchor.ticks,state:anchor.state};
+    assert(await sha256(anchorBody)===anchor.sha256,'V1 geçmiş kaydı SHA-256 uyuşmuyor');
+    if(v2){
+      assert(state.policy==='maintenance-first-budget-v1','V2 politika uyuşmazlığı');
+      assert(dateForTick(anchor.ticks)!==null&&anchor.ticks<=state.ticks,'V2 geçiş adımı geçersiz');
+      const body={schema:state.schema,policy:state.policy,anchor,ticks:state.ticks,state:state.state};
+      assert(await sha256(body)===state.sha256,'V2 durum SHA-256 uyuşmuyor');
+      if(state.ticks===anchor.ticks)assert(canonical(state.state)===canonical(anchor.state),'Geçiş günü geçmiş durum değişmiş');
+      assert(state.state?.metrics?.births>=anchor.state.metrics.births&&state.state?.metrics?.deaths>=anchor.state.metrics.deaths,'Geçmiş sayaç gerilemesi');
+    }
     const day=dateForTick(state.ticks);
     assert(day!==null,'Kontrol noktası gün takvimiyle eşleşmiyor');
     const report=await fetchJSON(BASE+'/daily/'+day+'.json');
-    assert(report.schema==='cano-calendar-digital-cycle-v1'&&report.day===day&&report.tick===state.ticks,'Günlük rapor ve durum tarihleri farklı');
+    const afterTransition=v2&&state.ticks>anchor.ticks;
+    assert(report.schema===(afterTransition?'cano-calendar-digital-cycle-v2':'cano-calendar-digital-cycle-v1')&&report.day===day&&report.tick===state.ticks,'Günlük rapor ve durum tarihleri farklı');
+    assert(canonical(report.parameters)===canonical(parameters),'Kaynak parametreleri uyuşmuyor');
+    if(afterTransition){
+      assert(report.policy===state.policy&&report.anchor_sha256===anchor.sha256&&report.transition_tick===anchor.ticks,'V2 rapor ve geçmiş kayıt bağlantısı uyuşmuyor');
+    }
     const reportBody={...report};delete reportBody.sha256;
     assert(await sha256(reportBody)===report.sha256,'Günlük rapor SHA-256 uyuşmuyor');
     assert(await sha256(state.state)===report.state_sha256,'Genom ve günlük rapor durum hashleri uyuşmuyor');
     const metrics=state.state?.metrics, observed=report.observed;
     assert(metrics&&observed&&Array.isArray(state.state?.organisms),'Nüfus verisi eksik');
-    assert(JSON.stringify(metrics)===JSON.stringify(observed),'Rapordaki ölçümler durumla uyuşmuyor');
-    assert(metrics.population===state.state.organisms.length&&metrics.population<=state.parameters.capacity,'Nüfus/kota uyuşmazlığı');
+    assert(canonical(metrics)===canonical(observed),'Rapordaki ölçümler durumla uyuşmuyor');
+    assert(metrics.population===state.state.organisms.length&&metrics.population<=parameters.capacity,'Nüfus/kota uyuşmazlığı');
     assert(metrics.births>=0&&metrics.deaths>=0&&metrics.population===1+metrics.births-metrics.deaths,'Nüfus muhasebesi uyuşmuyor');
     assert(report.division_disabled_control?.births===0,'Kontrol grubunda beklenmeyen doğum');
     const ids=new Set(state.state.organisms.map(x=>x.identifier));assert(ids.size===state.state.organisms.length,'Tekrarlı birey kimliği');
     for(const organism of state.state.organisms){assert(Number.isInteger(organism.generation)&&organism.generation>=0,'Nesil değeri geçersiz')}
-    populate(state,report,day);const cadence=renderCadence(day);setStatus(cadence==='stale'||cadence==='future'?'stale':'verified',cadence==='stale'?'Kayıt sağlam; günlük koşu gecikti':cadence==='future'?'Gelecek gün kaydı; işlem doğrulanmadı':'GitHub kaydı doğrulandı');
+    populate(state,report,day,parameters);const cadence=renderCadence(day);setStatus(cadence==='stale'||cadence==='future'?'stale':'verified',cadence==='stale'?'Kayıt sağlam; günlük koşu gecikti':cadence==='future'?'Gelecek gün kaydı; işlem doğrulanmadı':'GitHub kaydı doğrulandı');
     el('validation').textContent='GitHub’dan okunan genom kontrol noktası ve günlük kayıt, ayrı SHA-256 özetleri, ölçüm tutarlılığı, nüfus kotası ve çoğalması kapalı kontrol grubu ile tarayıcıda denetlendi. Bu denetim bilimsel bağımsız yeniden oynatma değildir.';
     el('integrity').textContent='✓ SHA-256 ve kayıt tutarlı';el('integrity').className='verified-label';
   }catch(err){
@@ -89,10 +105,10 @@ async function load(){
   }finally{el('lastRefresh').textContent=new Date().toLocaleTimeString('tr-TR',{timeZone:'Europe/Istanbul'});el('refresh').disabled=false}
 }
 function dateForTick(tick){if(!Number.isInteger(tick)||tick<8||tick%8!==0)return null;const start=Date.UTC(2026,10,7);return new Date(start+((tick/8)-1)*86400000).toISOString().slice(0,10)}
-function populate(state,report,day){
+function populate(state,report,day,parameters){
   const m=state.state.metrics;
   el('population').textContent=m.population;el('births').textContent=m.births;el('generation').textContent=m.max_generation;el('ticks').textContent=state.ticks;
-  el('dataDate').textContent='Kaydedilmiş son gün: '+formatDate(day)+' (UTC)';el('checkpointDate').textContent=day;el('checkpointHash').textContent=shortHash(state.sha256);el('reportHash').textContent=shortHash(report.sha256);el('capacity').textContent=state.parameters.capacity+' sanal birey';
+  el('dataDate').textContent='Kaydedilmiş son gün: '+formatDate(day)+' (UTC)';el('checkpointDate').textContent=day;el('checkpointHash').textContent=shortHash(state.sha256);el('reportHash').textContent=shortHash(report.sha256);el('capacity').textContent=parameters.capacity+' sanal birey';
   el('expBirths').textContent=m.births;el('controlBirths').textContent=report.division_disabled_control.births;
   el('experimentBar').style.width=Math.min(100,100*m.births/Math.max(m.births,1))+'%';el('controlBar').style.width=Math.min(100,100*report.division_disabled_control.births/Math.max(m.births,1))+'%';
   el('dayReportLink').href=`https://github.com/${REPO}/blob/${REF}/research_reports/cano-digital-continuity/daily/${day}.json`;
