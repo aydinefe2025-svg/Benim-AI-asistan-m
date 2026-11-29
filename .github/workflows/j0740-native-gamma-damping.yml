@@ -162,7 +162,15 @@ jobs:
               names=[];f.visititems(lambda n,o:names.append(n) if isinstance(o,h5py.Dataset) else None)
               assert len(names)==860
               assert all(sum(bool(re.search(r'::'+q+r'(\s|$|\[)',n,re.I)) for n in names)==9 for q in ('H','M1','M2','M3'))
-          (d/'segment.json').write_text(json.dumps({'label':label,'histories':out,'datasets':len(names)},allow_nan=False))
+              fields={}
+              for k in ('gt11','gt12','gt13','gt22','gt23','gt33'):
+                  n=[n for n in names if n.lower()==f'ml_bssn::{k} it=165888 tl=0 rl=2'];assert len(n)==1
+                  fields[k]=h[n[0]][...]
+          a,b,c,e,f,g=[fields[k] for k in ('gt11','gt12','gt13','gt22','gt23','gt33')]
+          det=a*e*g+2*b*c*f-a*f*f-e*c*c-g*b*b
+          assert np.isfinite(det).all() and np.min(det)>0
+          det_rms=float(np.sqrt(np.mean((det[4:-4,4:-4,4:-4]-1)**2)))
+          (d/'segment.json').write_text(json.dumps({'label':label,'histories':out,'datasets':len(names),'det_rms':det_rms},allow_nan=False))
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
@@ -216,8 +224,8 @@ jobs:
                   ratio=abs(c[:,2:])/np.maximum(abs(b[:,2:]),1e-30)
                   stats[q]={'passing':int(np.count_nonzero(ratio<=1)),'total':ratio.size,'worst':ratio.max(axis=0).tolist(),'final':ratio[-1].tolist()}
               n=sum(stats[q]['passing'] for q in ('ham','mom'));total=sum(stats[q]['total'] for q in ('ham','mom'));assert total==64
-              out[label]={'passing':n,'total':total,'histories':stats}
-          accepted=[l for l,r in out.items() if r['passing']==r['total']]
+              out[label]={'passing':n,'total':total,'histories':stats,'det_rms':m[label]['det_rms'],'reference_det_rms':m['reference']['det_rms']}
+          accepted=[l for l,r in out.items() if r['passing']==r['total'] and r['det_rms']<1e-8]
           result={'candidates':out,'accepted':accepted,'physical_stability_certified':False}
           pathlib.Path('acceptance.json').write_text(json.dumps(result,allow_nan=False));print('GAMMA_NATIVE_RESULT',json.dumps(result),flush=True)
           assert accepted,'no native candidate passed all 64 comparisons'
