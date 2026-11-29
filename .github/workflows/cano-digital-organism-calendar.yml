@@ -47,8 +47,8 @@ jobs:
           set -euo pipefail
           export STATE_DIR="$RUNNER_TEMP/cano-state/research_reports/cano-digital-continuity"
           export UTC_DAY="$(date -u +%F)"
-          python -m organism_lab.calendar_cycle --state-dir "$STATE_DIR" --day "$UTC_DAY"
-          python -m organism_lab.calendar_cycle --state-dir "$STATE_DIR" --day "$UTC_DAY"
+          python -m organism_lab.calendar_gap_recovery --state-dir "$STATE_DIR" --day "$UTC_DAY" --lookback-days 14 | tee "$RUNNER_TEMP/cano-gap-recovery.json"
+          python -m organism_lab.calendar_gap_recovery --state-dir "$STATE_DIR" --day "$UTC_DAY" --lookback-days 14 > /dev/null
           python -m organism_lab.versioned_calendar inspect --state-dir "$STATE_DIR" > /dev/null
           python -m organism_lab.calendar_health --state-dir "$STATE_DIR" --day "$UTC_DAY"
           echo "Source trigger: $GITHUB_EVENT_NAME; expected UTC day: $UTC_DAY" >> "$GITHUB_STEP_SUMMARY"
