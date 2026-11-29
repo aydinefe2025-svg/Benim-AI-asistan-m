@@ -32,7 +32,6 @@ def main():
             login_clause = "NOLOGIN" if role == "cano_snapshot_runtime" else "LOGIN PASSWORD 'synthetic-role-only'"
             conn.execute(f"CREATE ROLE {role} {login_clause} NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB")
             conn.execute(f"GRANT USAGE ON SCHEMA public TO {role}")
-        conn.execute("GRANT cano_snapshot_runtime TO cano_snapshot_app")
         provision_sql = Path(__file__).with_name("cano_owner_proof_provision_candidate.sql").read_text()
         conn.execute(provision_sql)
         # Existing schema/table/extension/function state must validate safely on a second run.
@@ -97,9 +96,17 @@ def main():
     assert PostgresLocalGrant.revoke(queue, job["id"], approved=True)["status"] == "blocked"
 
     with psycopg.connect(url("cano_snapshot_app")) as role_conn:
-        role_conn.execute("SET ROLE cano_snapshot_runtime")
-        assert role_conn.execute("SELECT current_user").fetchone()[0] == "cano_snapshot_runtime"
-        role_conn.execute("RESET ROLE")
+        assert role_conn.execute("SELECT current_user=session_user").fetchone()[0]
+        assert not role_conn.execute("SELECT pg_has_role(current_user,'cano_snapshot_runtime','MEMBER')").fetchone()[0]
+        for table in ("agent_research_tasks","cano_authorized_jobs","private_memory_entries"):
+            assert not role_conn.execute("SELECT has_table_privilege(current_user,%s,'SELECT')", ("public."+table,)).fetchone()[0]
+        try:
+            role_conn.execute("SET ROLE cano_snapshot_runtime")
+        except psycopg.errors.InsufficientPrivilege:
+            role_conn.rollback()
+        else:
+            raise AssertionError("Snapshot login must not assume dormant runtime role")
+    print("SIGNED_SNAPSHOT_LEAST_PRIVILEGE_PASS: direct adapter, no inherited broad role, SET ROLE denied")
 
     print("SIGNED_REAL_ADAPTERS_PASS: dedicated direct login, memory, task, snapshot, queue, local capability, default deny")
 
