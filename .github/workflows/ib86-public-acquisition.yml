@@ -1,0 +1,71 @@
+name: Ib86 public heritage image acquisition
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: ['.github/workflows/ib86-public-acquisition.yml']
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Install image decoder
+        run: python -m pip install --disable-pip-version-check Pillow==11.3.0
+      - name: Acquire and validate public images
+        shell: bash
+        run: |
+          mkdir -p evidence
+          python - <<'PY'
+          import hashlib, io, json, urllib.request
+          from pathlib import Path
+          from PIL import Image
+          out=Path("evidence")
+          base="https://iiif.micr.io/KAehR"
+          modern="https://photodharma.net/Indonesia/06-Divyavadana-Storyboard/images/086-N-The-Landing-of-Hiru-and-foundation-of-Hiruka"
+          sources={"historical_top":(base+"/0,0,6094,3322/6094,3322/0/default.jpg",(6094,3322)),"historical_bottom":(base+"/0,3322,6094,1670/6094,1670/0/default.jpg",(6094,1670)),"modern_panel":(modern+"-Original.jpg",None)}
+          for i in range(1,4):
+              sources[f"modern_detail_{i}"]=(modern+f"-%28detail-{i}%29-Original.jpg",None)
+          report={}
+          for key,(url,expected) in sources.items():
+              try:
+                  req=urllib.request.Request(url,headers={"User-Agent":"HeritageResearchAudit/1.0 (public research)"})
+                  with urllib.request.urlopen(req,timeout=20) as r:
+                      data=r.read(50*1024*1024+1)
+                  if len(data)>50*1024*1024: raise ValueError("size limit")
+                  with Image.open(io.BytesIO(data)) as im:
+                      if im.format!="JPEG" or (expected and im.size!=expected): raise ValueError("format or dimensions")
+                      size=im.size
+                      im.verify()
+                  with Image.open(io.BytesIO(data)) as im: im.load()
+                  sha=hashlib.sha256(data).hexdigest()
+                  if key.startswith("historical"):
+                      path=out/(key+".jpg")
+                      path.write_bytes(data)
+                      assert hashlib.sha256(path.read_bytes()).hexdigest()==sha
+                  report[key]={"status":"PASS","url":url,"size":size,"sha256":sha,"bytes":len(data)}
+              except Exception as exc:
+                  report[key]={"status":"OPEN","url":url,"error":str(exc)}
+          if all(report[k]["status"]=="PASS" for k in ("historical_top","historical_bottom")):
+              canvas=Image.new("RGB",(6094,4992))
+              for key,y in (("historical_top",0),("historical_bottom",3322)):
+                  with Image.open(out/(key+".jpg")) as im: canvas.paste(im,(0,y))
+              p=out/"historical_mosaic.png"
+              canvas.save(p)
+              with Image.open(p) as im:
+                  im.load()
+                  assert im.size==(6094,4992)
+              report["mosaic"]={"status":"PASS","sha256":hashlib.sha256(p.read_bytes()).hexdigest(),"note":"Reconstructed scan; not original JPEG bytes"}
+          report["physical_acceptance"]="OPEN: no independent 3D survey or calibration"
+          (out/"receipt.json").write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
+          raise SystemExit(0 if all(report[k]["status"]=="PASS" for k in sources) and report.get("mosaic",{}).get("status")=="PASS" else 2)
+          PY
+      - name: Preserve public-domain images and receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ib86-public-acquisition
+          path: evidence/
+          retention-days: 7
+          if-no-files-found: error
