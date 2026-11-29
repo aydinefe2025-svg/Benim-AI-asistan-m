@@ -1,4 +1,4 @@
-name: J0740 signed native evolution response
+name: J0740 bounded quadratic native response validation
 on:
   pull_request:
     branches: [main]
@@ -15,12 +15,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {tag: phi_plus, phi: '1', k: '0'}
-          - {tag: phi_minus, phi: '-1', k: '0'}
-          - {tag: k_plus, phi: '0', k: '1'}
-          - {tag: k_minus, phi: '0', k: '-1'}
-          - {tag: opposed, phi: '1', k: '-1'}
-          - {tag: opposed_reverse, phi: '-1', k: '1'}
+          - {tag: quadratic_center, phi: '0.11', k: '-0.83'}
+          - {tag: quadratic_lower, phi: '0.08', k: '-0.55'}
+          - {tag: quadratic_upper, phi: '0.14', k: '-1'}
     env:
       PHI_SCALE: ${{ matrix.phi }}
       K_SCALE: ${{ matrix.k }}
@@ -80,11 +77,33 @@ jobs:
           python3 research/j0740/t96_native_response.py
           sha256sum evidence/{reference,projected}/incoming/checkpoint.it_131072.h5 > evidence/checkpoint_inputs.sha256
           rm source.zip engine.zip previous.zip projection.zip
-      - name: Continue both native states without replaying the accepted prefix
+      - name: Recover immutable reference history instead of repeating the baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/15305278857/zip > reference-history.zip
+          echo '7941120ceb5d63ccecd6776fa94009bb19ee34742cdc73e72716d61ba0b943ad  reference-history.zip' | sha256sum -c -
+          python3 - <<'PY'
+          import zipfile,pathlib,json
+          d=pathlib.Path('evidence')
+          with zipfile.ZipFile('reference-history.zip') as z:
+              names=z.namelist()
+              report=[n for n in names if n.endswith('continuation_result.json')];assert len(report)==1
+              r=json.loads(z.read(report[0]));assert r['candidate']=={'phi_scale':0.0,'curvature_scale':1.0}
+              for n in names:
+                  if '/reference/run/' in '/'+n and n.endswith('.asc'):
+                      dst=d/'reference/run'/pathlib.PurePosixPath(n).name;assert not dst.exists();dst.write_bytes(z.read(n))
+              n=[n for n in names if n.endswith('reference/native.log')];assert len(n)==1
+              (d/'reference/native.log').write_bytes(z.read(n[0]))
+          (d/'archived_reference_result.json').write_text(json.dumps(r))
+          PY
+          rm reference-history.zip
+      - name: Continue only new projected native state
         run: |
           set -euo pipefail
           docker pull "$(cat evidence/image-digest.txt)"
-          for label in reference projected; do
+          for label in projected; do
               docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$(cat evidence/image-digest.txt)" -c 'set -euo pipefail; export OMP_NUM_THREADS=2 OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1; cd /evidence; ./cactus_sim "/evidence/$1.par" 2>&1 | tee "/evidence/$1/native.log"' _ "$label"
               grep -F 'Recovering parameters from checkpoint file' "evidence/$label/native.log"
               grep -F 'checkpoint.it_131072.h5' "evidence/$label/native.log"
@@ -114,8 +133,11 @@ jobs:
               b,c=hist['reference'],hist['projected'];assert np.array_equal(b[:,:2],c[:,:2])
               ratio=abs(c[:,2:])/np.maximum(abs(b[:,2:]),1e-30)
               out[token]={'reference':b.tolist(),'projected':c.tolist(),'seam_relative':seams,'worst_pointwise_relative':np.max(ratio,axis=0).tolist(),'final_relative':ratio[-1].tolist(),'first_worse_iteration':[int(b[idx[0],0]) if len(idx:=np.flatnonzero(ratio[:,i]>1)) else None for i in range(ratio.shape[1])],'passing_count':int(np.count_nonzero(ratio<=1)),'comparison_count':int(ratio.size)}
-          inventory={}
-          for label in ('reference','projected'):
+          archived=json.loads((d/'archived_reference_result.json').read_text())
+          for q in ('ham','mom','rho','dens'):
+              assert np.array_equal(out[q]['reference'],archived['histories'][q]['reference']),q
+          inventory={'reference':archived['checkpoint_inventory']['reference']}
+          for label in ('projected',):
               p=d/label/'checkpoints/checkpoint.it_131584.h5';names=[]
               with h5py.File(p,'r') as h:
                   h.visititems(lambda n,o:names.append(n) if isinstance(o,h5py.Dataset) else None)
@@ -146,6 +168,7 @@ jobs:
             evidence/reference/run/*.asc
             evidence/projected/run/*.asc
             evidence/continuation_result.json
+            evidence/archived_reference_result.json
           if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
@@ -167,26 +190,17 @@ jobs:
           python3 -m pip install numpy scipy
           python3 - <<'PY'
           import json,pathlib,numpy as np
-          from scipy.optimize import linprog
           rows=[json.loads(p.read_text()) for p in pathlib.Path('inputs').rglob('continuation_result.json')]
-          assert len(rows)==6
+          assert len(rows)==3
           def key(r):return (r['candidate']['phi_scale'],r['candidate']['curvature_scale'])
-          m={key(r):r for r in rows}
-          assert set(m)=={(1,0),(-1,0),(0,1),(0,-1),(1,-1),(-1,1)}
-          def vec(r):
-              return np.concatenate([(np.abs(np.array(r['histories'][q]['projected'])[:,2:])/np.maximum(np.abs(np.array(r['histories'][q]['reference'])[:,2:]),1e-30)-1).ravel() for q in ('ham','mom')])
+          assert {key(r) for r in rows}=={(.11,-.83),(.08,-.55),(.14,-1.)}
           for q in ('ham','mom','rho','dens'):
               assert all(np.array_equal(r['histories'][q]['reference'],rows[0]['histories'][q]['reference']) for r in rows)
-          response=np.stack([(vec(m[1,0])-vec(m[-1,0]))/2,(vec(m[0,1])-vec(m[0,-1]))/2],axis=1)
-          # Maximize a common strict improvement in the actual 16 measurements.
-          scale=max(float(np.max(abs(response))),1e-30)
-          fit=linprog([0,0,-1],A_ub=np.c_[response/scale,np.ones(16)],b_ub=np.zeros(16),bounds=[(-1,1),(-1,1),(0,None)],method='highs')
-          assert fit.success,fit.message
           accepted=[r for r in rows if r['passing_count']==16 and r['comparison_count']==16]
-          report={'scope':'actual signed 512-step native response, not full-turn certification; linear fit is unvalidated proposal','probes':[{'candidate':r['candidate'],'passing':r['passing_count'],'worst':max(max(r['histories'][q]['worst_pointwise_relative']) for q in ('ham','mom'))} for r in rows],'accepted':[r['candidate'] for r in accepted],'linear_proposal':fit.x[:2].tolist(),'predicted_common_improvement':float(fit.x[2]*scale),'physical_stability_certified':False}
+          report={'scope':'actual bounded quadratic-response candidates; archive-only reference; no full-turn certification','probes':[{'candidate':r['candidate'],'passing':r['passing_count'],'worst':max(max(r['histories'][q]['worst_pointwise_relative']) for q in ('ham','mom'))} for r in rows],'accepted':[r['candidate'] for r in accepted],'physical_stability_certified':False}
           pathlib.Path('response_result.json').write_text(json.dumps(report,indent=2))
           print('NATIVE_RESPONSE_RESULT',json.dumps(report),flush=True)
-          assert accepted,'no tested signed direction passed all 16 native comparisons'
+          assert accepted,'no tested quadratic candidate passed all 16 native comparisons'
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
