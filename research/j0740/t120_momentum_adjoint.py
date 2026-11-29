@@ -6,7 +6,20 @@ from scipy.optimize import minimize, linprog
 from coupled_projection import Geometry, source, d, contract, ricci_scalar, tests
 D=pathlib.Path('evidence')
 COMP=((0,0),(0,1),(0,2),(1,1),(1,2),(2,2))
+def core_weight(rho):
+    # Smooth C2 transition; exactly zero below 5e-5, unity above 1e-4.
+    t=np.clip((rho-5e-5)/5e-5,0.,1.)
+    return t**3*(10.-15.*t+6.*t*t)
+def core_controls():
+    a=np.array([0.,5e-5,7.5e-5,1e-4,1e-3])
+    w=core_weight(a)
+    assert np.allclose(w,[0.,0.,.5,1.,1.],rtol=0,atol=1e-14)
+    assert np.all(np.diff(w)>=0)
+    assert np.all((w>=0)&(w<=1))
+    print('CORE_WEIGHT_CONTROLS_PASS',flush=True)
 def main():
+    core_controls()
+    if os.environ.get('CORE_PREFLIGHT')=='1':return
     tests()
     src=D/'incoming/checkpoint.it_163840.h5'
     with h5py.File(src,'r') as f:
@@ -122,7 +135,22 @@ def main():
     if mode=='trace':delta=g*(contract(geo.gi,delta)/3)[...,None,None]
     elif mode=='tf':delta=delta-g*(contract(geo.gi,delta)/3)[...,None,None]
     delta*=scale
+    # Localize the previously measured signed physical directions to the
+    # dense interior. Do not alter the gauge or the matter fields.
+    w=core_weight(rho)
+    for iz in np.where(z[:,0,0]<-1e-10)[0]:
+        j=int(round((-z[iz,0,0]-o[2])/h[2]))
+        if 0<=j<w.shape[0]:w[iz]=w[j]
+    delta*=w[...,None,None]
     assert np.any(delta!=0)
+    assert not np.any(delta[w==0])
+    report['core_support']={'rho_transition':[5e-5,1e-4],'weight_nonzero':int(np.count_nonzero(w)),'fully_weighted':int(np.count_nonzero(w==1)),'outside_change':float(np.max(abs(delta[w==0])))}
+    report['localized_initial_ratios']={}
+    deltaH=geo.hterm(K+delta)-geo.hterm(K);deltaM=geo.mom(delta)
+    for label,m in masks.items():
+        for typ,M,H in [('independent',Mi,Hi),('native_proxy',Mn,Hn)]:
+            for k,a,b in [('H',H,deltaH)]+[(f'M{j+1}',M[...,j],deltaM[...,j]) for j in range(3)]:
+                report['localized_initial_ratios'][f'{label}_{typ}_{k}']=float(np.linalg.norm((a+b)[m])/np.linalg.norm(a[m]))
     report['probe']={'mode':mode,'scale':scale,'parent_max_delta':float(np.max(abs(parent_delta))),'parent_joint_ratios':rr,'candidate_only':True}
     assert np.max(abs(delta))<=n*1.000001e-6
     dtr=contract(geo.gi,delta)
