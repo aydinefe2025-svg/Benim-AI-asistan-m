@@ -1,4 +1,4 @@
-name: J0740 accepted plane curvature native continuation to t108
+name: J0740 accepted quadratic native continuation to t108
 on:
   pull_request:
     branches: [main]
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        label: [reference, projected]
+        label: [projected]
     env:
       LABEL: ${{ matrix.label }}
       OPENBLAS_NUM_THREADS: '1'
@@ -26,18 +26,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p evidence/incoming evidence/run evidence/checkpoints engine
-          for pair in '15177726961 source' '15222698787 engine' '15306742000 previous'; do
+          for pair in '15177726961 source' '15222698787 engine' '15306597174 previous'; do
               read -r id name <<< "$pair"
               gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$id"/zip > "$name.zip"
           done
-          printf '%s\n' 'c34ef2530dad60bd22e0009b0aa7f298909371023ec94cdde88bfef892d63073  source.zip' '659f80b0c12d13a322abe97d2724eda394dc0219e4f20f816b94c21e02f16f6a  engine.zip' 'c6c7a823799d688f2f1ffec5f0d7371a3794ab8c8e4ff634f3590a4299ea3f5c  previous.zip' > evidence/input.sha256
-          if [ "$LABEL" = reference ]; then
-              id=15305536545
-              digest=85490035ef9f2646e008fd16abc46550563387a46e73055c5515ded40efaaac4
-          else
-              id=15306348044
-              digest=e6a38d07935edbb8b0accefdd89b2514a2e48cc87ee0fa17920c7064960a2dc7
-          fi
+          printf '%s\n' 'c34ef2530dad60bd22e0009b0aa7f298909371023ec94cdde88bfef892d63073  source.zip' '659f80b0c12d13a322abe97d2724eda394dc0219e4f20f816b94c21e02f16f6a  engine.zip' 'cbfa09196b5b6e9caaf0110ca568e6ca6d66a1cd4cc92ee8649f0aecb026677e  previous.zip' > evidence/input.sha256
+          id=15306582473
+          digest=86db7eb6cb6a1fef9fbee3aa60e77244f7ca87bb125ec1a29bdca397ec1beb89
           gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$id"/zip > endpoint.zip
           echo "$digest  endpoint.zip" >> evidence/input.sha256
           sha256sum -c evidence/input.sha256
@@ -57,7 +52,7 @@ jobs:
                   (d/target).write_bytes(z.read(n[0]))
           p=json.loads((d/'previous.json').read_text())
           assert p['passing_count']==p['comparison_count']==16 and p['continued_pointwise_non_growth']
-          assert p['candidate']=={'base_curvature_scale':1.,'extra_curvature_scale':1.,'tensor_mode':'plane'}
+          assert p['candidate']=={'phi_scale':.11,'curvature_scale':-.83}
           with zipfile.ZipFile('endpoint.zip') as z:
               n=[n for n in z.namelist() if pathlib.PurePosixPath(n).name=='checkpoint.it_131584.h5' and (label=='projected' or 'reference/checkpoints/' in n)]
               assert len(n)==1,n
@@ -109,7 +104,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: j0740-t108-diag-${{ matrix.label }}
+          name: j0740-quadratic-t108-diag-${{ matrix.label }}
           path: |
             evidence/input.sha256
             evidence/checkpoint_inputs.sha256
@@ -122,17 +117,37 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: j0740-t108-endpoint-${{ matrix.label }}
+          name: j0740-quadratic-t108-endpoint-${{ matrix.label }}
           path: evidence/checkpoints/checkpoint.it_147456.h5
           if-no-files-found: warn
   accept:
     needs: evolve
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          pattern: j0740-t108-diag-*
+          pattern: j0740-quadratic-t108-diag-*
           path: inputs
+      - name: Obtain already running common reference from PR1109 without replay
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 110); do
+              gh api repos/"$GITHUB_REPOSITORY"/actions/runs/46254323740/artifacts --paginate --jq '.artifacts[] | select(.name=="j0740-t108-diag-reference" and (.expired|not)) | [.id,.digest] | @tsv' > ref.tsv
+              if [ -s ref.tsv ]; then break; fi
+              sleep 60
+          done
+          test "$(wc -l < ref.tsv)" = 1
+          read -r id digest < ref.tsv
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$id"/zip > reference.zip
+          echo "${digest#sha256:}  reference.zip" | sha256sum -c -
+          mkdir -p inputs/common-reference
+          unzip -q reference.zip -d inputs/common-reference
+          cp ref.tsv inputs/common-reference-artifact.tsv
+          rm reference.zip
       - name: Compare all new native constraints with unchanged strict gate
         run: |
           python3 -m pip install numpy
@@ -141,6 +156,13 @@ jobs:
           rows=[json.loads(p.read_text()) for p in pathlib.Path('inputs').rglob('segment.json')]
           assert len(rows)==2
           m={r['label']:r for r in rows};assert set(m)=={'reference','projected'}
+          prior={}
+          for label in m:
+              pp=[p for p in pathlib.Path('inputs').rglob('segment.json') if json.loads(p.read_text())['label']==label]
+              assert len(pp)==1
+              prior[label]=json.loads((pp[0].parent/'previous.json').read_text())
+          for q in ('ham','mom','rho','dens'):
+              assert np.array_equal(prior['reference']['histories'][q]['reference'],prior['projected']['histories'][q]['reference']),q
           out={}
           for q in ('ham','mom','rho','dens'):
               b,c=[np.asarray(m[l]['histories'][q]['rows']) for l in ('reference','projected')]
@@ -150,12 +172,14 @@ jobs:
           n=sum(out[q]['passing_count'] for q in ('ham','mom'));total=sum(out[q]['comparison_count'] for q in ('ham','mom'));assert total==496
           r={'scope':'matched continuation from t96.375 to t108, no further projection; not full-turn or absolute stability','candidate':m['projected']['candidate'],'passing_count':n,'comparison_count':total,'continued_pointwise_non_growth':n==total,'histories':out,'physical_stability_certified':False}
           pathlib.Path('continuation_result.json').write_text(json.dumps(r,allow_nan=False))
-          print('PLANE_T108_RESULT',json.dumps({**r,'histories':{k:{a:b for a,b in v.items() if a not in ('reference','projected')} for k,v in out.items()}}),flush=True)
+          print('QUADRATIC_T108_RESULT',json.dumps({**r,'histories':{k:{a:b for a,b in v.items() if a not in ('reference','projected')} for k,v in out.items()}}),flush=True)
           assert n==total,'native constraint regression'
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: j0740-t108-acceptance
-          path: continuation_result.json
+          name: j0740-quadratic-t108-acceptance
+          path: |
+            continuation_result.json
+            inputs/common-reference-artifact.tsv
           if-no-files-found: error
