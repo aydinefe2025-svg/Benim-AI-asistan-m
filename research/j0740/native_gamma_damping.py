@@ -6,7 +6,8 @@ marker='    CCTK_REAL_VEC Xt1rhsL CCTK_ATTRIBUTE_UNUSED = '
 assert s.count(marker)==1
 lines=[]
 for i in (1,2,3):
-    calc=f'kmadd(gtu11,Gt{i}11,kmadd(gtu22,Gt{i}22,kmadd(gtu33,Gt{i}33,kmul(ToReal(2),kmadd(gtu12,Gt{i}12,kmadd(gtu13,Gt{i}13,kmul(gtu23,Gt{i}23))))))'
+    calc=f'kmadd(gtu11,Gt{i}11,kmadd(gtu22,Gt{i}22,kmadd(gtu33,Gt{i}33,kmul(ToReal(2),kmadd(gtu12,Gt{i}12,kmadd(gtu13,Gt{i}13,kmul(gtu23,Gt{i}23)))))))'
+    assert calc.count('(')==calc.count(')')
     lines.append(f'    dotXt{i} = kmadd(kmul(ToReal({damping}),alphaL),ksub({calc},Xt{i}L),dotXt{i});')
 t=s.replace(marker,'\n'.join(lines)+'\n\n'+marker)
 assert t!=s
