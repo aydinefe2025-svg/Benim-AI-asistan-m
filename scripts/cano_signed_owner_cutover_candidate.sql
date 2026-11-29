@@ -126,19 +126,11 @@ $expected_fixed_work_equal$
     WHERE p.oid=comparator AND (a.grantee<>p.proowner OR a.privilege_type<>'EXECUTE' OR a.is_grantable)
   ) THEN RAISE EXCEPTION 'Comparator source, security attributes, or ACL differ from reviewed candidate'; END IF;
 
-  IF NOT EXISTS (
-    WITH RECURSIVE paths(role_oid, can_set, visited) AS (
-      SELECT m.roleid, m.set_option, ARRAY[m.member,m.roleid]
-      FROM pg_auth_members m
-      WHERE m.member=(SELECT oid FROM pg_roles WHERE rolname='cano_snapshot_app')
-      UNION ALL
-      SELECT m.roleid, p.can_set AND m.set_option, p.visited || m.roleid
-      FROM paths p JOIN pg_auth_members m ON m.member=p.role_oid
-      WHERE NOT m.roleid=ANY(p.visited)
-    )
-    SELECT 1 FROM paths
-    WHERE role_oid=(SELECT oid FROM pg_roles WHERE rolname='cano_snapshot_runtime') AND can_set
-  ) THEN RAISE EXCEPTION 'No reviewed SET ROLE path from cano_snapshot_app to NOLOGIN cano_snapshot_runtime'; END IF;
+  IF EXISTS (
+    SELECT 1 FROM (VALUES ('agent_task_app'),('cano_runtime_rw'),('cano_snapshot_app'),
+      ('memory_runtime_app'),('organism_lab_runtime'),('cano_autodev_worker')) AS e(role_name)
+    WHERE pg_has_role(e.role_name,'cano_snapshot_runtime','MEMBER')
+  ) THEN RAISE EXCEPTION 'Unexpected application membership in dormant snapshot runtime role'; END IF;
 END
 $validate_cutover_drift$;
 
