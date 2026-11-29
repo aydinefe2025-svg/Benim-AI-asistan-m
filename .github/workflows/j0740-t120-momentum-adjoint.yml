@@ -1,4 +1,4 @@
-name: J0740 actual residual adjoint curvature repair
+name: J0740 signed native curvature response
 on:
   pull_request:
     branches: [main]
@@ -11,7 +11,18 @@ jobs:
   repair:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {mode: trace, scale: '0.1', label: trace_plus}
+          - {mode: trace, scale: '-0.1', label: trace_minus}
+          - {mode: tf, scale: '0.1', label: tf_plus}
+          - {mode: tf, scale: '-0.1', label: tf_minus}
     env:
+      PROBE_MODE: ${{ matrix.mode }}
+      PROBE_SCALE: ${{ matrix.scale }}
+      PROBE_LABEL: ${{ matrix.label }}
       GH_TOKEN: ${{ github.token }}
       OMP_NUM_THREADS: '2'
       OPENBLAS_NUM_THREADS: '1'
@@ -76,7 +87,7 @@ jobs:
       - name: Strict actual native comparisons against preserved reference
         run: |
           python3 - <<'PY'
-          import json,pathlib,numpy as np,h5py
+          import json,pathlib,numpy as np,h5py,os
           d=pathlib.Path('evidence');old=json.loads(pathlib.Path('ref/segment.json').read_text())
           result={}
           for q,red in [('ham','norm2'),('mom','norm2'),('rho','maximum'),('dens','sum')]:
@@ -86,7 +97,7 @@ jobs:
               b=np.asarray(old['histories'][q]['rows']);assert np.isfinite(a).all() and a[:,0].tolist()==list(range(163840,165889,128))
               a=a[1:];assert np.array_equal(a[:,:2],b[:,:2])
               ratio=abs(a[:,2:])/np.maximum(abs(b[:,2:]),1e-30)
-              result[q]={'passing':int(np.count_nonzero(ratio<=1)),'total':ratio.size,'worst':ratio.max(axis=0).tolist(),'final':ratio[-1].tolist(),'absolute_end':a[-1,2:].tolist(),'changed':not np.array_equal(a,b)}
+              result[q]={'passing':int(np.count_nonzero(ratio<=1)),'total':ratio.size,'worst':ratio.max(axis=0).tolist(),'final':ratio[-1].tolist(),'absolute_end':a[-1,2:].tolist(),'changed':not np.array_equal(a,b),'ratios':ratio.tolist()}
           with h5py.File(d/'checkpoints/checkpoint.it_165888.h5','r') as f:
               names=[];f.visititems(lambda n,o:names.append(n) if isinstance(o,h5py.Dataset) else None)
               assert len(names)==860
@@ -98,14 +109,14 @@ jobs:
           det=a*e*g+2*b*c*f-a*f*f-e*c*c-g*b*b
           det_rms=float(np.sqrt(np.mean((det[4:-4,4:-4,4:-4]-1)**2)))
           n=sum(result[q]['passing'] for q in ('ham','mom'));total=sum(result[q]['total'] for q in ('ham','mom'));assert total==64
-          r={'passing':n,'total':total,'histories':result,'det_rms':det_rms,'physical_stability_certified':False}
+          r={'label':os.environ['PROBE_LABEL'],'passing':n,'total':total,'histories':result,'det_rms':det_rms,'physical_stability_certified':False}
           (d/'acceptance.json').write_text(json.dumps(r,allow_nan=False));print('ADJOINT_NATIVE_RESULT',json.dumps(r),flush=True)
-          assert n==total and result['mom']['changed'] and det_rms<1e-8
+          assert result['mom']['changed'] and np.isfinite(det_rms) and det_rms<1e-8
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: j0740-t120-adjoint-diagnostics
+          name: j0740-t120-response-${{ matrix.label }}
           path: |
             evidence/archives.sha256
             evidence/original.sha256
@@ -118,6 +129,41 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: j0740-t120-adjoint-endpoint
+          name: j0740-t120-response-endpoint-${{ matrix.label }}
           path: evidence/checkpoints/checkpoint.it_165888.h5
           if-no-files-found: warn
+  response:
+    needs: repair
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: j0740-t120-response-*
+          path: inputs
+      - name: Derive signed native sensitivities at every time sample and search joint descent
+        run: |
+          python3 -m pip install numpy scipy
+          python3 - <<'PY'
+          import json,pathlib,numpy as np
+          from scipy.optimize import linprog
+          m={r['label']:r for p in pathlib.Path('inputs').rglob('acceptance.json') for r in [json.loads(p.read_text())]}
+          assert set(m)=={'trace_plus','trace_minus','tf_plus','tf_minus'}
+          def vec(r):return np.concatenate([np.asarray(r['histories'][q]['ratios']).ravel() for q in ('ham','mom')])
+          v={k:vec(r) for k,r in m.items()}
+          a=np.stack([(v['trace_plus']-v['trace_minus'])/.2,(v['tf_plus']-v['tf_minus'])/.2],axis=1)
+          nonlinear=np.stack([(v['trace_plus']+v['trace_minus']-2)/.02,(v['tf_plus']+v['tf_minus']-2)/.02],axis=1)
+          assert a.shape==(64,2) and np.isfinite(a).all()
+          lp=linprog([0.,0.,-1.],A_ub=np.column_stack([a,np.ones(64)]),b_ub=np.zeros(64),bounds=[(-.1,.1),(-.1,.1),(0,None)],method='highs')
+          assert lp.success
+          accepted=[k for k,r in m.items() if r['passing']==r['total']==64]
+          r={'directly_accepted_probes':accepted,'probe_counts':{k:r['passing'] for k,r in m.items()},'sensitivity':a.tolist(),'curvature_diagonal_estimate':nonlinear.tolist(),'linear_candidate':lp.x[:2].tolist(),'predicted_margin':float(lp.x[2]),'physical_stability_certified':False}
+          pathlib.Path('response.json').write_text(json.dumps(r,allow_nan=False))
+          print('NATIVE_RESPONSE_RESULT',json.dumps({k:v for k,v in r.items() if k not in ('sensitivity','curvature_diagonal_estimate')}),flush=True)
+          assert accepted,'No signed probe passed the native acceptance gate; response is diagnostic only'
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-t120-response-summary
+          path: response.json
+          if-no-files-found: error
