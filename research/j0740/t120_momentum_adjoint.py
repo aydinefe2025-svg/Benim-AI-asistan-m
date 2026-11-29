@@ -113,12 +113,23 @@ def main():
         (D/'projection.json').write_text(json.dumps(report,allow_nan=False))
         raise SystemExit('No jointly improving local candidate; no native restart authorized')
     c,delta,rr=best
+    # Replay the known joint candidate, then isolate its two physical parts.
+    # These signed probes are diagnostic, not accepted initial data.
+    mode=os.environ.get('PROBE_MODE','joint')
+    scale=float(os.environ.get('PROBE_SCALE','1'))
+    assert mode in ('joint','trace','tf') and 0<abs(scale)<=1
+    parent_delta=delta.copy()
+    if mode=='trace':delta=g*(contract(geo.gi,delta)/3)[...,None,None]
+    elif mode=='tf':delta=delta-g*(contract(geo.gi,delta)/3)[...,None,None]
+    delta*=scale
+    assert np.any(delta!=0)
+    report['probe']={'mode':mode,'scale':scale,'parent_max_delta':float(np.max(abs(parent_delta))),'parent_joint_ratios':rr,'candidate_only':True}
     assert np.max(abs(delta))<=n*1.000001e-6
     dtr=contract(geo.gi,delta)
     dat=np.exp(-4*phi)[...,None,None]*(delta-g*dtr[...,None,None]/3)
     assert np.max(abs(contract(np.linalg.inv(gt),dat)))<1e-12
     assert np.max(abs(np.exp(4*phi)[...,None,None]*dat+g*dtr[...,None,None]/3-delta))<1e-12
-    report.update({'ratios':rr,'coefficients':c.tolist(),'max_K_delta':float(np.max(abs(delta))),'max_trace_delta':float(np.max(abs(dtr)))})
+    report.update({'parent_ratios':rr,'coefficients':c.tolist(),'max_K_delta':float(np.max(abs(delta))),'max_trace_delta':float(np.max(abs(dtr)))})
     dst=D/'candidate.h5';shutil.copyfile(src,dst)
     with h5py.File(dst,'r+') as f:
         for (i,j),k,l in zip(COMP,nk,bk):
