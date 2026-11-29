@@ -25,7 +25,8 @@ jobs:
       OMP_NUM_THREADS: '2'
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Recover exact t108 projected state and native engine
+      - name: Recover exact t120 projected state and native engine
+        if: matrix.label != 'reference'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -134,6 +135,7 @@ jobs:
           docker run --rm --user 0:0 --entrypoint /bin/bash -e DAMPING="$DAMPING" -v "$PWD/evidence:/evidence" "$(cat evidence/image-digest.txt)" /evidence/rebuild_det.sh
           rm -f evidence/cactus_sim.original
       - name: Evolve unchanged checkpoint using native per-stage repair
+        if: matrix.label != 'reference'
         run: |
           set -euo pipefail
           docker pull "$(cat evidence/image-digest.txt)"
@@ -143,6 +145,19 @@ jobs:
           test -s evidence/checkpoints/checkpoint.it_165888.h5
           if grep -Eq 'NaN/Inf value\(s\) found|scheduling graceful termination of Cactus|count > GRHydro_countmax|Setting the point to atmosphere|Could not solve quadratic equation' evidence/native.log; then exit 8; fi
           sha256sum -c evidence/checkpoint_inputs.sha256
+      - name: Recover completed reference instead of repeating it
+        if: matrix.label == 'reference'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/checkpoints
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15316584074/zip > diag.zip
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15316417880/zip > endpoint.zip
+          printf '%s\n' 'a8d87d60827657c09298edf259317304fc0292ffbc1f3e758b3eb6857d0f17db  diag.zip' 'cb44cef388c5f4e5ec07b792522335eb59991abfad52b7bf5b86f39b5a3f6326  endpoint.zip' | sha256sum -c -
+          unzip -q diag.zip -d evidence
+          unzip -q endpoint.zip -d evidence/checkpoints
+          python3 -m pip install numpy h5py
       - name: Verify seam and endpoint inventory
         run: |
           python3 - <<'PY'
@@ -165,7 +180,7 @@ jobs:
               fields={}
               for k in ('gt11','gt12','gt13','gt22','gt23','gt33'):
                   n=[n for n in names if n.lower()==f'ml_bssn::{k} it=165888 tl=0 rl=2'];assert len(n)==1
-                  fields[k]=h[n[0]][...]
+                  fields[k]=f[n[0]][...]
           a,b,c,e,f,g=[fields[k] for k in ('gt11','gt12','gt13','gt22','gt23','gt33')]
           det=a*e*g+2*b*c*f-a*f*f-e*c*c-g*b*b
           assert np.isfinite(det).all() and np.min(det)>0
@@ -224,8 +239,8 @@ jobs:
                   ratio=abs(c[:,2:])/np.maximum(abs(b[:,2:]),1e-30)
                   stats[q]={'passing':int(np.count_nonzero(ratio<=1)),'total':ratio.size,'worst':ratio.max(axis=0).tolist(),'final':ratio[-1].tolist()}
               n=sum(stats[q]['passing'] for q in ('ham','mom'));total=sum(stats[q]['total'] for q in ('ham','mom'));assert total==64
-              out[label]={'passing':n,'total':total,'histories':stats,'det_rms':m[label]['det_rms'],'reference_det_rms':m['reference']['det_rms']}
-          accepted=[l for l,r in out.items() if r['passing']==r['total'] and r['det_rms']<1e-8]
+              out[label]={'passing':n,'total':total,'histories':stats,'det_rms':m[label]['det_rms'],'reference_det_rms':m['reference']['det_rms'],'changed':any(not np.array_equal(np.asarray(m[label]['histories'][q]['rows']),np.asarray(m['reference']['histories'][q]['rows'])) for q in ('ham','mom'))}
+          accepted=[l for l,r in out.items() if r['passing']==r['total'] and r['det_rms']<1e-8 and r['changed']]
           result={'candidates':out,'accepted':accepted,'physical_stability_certified':False}
           pathlib.Path('acceptance.json').write_text(json.dumps(result,allow_nan=False));print('GAMMA_NATIVE_RESULT',json.dumps(result),flush=True)
           assert accepted,'no native candidate passed all 64 comparisons'
