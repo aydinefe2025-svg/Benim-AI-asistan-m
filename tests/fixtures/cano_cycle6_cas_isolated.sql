@@ -5,7 +5,7 @@ SELECT (current_database()='cano_finalize_recheck' AND current_user='fixture_adm
 \if :fixture_ok
 \else
 \echo REFUSED_NOT_EMPTY_LOCAL_FIXTURE
-\quit 3
+SELECT 1/0;
 \endif
 BEGIN;
 SET LOCAL statement_timeout='8s';
