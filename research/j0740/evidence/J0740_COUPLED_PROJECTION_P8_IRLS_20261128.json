@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "title": "J0740 p=8 active-group IRLS momentum projection result",
+  "date_utc": "2026-11-28",
+  "code_commit": "74bc5af5353458085c3ac094a15a77db4156cacc",
+  "workflow_run": 46144655841,
+  "workflow_url": "https://github.com/aydinefe2025-svg/Benim-AI-asistan-m/actions/runs/46144655841",
+  "job_id": 140977916573,
+  "workflow_conclusion": "success",
+  "source_archive_artifact_id": 15177726961,
+  "source_archive_sha256": "c34ef2530dad60bd22e0009b0aa7f298909371023ec94cdde88bfef892d63073",
+  "output_artifact_id": 15265990646,
+  "output_artifact_bytes": 15483,
+  "output_artifact_sha256": "664839432ad42dcf09d450663d2303967f32617f38e4aa67a135ec0537fcd261",
+  "solver": {
+    "name": "SciPy LSMR",
+    "lambda_H": 10,
+    "maxiter": 16384,
+    "stop_code": 2,
+    "iterations": 12041,
+    "atol": 1e-7,
+    "btol": 1e-7,
+    "previously_active_group": "far-atmosphere M3",
+    "previous_far_atmosphere_M_ratios_to_initial": [
+      1.1034638563997015,
+      1.1036472069020435,
+      0.7686624016479142
+    ],
+    "reweight_rule": "p=8 IRLS: row scaling r^3, equivalent to r^6 group weighting in the squared objective",
+    "thresholds_changed": false
+  },
+  "full_step": {
+    "scale": 1,
+    "far_atmosphere_M_ratios_to_initial": [
+      1.1034638563997015,
+      1.1036472069020435,
+      0.7686624016479142
+    ],
+    "far_atmosphere_M_ratios_to_pre": [
+      0.31891832161890027,
+      0.318971312783035,
+      0.02765237896162041
+    ],
+    "far_atmosphere_H_ratio_to_pre": 0.1866603253878745,
+    "far_atmosphere_native_plus_independent_delta_H_ratio": 0.21465478317565492,
+    "all_M_improved": true,
+    "all_H_improved": true,
+    "all_M_below_initial": false,
+    "fixed_patch_baryon_relative_change": -0.000018528013356222672,
+    "fixed_patch_matter_J_relative_change": -0.00002555150796357264
+  },
+  "validation": {
+    "core_linux": "PASS",
+    "core_windows": "PASS",
+    "public_research": "PASS",
+    "source_prior": "PASS",
+    "coupled_execution": "PASS",
+    "scientific_component_gate": "FAIL"
+  },
+  "conclusion": {
+    "diagnosis": "p=8 reweighting lowers far-atmosphere M3 below its initial RMS but shifts the strict componentwise violation to M1 and M2 (both about 1.1035 times initial). The weighted objective trade-off is confirmed; componentwise feasibility remains unproven.",
+    "native_H_parity": "NOT_ESTABLISHED",
+    "physical_stability": "NOT_ESTABLISHED",
+    "live_360_degree_evolution": "NOT_RUN",
+    "checkpoint_restart_equivalence": "NOT_RUN",
+    "global_mass_and_angular_momentum_conservation": "NOT_ESTABLISHED"
+  }
+}

@@ -1,0 +1,271 @@
+{
+  "schema": "j0740-coupled-projection-evidence-v1",
+  "recorded_utc": "2026-11-30",
+  "scope": "exhaustive archived HDF5 inventory, stencil-domain audit, and exploratory coupled constraint projection on a fixed background; no evolution or physical certification",
+  "source": {
+    "commit": "f18487d4810fc007c0acf46f038d58b52ffff124",
+    "path": "research/j0740/coupled_projection.py",
+    "blob_sha": "a92a3351cba8044fabf459fe32619c475a27f2cb",
+    "archive_artifact": 15177726961,
+    "archive_sha256": "c34ef2530dad60bd22e0009b0aa7f298909371023ec94cdde88bfef892d63073"
+  },
+  "run": {
+    "id": 46266417759,
+    "conclusion": "success",
+    "artifact_id": 15314840050,
+    "artifact_bytes": 15463,
+    "artifact_sha256": "sha256:a969965abfd7ed11a47ec37a44d42495b270036b4f6a06dae2095ecf36c41d18",
+    "head_sha": "f18487d4810fc007c0acf46f038d58b52ffff124"
+  },
+  "controls": {
+    "core_linux_windows": {
+      "run": 46266417752,
+      "conclusion": "success"
+    },
+    "public_research": {
+      "run": 46266417799,
+      "conclusion": "success"
+    },
+    "source_prior": {
+      "run": 46266417741,
+      "conclusion": "success"
+    },
+    "direct_ricci_operator": true,
+    "patch": "tl=0 rl=2",
+    "valid_points": 123039,
+    "active_points": 115347
+  },
+  "p8_update": {
+    "prior_rms_ratios": [
+      1.1034638563997015,
+      1.1036472069020435,
+      0.7686624016479142
+    ],
+    "observed_rms_ratios": [
+      0.2257598720707619,
+      0.22572192925181447,
+      1.6436167244394975
+    ],
+    "finding": "undamped p=8 reweighting over-shifted active far-atmosphere momentum component; M3 fails at 1.6436x while M1/M2 are 0.2258x",
+    "next_step": "geometric under-relaxation rho=0.5 in log weights"
+  },
+  "candidates": [
+    {
+      "lambda_H": 10,
+      "correction_scale": 1,
+      "lsmr_stop": 2,
+      "iterations": 10359,
+      "all_M_improved": true,
+      "all_H_improved": true,
+      "all_M_below_initial": false,
+      "regions": {
+        "inner": {
+          "M_ratio_to_initial": [
+            0.028780271844256883,
+            0.02890896159695318,
+            0.006936345471588328
+          ],
+          "M_ratio_to_pre": [
+            0.0019950960441900245,
+            0.00200401703068815,
+            0.00006645964834772925
+          ],
+          "H_ratio_to_pre": 0.0018702361632275766,
+          "native_plus_independent_delta_H_ratio": 0.05354067651141703
+        },
+        "outer_fluid": {
+          "M_ratio_to_initial": [
+            0.13537480471482527,
+            0.13578738327997064,
+            0.11209264848792024
+          ],
+          "M_ratio_to_pre": [
+            0.12895287589993382,
+            0.12934588250572066,
+            0.027961619487656797
+          ],
+          "H_ratio_to_pre": 0.009713548736320554,
+          "native_plus_independent_delta_H_ratio": 0.04324377090126262
+        },
+        "surface_atmosphere": {
+          "M_ratio_to_initial": [
+            0.02550300214701864,
+            0.02557352922138757,
+            0.02054546055621653
+          ],
+          "M_ratio_to_pre": [
+            0.020548409390444878,
+            0.02060523482569815,
+            0.004421236887535489
+          ],
+          "H_ratio_to_pre": 0.0012085720857333963,
+          "native_plus_independent_delta_H_ratio": 0.08190904101284625
+        },
+        "far_atmosphere": {
+          "M_ratio_to_initial": [
+            0.2257598720707619,
+            0.22572192925181447,
+            1.6436167244394975
+          ],
+          "M_ratio_to_pre": [
+            0.06524813574285776,
+            0.06523716967442207,
+            0.05912857508630498
+          ],
+          "H_ratio_to_pre": 0.18663253232740423,
+          "native_plus_independent_delta_H_ratio": 0.21463170772727475
+        }
+      }
+    },
+    {
+      "lambda_H": 10,
+      "correction_scale": 0.5,
+      "lsmr_stop": 2,
+      "iterations": 10359,
+      "all_M_improved": true,
+      "all_H_improved": true,
+      "all_M_below_initial": false,
+      "regions": {
+        "inner": {
+          "M_ratio_to_initial": [
+            7.212858550537011,
+            7.212874877620086,
+            52.184040220520735
+          ],
+          "M_ratio_to_pre": [
+            0.5000072841337733,
+            0.5000084159541999,
+            0.49999426594670643
+          ],
+          "H_ratio_to_pre": 0.5007215585301956,
+          "native_plus_independent_delta_H_ratio": 0.5058305484403331
+        },
+        "outer_fluid": {
+          "M_ratio_to_initial": [
+            0.5400448579890588,
+            0.540142710390204,
+            2.0049636510833935
+          ],
+          "M_ratio_to_pre": [
+            0.5144261349027378,
+            0.5145193453680634,
+            0.5001401202882498
+          ],
+          "H_ratio_to_pre": 0.49992489051967576,
+          "native_plus_independent_delta_H_ratio": 0.5015483751373734
+        },
+        "surface_atmosphere": {
+          "M_ratio_to_initial": [
+            0.6230578081647468,
+            0.6230295971772611,
+            2.3223059692292805
+          ],
+          "M_ratio_to_pre": [
+            0.5020133254225196,
+            0.5019905951213504,
+            0.49974371648698224
+          ],
+          "H_ratio_to_pre": 0.4997974659982907,
+          "native_plus_independent_delta_H_ratio": 0.4940842384480204
+        },
+        "far_atmosphere": {
+          "M_ratio_to_initial": [
+            1.7380384223134975,
+            1.7380360468868157,
+            13.978596727500761
+          ],
+          "M_ratio_to_pre": [
+            0.5023203010580565,
+            0.5023196145223694,
+            0.5028754538166852
+          ],
+          "H_ratio_to_pre": 0.5255349954358245,
+          "native_plus_independent_delta_H_ratio": 0.535053229872235
+        }
+      }
+    },
+    {
+      "lambda_H": 10,
+      "correction_scale": 0.25,
+      "lsmr_stop": 2,
+      "iterations": 10359,
+      "all_M_improved": true,
+      "all_H_improved": true,
+      "all_M_below_initial": false,
+      "regions": {
+        "inner": {
+          "M_ratio_to_initial": [
+            10.819194894376608,
+            10.81920333658082,
+            78.27681265103784
+          ],
+          "M_ratio_to_pre": [
+            0.7500044840403078,
+            0.750005069267903,
+            0.7499986071740188
+          ],
+          "H_ratio_to_pre": 0.7503611166467059,
+          "native_plus_independent_delta_H_ratio": 0.7526890163545237
+        },
+        "outer_fluid": {
+          "M_ratio_to_initial": [
+            0.7935504806013439,
+            0.7935917377262979,
+            3.0066425637298644
+          ],
+          "M_ratio_to_pre": [
+            0.7559059225302908,
+            0.755945222494007,
+            0.7500098930347544
+          ],
+          "H_ratio_to_pre": 0.749953578036279,
+          "native_plus_independent_delta_H_ratio": 0.750618293267921
+        },
+        "surface_atmosphere": {
+          "M_ratio_to_initial": [
+            0.932044763938018,
+            0.9320303314716513,
+            3.4846465743813826
+          ],
+          "M_ratio_to_pre": [
+            0.750971876534852,
+            0.7509602479342367,
+            0.7498711422177173
+          ],
+          "H_ratio_to_pre": 0.7498979752906966,
+          "native_plus_independent_delta_H_ratio": 0.746491647727084
+        },
+        "far_atmosphere": {
+          "M_ratio_to_initial": [
+            2.5978096181679593,
+            2.5978088322355357,
+            20.879966948295028
+          ],
+          "M_ratio_to_pre": [
+            0.7508076304508001,
+            0.7508074033037248,
+            0.7511499944872185
+          ],
+          "H_ratio_to_pre": 0.76012256711623,
+          "native_plus_independent_delta_H_ratio": 0.7641682595935679
+        }
+      }
+    }
+  ],
+  "acceptance": {
+    "initial_M_non_growth": false,
+    "all_H_improved": true,
+    "physical_stability": "NOT_ESTABLISHED",
+    "live_360": "NOT_RUN",
+    "checkpoint_restart": "NOT_RUN",
+    "global_mass_J": "NOT_ESTABLISHED"
+  },
+  "next_experiment": {
+    "method": "damped p=8 group IRLS",
+    "p": 8,
+    "relaxation": 0.5,
+    "snapshot": "same archived t=0",
+    "thresholds_changed": false
+  }
+}
+
