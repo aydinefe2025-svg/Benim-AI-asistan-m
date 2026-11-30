@@ -43,6 +43,16 @@ def momentum_component_weights(initial_rms,points):
     if points<=0 or baseline.ndim!=1 or not np.isfinite(baseline).all() or np.any(baseline<=0):
         raise ValueError("momentum baseline RMS must be finite and strictly positive for every component")
     return 1/(np.sqrt(points)*baseline)
+def damped_irls_component_scales(previous_rms_ratio,current_rms_ratio,p=8,relaxation=.5):
+    previous=np.asarray(previous_rms_ratio,dtype=float)
+    current=np.asarray(current_rms_ratio,dtype=float)
+    if previous.ndim!=1 or current.shape!=previous.shape or not np.isfinite(previous).all() or not np.isfinite(current).all() or np.any(previous<=0) or np.any(current<=0):
+        raise ValueError("IRLS RMS ratios must be finite, positive, equal-shape vectors")
+    if not np.isfinite(p) or p<=2 or not np.isfinite(relaxation) or not 0<relaxation<=1:
+        raise ValueError("IRLS requires p>2 and relaxation in (0,1]")
+    power=(p-2)/2
+    return np.exp(power*((1-relaxation)*np.log(previous)+relaxation*np.log(current)))
+
 def estimate_column_scaling(operator,n_probes=8,seed=6901):
     rows,cols=operator.shape
     if n_probes<1:raise ValueError("n_probes must be positive")
@@ -78,6 +88,14 @@ def tests():
     geo=Geometry(g,[.7,.8,.9]);x=rng.normal(size=sh+(3,));y=sym(rng.normal(size=g.shape));v=rng.normal(size=x.shape)
     baseline=np.array([2.,1.,.25]);weights=momentum_component_weights(baseline,4)
     assert np.allclose(weights*baseline,.5)
+    prev=np.array([1.1034638563997015,1.1036472069020435,.7686624016479142])
+    current=np.array([.2257598720707619,.22572192925181447,1.6436167244394975])
+    relaxed=damped_irls_component_scales(prev,current)
+    assert np.allclose(relaxed,[.124338978264798,.124338617178572,1.42005212268657],rtol=2e-12)
+    assert np.isfinite(relaxed).all() and np.all(relaxed>0)
+    try:damped_irls_component_scales(prev,[1.,0.,1.])
+    except ValueError:pass
+    else:raise AssertionError("zero IRLS ratio must be rejected")
     try:momentum_component_weights([1.,0.,2.],4)
     except ValueError:pass
     else:raise AssertionError("zero baseline must not be silently normalized")
@@ -423,10 +441,12 @@ def main():
             base[name]=b
             wm[m]=momentum_component_weights(b['initial_M_rms'],n)
             if name=='far_atmosphere':
-                # p=8 IRLS update from the converged far-atmosphere component ratios in run 46144655841.
-                # Row scales r^(p-2)/2 implement r^(p-2) weighting in the squared objective.
-                # All three components remain measured against their unchanged initial-RMS acceptance gates.
-                wm[m,:]*=np.asarray([1.1034638563997015,1.1036472069020435,0.7686624016479142])**3
+                # Under-relaxed p=8 group-IRLS step from runs 46144655841 and 46266417759.
+                # Geometric damping (rho=.5) stabilizes nonlinear RMS re-evaluation;
+                # the componentwise initial-RMS acceptance thresholds remain unchanged.
+                previous=np.asarray([1.1034638563997015,1.1036472069020435,0.7686624016479142])
+                current=np.asarray([0.2257598720707619,0.22572192925181447,1.6436167244394975])
+                wm[m,:]*=damped_irls_component_scales(previous,current,p=8,relaxation=.5)
             wh[m]=1/(np.sqrt(n)*max(b['pre_H_rms'],1e-7))
         def op(lam):
             def forward(a):
