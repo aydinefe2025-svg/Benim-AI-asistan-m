@@ -131,13 +131,23 @@ def _verify_signed_owner(cur, scope, environment):
             raise ValueError
     except (ValueError, TypeError):
         raise PermissionError("role_rejected") from None
+    raw = environment.get("CANO_OWNER_PROOF_KEYS_JSON")
+    if raw is None:
+        raise PermissionError("key_variable_missing")
+    if not isinstance(raw, str) or not raw.strip():
+        raise PermissionError("key_variable_empty")
     try:
-        key = json.loads(environment.get("CANO_OWNER_PROOF_KEYS_JSON", ""))[role]
-        if not isinstance(key, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", key):
-            raise ValueError
-        secret = bytes.fromhex(key)
-    except (ValueError, TypeError, KeyError):
-        raise PermissionError("key_config_invalid") from None
+        keys = json.loads(raw)
+    except (ValueError, TypeError):
+        raise PermissionError("key_json_invalid") from None
+    if not isinstance(keys, dict):
+        raise PermissionError("key_json_not_object")
+    if role not in keys:
+        raise PermissionError("key_role_missing")
+    key = keys[role]
+    if not isinstance(key, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", key):
+        raise PermissionError("key_format_invalid")
+    secret = bytes.fromhex(key)
     proof = hmac.new(secret, f"{role}:{scope}:{xid}:{pid}".encode("utf-8"), hashlib.sha256).hexdigest()
     cur.execute("SELECT set_config('cano.owner_key', %s, true), set_config('cano.owner_proof', %s, true)", (scope, proof))
     cur.execute("SELECT cano_context_proof.verified_owner() = %s", (scope,))
@@ -259,7 +269,7 @@ def diagnose_signed_archive_config(database_url, environment, *, connect=None):
         result = "proof_verified"
     except PermissionError as exc:
         code = str(exc)
-        if code in {"role_rejected", "key_config_invalid", "proof_rejected", "mode_invalid"}:
+        if code in {"role_rejected", "key_variable_missing", "key_variable_empty", "key_json_invalid", "key_json_not_object", "key_role_missing", "key_format_invalid", "proof_rejected", "mode_invalid"}:
             result = code
     except Exception:
         result = "connection_or_verifier_error"
