@@ -53,3 +53,45 @@ def preflight_authorized_queue(db_url, *, queue_factory=None):
     except Exception as exc:
         return _safe_failure(exc)
     return {"ok": True, "reason": "verified"}
+
+
+
+def preflight_signed_owner_proof(db_url, environment, *, connect=None):
+    """Check the actual server verifier using a disposable non-user scope.
+
+    No user tables, credentials, proof values or exception messages are read
+    into the result. This is configuration evidence, not OIDC acceptance.
+    """
+    if environment.get("CANO_OWNER_PROOF_MODE") != "required":
+        return {"ok": False, "reason": "proof_not_required"}
+    if not isinstance(db_url, str) or not db_url.strip():
+        return {"ok": False, "reason": "not_configured"}
+    from uuid import uuid4
+    from core.postgres_owner_proof import set_owner_context, _ROLES
+    conn = None
+    try:
+        if connect is None:
+            import psycopg
+            connect = psycopg.connect
+        conn = connect(db_url, connect_timeout=8)
+        with conn.cursor() as cur:
+            cur.execute("SELECT current_user::text, session_user::text, rolsuper, rolbypassrls FROM pg_roles WHERE rolname=current_user")
+            row = cur.fetchone()
+            if (not row or row[0] not in _ROLES or row[0] != row[1]
+                    or row[2:] != (False, False)):
+                return {"ok": False, "reason": "role_rejected"}
+            # Not an OIDC owner identifier and never used to access user data.
+            scope = "cano-config-probe-" + uuid4().hex
+            set_owner_context(cur, scope, environment=environment)
+            cur.execute("SELECT cano_context_proof.verified_owner() = %s", (scope,))
+            ok = cur.fetchone() == (True,)
+            return {"ok": ok, "reason": "proof_verified" if ok else "proof_rejected"}
+    except Exception as exc:
+        return _safe_failure(exc)
+    finally:
+        if conn is not None:
+            try:
+                conn.rollback()
+            finally:
+                conn.close()
+
