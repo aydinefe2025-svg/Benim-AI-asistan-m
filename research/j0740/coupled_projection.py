@@ -88,10 +88,10 @@ def tests():
     geo=Geometry(g,[.7,.8,.9]);x=rng.normal(size=sh+(3,));y=sym(rng.normal(size=g.shape));v=rng.normal(size=x.shape)
     baseline=np.array([2.,1.,.25]);weights=momentum_component_weights(baseline,4)
     assert np.allclose(weights*baseline,.5)
-    prev=np.array([1.1034638563997015,1.1036472069020435,.7686624016479142])
-    current=np.array([.2257598720707619,.22572192925181447,1.6436167244394975])
+    prev=np.array([.2257598720707619,.22572192925181447,1.6436167244394975])
+    current=np.array([2.219066430939198,2.21959464404747,.13350036973363813])
     relaxed=damped_irls_component_scales(prev,current)
-    assert np.allclose(relaxed,[.124338978264798,.124338617178572,1.42005212268657],rtol=2e-12)
+    assert np.allclose(relaxed,[.354589262975974,.354626456550794,.102783766977807],rtol=2e-12)
     assert np.isfinite(relaxed).all() and np.all(relaxed>0)
     try:damped_irls_component_scales(prev,[1.,0.,1.])
     except ValueError:pass
