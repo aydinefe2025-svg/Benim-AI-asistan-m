@@ -119,7 +119,7 @@ def unpack_directory(data: bytes, root: str | Path, *, max_file_bytes=16 * 1024 
 def _verify_signed_owner(cur, scope, environment):
     """Verify the transaction proof using the existing role-specific registry."""
     if environment.get("CANO_OWNER_PROOF_MODE", "off") != "required":
-        raise PermissionError("Invalid archive proof mode")
+        raise PermissionError("mode_invalid")
     cur.execute("SELECT current_user::text,session_user::text,pg_current_xact_id()::text,pg_backend_pid()::text,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")
     row = cur.fetchone()
     try:
@@ -129,17 +129,20 @@ def _verify_signed_owner(cur, scope, environment):
                 or not re.fullmatch(r"[0-9]+", str(xid))
                 or not re.fullmatch(r"[0-9]+", str(pid))):
             raise ValueError
+    except (ValueError, TypeError):
+        raise PermissionError("role_rejected") from None
+    try:
         key = json.loads(environment.get("CANO_OWNER_PROOF_KEYS_JSON", ""))[role]
         if not isinstance(key, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", key):
             raise ValueError
         secret = bytes.fromhex(key)
     except (ValueError, TypeError, KeyError):
-        raise PermissionError("Archive proof configuration unavailable") from None
+        raise PermissionError("key_config_invalid") from None
     proof = hmac.new(secret, f"{role}:{scope}:{xid}:{pid}".encode("utf-8"), hashlib.sha256).hexdigest()
     cur.execute("SELECT set_config('cano.owner_key', %s, true), set_config('cano.owner_proof', %s, true)", (scope, proof))
     cur.execute("SELECT cano_context_proof.verified_owner() = %s", (scope,))
     if cur.fetchone() != (True,):
-        raise PermissionError("Archive owner proof rejected")
+        raise PermissionError("proof_rejected")
 
 
 
@@ -234,12 +237,18 @@ def restore_snapshot_json(value: dict, root: str | Path) -> None:
 
 
 
-def probe_signed_archive_config(database_url, environment, *, connect=None):
-    """Check signing configuration without authenticating or reading an owner."""
-    if environment.get("CANO_OWNER_PROOF_MODE") != "required" or not database_url:
-        return False
+def diagnose_signed_archive_config(database_url, environment, *, connect=None):
+    """Return only a fixed outcome code, never database or key material."""
+    mode = environment.get("CANO_OWNER_PROOF_MODE", "off")
+    if mode == "off":
+        return "mode_off"
+    if mode != "required":
+        return "mode_invalid"
+    if not database_url:
+        return "database_unconfigured"
     from uuid import uuid4
     conn = None
+    result = "probe_failed"
     try:
         if connect is None:
             import psycopg
@@ -247,13 +256,26 @@ def probe_signed_archive_config(database_url, environment, *, connect=None):
         conn = connect(database_url, connect_timeout=8)
         with conn.cursor() as cur:
             _verify_signed_owner(cur, "cano-config-probe-" + uuid4().hex, environment)
-        return True
+        result = "proof_verified"
+    except PermissionError as exc:
+        code = str(exc)
+        if code in {"role_rejected", "key_config_invalid", "proof_rejected", "mode_invalid"}:
+            result = code
     except Exception:
-        return False
+        result = "connection_or_verifier_error"
     finally:
         if conn is not None:
             try:
                 conn.rollback()
-            finally:
+            except Exception:
+                result = "cleanup_failed"
+            try:
                 conn.close()
+            except Exception:
+                result = "cleanup_failed"
+    return result
 
+
+def probe_signed_archive_config(database_url, environment, *, connect=None):
+    """Preserve the existing boolean interface."""
+    return diagnose_signed_archive_config(database_url, environment, connect=connect) == "proof_verified"
