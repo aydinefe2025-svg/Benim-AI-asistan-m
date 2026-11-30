@@ -232,3 +232,28 @@ def restore_snapshot_json(value: dict, root: str | Path) -> None:
     unpack_directory(data, root)
 
 
+
+
+def probe_signed_archive_config(database_url, environment, *, connect=None):
+    """Check signing configuration without authenticating or reading an owner."""
+    if environment.get("CANO_OWNER_PROOF_MODE") != "required" or not database_url:
+        return False
+    from uuid import uuid4
+    conn = None
+    try:
+        if connect is None:
+            import psycopg
+            connect = psycopg.connect
+        conn = connect(database_url, connect_timeout=8)
+        with conn.cursor() as cur:
+            _verify_signed_owner(cur, "cano-config-probe-" + uuid4().hex, environment)
+        return True
+    except Exception:
+        return False
+    finally:
+        if conn is not None:
+            try:
+                conn.rollback()
+            finally:
+                conn.close()
+
