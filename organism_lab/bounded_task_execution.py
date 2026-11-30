@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 from collections import defaultdict
+from .lineage_task_primitives import DISPATCH as V4_LINEAGE_TASKS
 
 MAX_JOB_BYTES = 32_768
 LENGTH_FACTORS = {"mm": Decimal("0.001"), "cm": Decimal("0.01"),
@@ -268,6 +269,8 @@ DISPATCH = {
     "repair_python": _repair_python,
     "verify_exact_quote": _verify_exact_quote,
 }
+# Extend only the safe, bounded whitelist with three V4-advertised primitives.
+DISPATCH.update(V4_LINEAGE_TASKS)
 
 
 def execute(job):

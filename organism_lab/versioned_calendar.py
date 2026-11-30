@@ -232,7 +232,11 @@ def inspect_day_v2(root, *, day):
     _, expected_tick = _day_and_tick(day)
     if expected_tick != current["ticks"]:
         raise ValueError("Stale or future V2 checkpoint")
-    expected = _report_v2(current["anchor"], day=day)
+    anchor = current["anchor"]
+    # Exactly the migration anchor day remains a historical V1 report.
+    # Only days after that anchor are subject to V2 experimental policy.
+    expected = (_report_for_day(day, expected_tick, anchor["parameters"])
+                if expected_tick == anchor["ticks"] else _report_v2(anchor, day=day))
     report_file = root / "daily" / f"{day}.json"
     if report_file.is_symlink():
         raise ValueError("Unsafe symlink report")

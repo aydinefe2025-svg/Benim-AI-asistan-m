@@ -152,7 +152,7 @@ def create_backup(destination: str | Path, *, database_url: str | None = None,
     published = False
     try:
         _run(["pg_dump", "--no-password", "--format=custom", "--no-owner",
-              "--no-acl", "--file", str(temporary)],
+              "--no-acl", "--exclude-table-data=cano_context_proof.signing_key", "--file", str(temporary)],
              database_url=url, runner=runner)
         size, digest = _digest(temporary)
         _run(["pg_restore", "--list", str(temporary)], runner=runner)
@@ -161,6 +161,7 @@ def create_backup(destination: str | Path, *, database_url: str | None = None,
             "created_at_utc": datetime.now(timezone.utc).isoformat(),
             "size_bytes": size, "sha256": digest,
             "status": "catalog_verified_not_restore_tested",
+            "excluded_table_data": ["cano_context_proof.signing_key"],
         }
         mf, manifest_temporary = _temp_file(target.parent, suffix=".json")
         with os.fdopen(mf, "w", encoding="utf-8") as output:

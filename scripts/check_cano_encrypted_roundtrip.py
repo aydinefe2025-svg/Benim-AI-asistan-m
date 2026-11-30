@@ -50,6 +50,13 @@ def main():
         expected={t:[(1,{'owner':'synthetic-A','secret':'fake-only','table':t}),
                      (2,{'owner':'synthetic-B','stage':'offline','table':t})] for t in TABLES}
         with psycopg.connect(src) as db:
+            # This is a disposable synthetic credential, never a real signing key.
+            # Exercise actual pg_dump exclusion rather than only inspecting argv.
+            db.execute("CREATE SCHEMA cano_context_proof")
+            db.execute("CREATE TABLE cano_context_proof.signing_key (role_name text PRIMARY KEY, secret bytea NOT NULL)")
+            db.execute("INSERT INTO cano_context_proof.signing_key VALUES (%s, %s)",
+                       ("synthetic_ci_role", b"synthetic-ci-only-not-a-real-key"))
+            assert db.execute("SELECT count(*) FROM cano_context_proof.signing_key").fetchone()[0] == 1
             for t in TABLES:
                 db.execute(sql.SQL('CREATE TABLE {} (id int PRIMARY KEY, data jsonb NOT NULL)').format(sql.Identifier(t)))
                 for id,payload in expected[t]:
@@ -86,7 +93,11 @@ def main():
                 result_restored=restore_to_empty_database(Path(result['archive']),
                          confirm=True,psql_bin=psql_bin,restore_bin=restore_bin)
                 assert result_restored['restored_to_new_database']
+                with psycopg.connect(src) as db:
+                    assert db.execute("SELECT count(*) FROM cano_context_proof.signing_key").fetchone()[0] == 1
                 with psycopg.connect(dst) as db:
+                    assert db.execute("SELECT to_regclass('cano_context_proof.signing_key') IS NOT NULL").fetchone()[0]
+                    assert db.execute("SELECT count(*) FROM cano_context_proof.signing_key").fetchone()[0] == 0
                     tables=db.execute("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename").fetchall()
                     assert [x[0] for x in tables]==sorted(TABLES), tables
                     for t in TABLES:
@@ -107,7 +118,10 @@ def main():
                'synthetic_rows':len(TABLES)*2,'restore_to_distinct_empty_db':True,
                'encrypted_only':True,'wrong_key_rejected':True,
                'nonempty_target_rejected':True,'production_data_used':False,
-               'offsite_production_backup_created':False},sort_keys=True))
+               'offsite_production_backup_created':False,
+               'synthetic_signing_registry_schema_restored':True,
+               'synthetic_signing_registry_rows_excluded':1,
+               'synthetic_signing_registry_source_unchanged':True},sort_keys=True))
     finally:
         if created:
             with psycopg.connect(uri,autocommit=True) as admin:

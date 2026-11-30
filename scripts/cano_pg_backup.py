@@ -171,7 +171,7 @@ def make_backup(destination: Path, *, database_env: str = "DATABASE_URL",
         try:
             result = subprocess.run(
                 [dump_exe, "--no-password", "--format=custom", "--no-owner",
-                 "--no-privileges", "--file", temporary], env=env,
+                 "--no-privileges", "--exclude-table-data=cano_context_proof.signing_key", "--file", temporary], env=env,
                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                 stderr=subprocess.PIPE, timeout=1800, check=False,
             )
@@ -188,6 +188,7 @@ def make_backup(destination: Path, *, database_env: str = "DATABASE_URL",
             "created_utc": datetime.now(timezone.utc).isoformat(),
             "sha256": digest, "size_bytes": size,
             "archive_parsed": True, "restored_to_new_database": False,
+            "excluded_table_data": ["cano_context_proof.signing_key"],
             "note": "A successful pg_restore --list is not a restore rehearsal.",
         }
         _private_json(receipt, payload)
