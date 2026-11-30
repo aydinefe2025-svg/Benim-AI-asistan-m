@@ -145,8 +145,16 @@ def _verify_signed_owner(cur, scope, environment):
     if role not in keys:
         raise PermissionError("key_role_missing")
     key = keys[role]
-    if not isinstance(key, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", key):
-        raise PermissionError("key_format_invalid")
+    if not isinstance(key, str):
+        raise PermissionError("key_type_invalid")
+    # Ignore only surrounding ASCII whitespace; never alter key bytes.
+    key = key.strip(" \t\r\n")
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", key):
+        if key.startswith(("0x", "0X")):
+            raise PermissionError("key_hex_prefix_invalid")
+        if len(key) != 64:
+            raise PermissionError("key_length_invalid")
+        raise PermissionError("key_character_invalid")
     secret = bytes.fromhex(key)
     proof = hmac.new(secret, f"{role}:{scope}:{xid}:{pid}".encode("utf-8"), hashlib.sha256).hexdigest()
     cur.execute("SELECT set_config('cano.owner_key', %s, true), set_config('cano.owner_proof', %s, true)", (scope, proof))
@@ -269,7 +277,7 @@ def diagnose_signed_archive_config(database_url, environment, *, connect=None):
         result = "proof_verified"
     except PermissionError as exc:
         code = str(exc)
-        if code in {"role_rejected", "key_variable_missing", "key_variable_empty", "key_json_invalid", "key_json_not_object", "key_role_missing", "key_format_invalid", "proof_rejected", "mode_invalid"}:
+        if code in {"role_rejected", "key_variable_missing", "key_variable_empty", "key_json_invalid", "key_json_not_object", "key_role_missing", "key_type_invalid", "key_hex_prefix_invalid", "key_length_invalid", "key_character_invalid", "proof_rejected", "mode_invalid"}:
             result = code
     except Exception:
         result = "connection_or_verifier_error"
