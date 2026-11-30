@@ -37,12 +37,12 @@ jobs:
               for version in versions:
                   folder=root/version
                   folder.mkdir()
-                  for filename in ('datapackage.json',table+'.parquet'):
+                  for filename in ('pudl_parquet_datapackage.json',table+'.parquet'):
                       url=f'{base}/{version}/{filename}'
                       with urllib.request.urlopen(url,timeout=45) as response:
                           raw=response.read(20_000_001)
                       assert 0<len(raw)<=20_000_000
-                      (folder/filename).write_bytes(raw)
+                      (folder/('datapackage.json' if filename=='pudl_parquet_datapackage.json' else filename)).write_bytes(raw)
                       print(json.dumps({'source':url,'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw)}),flush=True)
                   frame=pl.read_parquet(folder/(table+'.parquet'))
                   assert frame.height>1
