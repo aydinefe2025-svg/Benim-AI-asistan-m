@@ -1,0 +1,144 @@
+name: J0740 exact checkpoint timelevel and regression audit
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-restart-timelevel-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Read exact native restart and time stepping source without modification
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          image='einsteintoolkit/et-notebook@sha256:3bdd9860d69aaa7b6c42f3ac5094772edb50587b5462744913257bbb1caebd66'
+          docker pull "$image"
+          docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$image" -c '
+            set -euo pipefail
+            echo "cd6732c89e286b0ab9c857168348c4ecc444a751ebd1a1a37656e255dbb020dc  /usr/etuser/Cactus.tar.gz" | sha256sum -c -
+            mkdir -p /tmp/et-audit
+            tar -xzf /usr/etuser/Cactus.tar.gz -C /tmp/et-audit
+            cd /tmp/et-audit/Cactus
+            find arrangements -type f \( -path "*/Time/param.ccl" -o -path "*/Time/src/*" -o -path "*/IOUtil/src/CheckpointRecovery.cc" -o -path "*/Carpet/src/*" -o -path "*/CarpetIOHDF5/src/*" \) > /evidence/source_paths.txt
+            test -s /evidence/source_paths.txt
+            tar -czf /evidence/restart-source.tar.gz -T /evidence/source_paths.txt
+            xargs -d "\n" grep -nEi "dtfac|steerable|cctk_delta_time|timelevel|recover.*time|time.*recover" < /evidence/source_paths.txt > /evidence/restart_matches.txt || test "$?" = 1
+            test -s /evidence/restart_matches.txt
+            sha256sum /evidence/restart-source.tar.gz > /evidence/source.sha256
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: j0740-restart-exact-source
+          path: evidence/
+          if-no-files-found: error
+  checkpoint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [baseline, corrected]
+    env:
+      LABEL: ${{ matrix.label }}
+    steps:
+      - name: Read immutable t228 and t252 field and time metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          if [ "$LABEL" = baseline ]; then
+            id1=15365112271
+            sha1=047995ccf5cc53778fa11457bcbfdf3d8ec7d33ec35401febb73e2f498242402
+            id2=15373368518
+            sha2=00d8844ad6e252943bb0060c215fc1d2b41a0724aa3df18aec238bc847f0ea2c
+          else
+            id1=15362537409
+            sha1=17f4b7f21635aadd2578c8bb8d823325845a9f36d0a54e12a87e51236d59f7a1
+            id2=15372832450
+            sha2=61ae9d6f70041d8050a800649f52f4ed04b4427e44fe37a78dddacc354c2d886
+          fi
+          python3 -m pip install numpy h5py
+          for spec in "228 $id1 $sha1 311296" "252 $id2 $sha2 344064"; do
+            read -r T id sha it <<< "$spec"
+            gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$id"/zip > input.zip
+            echo "$sha  input.zip" | sha256sum -c -
+            unzip -j input.zip "*/checkpoint.it_$it.h5" -d . || unzip -j input.zip "checkpoint.it_$it.h5" -d .
+            rm input.zip
+            T="$T" IT="$it" python3 - <<'PY'
+          import pathlib,os,json,re,numpy as np,h5py
+          t=int(os.environ['T']);it=int(os.environ['IT']);p=pathlib.Path(f'checkpoint.it_{it}.h5')
+          def enc(v):
+              if isinstance(v,bytes):return v.decode(errors='replace')
+              if isinstance(v,np.ndarray):return [enc(x) for x in v.tolist()] if v.ndim else enc(v.item())
+              if isinstance(v,np.generic):return enc(v.item())
+              if isinstance(v,(str,int,float,bool)) or v is None:return v
+              if isinstance(v,(tuple,list)):return [enc(x) for x in v]
+              return str(v)
+          def attrs(o):return {k:enc(v) for k,v in o.attrs.items()}
+          out={'t':t,'label':os.environ['LABEL'],'root':{},'groups':{},'datasets':{},'constraints':{},'metadata_values':{}}
+          with h5py.File(p,'r') as h:
+              out['root']=attrs(h)
+              def visit(n,o):
+                  if isinstance(o,h5py.Group):
+                      out['groups'][n]=attrs(o);return
+                  if not isinstance(o,h5py.Dataset):return
+                  out['datasets'][n]={'shape':list(o.shape),'dtype':str(o.dtype),'attrs':attrs(o)}
+                  if o.size<=100000 and (o.ndim<=1 or re.search('time|parameter|metadata',n,re.I)):
+                      out['metadata_values'][n]=enc(o[()])
+                  q=re.search(r'::(H|M1|M2|M3)(\s|$|\[)',n,re.I)
+                  if not q:return
+                  a=np.asarray(o[...],dtype=np.float64);assert np.isfinite(a).all()
+                  k=re.sub(r'\bit=\d+','it=TIME',n)
+                  v={'component':q[1].upper(),'shape':list(a.shape),'max_abs':float(abs(a).max()),'sum2':float(np.sum(a*a))}
+                  if a.ndim==3 and min(a.shape)>8:
+                      b=a[4:-4,4:-4,4:-4];v['interior_sum2']=float(np.sum(b*b));v['edge_sum2']=v['sum2']-v['interior_sum2']
+                  out['constraints'][k]=v
+              h.visititems(visit)
+          assert len(out['datasets'])==860
+          assert all(sum(v['component']==q for v in out['constraints'].values())==9 for q in ('H','M1','M2','M3'))
+          pathlib.Path(f'evidence/checkpoint-{t}.json').write_text(json.dumps(out,allow_nan=False))
+          print('CHECKPOINT_METADATA',t,len(out['datasets']),len(out['metadata_values']),flush=True)
+          PY
+            rm "checkpoint.it_$it.h5"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: j0740-restart-fields-${{ matrix.label }}
+          path: evidence/
+          if-no-files-found: error
+  compare:
+    needs: [source, checkpoint]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: j0740-restart-fields-*
+          path: inputs
+      - name: Rank changed constraint regions and preserve exact metadata
+        run: |
+          python3 - <<'PY'
+          import json,pathlib
+          out={}
+          for t in (228,252):
+              b,c=[json.loads(pathlib.Path(f'inputs/j0740-restart-fields-{l}/checkpoint-{t}.json').read_text()) for l in ('baseline','corrected')]
+              assert b['constraints'].keys()==c['constraints'].keys()
+              rows=[]
+              for k,x in b['constraints'].items():
+                  y=c['constraints'][k];assert x['shape']==y['shape']
+                  rows.append({'dataset':k,'component':x['component'],'delta_sum2':y['sum2']-x['sum2'],'delta_interior_sum2':y.get('interior_sum2',0)-x.get('interior_sum2',0),'delta_edge_sum2':y.get('edge_sum2',0)-x.get('edge_sum2',0)})
+              out[str(t)]=sorted(rows,key=lambda r:abs(r['delta_sum2']),reverse=True)
+          report={'scope':'read-only exact source and checkpoint inventory; per-dataset unweighted norms include overlap/timelevels; no timestep steering or physical certification','regions':out,'physical_stability_certified':False}
+          pathlib.Path('regression_regions.json').write_text(json.dumps(report,allow_nan=False))
+          print('REGRESSION_REGIONS',json.dumps({k:v[:8] for k,v in out.items()}),flush=True)
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: j0740-restart-regression-regions
+          path: regression_regions.json
+          if-no-files-found: error
