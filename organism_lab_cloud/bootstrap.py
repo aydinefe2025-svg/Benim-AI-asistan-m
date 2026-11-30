@@ -40,6 +40,12 @@ def main():
     runtime_root = Path(tempfile.gettempdir()) / "organism-lab-runtime"
     runtime_root.mkdir(parents=True, exist_ok=True)
     write_oidc_file(directory=tempfile.gettempdir())
+    from organism_lab.persistent_store import probe_signed_archive_config
+    try:
+        proof_ok = probe_signed_archive_config(os.environ.get("DATABASE_URL"), os.environ)
+    except Exception:
+        proof_ok = False
+    print("ORGANISM_LAB_SIGNED_PROOF_PREFLIGHT ok=" + str(proof_ok), flush=True)
     dashboard = Path(__file__).resolve().parent / "organism_lab" / "dashboard.py"
     port = os.environ.get("PORT", "8501")
     command = [sys.executable, "-m", "streamlit", "run", str(dashboard),
