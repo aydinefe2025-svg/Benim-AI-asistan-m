@@ -116,6 +116,33 @@ def unpack_directory(data: bytes, root: str | Path, *, max_file_bytes=16 * 1024 
             temporary.replace(target)
 
 
+def _verify_signed_owner(cur, scope, environment):
+    """Verify the transaction proof using the existing role-specific registry."""
+    if environment.get("CANO_OWNER_PROOF_MODE", "off") != "required":
+        raise PermissionError("Invalid archive proof mode")
+    cur.execute("SELECT current_user::text,session_user::text,pg_current_xact_id()::text,pg_backend_pid()::text,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")
+    row = cur.fetchone()
+    try:
+        role, login, xid, pid, superuser, bypass = row
+        if (role != "organism_lab_runtime" or login != role
+                or superuser or bypass
+                or not re.fullmatch(r"[0-9]+", str(xid))
+                or not re.fullmatch(r"[0-9]+", str(pid))):
+            raise ValueError
+        key = json.loads(environment.get("CANO_OWNER_PROOF_KEYS_JSON", ""))[role]
+        if not isinstance(key, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", key):
+            raise ValueError
+        secret = bytes.fromhex(key)
+    except (ValueError, TypeError, KeyError):
+        raise PermissionError("Archive proof configuration unavailable") from None
+    proof = hmac.new(secret, f"{role}:{scope}:{xid}:{pid}".encode("utf-8"), hashlib.sha256).hexdigest()
+    cur.execute("SELECT set_config('cano.owner_key', %s, true), set_config('cano.owner_proof', %s, true)", (scope, proof))
+    cur.execute("SELECT cano_context_proof.verified_owner() = %s", (scope,))
+    if cur.fetchone() != (True,):
+        raise PermissionError("Archive owner proof rejected")
+
+
+
 class PostgresArchive:
     """A single-owner, compare-and-swap archive using the reviewed table."""
     COLLECTION = "simulation"
@@ -138,6 +165,8 @@ class PostgresArchive:
         """Set the transaction-local RLS identity before any archive query."""
         with self._connect(self.database_url, connect_timeout=8) as conn:
             with conn.cursor() as cur:
+                if os.environ.get("CANO_OWNER_PROOF_MODE", "off") != "off":
+                    _verify_signed_owner(cur, self.owner_key, os.environ)
                 cur.execute("SELECT set_config('organism.owner_key', %s, true)",
                             (self.owner_key,))
             yield conn
@@ -201,4 +230,5 @@ def restore_snapshot_json(value: dict, root: str | Path) -> None:
     if not hmac.compare_digest(digest, value.get("sha256", "")):
         raise ValueError("Backup integrity check failed")
     unpack_directory(data, root)
+
 
