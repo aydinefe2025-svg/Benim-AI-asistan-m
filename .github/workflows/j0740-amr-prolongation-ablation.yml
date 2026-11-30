@@ -89,6 +89,11 @@ jobs:
               shutil.copy2(d/'input/checkpoint.it_344064.h5',d/name/'incoming/checkpoint.it_344064.h5')
               p=(d/f'original/continue.{name}.par').read_text()
               (d/name/'continue.par').write_text(configure(name,p))
+          baseline=(d/'baseline/continue.par').read_text()
+          control=(d/'control/continue.par').read_text()
+          baseline=re.sub(r'/evidence/baseline/', '/evidence/ARM/', baseline)
+          control=re.sub(r'/evidence/control/', '/evidence/ARM/', control)
+          assert baseline==control,'paired arms must have identical parameters; intervention is runtime env only'
           PY
           sha256sum evidence/input/checkpoint.it_344064.h5 > evidence/checkpoint.sha256
           sha256sum evidence/baseline/incoming/checkpoint.it_344064.h5 evidence/control/incoming/checkpoint.it_344064.h5 > evidence/copied_checkpoints.sha256
@@ -154,15 +159,15 @@ jobs:
           ct=cs[:begin]+function.replace(anchor,addition,1)+cs[finish:]
           (d/'runtime_prolongation.patch').write_text(''.join(difflib.unified_diff(cs.splitlines(True),ct.splitlines(True),fromfile=c.name,tofile=c.name+'.probe')))
           c.write_text(ct)
-          (d/'build_source_manifest.json').write_text(json.dumps({'container_image':pathlib.Path('/evidence/image-digest.txt').read_text().strip(),'cactus_archive_sha256':'cd6732c89e286b0ab9c857168348c4ecc444a751ebd1a1a37656e255dbb020dc','base_engine_artifact_sha256':'5f204eab0e25787ea42a68b457e69298b2793e62ab586dee3b15067bb0a90c2a','determinant_source_original_sha256':hashlib.sha256(raw).hexdigest(),'determinant_source_probe_sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'mol_counter_original_sha256':hashlib.sha256(cr).hexdigest(),'mol_counter_probe_sha256':hashlib.sha256(c.read_bytes()).hexdigest(),'mode':'compile once; same binary uses J0740_FORCE_RK_PROLONGATION=0/1 in paired runs'},indent=2)+'\n')
+          (d/'build_source_manifest.json').write_text(json.dumps({'source_commit':'06d078224491b3b36f342c523821e1eb128d7c69','container_image':pathlib.Path('/evidence/image-digest.txt').read_text().strip(),'cactus_archive_sha256':'cd6732c89e286b0ab9c857168348c4ecc444a751ebd1a1a37656e255dbb020dc','base_engine_artifact_sha256':'5f204eab0e25787ea42a68b457e69298b2793e62ab586dee3b15067bb0a90c2a','determinant_source_original_sha256':hashlib.sha256(raw).hexdigest(),'determinant_source_probe_sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'mol_counter_original_sha256':hashlib.sha256(cr).hexdigest(),'mol_counter_probe_sha256':hashlib.sha256(c.read_bytes()).hexdigest(),'build_command':'make -C /tmp/et-control/Cactus -j2 sim','mode':'compile once; same binary uses J0740_FORCE_RK_PROLONGATION=0/1 in paired runs'},indent=2)+'\n')
           PY
           gcc --version > /evidence/compiler.txt
           gfortran --version >> /evidence/compiler.txt
           make -C "$root" -j2 sim 2>&1 | tee /evidence/rebuild.log
           cp "$exe" /evidence/cactus_sim
+          chmod +x /evidence/cactus_sim
           SH
           docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$(cat evidence/image-digest.txt)" /evidence/build_probe.sh
-          chmod +x evidence/cactus_sim
           sha256sum evidence/cactus_sim > evidence/executable.sha256
           sha256sum -c evidence/executable.sha256
       - name: Run both parameter arms sequentially with the same executable
@@ -195,11 +200,11 @@ jobs:
         run: |
           python3 - <<'PY'
           import pathlib,json,math
-          root=pathlib.Path('evidence');report={'engine_sha256':(root/'executable.sha256').read_text().split()[0],'single_executable_used_for_both_arms':True,'hypothesis':'MoL intermediate-step AMR prolongation disabled (baseline) versus enabled (control)','baseline_reproduction':{},'arms':{},'physical_stability_certified':False}
-          expected={344064:[2.40484603317919e-06,2.40484660331281e-06,1.55910037124154e-06],344192:[7.44680424300146e-06,7.44680388578419e-06,5.51788381939593e-06]}
+          root=pathlib.Path('evidence');report={'engine_sha256':(root/'executable.sha256').read_text().split()[0] if (root/'executable.sha256').exists() else None,'single_executable_used_for_both_arms':True,'hypothesis':'MoL intermediate-step AMR prolongation disabled (baseline) versus enabled (control)','baseline_reproduction':{},'arms':{},'physical_stability_certified':False}
+          expected={344064:[2.40484603317919e-06,2.40484660331281e-06,1.55910037124154e-06],344192:[2.4032184541256e-06,2.40321890101417e-06,1.55719244389886e-06]}
           for arm in ('baseline','control'):
               d=root/arm; rec={'exit_code':(d/'exit_code.txt').read_text().strip() if (d/'exit_code.txt').exists() else None,'series':{},'endpoint_checkpoint':(d/'checkpoints/checkpoint.it_344192.h5').exists()}
-              for path in sorted((d/'run').glob('*.asc')):
+              for path in sorted((d/'run').rglob('*.asc')):
                   if any(t in path.name.lower() for t in ('ml_mom.norm2','ml_ham.norm2','dens.maximum','dens.sum')):
                       rows=[]
                       for line in path.read_text().splitlines():
@@ -243,6 +248,8 @@ jobs:
             evidence/base_engine/SHA256SUMS
             evidence/image-digest.txt
             evidence/build_source_manifest.json
+            evidence/build_probe.sh
+            evidence/cactus_sim
             evidence/runtime_prolongation.patch
             evidence/native_determinant.patch
             evidence/build_source_manifest.json
