@@ -52,6 +52,34 @@ if os.environ.get("CANO_TASK_PREFLIGHT_ONCE") == "1":
         return bool(task_result.get("ok") and queue_result.get("ok"))
 
     _cano_task_preflight_once()
+# Optional runtime proof configuration evidence; not a user login test.
+if (os.environ.get("CANO_TASK_PREFLIGHT_ONCE") == "1"
+        or os.environ.get("CANO_OWNER_PROOF_MODE") == "required"):
+    from core.cano_runtime_db_preflight import preflight_signed_owner_proof
+
+    @st.cache_resource(show_spinner=False)
+    def _cano_signed_proof_preflight_once():
+        bindings = (
+            ("task", os.environ.get("AGENT_TASK_DATABASE_URL")),
+            ("cano", cano_database_url(os.environ)),
+            ("memory", memory_database_url(os.environ)),
+        )
+        logger = logging.getLogger(__name__)
+        for label, db_url in bindings:
+            try:
+                result = preflight_signed_owner_proof(db_url, os.environ)
+                reason = result.get("reason")
+                if reason not in {"proof_not_required", "not_configured",
+                                  "role_rejected", "proof_verified",
+                                  "proof_rejected", "connection_or_schema"}:
+                    reason = "unknown"
+                logger.warning("CANO_SIGNED_PROOF_PREFLIGHT binding=%s ok=%s reason=%s",
+                               label, result.get("ok") is True, reason)
+            except Exception:
+                logger.warning("CANO_SIGNED_PROOF_PREFLIGHT binding=%s ok=False reason=probe_failed", label)
+        return True
+
+    _cano_signed_proof_preflight_once()
 _OWNER_KEY = render_auth_gate(st, os.environ)
 # Clear a previous account's chat, memory, drafts and export widgets before
 # loading any owner-scoped data. Same-owner Streamlit reruns remain untouched.
