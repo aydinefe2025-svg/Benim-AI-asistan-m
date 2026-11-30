@@ -38,6 +38,7 @@ jobs:
             '9c5010216b32e1d3d241a8230c634b224fec71e8781b2f7275d8d22345c1f850  previous.zip' > evidence/input_artifacts.sha256
           sha256sum -c evidence/input_artifacts.sha256
           unzip -q source.zip control.par model_rnsid_crust.rns mpa1_eos_omni_fixed.dat image-digest.txt -d evidence/input
+          cp evidence/input/image-digest.txt evidence/image-digest.txt
           unzip -q engine.zip -d evidence/engine
           (cd evidence/engine && sha256sum -c SHA256SUMS)
           cmp evidence/input/image-digest.txt evidence/engine/image-digest.txt
@@ -99,6 +100,9 @@ jobs:
           PY
           sha256sum evidence/input/checkpoint.it_344064.h5 > evidence/checkpoint.sha256
           sha256sum evidence/baseline/incoming/checkpoint.it_344064.h5 evidence/control/incoming/checkpoint.it_344064.h5 > evidence/copied_checkpoints.sha256
+          test -s evidence/image-digest.txt
+          test -s evidence/baseline/continue.par
+          test -s evidence/control/continue.par
           rm source.zip engine.zip endpoint.zip diag.zip previous.zip
       - name: Run both parameter arms sequentially with the same executable
         run: |
