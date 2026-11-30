@@ -382,19 +382,21 @@ if _OWNER_KEY and _CODE_JOB_RECEIPTS is not None:
     _release_job = next((j for j in _CODE_JOB_RECEIPTS if j.get("status") == "ci_verified"), None)
     if _release_job is not None:
         _binding_marker = "_cano_release_owner_binding_job"
-        if st.session_state.get(_binding_marker) != _release_job.get("id"):
-            try:
-                _binding = read_release_owner_binding(
-                    os.environ.get("AGENT_TASK_DATABASE_URL"), _OWNER_KEY, _release_job.get("id"))
-            except Exception:
-                _binding = None
-            if _binding is not None and re.fullmatch(r"[0-9a-f]{40}", _binding.get("commit_sha") or ""):
+        try:
+            _binding = read_release_owner_binding(
+                os.environ.get("AGENT_TASK_DATABASE_URL"), _OWNER_KEY, _release_job.get("id"))
+        except Exception:
+            _binding = None
+        if _binding is not None and re.fullmatch(r"[0-9a-f]{40}", _binding.get("commit_sha") or ""):
+            _binding_ref = (_binding["id"], _binding["commit_sha"])
+            if st.session_state.get(_binding_marker) != _binding_ref:
                 logging.getLogger(__name__).warning(
                     "CANO_RELEASE_OWNER_BINDING job_id=%s head=%s ok=True",
-                    _binding["id"], _binding["commit_sha"])
-                st.session_state[_binding_marker] = _binding["id"]
-        if st.session_state.get(_binding_marker) == _release_job.get("id"):
+                    *_binding_ref)
+                st.session_state[_binding_marker] = _binding_ref
             st.caption("Giriş oturumu ile kod işi eşleşti. Bağımsız yayın onayı ve kapanış ayrı aşamadır.")
+        else:
+            st.session_state.pop(_binding_marker, None)
 
 # 🎨 Tarayıcı düzeyinde <think> etiketlerini tamamen yok eden CSS kodu
 st.markdown(
