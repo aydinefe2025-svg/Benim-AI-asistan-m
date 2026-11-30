@@ -1,0 +1,82 @@
+{
+  "evidence_id": "j0740.coupled-projection.p8-irls-measured-20261130.v1",
+  "date": "2026-11-30",
+  "scope": "Archive-only fixed-background projection on preserved source snapshots; no live evolution or physical certification.",
+  "source": {
+    "repository": "aydinefe2025-svg/Benim-AI-asistan-m",
+    "pr": 1015,
+    "branch": "science/j0740-coupled-conformal-constraint-candidate-20261127",
+    "code_commit": "afb1fde58b459e0750f9976eec9d6e27b47ba0df",
+    "archive_artifact": 15177726961,
+    "archive_sha256": "c34ef2530dad60bd22e0009b0aa7f298909371023ec94cdde88bfef892d63073",
+    "grid_patch": "tl=0 rl=2",
+    "cells": {
+      "inner": 4192,
+      "outer_fluid": 4516,
+      "surface_atmosphere": 1401,
+      "far_atmosphere": 112930
+    }
+  },
+  "calculation": {
+    "workflow_run": 46438078375,
+    "conclusion": "success",
+    "artifact_id": 15391673728,
+    "artifact_bytes": 15476,
+    "artifact_zip_sha256": "3f9a20849d7317a9e7c27953ce8ee4958fa64bdf1a815f6fb10a03260eb49c50",
+    "lsmr_stop": 2,
+    "iterations": 9484,
+    "reported_maxiter": 16384,
+    "condition_number_estimate": 171.647298847067,
+    "correction_scale": 1,
+    "max_abs_log_conformal": 0.00028819784833392624,
+    "baryon_relative_change_fixed_patch": -0.000021863190021731427,
+    "matter_angular_momentum_relative_change_fixed_patch": -0.00002815336681272207
+  },
+  "full_scale_region_diagnostics": {
+    "inner": {
+      "M_ratio_to_initial": [
+        0.028501146855916048,
+        0.028525365746673886,
+        0.005664185995002458
+      ],
+      "H_ratio_to_pre": 0.0018490212808854583,
+      "native_plus_independent_delta_H_ratio": 0.053535835556942836
+    },
+    "outer_fluid": {
+      "M_ratio_to_initial": [
+        0.06316352889051381,
+        0.06340298844313551,
+        0.03145492083394695
+      ],
+      "H_ratio_to_pre": 0.010009717444713025,
+      "native_plus_independent_delta_H_ratio": 0.043223394688935414
+    },
+    "surface_atmosphere": {
+      "M_ratio_to_initial": [
+        0.009975102860524642,
+        0.010029820779385194,
+        0.007819638479398065
+      ],
+      "H_ratio_to_pre": 0.0012828591406613724,
+      "native_plus_independent_delta_H_ratio": 0.08186275206011098
+    },
+    "far_atmosphere": {
+      "M_ratio_to_initial": [
+        0.2786834930439065,
+        0.2787080078940057,
+        1.9235890661993724
+      ],
+      "H_ratio_to_pre": 0.18664458244989282,
+      "native_plus_independent_delta_H_ratio": 0.21463583910522777
+    }
+  },
+  "gates": {
+    "all_regions_M_improved_vs_pre": true,
+    "all_regions_H_improved_vs_pre": true,
+    "all_M_components_below_initial": false,
+    "failing_component": "far_atmosphere.M3",
+    "physical_stability_certified": false
+  },
+  "interpretation": "Full-scale damped p=8 reweight reduces far-atmosphere M1/M2 below their initial RMS and lowers M3 versus pre-candidate, but M3 remains 1.923589x initial. Half and quarter correction scales fail the all-component gate. No threshold was relaxed and no valid rows were removed. The numerical momentum gate remains failed.",
+  "followup": "A subsequent code review found the prior relaxation blended previous and current residual ratios, rather than blending the previous absolute row-weight scale with the current p-norm target. The next candidate corrects this IRLS update and is awaiting independent workflow evaluation."
+}
