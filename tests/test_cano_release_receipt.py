@@ -8,7 +8,7 @@ J='12345678-1234-4234-8234-123456789abc'
 BR='cano/owner-job-'+J
 
 def fixture():
-    return dict(job=dict(id=J,status='ci_verified',attempts=1,branch_name=BR,pr_url=f'https://github.com/{R}/pull/7',commit_sha=A,ci_run_url=f'https://github.com/{R}/actions/runs/10',deploy_id=None,finished_at=None),pr=dict(number=7,merged=True,base='main',head=BR,head_repo_full_name=R,head_sha=A,merge_commit_sha=B),runs=[dict(id=i,name=n,head_sha=A,status='completed',conclusion='success') for i,n in [(10,'Core tests'),(11,'Public research checks'),(12,'CANO bounded self-release eligibility (read-only)')]],deploy=dict(id='dep-abc123',service_id='srv-dbiulm8473hc73amkjtg',status='live',commit_sha=C,finished_at='2026-11-29T20:20:10Z'),ancestry=dict(base_sha=B,head_sha=C,merge_base_sha=B,behind_by=0,status='ahead'),files=[dict(path='core/cano_development_status.py',status='modified',pr_blob='d'*40,live_blob='d'*40),dict(path='tests/test_cano_owner_code_progress.py',status='modified',pr_blob='e'*40,live_blob='e'*40)])
+    return dict(job=dict(id=J,status='ci_verified',attempts=1,branch_name=BR,pr_url=f'https://github.com/{R}/pull/7',commit_sha=A,ci_run_url=f'https://github.com/{R}/actions/runs/10',deploy_id=None,finished_at=None),pr=dict(number=7,changed_files=2,merged=True,base='main',head=BR,head_repo_full_name=R,head_sha=A,merge_commit_sha=B),runs=[dict(id=i,name=n,head_sha=A,status='completed',conclusion='success') for i,n in [(10,'Core tests'),(11,'Public research checks'),(12,'CANO bounded self-release eligibility (read-only)')]],deploy=dict(id='dep-abc123',service_id='srv-dbiulm8473hc73amkjtg',status='live',commit_sha=C,finished_at='2026-11-29T20:20:10Z'),ancestry=dict(base_sha=B,head_sha=C,merge_base_sha=B,behind_by=0,status='ahead'),files=[dict(path='core/cano_development_status.py',status='modified',pr_blob='d'*40,live_blob='d'*40),dict(path='tests/test_cano_owner_code_progress.py',status='modified',pr_blob='e'*40,live_blob='e'*40)])
 
 class ReleaseReceiptTests(unittest.TestCase):
     def test_exact_verified_release(self):
@@ -42,3 +42,13 @@ class ReleaseReceiptTests(unittest.TestCase):
         for k in fixture():
             f=fixture();f[k]=None
             self.assertIsNone(verify_release_receipt(**f))
+
+    def test_provider_file_count_must_match_complete_file_evidence(self):
+        for count in (1, 3, True, None, '2'):
+            with self.subTest(count=count):
+                f = fixture()
+                f['pr']['changed_files'] = count
+                self.assertIsNone(verify_release_receipt(**f))
+        f = fixture()
+        del f['pr']['changed_files']
+        self.assertIsNone(verify_release_receipt(**f))
