@@ -62,7 +62,8 @@ def verify_release_receipt(job, pr, runs, deploy, ancestry, files):
                 or not re.fullmatch(r'dep-[a-z0-9]+', deploy['id'])):
             return None
         finished = deploy['finished_at']
-        if not isinstance(finished, str) or not finished.endswith('Z'):
+        if (not isinstance(finished, str) or not re.fullmatch(
+                r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?Z', finished)):
             return None
         datetime.fromisoformat(finished[:-1] + '+00:00')
         if (ancestry['base_sha'] != merged or ancestry['head_sha'] != live
