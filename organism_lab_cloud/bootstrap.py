@@ -36,6 +36,16 @@ def write_oidc_file(env=None, directory=None):
     return path
 
 
+def probe_cutover_readiness(env, diagnose):
+    """Assess the existing protected configuration without changing archive mode."""
+    if env.get("CANO_OWNER_PROOF_MODE", "off") != "off":
+        return "not_applicable"
+    # This copy is used only for the bounded, rolled-back synthetic DB probe.
+    probe_env = dict(env)
+    probe_env["CANO_OWNER_PROOF_MODE"] = "required"
+    return diagnose(env.get("DATABASE_URL"), probe_env)
+
+
 def main():
     runtime_root = Path(tempfile.gettempdir()) / "organism-lab-runtime"
     runtime_root.mkdir(parents=True, exist_ok=True)
@@ -46,6 +56,12 @@ def main():
     except Exception:
         reason = "probe_failed"
     print("ORGANISM_LAB_SIGNED_PROOF_PREFLIGHT ok=" + str(reason == "proof_verified") + " reason=" + reason, flush=True)
+    if reason == "mode_off":
+        try:
+            readiness = probe_cutover_readiness(os.environ, diagnose_signed_archive_config)
+        except Exception:
+            readiness = "probe_failed"
+        print("ORGANISM_LAB_SIGNED_CUTOVER_READINESS reason=" + readiness, flush=True)
     dashboard = Path(__file__).resolve().parent / "organism_lab" / "dashboard.py"
     port = os.environ.get("PORT", "8501")
     command = [sys.executable, "-m", "streamlit", "run", str(dashboard),

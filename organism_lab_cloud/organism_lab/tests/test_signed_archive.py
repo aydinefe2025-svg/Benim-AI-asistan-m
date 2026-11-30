@@ -83,5 +83,24 @@ class DiagnosticTests(unittest.TestCase):
         self.assertEqual(diagnose_signed_archive_config("db", env, connect=connect), "connection_or_verifier_error")
 
 
+class CutoverReadinessTests(unittest.TestCase):
+    def test_off_mode_is_not_modified_and_probe_is_attempted(self):
+        import importlib.util
+        from pathlib import Path
+        path = Path(__file__).resolve().parents[2] / "bootstrap.py"
+        spec = importlib.util.spec_from_file_location("lab_bootstrap_fixture", path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        env = {"DATABASE_URL": "synthetic", "CANO_OWNER_PROOF_MODE": "off"}
+        diagnose = MagicMock(return_value="proof_verified")
+        self.assertEqual(module.probe_cutover_readiness(env, diagnose), "proof_verified")
+        self.assertEqual(env["CANO_OWNER_PROOF_MODE"], "off")
+        diagnose.assert_called_once_with("synthetic", {"DATABASE_URL": "synthetic", "CANO_OWNER_PROOF_MODE": "required"})
+        diagnose.reset_mock()
+        env["CANO_OWNER_PROOF_MODE"] = "required"
+        self.assertEqual(module.probe_cutover_readiness(env, diagnose), "not_applicable")
+        diagnose.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
