@@ -29,7 +29,7 @@ jobs:
           assert sys.version_info >= (3,14)
           assert md.version('catalystcoop.pudl-diff')=='0.1.1'
           table='core_eia__codes_energy_sources'
-          base='https://pudl.catalyst.coop.s3.amazonaws.com'
+          base='https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop'
           versions=['v2026.9.0','v2026.10.0']
           with tempfile.TemporaryDirectory() as td:
               root=pathlib.Path(td)
