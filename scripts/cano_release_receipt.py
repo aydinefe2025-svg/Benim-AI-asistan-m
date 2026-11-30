@@ -70,6 +70,9 @@ def verify_release_receipt(job, pr, runs, deploy, ancestry, files):
                 or ancestry['behind_by'] != 0
                 or ancestry['status'] != ('identical' if merged == live else 'ahead')):
             return None
+        if (type(pr.get('changed_files')) is not int
+                or pr['changed_files'] != len(files)):
+            return None
         if not 2 <= len(files) <= 3 or any(not isinstance(f, dict) for f in files):
             return None
         paths = {f['path'] for f in files}
