@@ -52,3 +52,15 @@ class ReleaseReceiptTests(unittest.TestCase):
         f = fixture()
         del f['pr']['changed_files']
         self.assertIsNone(verify_release_receipt(**f))
+
+    def test_complete_utc_provider_timestamp_required(self):
+        for stamp in ('2026-11-29Z', '2026-11-29T20:20Z', '2026-11-29 20:20:10Z'):
+            with self.subTest(stamp=stamp):
+                f = fixture()
+                f['deploy']['finished_at'] = stamp
+                self.assertIsNone(verify_release_receipt(**f))
+        for stamp in ('2026-11-29T20:20:10Z', '2026-11-29T20:20:10.004743Z'):
+            with self.subTest(stamp=stamp):
+                f = fixture()
+                f['deploy']['finished_at'] = stamp
+                self.assertEqual(verify_release_receipt(**f)['finished_at'], stamp)
