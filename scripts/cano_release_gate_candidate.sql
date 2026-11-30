@@ -6,10 +6,20 @@ DO $install$
 BEGIN
  IF (SELECT count(*) FROM pg_roles WHERE rolname IN ('cano_release_finalizer_owner','cano_release_finalizer_exec','cano_release_receipt_reviewer')) <> 3
  OR EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('cano_release_finalizer_owner','cano_release_finalizer_exec','cano_release_receipt_reviewer') AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR (rolname='cano_release_finalizer_owner' AND rolcanlogin)))
- OR EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid IN (m.roleid,m.member) WHERE r.rolname IN ('cano_release_finalizer_owner','cano_release_finalizer_exec','cano_release_receipt_reviewer'))
+ OR EXISTS (
+   SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid IN (m.roleid,m.member)
+   WHERE r.rolname IN ('cano_release_finalizer_owner','cano_release_finalizer_exec','cano_release_receipt_reviewer')
+   AND NOT (m.roleid=r.oid AND m.member=(SELECT oid FROM pg_roles WHERE rolname=current_user)
+     AND m.admin_option AND NOT m.inherit_option AND NOT m.set_option)
+ )
  OR NOT EXISTS (SELECT 1 FROM pg_class WHERE oid='public.cano_code_jobs'::regclass AND relrowsecurity AND relowner NOT IN (SELECT oid FROM pg_roles WHERE rolname IN ('cano_release_finalizer_owner','cano_release_finalizer_exec','cano_release_receipt_reviewer')))
  OR EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ('cano_release_finalizer_owner','cano_release_finalizer_exec','cano_release_receipt_reviewer') AND (has_any_column_privilege(r.oid,'public.cano_code_jobs','SELECT,INSERT,UPDATE,REFERENCES') OR has_table_privilege(r.oid,'public.cano_code_jobs','DELETE,TRUNCATE,TRIGGER')))
  THEN RAISE EXCEPTION 'Release gate role preflight failed'; END IF;
+-- The queue owner may retain only PostgreSQL's bootstrap ADMIN-only
+-- membership; require separate reviewed installation, not runtime delegation.
+IF NOT EXISTS (SELECT 1 FROM pg_class WHERE oid='public.cano_code_jobs'::regclass AND relowner=(SELECT oid FROM pg_roles WHERE rolname=current_user)) THEN
+ RAISE EXCEPTION 'Installer must be queue owner';
+END IF;
 CREATE SCHEMA cano_release_gate;
 REVOKE ALL ON SCHEMA cano_release_gate FROM PUBLIC;
 CREATE TABLE cano_release_gate.approved_receipt (
@@ -60,8 +70,26 @@ BEGIN
  IF changed<>1 THEN RAISE EXCEPTION 'Release approval expired or consumption failed' USING ERRCODE='P0002'; END IF;
  RETURN true;
 END $$;
-ALTER FUNCTION cano_release_gate.finalize(uuid) OWNER TO cano_release_finalizer_owner;
 REVOKE ALL ON FUNCTION cano_release_gate.finalize(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION cano_release_gate.finalize(uuid) TO cano_release_finalizer_exec;
+-- Ownership transfer by a non-superuser requires SET and schema CREATE.
+-- Temporary privileges exist only inside this atomic installation statement.
+IF NOT (SELECT rolsuper FROM pg_roles WHERE rolname=current_user) THEN
+ IF NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE roleid='cano_release_finalizer_owner'::regrole AND member=(SELECT oid FROM pg_roles WHERE rolname=current_user) AND admin_option AND NOT inherit_option AND NOT set_option) THEN
+  RAISE EXCEPTION 'Authorized role administrator required';
+ END IF;
+ EXECUTE format('GRANT cano_release_finalizer_owner TO %I WITH SET TRUE, INHERIT FALSE',current_user);
+ GRANT CREATE ON SCHEMA cano_release_gate TO cano_release_finalizer_owner;
+ ALTER FUNCTION cano_release_gate.finalize(uuid) OWNER TO cano_release_finalizer_owner;
+ REVOKE CREATE ON SCHEMA cano_release_gate FROM cano_release_finalizer_owner;
+ EXECUTE format('REVOKE SET OPTION FOR cano_release_finalizer_owner FROM %I',current_user);
+ IF pg_has_role(current_user,'cano_release_finalizer_owner','SET') OR pg_has_role(current_user,'cano_release_finalizer_owner','USAGE') OR has_schema_privilege('cano_release_finalizer_owner','cano_release_gate','CREATE') THEN
+  RAISE EXCEPTION 'Temporary installation privileges remain';
+ END IF;
+ELSE
+ ALTER FUNCTION cano_release_gate.finalize(uuid) OWNER TO cano_release_finalizer_owner;
+END IF;
+
 END $install$;
+
 
