@@ -441,11 +441,11 @@ def main():
             base[name]=b
             wm[m]=momentum_component_weights(b['initial_M_rms'],n)
             if name=='far_atmosphere':
-                # Under-relaxed p=8 group-IRLS step from runs 46144655841 and 46266417759.
-                # Geometric damping (rho=.5) stabilizes nonlinear RMS re-evaluation;
-                # the componentwise initial-RMS acceptance thresholds remain unchanged.
-                previous=np.asarray([1.1034638563997015,1.1036472069020435,0.7686624016479142])
-                current=np.asarray([0.2257598720707619,0.22572192925181447,1.6436167244394975])
+                # Second 50%-log-damped p=8 update from the measured residual
+                # vectors in run 46384083285; see commit 951cee7.
+                # Componentwise initial-RMS thresholds remain unchanged.
+                previous=np.asarray([0.2257598720707619,0.22572192925181447,1.6436167244394975])
+                current=np.asarray([2.219066430939198,2.21959464404747,0.13350036973363813])
                 wm[m,:]*=damped_irls_component_scales(previous,current,p=8,relaxation=.5)
             wh[m]=1/(np.sqrt(n)*max(b['pre_H_rms'],1e-7))
         def op(lam):
