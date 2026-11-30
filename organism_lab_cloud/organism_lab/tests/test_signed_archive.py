@@ -111,7 +111,10 @@ class KeyConfigurationCauseTests(unittest.TestCase):
             ("invalid JSON", "key_json_invalid"),
             ("[]", "key_json_not_object"),
             ('{}', "key_role_missing"),
-            ('{"organism_lab_runtime":"synthetic-invalid"}', "key_format_invalid"),
+            ('{"organism_lab_runtime":"synthetic-invalid"}', "key_length_invalid"),
+            ('{"organism_lab_runtime":42}', "key_type_invalid"),
+            ('{"organism_lab_runtime":"0x' + "ab"*32 + '"}', "key_hex_prefix_invalid"),
+            ('{"organism_lab_runtime":"' + "zz"*32 + '"}', "key_character_invalid"),
         ]
         for raw, expected in cases:
             with self.subTest(expected=expected):
@@ -126,6 +129,22 @@ class KeyConfigurationCauseTests(unittest.TestCase):
                 self.assertEqual(cur.execute.call_count, 1)
                 conn.rollback.assert_called_once()
                 conn.close.assert_called_once()
+
+
+class KeyWhitespaceTests(unittest.TestCase):
+    def test_surrounding_whitespace_preserves_proof_bytes(self):
+        import json
+        from organism_lab.persistent_store import _verify_signed_owner
+        proofs = []
+        for value in ["ab"*32, " \t" + "ab"*32 + "\r\n"]:
+            cur = MagicMock()
+            cur.fetchone.side_effect = [
+                ("organism_lab_runtime","organism_lab_runtime","1","2",False,False), (True,)]
+            env = {"CANO_OWNER_PROOF_MODE":"required",
+                   "CANO_OWNER_PROOF_KEYS_JSON":json.dumps({"organism_lab_runtime":value})}
+            _verify_signed_owner(cur, "probe", env)
+            proofs.append(cur.execute.call_args_list[1].args[1][1])
+        self.assertEqual(proofs[0], proofs[1])
 
 
 if __name__ == "__main__":
