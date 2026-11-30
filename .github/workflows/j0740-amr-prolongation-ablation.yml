@@ -72,7 +72,7 @@ jobs:
           for key,value in substitutions.items():
               p,n=re.subn(r'^\s*'+re.escape(key)+r'\s*=.*$',lambda _:key+' = '+value,p,flags=re.M)
               assert n==1,(key,n)
-          (d/'original/continue.base.par').write_text(p)
+          (d/'original/continue.baseline.par').write_text(p)
           (d/'original/continue.control.par').write_text(p)
           def configure(name,par):
               for key,value in {
@@ -109,6 +109,7 @@ jobs:
           for arm in baseline control; do
             sha256sum -c evidence/executable.sha256 || exit 20
             sha256sum -c evidence/checkpoint.sha256 || exit 21
+            sha256sum -c evidence/copied_checkpoints.sha256 || exit 23
             set +e
             docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$image" -c \
               "set -euo pipefail; export OMP_NUM_THREADS=2 OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1; cd /evidence; ./cactus_sim /evidence/$arm/continue.par 2>&1 | tee /evidence/$arm/native.log"
