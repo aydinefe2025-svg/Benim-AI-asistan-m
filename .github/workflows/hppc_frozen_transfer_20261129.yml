@@ -35,32 +35,16 @@ jobs:
           echo '36a8bd0904a27fd90e44820c5cf938c8e7ed3e01acb6d2232c759b9f07e811cf  source.7z' | sha256sum -c -
           7z t source.7z
           7z x source.7z -oextracted -y
-      - name: Frozen batch transfer and calibration-prefix anchor audit
+      - name: Matched holdout calibration duration audit
         shell: bash
         run: |
           set -euo pipefail
-          python research/hppc_scaled_cloud_20261125/frozen_transfer.py "$RUNNER_TEMP/hppc/extracted" "$RUNNER_TEMP/hppc-result"
-          sha256sum "$RUNNER_TEMP/hppc-result/full_transfer.json"
-      - name: Causal passive nonlinear polarization audit
-        shell: bash
-        run: |
-          set -euo pipefail
-          python -m py_compile research/hppc_scaled_cloud_20261125/passive_nonlinear.py
-          python research/hppc_scaled_cloud_20261125/passive_nonlinear.py "$RUNNER_TEMP/hppc/extracted" "$RUNNER_TEMP/hppc-result"
-          sha256sum "$RUNNER_TEMP/hppc-result/passive_nonlinear.json"
-      - name: Full conditional feedback and prefix identifiability
-        shell: bash
-        run: |
-          set -euo pipefail
-          python -m py_compile research/hppc_scaled_cloud_20261125/feedback_identifiability.py
-          python research/hppc_scaled_cloud_20261125/feedback_identifiability.py "$RUNNER_TEMP/hppc/extracted" "$RUNNER_TEMP/hppc-result"
-          sha256sum "$RUNNER_TEMP/hppc-result/feedback_identifiability.json"
+          python -m py_compile research/hppc_scaled_cloud_20261125/longer_prefix.py
+          python research/hppc_scaled_cloud_20261125/longer_prefix.py "$RUNNER_TEMP/hppc/extracted" "$RUNNER_TEMP/hppc-result"
+          sha256sum "$RUNNER_TEMP/hppc-result/longer_prefix.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: hppc-frozen-batch-transfer
-          path: |
-            ${{ runner.temp }}/hppc-result/full_transfer.json
-            ${{ runner.temp }}/hppc-result/passive_nonlinear.json
-            ${{ runner.temp }}/hppc-result/feedback_identifiability.json
+          name: hppc-longer-prefix-audit
+          path: ${{ runner.temp }}/hppc-result/longer_prefix.json
           if-no-files-found: error
           retention-days: 14
