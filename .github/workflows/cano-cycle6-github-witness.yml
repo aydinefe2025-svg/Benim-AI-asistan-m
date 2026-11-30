@@ -1,0 +1,40 @@
+name: CANO Cycle6 independent GitHub evidence (read-only)
+
+on:
+  pull_request:
+    paths:
+      - "scripts/cano_cycle6_github_witness.py"
+      - "tests/test_cano_cycle6_github_witness.py"
+      - ".github/workflows/cano-cycle6-github-witness.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+  actions: read
+
+jobs:
+  witness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - name: Verify fail-closed test cases
+        run: python -m unittest discover -s tests -p test_cano_cycle6_github_witness.py -v
+      - name: Independently read canonical GitHub evidence
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'aydinefe2025-svg/Benim-AI-asistan-m'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m scripts.cano_cycle6_github_witness
+      - name: Scope
+        if: always()
+        run: |
+          echo "GitHub evidence only; no DB connection or write authority." >> "$GITHUB_STEP_SUMMARY"
+          echo "Historical deployment commit, not fresh Render/Neon verification." >> "$GITHUB_STEP_SUMMARY"
+          echo "Independent approval and execute-only finalization remain separate." >> "$GITHUB_STEP_SUMMARY"
