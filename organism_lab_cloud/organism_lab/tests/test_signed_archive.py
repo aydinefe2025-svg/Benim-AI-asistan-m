@@ -49,5 +49,39 @@ class SignedArchiveConfigurationTests(unittest.TestCase):
         conn.close.assert_called_once()
 
 
+class DiagnosticTests(unittest.TestCase):
+    def test_role_and_missing_key_distinct(self):
+        from organism_lab.persistent_store import _verify_signed_owner
+        cur = MagicMock()
+        env = {"CANO_OWNER_PROOF_MODE": "required"}
+        cur.fetchone.return_value = ("other", "other", "12", "34", False, False)
+        with self.assertRaisesRegex(PermissionError, "^role_rejected$"):
+            _verify_signed_owner(cur, "probe", env)
+        cur.fetchone.return_value = ("organism_lab_runtime", "organism_lab_runtime", "12", "34", False, False)
+        with self.assertRaisesRegex(PermissionError, "^key_config_invalid$"):
+            _verify_signed_owner(cur, "probe", env)
+
+    def test_fixed_outcomes_and_cleanup(self):
+        from organism_lab.persistent_store import diagnose_signed_archive_config
+        connect = MagicMock()
+        self.assertEqual(diagnose_signed_archive_config("db", {}, connect=connect), "mode_off")
+        connect.assert_not_called()
+        env = {"CANO_OWNER_PROOF_MODE": "required",
+               "CANO_OWNER_PROOF_KEYS_JSON": '{"organism_lab_runtime":"' + "ab"*32 + '"}'}
+        conn = connect.return_value
+        cur = conn.cursor.return_value.__enter__.return_value
+        for row, proof, expected in [
+            (("other","other","1","2",False,False), None, "role_rejected"),
+            (("organism_lab_runtime","organism_lab_runtime","1","2",False,False), (False,), "proof_rejected"),
+            (("organism_lab_runtime","organism_lab_runtime","1","2",False,False), (True,), "proof_verified"),
+        ]:
+            cur.fetchone.side_effect = [row, proof]
+            self.assertEqual(diagnose_signed_archive_config("db", env, connect=connect), expected)
+        self.assertEqual(conn.rollback.call_count, 3)
+        self.assertEqual(conn.close.call_count, 3)
+        connect.side_effect = RuntimeError("PRIVATE secret")
+        self.assertEqual(diagnose_signed_archive_config("db", env, connect=connect), "connection_or_verifier_error")
+
+
 if __name__ == "__main__":
     unittest.main()
