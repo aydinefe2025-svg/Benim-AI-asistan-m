@@ -1,0 +1,40 @@
+name: J0740 bounded t245625 regional projection
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-t245625-regional-projection.yml','research/j0740/t245625_regional_projection.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate exact discrete Jacobians and compact symmetric basis
+        run: |
+          python3 -m pip install numpy scipy h5py
+          python3 research/j0740/t245625_regional_projection.py --preflight
+      - name: Recover only immutable t245625 checkpoint source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15380433154/zip > source.zip
+          echo 'f22e854d1aa9cb11ce6d48d0a2d01ebb7caf2f74ee120b8ee5e83951f1a81db7  source.zip' > evidence/source.sha256
+          sha256sum -c evidence/source.sha256
+      - name: Solve and verify candidate against every regional component
+        run: |
+          python3 research/j0740/t245625_regional_projection.py
+          python3 -c "import json; r=json.load(open('evidence/t245625_regional_projection.json')); assert r['best'] is not None, 'no conservative candidate'; assert r['physical_stability_certified'] is False"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: t245625-regional-projection
+          path: evidence/
+          if-no-files-found: warn
