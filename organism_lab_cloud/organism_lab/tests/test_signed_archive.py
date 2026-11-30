@@ -58,7 +58,7 @@ class DiagnosticTests(unittest.TestCase):
         with self.assertRaisesRegex(PermissionError, "^role_rejected$"):
             _verify_signed_owner(cur, "probe", env)
         cur.fetchone.return_value = ("organism_lab_runtime", "organism_lab_runtime", "12", "34", False, False)
-        with self.assertRaisesRegex(PermissionError, "^key_config_invalid$"):
+        with self.assertRaisesRegex(PermissionError, "^key_variable_missing$"):
             _verify_signed_owner(cur, "probe", env)
 
     def test_fixed_outcomes_and_cleanup(self):
@@ -100,6 +100,32 @@ class CutoverReadinessTests(unittest.TestCase):
         env["CANO_OWNER_PROOF_MODE"] = "required"
         self.assertEqual(module.probe_cutover_readiness(env, diagnose), "not_applicable")
         diagnose.assert_not_called()
+
+
+class KeyConfigurationCauseTests(unittest.TestCase):
+    def test_each_invalid_configuration_has_a_fixed_distinct_result(self):
+        from organism_lab.persistent_store import diagnose_signed_archive_config
+        cases = [
+            (None, "key_variable_missing"),
+            (" ", "key_variable_empty"),
+            ("invalid JSON", "key_json_invalid"),
+            ("[]", "key_json_not_object"),
+            ('{}', "key_role_missing"),
+            ('{"organism_lab_runtime":"synthetic-invalid"}', "key_format_invalid"),
+        ]
+        for raw, expected in cases:
+            with self.subTest(expected=expected):
+                env = {"CANO_OWNER_PROOF_MODE": "required"}
+                if raw is not None:
+                    env["CANO_OWNER_PROOF_KEYS_JSON"] = raw
+                connect = MagicMock()
+                conn = connect.return_value
+                cur = conn.cursor.return_value.__enter__.return_value
+                cur.fetchone.return_value = ("organism_lab_runtime", "organism_lab_runtime", "1", "2", False, False)
+                self.assertEqual(diagnose_signed_archive_config("db", env, connect=connect), expected)
+                self.assertEqual(cur.execute.call_count, 1)
+                conn.rollback.assert_called_once()
+                conn.close.assert_called_once()
 
 
 if __name__ == "__main__":
