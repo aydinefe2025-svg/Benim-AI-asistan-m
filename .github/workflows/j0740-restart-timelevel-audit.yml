@@ -24,11 +24,19 @@ jobs:
             mkdir -p /tmp/et-audit
             tar -xzf /usr/etuser/Cactus.tar.gz -C /tmp/et-audit
             cd /tmp/et-audit/Cactus
-            find arrangements -type f \( -path "*/Time/param.ccl" -o -path "*/Time/src/*" -o -path "*/IOUtil/src/CheckpointRecovery.cc" -o -path "*/Carpet/src/*" -o -path "*/CarpetIOHDF5/src/*" \) > /evidence/source_paths.txt
-            test -s /evidence/source_paths.txt
-            tar -czf /evidence/restart-source.tar.gz -T /evidence/source_paths.txt
+            # Cactus arrangements often contain symlinks into checked-out repositories.
+            find -L arrangements -type f \( -path "*/Time/param.ccl" -o -path "*/Time/src/*" -o -path "*/IOUtil/src/CheckpointRecovery.cc" -o -path "*/Carpet/src/*" -o -path "*/CarpetIOHDF5/src/*" \) | sort -u > /evidence/source_paths.txt
+            if ! test -s /evidence/source_paths.txt; then
+              find -L . -type f \( -path "*/Time/param.ccl" -o -path "*/Time/src/*" -o -name CheckpointRecovery.cc -o -path "*/Carpet/src/*" -o -path "*/CarpetIOHDF5/src/*" \) | sort -u > /evidence/source_paths.txt
+            fi
+            wc -l /evidence/source_paths.txt
+            cat /evidence/source_paths.txt
+            grep -E "/Time/param.ccl$" /evidence/source_paths.txt
+            grep -E "/CheckpointRecovery.cc$" /evidence/source_paths.txt
+            tar -hczf /evidence/restart-source.tar.gz -T /evidence/source_paths.txt
             xargs -d "\n" grep -nEi "dtfac|steerable|cctk_delta_time|timelevel|recover.*time|time.*recover" < /evidence/source_paths.txt > /evidence/restart_matches.txt || test "$?" = 1
             test -s /evidence/restart_matches.txt
+            grep -i "dtfac" /evidence/restart_matches.txt | head -30 || true
             sha256sum /evidence/restart-source.tar.gz > /evidence/source.sha256
           '
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -36,90 +44,24 @@ jobs:
           name: j0740-restart-exact-source
           path: evidence/
           if-no-files-found: error
-  checkpoint:
+  compare:
+    needs: source
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        label: [baseline, corrected]
-    env:
-      LABEL: ${{ matrix.label }}
     steps:
-      - name: Read immutable t228 and t252 field and time metadata
+      - name: Reuse immutable successful field metadata from original run
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p evidence
-          if [ "$LABEL" = baseline ]; then
-            id1=15365112271
-            sha1=047995ccf5cc53778fa11457bcbfdf3d8ec7d33ec35401febb73e2f498242402
-            id2=15373368518
-            sha2=00d8844ad6e252943bb0060c215fc1d2b41a0724aa3df18aec238bc847f0ea2c
-          else
-            id1=15362537409
-            sha1=17f4b7f21635aadd2578c8bb8d823325845a9f36d0a54e12a87e51236d59f7a1
-            id2=15372832450
-            sha2=61ae9d6f70041d8050a800649f52f4ed04b4427e44fe37a78dddacc354c2d886
-          fi
-          python3 -m pip install numpy h5py
-          for spec in "228 $id1 $sha1 311296" "252 $id2 $sha2 344064"; do
-            read -r T id sha it <<< "$spec"
-            gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$id"/zip > input.zip
-            echo "$sha  input.zip" | sha256sum -c -
-            unzip -j input.zip "*/checkpoint.it_$it.h5" -d . || unzip -j input.zip "checkpoint.it_$it.h5" -d .
-            rm input.zip
-            T="$T" IT="$it" python3 - <<'PY'
-          import pathlib,os,json,re,numpy as np,h5py
-          t=int(os.environ['T']);it=int(os.environ['IT']);p=pathlib.Path(f'checkpoint.it_{it}.h5')
-          def enc(v):
-              if isinstance(v,bytes):return v.decode(errors='replace')
-              if isinstance(v,np.ndarray):return [enc(x) for x in v.tolist()] if v.ndim else enc(v.item())
-              if isinstance(v,np.generic):return enc(v.item())
-              if isinstance(v,(str,int,float,bool)) or v is None:return v
-              if isinstance(v,(tuple,list)):return [enc(x) for x in v]
-              return str(v)
-          def attrs(o):return {k:enc(v) for k,v in o.attrs.items()}
-          out={'t':t,'label':os.environ['LABEL'],'root':{},'groups':{},'datasets':{},'constraints':{},'metadata_values':{}}
-          with h5py.File(p,'r') as h:
-              out['root']=attrs(h)
-              def visit(n,o):
-                  if isinstance(o,h5py.Group):
-                      out['groups'][n]=attrs(o);return
-                  if not isinstance(o,h5py.Dataset):return
-                  out['datasets'][n]={'shape':list(o.shape),'dtype':str(o.dtype),'attrs':attrs(o)}
-                  if o.size<=100000 and (o.ndim<=1 or re.search('time|parameter|metadata',n,re.I)):
-                      out['metadata_values'][n]=enc(o[()])
-                  q=re.search(r'::(H|M1|M2|M3)(\s|$|\[)',n,re.I)
-                  if not q:return
-                  a=np.asarray(o[...],dtype=np.float64);assert np.isfinite(a).all()
-                  k=re.sub(r'\bit=\d+','it=TIME',n)
-                  v={'component':q[1].upper(),'shape':list(a.shape),'max_abs':float(abs(a).max()),'sum2':float(np.sum(a*a))}
-                  if a.ndim==3 and min(a.shape)>8:
-                      b=a[4:-4,4:-4,4:-4];v['interior_sum2']=float(np.sum(b*b));v['edge_sum2']=v['sum2']-v['interior_sum2']
-                  out['constraints'][k]=v
-              h.visititems(visit)
-          assert len(out['datasets'])==860
-          assert all(sum(v['component']==q for v in out['constraints'].values())==9 for q in ('H','M1','M2','M3'))
-          pathlib.Path(f'evidence/checkpoint-{t}.json').write_text(json.dumps(out,allow_nan=False))
-          print('CHECKPOINT_METADATA',t,len(out['datasets']),len(out['metadata_values']),flush=True)
-          PY
-            rm "checkpoint.it_$it.h5"
+          mkdir -p inputs
+          for spec in 'baseline 15378753596 879138d1568d69dad0597b1e79628b87739803c8bada1c39b4a3b944aa5d6558' 'corrected 15378489063 9196d150da3766bacd7b84f18e60c8a50b63c97b32bda94db8f82d43d8439bfc'; do
+            read -r label id sha <<< "$spec"
+            gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$id"/zip > "$label.zip"
+            echo "$sha  $label.zip" | sha256sum -c -
+            unzip -q "$label.zip" -d "inputs/j0740-restart-fields-$label"
+            test -s "inputs/j0740-restart-fields-$label/checkpoint-228.json"
+            test -s "inputs/j0740-restart-fields-$label/checkpoint-252.json"
           done
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: j0740-restart-fields-${{ matrix.label }}
-          path: evidence/
-          if-no-files-found: error
-  compare:
-    needs: [source, checkpoint]
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          pattern: j0740-restart-fields-*
-          path: inputs
       - name: Rank changed constraint regions and preserve exact metadata
         run: |
           python3 - <<'PY'
