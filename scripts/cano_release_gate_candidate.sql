@@ -2,7 +2,7 @@
 -- Provision these three distinct roles separately under reviewed DBA authority.
 -- The reviewer must bind a fresh #1139 receipt to the authenticated owner;
 -- the executor may only invoke the gate. Neither role gets queue writes.
-DO $$
+DO $install$
 BEGIN
  IF (SELECT count(*) FROM pg_roles WHERE rolname IN ('cano_release_finalizer_owner','cano_release_finalizer_exec','cano_release_receipt_reviewer')) <> 3
  OR EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('cano_release_finalizer_owner','cano_release_finalizer_exec','cano_release_receipt_reviewer') AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR (rolname='cano_release_finalizer_owner' AND rolcanlogin)))
@@ -10,7 +10,6 @@ BEGIN
  OR NOT EXISTS (SELECT 1 FROM pg_class WHERE oid='public.cano_code_jobs'::regclass AND relrowsecurity AND relowner NOT IN (SELECT oid FROM pg_roles WHERE rolname IN ('cano_release_finalizer_owner','cano_release_finalizer_exec','cano_release_receipt_reviewer')))
  OR EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname IN ('cano_release_finalizer_owner','cano_release_finalizer_exec','cano_release_receipt_reviewer') AND (has_any_column_privilege(r.oid,'public.cano_code_jobs','SELECT,INSERT,UPDATE,REFERENCES') OR has_table_privilege(r.oid,'public.cano_code_jobs','DELETE,TRUNCATE,TRIGGER')))
  THEN RAISE EXCEPTION 'Release gate role preflight failed'; END IF;
-END $$;
 CREATE SCHEMA cano_release_gate;
 REVOKE ALL ON SCHEMA cano_release_gate FROM PUBLIC;
 CREATE TABLE cano_release_gate.approved_receipt (
@@ -56,12 +55,13 @@ BEGIN
  AND j.deploy_id IS NULL AND j.finished_at IS NULL AND j.started_at<=a.deploy_finished_at AND a.expires_at>clock_timestamp();
  GET DIAGNOSTICS changed=ROW_COUNT;
  IF changed<>1 THEN RETURN false; END IF;
- UPDATE cano_release_gate.approved_receipt SET consumed_at=clock_timestamp() WHERE job_id=p_job_id AND consumed_at IS NULL;
+ UPDATE cano_release_gate.approved_receipt SET consumed_at=clock_timestamp() WHERE job_id=p_job_id AND consumed_at IS NULL AND expires_at>clock_timestamp();
  GET DIAGNOSTICS changed=ROW_COUNT;
- IF changed<>1 THEN RAISE EXCEPTION 'Release approval consumption failed'; END IF;
+ IF changed<>1 THEN RAISE EXCEPTION 'Release approval expired or consumption failed' USING ERRCODE='P0002'; END IF;
  RETURN true;
 END $$;
 ALTER FUNCTION cano_release_gate.finalize(uuid) OWNER TO cano_release_finalizer_owner;
 REVOKE ALL ON FUNCTION cano_release_gate.finalize(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION cano_release_gate.finalize(uuid) TO cano_release_finalizer_exec;
+END $install$;
 
