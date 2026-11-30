@@ -46,6 +46,8 @@ class PostgresBackupTests(unittest.TestCase):
         self.assertEqual(verify_backup(self.path, runner=runner)["integrity_verified"], True)
         self.assertFalse(verify_backup(self.path, runner=runner)["restore_tested"])
         self.assertEqual(runner.calls[0][0][0], "pg_dump")
+        self.assertIn("--exclude-table-data=cano_context_proof.signing_key", runner.calls[0][0])
+        self.assertEqual(report["excluded_table_data"], ["cano_context_proof.signing_key"])
         self.assertEqual(runner.calls[0][1]["PGDATABASE"], "live_db")
         self.assertEqual(runner.calls[0][1]["PGHOST"], "postgres.example.test")
         self.assertEqual(runner.calls[0][1]["PGSSLMODE"], "require")

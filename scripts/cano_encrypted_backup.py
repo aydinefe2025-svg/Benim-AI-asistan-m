@@ -159,7 +159,8 @@ def make_encrypted_backup(destination: Path, *, database_env: str='DATABASE_URL'
             ctx.authenticate_additional_data(header)
             out.write(header)
             process=subprocess.Popen(
-                [executable,'--no-password','--format=custom','--no-owner','--no-privileges'],
+                [executable,'--no-password','--format=custom','--no-owner','--no-privileges',
+                 '--exclude-table-data=cano_context_proof.signing_key'],
                 stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,env=env)
             digest=hashlib.sha256();size=0;first=b''
             assert process.stdout is not None
@@ -229,6 +230,7 @@ def make_encrypted_backup(destination: Path, *, database_env: str='DATABASE_URL'
             'archive_sha256':_sha256(archive),
             'authenticated':True,'production_restore_tested':False,
             'offsite_location_verified':False,
+            'excluded_table_data':['cano_context_proof.signing_key'],
             'note':'Encrypted on local operator destination; external transport and isolated restore require separate proof.',
         }
         if source_preflight is not None:
