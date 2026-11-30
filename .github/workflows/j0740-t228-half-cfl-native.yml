@@ -78,7 +78,10 @@ jobs:
           vals={'Cactus::cctk_final_time':'252.0','IO::out_dir':'"/evidence/run"','IO::checkpoint_dir':'"/evidence/checkpoints"','IO::recover_dir':'"/evidence/incoming"','IO::recover':'"auto"','IO::recover_and_remove':'no'}
           for k,v in vals.items():
               s,n=re.subn(r'^\s*'+re.escape(k)+r'\s*=.*$',lambda _:k+' = '+v,s,flags=re.M);assert n==1,(k,n)
-          s,n=re.subn(r'(?im)^\s*time::dtfac\s*=\s*0\.25\s*
+          s,n=re.subn(r'(?im)^\s*time::dtfac\s*=\s*0\.25[ \t]*$', 'time::dtfac = 0.125',s);assert n==1,n
+          (d/'continue.par').write_text(s)
+          short=s.replace('Cactus::cctk_final_time = 252.0','Cactus::cctk_final_time = 228.1875').replace('/evidence/run','/evidence/probe-run').replace('/evidence/checkpoints','/evidence/probe-checkpoints');assert short!=s
+          (d/'probe.par').write_text(short)
           PY
           sha256sum evidence/incoming/checkpoint.it_311296.h5 > evidence/checkpoint_inputs.sha256
           rm source.zip engine.zip previous.zip endpoint.zip diag.zip
@@ -200,99 +203,6 @@ jobs:
           pathlib.Path('continuation_result.json').write_text(json.dumps(r,allow_nan=False))
           print('HALF_CFL_T252_RESULT',json.dumps({**r,'histories':{k:{a:b for a,b in v.items() if a not in ('baseline','corrected')} for k,v in out.items()}}),flush=True)
           assert n==total and original_pass==original_total,'native constraint regression against paired or original reference'
-          PY
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: j0740-t228-half-cfl-acceptance
-          path: continuation_result.json
-          if-no-files-found: error
-, 'time::dtfac = 0.125',s);assert n==1,n
-          (d/'continue.par').write_text(s)
-          short=s.replace('Cactus::cctk_final_time = 252.0','Cactus::cctk_final_time = 228.1875').replace('/evidence/run','/evidence/probe-run').replace('/evidence/checkpoints','/evidence/probe-checkpoints');assert short!=s
-          (d/'probe.par').write_text(short)
-          PY
-          sha256sum evidence/incoming/checkpoint.it_311296.h5 > evidence/checkpoint_inputs.sha256
-          rm source.zip engine.zip previous.zip endpoint.zip diag.zip
-      - name: Evolve exact endpoint without new correction or accepted-prefix replay
-        run: |
-          set -euo pipefail
-          docker pull "$(cat evidence/image-digest.txt)"
-          docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$(cat evidence/image-digest.txt)" -c 'set -euo pipefail; export OMP_NUM_THREADS=2 OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1; cd /evidence; ./cactus_sim /evidence/continue.par 2>&1 | tee /evidence/native.log'
-          grep -F 'Recovering parameters from checkpoint file' evidence/native.log
-          grep -F 'checkpoint.it_311296.h5' evidence/native.log
-          test -s evidence/checkpoints/checkpoint.it_376832.h5
-          if grep -Eq 'NaN/Inf value\(s\) found|scheduling graceful termination of Cactus|count > GRHydro_countmax|Setting the point to atmosphere|Could not solve quadratic equation' evidence/native.log; then exit 8; fi
-          sha256sum -c evidence/checkpoint_inputs.sha256 evidence/common-inputs.sha256
-      - name: Verify seam and endpoint inventory
-        run: |
-          python3 - <<'PY'
-          import pathlib,json,numpy as np,h5py,re,os
-          d=pathlib.Path('evidence');label=os.environ['LABEL'];old=json.loads((d/'previous.json').read_text());out={}
-          for token,red in [('ham','norm2'),('mom','norm2'),('rho','maximum'),('dens','sum')]:
-              files=[p for p in (d/'run').rglob('*.asc') if token in p.name.lower() and red in p.name.lower()]
-              assert len(files)==1,(token,files)
-              a=np.array([list(map(float,l.split())) for l in files[0].read_text().splitlines() if l.strip() and not l.lstrip().startswith('#')])
-              assert np.isfinite(a).all() and a[:,0].tolist()==list(range(311296,376833,128)),(token,a[:,0])
-              p=np.asarray(old['histories'][token][label][-1])
-              assert np.array_equal(p[:2],a[0,:2]) and a[-1,1]==252.
-              seam=float(np.max(abs(p[2:]-a[0,2:])/np.maximum(abs(p[2:]),1e-30)))
-              assert seam<=1e-10,(label,token,seam)
-              out[token]={'rows':a[1:].tolist(),'seam':seam}
-          with h5py.File(d/'checkpoints/checkpoint.it_376832.h5','r') as f:
-              names=[];f.visititems(lambda n,o:names.append(n) if isinstance(o,h5py.Dataset) else None)
-              assert len(names)==860
-              assert all(sum(bool(re.search(r'::'+q+r'(\s|$|\[)',n,re.I)) for n in names)==9 for q in ('H','M1','M2','M3'))
-          (d/'segment.json').write_text(json.dumps({'label':label,'candidate':old['candidate'],'histories':out,'datasets':len(names)},allow_nan=False))
-          PY
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: j0740-t228-half-cfl-diag-${{ matrix.label }}
-          path: |
-            evidence/input.sha256
-            evidence/checkpoint_inputs.sha256
-            evidence/common-inputs.sha256
-            evidence/previous.json
-            evidence/continue.par
-            evidence/native.log
-            evidence/run/*.asc
-            evidence/segment.json
-          if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: j0740-t228-half-cfl-endpoint-${{ matrix.label }}
-          path: evidence/checkpoints/checkpoint.it_376832.h5
-          if-no-files-found: warn
-  accept:
-    needs: evolve
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          pattern: j0740-t228-half-cfl-diag-*
-          path: inputs
-      - name: Compare all new native constraints with unchanged strict gate
-        run: |
-          python3 -m pip install numpy
-          python3 - <<'PY'
-          import pathlib,json,numpy as np
-          rows=[json.loads(p.read_text()) for p in pathlib.Path('inputs').rglob('segment.json')]
-          assert len(rows)==2
-          m={r['label']:r for r in rows};assert set(m)=={'baseline','corrected'}
-          h=list(pathlib.Path('inputs').rglob('common-inputs.sha256'));assert len(h)==2 and len({p.read_text() for p in h})==1
-          out={}
-          for q in ('ham','mom','rho','dens'):
-              b,c=[np.asarray(m[l]['histories'][q]['rows']) for l in ('baseline','corrected')]
-              assert np.array_equal(b[:,:2],c[:,:2])
-              ratio=abs(c[:,2:])/np.maximum(abs(b[:,2:]),1e-30)
-              out[q]={'baseline':b.tolist(),'corrected':c.tolist(),'seam_relative':{l:m[l]['histories'][q]['seam'] for l in m},'passing_count':int(np.count_nonzero(ratio<=1)),'comparison_count':ratio.size,'worst_pointwise_relative':ratio.max(axis=0).tolist(),'final_relative':ratio[-1].tolist(),'absolute_start':c[0,2:].tolist(),'absolute_end':c[-1,2:].tolist(),'absolute_peak':abs(c[:,2:]).max(axis=0).tolist(),'first_worse_iteration':[int(b[idx[0],0]) if len(idx:=np.flatnonzero(ratio[:,i]>1)) else None for i in range(ratio.shape[1])]}
-          n=sum(out[q]['passing_count'] for q in ('ham','mom'));total=sum(out[q]['comparison_count'] for q in ('ham','mom'));assert total==1024
-          r={'scope':'matched continuation from exact accepted t228 to t252 with determinant-fixed engine on both sides, no further projection; not full-turn or absolute stability','candidate':m['corrected']['candidate'],'passing_count':n,'comparison_count':total,'continued_pointwise_non_growth':n==total,'histories':out,'physical_stability_certified':False}
-          pathlib.Path('continuation_result.json').write_text(json.dumps(r,allow_nan=False))
-          print('CANONICAL_FIXED_T252_RESULT',json.dumps({**r,'histories':{k:{a:b for a,b in v.items() if a not in ('baseline','corrected')} for k,v in out.items()}}),flush=True)
-          assert n==total,'native constraint regression'
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
