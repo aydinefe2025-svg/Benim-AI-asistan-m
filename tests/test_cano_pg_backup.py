@@ -172,6 +172,7 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(len(dump_calls), 1)
         argv, kwargs = dump_calls[0]
         self.assertIn("--no-password", argv[0])
+        self.assertIn("--exclude-table-data=cano_context_proof.signing_key", argv[0])
         self.assertEqual(kwargs.get("stdin"), subprocess.DEVNULL)
         self.assertNotIn("secret", str(argv[0]))
 

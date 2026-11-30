@@ -40,7 +40,11 @@ class EncryptedBackupTests(unittest.TestCase):
         self.env.start();self.addCleanup(self.env.stop)
 
     def test_backup_streams_only_authenticated_ciphertext_and_receipt(self):
-        result=make_encrypted_backup(self.target,dump_bin=self.fake)
+        import subprocess
+        with patch('cano_encrypted_backup.subprocess.Popen', wraps=subprocess.Popen) as child:
+            result=make_encrypted_backup(self.target,dump_bin=self.fake)
+        self.assertIn('--exclude-table-data=cano_context_proof.signing_key', child.call_args.args[0])
+        self.assertEqual(json.loads(Path(result['receipt']).read_text())['excluded_table_data'], ['cano_context_proof.signing_key'])
         files=list(self.target.iterdir())
         self.assertEqual(len(files),2)
         self.assertFalse(any(x.suffix=='.dump' for x in files))
