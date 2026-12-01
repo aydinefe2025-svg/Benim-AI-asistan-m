@@ -6,6 +6,7 @@ on:
       - research/eps_lab_v4/test_guard.py
       - research/eps_lab_v4/evaluate_absolute_guard.py
       - research/eps_lab_v4/intake_tecnalia.py
+      - research/eps_lab_v4/profile_tecnalia.py
       - .github/workflows/eps-absolute-guard.yml
   workflow_dispatch:
 permissions:
@@ -40,8 +41,11 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - run: command -v 7z || sudo apt-get install -y p7zip-full
       - run: python intake_tecnalia.py
+      - run: python profile_tecnalia.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: EPS-TECNALIA-source
-          path: research/eps_lab_v4/EPS_TECNALIA_INTAKE.json
+          path: |
+            research/eps_lab_v4/EPS_TECNALIA_INTAKE.json
+            research/eps_lab_v4/EPS_TECNALIA_SCHEMA.json
           if-no-files-found: error
