@@ -1,8 +1,9 @@
-name: EU-Flex V9 full product replay
+name: EU-Flex V10 full product and CSV replay
 on:
   pull_request:
     paths:
       - 'research/euflex/v8/**'
+      - 'research/euflex/v10/**'
       - '.github/workflows/euflex-v8-full-replay.yml'
 permissions:
   contents: read
@@ -12,11 +13,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Verify exact V9 code and replay both frozen public NESO sources
+      - name: Verify pinned V9 base plus exact V10 overlay and replay both frozen sources
         shell: bash
         run: |
           python3 - <<'PY'
-          import hashlib,base64,zipfile,io,subprocess,sys,json,tempfile
+          import hashlib,base64,zipfile,io,subprocess,sys,json,tempfile,csv
           from pathlib import Path
           from decimal import Decimal as D
           root=Path('research/euflex/v8').resolve()
@@ -29,6 +30,45 @@ jobs:
                   for name,digest in expected.items():
                       b=z.read(name);assert hashlib.sha256(b).hexdigest()==digest,name
                       (Path(temp)/name).write_bytes(b)
+              overlay=(root.parent/'v10'/'settlement_gate_v2.py').read_bytes()
+              assert hashlib.sha256(overlay).hexdigest()=='803c8e22b5373f326df0f27a4b4487973cf6b70244f06049787f9dc0d22ab086'
+              (Path(temp)/'settlement_gate_v2.py').write_bytes(overlay)
+              sys.path.insert(0,temp)
+              from offline_replay import read_extracted
+              from raw_ingest import normalize
+              from settlement_gate_v2 import audit
+              from settlement_gate_v1 import read
+              meta=json.loads((Path(temp)/'V6_receipt.json').read_text())
+              normalized=[]
+              for label in ('archive','current'):
+                  normalized.extend(normalize(row,label) for row in read_extracted(root/(label+'_extracted.json'),label,meta[label]))
+              assert len(normalized)==3274
+              csv_path=Path(temp)/'normalized.csv'
+              with csv_path.open('w',encoding='utf-8',newline='') as file:
+                  writer=csv.DictWriter(file,fieldnames=list(normalized[0]))
+                  writer.writeheader()
+                  writer.writerows(normalized)
+              csv_rows=read(csv_path)
+              assert len(csv_rows)==3274
+              assert audit(csv_rows,'Europe/London')==audit(normalized,'Europe/London')
+              assert audit(list(reversed(csv_rows)),'Europe/London')==audit(csv_rows,'Europe/London')
+              r=next(row for row in csv_rows if row['resource']=='current')
+              negatives=[
+                  [r,dict(r,row_id='9999999',event_id='00'+r['event_id'])],
+                  [r,dict(r,row_id='9999999',event_tag='System' if r['event_tag']=='Energy' else 'Energy')],
+                  [dict(r,requirement_type='LIVE')],
+                  [dict(r,event_id='not-an-id')],
+                  [dict(r,event_tag='')],
+                  [dict(r,date='2026-6-1')],
+              ]
+              for invalid in negatives:
+                  try:
+                      audit(invalid,'Europe/London')
+                  except ValueError:
+                      pass
+                  else:
+                      raise AssertionError('invalid normalized input accepted')
+              print('V10_REAL_CSV_ROUNDTRIP_PASS rows=3274 negative=6 reverse=PASS')
               out=subprocess.check_output([sys.executable,str(Path(temp)/'offline_replay.py'),str(root/'archive_extracted.json'),str(root/'current_extracted.json')],text=True)
           j=json.loads(out)
           a=j['results']['archive']['groups']['archive'];c=j['results']['current']['groups']['current']
@@ -38,5 +78,5 @@ jobs:
           assert c['missing_settled_amount_rows']==968 and c['zero_settled_amount_rows']==488 and c['positive_settled_amount_rows']==641
           assert j['results']['current']['post_regime']['rows']==914 and j['results']['current']['post_regime']['matched']==0
           assert j['production_approved'] is False and all(x['commercial_acceptance'] is False and x['cash_payment_verified'] is False for x in j['results'].values())
-          print(json.dumps({'result':'PASS','code_hashes':6,'source_hashes':2,'total_rows':a['rows']+c['rows'],'archive':a,'current':c,'post_regime':j['results']['current']['post_regime'],'commercial_acceptance':False},indent=2))
+          print(json.dumps({'result':'PASS','code_hashes':7,'real_csv_roundtrip_rows':3274,'negative_controls':6,'source_hashes':2,'total_rows':a['rows']+c['rows'],'archive':a,'current':c,'post_regime':j['results']['current']['post_regime'],'commercial_acceptance':False},indent=2))
           PY
