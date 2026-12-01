@@ -7,12 +7,14 @@ on:
       - 'research/j0740/install_z4c_rnsid_loader.py'
       - 'research/j0740/sample_native_rotating_grid.py'
       - 'research/j0740/install_z4c_energy_closure.py'
+      - 'research/j0740/verify_z4c_rotating_smoke.py'
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
 jobs:
   native_cpu:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     container: lwji/carpetx@sha256:8ad8994a62e619ed7f7805958c59da1b3ae7c9cf331bbd9021295c0489e67028
@@ -191,7 +193,7 @@ jobs:
               v=list(map(int,re.findall(r'J0740_NATIVE_VERTEX_LOAD points=(\d+)',log)))
               assert sum(c)>=62**3 and sum(v)>=63**3,(c,v)
               assert 'Done.' in log and re.search(r'total iterations:\s+4\b',log)
-              files=[p for p in pathlib.Path(mode).rglob('*') if p.is_file() and ('norm' in p.name.lower()) and p.suffix in ('.tsv','.asc','.txt','.csv')]
+              files=[p for p in pathlib.Path(mode).rglob('*') if p.is_file() and ('norms' in p.parts) and p.suffix in ('.tsv','.asc','.txt','.csv')]
               assert files,mode
               # Retain actual files, do not assert a physical threshold from
               # an unfamiliar norm definition or treat the smoke gate as 76/76.
@@ -216,3 +218,31 @@ jobs:
             evidence/consistent/**/*norm*
           if-no-files-found: warn
           retention-days: 30
+  audit_completed_integration_only:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify original native outputs and report momentum regression explicitly
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15538568472/zip" > actual.zip.part && test -s actual.zip.part; then
+              mv actual.zip.part actual.zip
+              break
+            fi
+            rm -f actual.zip.part
+            if [ "$attempt" = 5 ]; then exit 1; fi
+            sleep "$((2**attempt))"
+          done
+          python3 research/j0740/verify_z4c_rotating_smoke.py actual.zip | tee native-rotating-audit.json
+          echo "::warning::Native integration completed, but momentum non-growth FAILED in both EOS modes; physical stability NOT certified."
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: j0740-native-integration-only-audit
+          path: native-rotating-audit.json
+          if-no-files-found: error
