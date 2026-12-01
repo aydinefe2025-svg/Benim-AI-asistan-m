@@ -48,11 +48,15 @@ jobs:
           cd "$GITHUB_WORKSPACE/AsterX"
           bash scripts/download.sh 2>&1 | tee "$GITHUB_WORKSPACE/evidence/download.log"
           cd "$GITHUB_WORKSPACE/workspace/Cactus"
-          for thorn in AsterAnalysis AsterMasks AsterSeeds AsterUtils AsterX Con2PrimFactory EOSX ReconX TOVSolverX FishboneMoncriefIDX; do
-            test -f "arrangements/AsterX/$thorn/interface.ccl"
-            test "$(realpath "arrangements/AsterX/$thorn")" = "$GITHUB_WORKSPACE/AsterX/AsterX/$thorn"
-            printf '%s\n' "$thorn: source link verified"
-          done | tee "$GITHUB_WORKSPACE/evidence/asterx-link-checks.txt"
+          check_links() {
+            for thorn in AsterAnalysis AsterMasks AsterSeeds AsterUtils AsterX Con2PrimFactory EOSX ReconX TOVSolverX FishboneMoncriefIDX; do
+              test -f "arrangements/AsterX/$thorn/interface.ccl" || return 1
+              test "$(realpath "arrangements/AsterX/$thorn")" = "$(realpath "$GITHUB_WORKSPACE/AsterX/$thorn")" || return 1
+              printf '%s\n' "$thorn: source link verified"
+            done
+          }
+          check_links | tee "$GITHUB_WORKSPACE/evidence/asterx-link-checks.txt"
+          test "$(wc -l < "$GITHUB_WORKSPACE/evidence/asterx-link-checks.txt")" -eq 10
           python3 - <<'PY'
           import pathlib,subprocess,json,os
           root=pathlib.Path('.')
