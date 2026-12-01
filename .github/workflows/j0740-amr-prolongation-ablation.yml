@@ -221,12 +221,15 @@ jobs:
                   txt=log.read_text(errors='replace')
                   rec['nan_inf_log_match']=any(s in txt for s in ('NaN/Inf value(s) found','Floating point exception'))
               cfg=d/'continue.par'
-              rec['parameter_sha256']=__import__('hashlib').sha256(cfg.read_bytes()).hexdigest() if cfg.exists() else None
+              raw_parameter=cfg.read_bytes() if cfg.exists() else None
+              rec['parameter_file_sha256']=__import__('hashlib').sha256(raw_parameter).hexdigest() if raw_parameter is not None else None
+              normalized_parameter=raw_parameter.replace(b'/evidence/baseline/',b'/evidence/ARM/').replace(b'/evidence/control/',b'/evidence/ARM/') if raw_parameter is not None else None
+              rec['normalized_parameter_sha256']=__import__('hashlib').sha256(normalized_parameter).hexdigest() if normalized_parameter is not None else None
               rec['rk_prolongation_environment']='0' if arm=='baseline' else '1'
               rec['probe_log_observed']='J0740 AMR probe: RK prolongation force-enabled by runtime environment' in (d/'native.log').read_text(errors='replace') if (d/'native.log').exists() else False
               if rec['exit_code']!='0' or not rec['endpoint_checkpoint'] or rec['nan_inf_log_match']:
                   raise SystemExit(f'{arm}: simulation status, endpoint, or finite-value gate failed')
-              if rec['parameter_sha256'] is None:
+              if rec['parameter_file_sha256'] is None or rec['normalized_parameter_sha256'] is None:
                   raise SystemExit(f'{arm}: missing parameter file')
               if rec['probe_log_observed'] != (arm=='control'):
                   raise SystemExit(f'{arm}: runtime prolongation intervention not observed as expected')
@@ -234,8 +237,16 @@ jobs:
                   if required not in rec['series'] or len(rec['series'][required]) < 2:
                       raise SystemExit(f'{arm}: missing raw time series {required}')
               report['arms'][arm]=rec
-          if report['arms']['baseline']['parameter_sha256'] != report['arms']['control']['parameter_sha256']:
-              raise SystemExit('paired arms do not have identical parameter files')
+          if report['arms']['baseline']['normalized_parameter_sha256'] != report['arms']['control']['normalized_parameter_sha256']:
+              raise SystemExit('paired arms differ beyond their isolated output paths')
+          paired={}
+          for name in ('ml_bssn-ml_mom.norm2.asc','ml_bssn-ml_ham.norm2.asc','grhydro-dens.sum.asc','grhydro-dens.maximum.asc'):
+              b=report['arms']['baseline']['series'][name]; c=report['arms']['control']['series'][name]
+              if len(b)!=len(c) or not b or len(b[-1])!=len(c[-1]): raise SystemExit(f'paired series shape mismatch: {name}')
+              paired[name]={'baseline_start':b[0],'baseline_endpoint':b[-1],'control_start':c[0],'control_endpoint':c[-1],
+                            'endpoint_control_minus_baseline':[c[-1][i]-b[-1][i] for i in range(len(b[-1]))],
+                            'relative_endpoint_delta':[None if b[-1][i]==0 else (c[-1][i]-b[-1][i])/abs(b[-1][i]) for i in range(len(b[-1]))]}
+          report['paired_endpoint_deltas']=paired
           baseline_files=list((root/'baseline/run').rglob('*ml_mom.norm2.asc'))
           if len(baseline_files)==1:
               data={}
