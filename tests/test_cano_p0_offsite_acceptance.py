@@ -88,6 +88,12 @@ class OwnerP0AcceptanceTests(unittest.TestCase):
         self.mocks[4].assert_called_once()
         self.assertNotIn("synthetic@", json.dumps(report))
 
+    def test_current_release_receipt_table_included_in_parity(self):
+        self.assertIn(("cano_release_gate", "approved_receipt"), gate.TABLES)
+        report = gate.accept(receipt=self.receipt)
+        self.assertEqual(report["table_count"], 20)
+        self.assertEqual(report["row_count"], 140)
+
     def test_missing_offsite_download_never_restores(self):
         del os.environ["CANO_OFFSITE_DOWNLOAD_URL"]
         with self.assertRaisesRegex(gate.AcceptanceBlocked, "offsite_download_not_configured"):
