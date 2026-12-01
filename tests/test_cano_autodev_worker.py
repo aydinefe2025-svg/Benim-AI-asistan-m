@@ -640,3 +640,29 @@ class StaleUnwrittenJobRecoveryTests(unittest.TestCase):
             db.claim_one.assert_called_once_with()
             process.assert_called_once()
             self.assertEqual(process.call_args.args[0], new)
+
+
+class SanitizedWorkerErrorCategoryTests(unittest.TestCase):
+    def test_connection_failures_map_to_fixed_categories(self):
+        from scripts.cano_autodev_worker import _safe_worker_error_category
+        cases = [
+            ("password authentication failed for user secret-name", "authentication_rejected"),
+            ("could not translate host name hidden.example", "dns_resolution"),
+            ("SSL certificate verify failed for hidden.example", "tls_error"),
+            ("connection to hidden.example timed out", "network_timeout"),
+            ("connection refused at hidden.example", "connection_refused"),
+            ("no route to host hidden.example", "network_unreachable"),
+            ("server closed the connection unexpectedly", "connection_lost"),
+        ]
+        for message, expected in cases:
+            with self.subTest(expected=expected):
+                self.assertEqual(_safe_worker_error_category(RuntimeError(message)), expected)
+                self.assertNotIn(message, _safe_worker_error_category(RuntimeError(message)))
+
+    def test_unknown_error_returns_fixed_label_without_echoing_message(self):
+        from scripts.cano_autodev_worker import _safe_worker_error_category
+        secret_like = "owner-key oidc_private-value"
+        self.assertEqual(
+            _safe_worker_error_category(RuntimeError(secret_like)),
+            "unclassified",
+        )
