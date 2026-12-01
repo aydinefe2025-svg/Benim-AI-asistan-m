@@ -193,9 +193,17 @@ def main():
         print("CANO_CYCLE6_RESULT=" + str(exc))
         return 1
     except Exception as exc:
-        # Keep failure categories useful without exposing provider payloads or secrets.
+        # Report only a safe category, never the provider message or connection details.
         category = type(exc).__name__
-        if category not in {"HTTPError", "URLError", "TimeoutError", "OperationalError", "InterfaceError", "ProgrammingError"}:
+        sqlstate = getattr(exc, "sqlstate", None)
+        message = str(exc).lower()
+        if sqlstate == "28P01" or "password authentication failed" in message:
+            category = "database_authentication_failed"
+        elif sqlstate and sqlstate.startswith("08"):
+            category = "database_connection_failed"
+        elif isinstance(exc, OSError):
+            category = "external_network_failure"
+        elif category not in {"HTTPError", "InterfaceError", "ProgrammingError", "OperationalError"}:
             category = "external_or_database_failure"
         print("CANO_CYCLE6_RESULT=" + category)
         return 1
