@@ -3,6 +3,11 @@ name: CANO bounded draft development worker
 on:
   # Manual opt-in only until real owner-scoped end-to-end acceptance.
   workflow_dispatch:
+    inputs:
+      diagnostic_only:
+        description: 'Check source and model access without claiming a job'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -32,6 +37,7 @@ jobs:
       - name: Process at most one Neon code job into a draft PR
         env:
           CANO_AUTODEV_ENABLED: 'true'
+          CANO_AUTODEV_DIAGNOSTIC_ONLY: ${{ inputs.diagnostic_only }}
           CANO_AUTODEV_DATABASE_URL: ${{ secrets.CANO_AUTODEV_DATABASE_URL }}
           CANO_AUTODEV_OWNER_KEY: ${{ secrets.CANO_AUTODEV_OWNER_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
