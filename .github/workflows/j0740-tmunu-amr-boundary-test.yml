@@ -187,6 +187,7 @@ jobs:
           status=0
           for arm in baseline control; do
             force_prolongation=0
+            force_prolongation=0
             sha256sum -c evidence/executable.sha256 || exit 20
             sha256sum -c evidence/checkpoint.sha256 || exit 21
             sha256sum -c evidence/copied_checkpoints.sha256 || exit 23
@@ -208,7 +209,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import pathlib,json,math
-          root=pathlib.Path('evidence');report={'engine_sha256':(root/'executable.sha256').read_text().split()[0] if (root/'executable.sha256').exists() else None,'single_executable_used_for_both_arms':True,'hypothesis':'TmunuBase AMR stress-energy boundary storage: baseline timelevels=1/prolongation=none versus control timelevels=3/prolongation=Lagrange','baseline_reproduction':{},'arms':{},'physical_stability_certified':False}
+          root=pathlib.Path('evidence');report={'engine_sha256':(root/'executable.sha256').read_text().split()[0] if (root/'executable.sha256').exists() else None,'single_executable_used_for_both_arms':True,'hypothesis':'TmunuBase AMR boundary settings: baseline timelevels=1/prolongation=none; control timelevels=3/prolongation=Lagrange','baseline_reproduction':{},'arms':{},'physical_stability_certified':False}
           expected={344064:[2.40484603317919e-06,2.40484660331281e-06,1.55910037124154e-06],344192:[2.4032184541256e-06,2.40321890101417e-06,1.55719244389886e-06]}
           for arm in ('baseline','control'):
               d=root/arm; rec={'exit_code':(d/'exit_code.txt').read_text().strip() if (d/'exit_code.txt').exists() else None,'series':{},'endpoint_checkpoint':(d/'checkpoints/checkpoint.it_344320.h5').exists()}
@@ -249,8 +250,8 @@ jobs:
                   if rows[0][0] != 344064 or rows[-1][0] != 344320 or rows[-1][1] != 252.1875:
                       raise SystemExit(f'{arm}: requested endpoint t=252.1875/iteration 344320 not reached for {required}; artifacts preserved')
               report['arms'][arm]=rec
-          bl=report['arms']['baseline']['normalized_parameter_sha256']; cl=report['arms']['control']['normalized_parameter_sha256']
-          if bl == cl: raise SystemExit('TmunuBase intervention missing from control parameter file')
+          if report['arms']['baseline']['normalized_parameter_sha256'] == report['arms']['control']['normalized_parameter_sha256']:
+              raise SystemExit('TmunuBase intervention missing from control parameters')
           paired={}
           for name in ('ml_bssn-ml_mom.norm2.asc','ml_bssn-ml_ham.norm2.asc','grhydro-dens.sum.asc','grhydro-dens.maximum.asc'):
               b=report['arms']['baseline']['series'][name]; c=report['arms']['control']['series'][name]
@@ -330,87 +331,3 @@ jobs:
             evidence/control/run/**/grhydro-dens.maximum.asc
           if-no-files-found: warn
           retention-days: 90
-,lambda m:m.group(1)+value,p,flags=re.M)
-                      assert n==1,(key,n)
-              (d/name/'continue.par').write_text(p)
-          baseline=(d/'baseline/continue.par').read_text()
-          control=(d/'control/continue.par').read_text()
-          baseline=re.sub(r'/evidence/baseline/', '/evidence/ARM/', baseline)
-          control=re.sub(r'/evidence/control/', '/evidence/ARM/', control)
-          assert baseline==control,'paired arms must have identical parameters; intervention is runtime env only'
-          PY
-          sha256sum evidence/input/checkpoint.it_344064.h5 > evidence/checkpoint.sha256
-          sha256sum evidence/baseline/incoming/checkpoint.it_344064.h5 evidence/control/incoming/checkpoint.it_344064.h5 > evidence/copied_checkpoints.sha256
-          test -s evidence/image-digest.txt
-          test -s evidence/baseline/continue.par
-          test -s evidence/control/continue.par
-          rm source.zip engine.zip endpoint.zip diag.zip previous.zip
-      - name: Build one determinant-fixed engine with a runtime prolongation probe
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir -p evidence/prior-build
-          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15222628882/zip > build.zip
-          echo '0424042a07641e84bc3b2eb955dfe15c73ac4a50033202485f8ad05af9f35695  build.zip' | sha256sum -c -
-          unzip -q build.zip -d evidence/prior-build
-          docker pull "$(cat evidence/image-digest.txt)"
-          cat > evidence/build_probe.sh <<'SH'
-          set -euo pipefail
-          archive=/usr/etuser/Cactus.tar.gz
-          echo "cd6732c89e286b0ab9c857168348c4ecc444a751ebd1a1a37656e255dbb020dc  $archive" | sha256sum -c -
-          mkdir -p /tmp/et-control
-          tar -xzf "$archive" -C /tmp/et-control
-          root=/tmp/et-control/Cactus
-          exe="$root/exe/cactus_sim"
-          echo "123cf4abcda285d777b86ce895184b0c5e0473cbcef035f2768d9007a9338f15  $exe" | sha256sum -c -
-          b=/evidence/prior-build
-          for f in EOS_Omni_SingleVarCalls.F90 EOS_Omni_MultiVarCalls.F90; do
-            patch --batch --fuzz=0 "$root/arrangements/EinsteinEOS/EOS_Omni/src/$f" "$b/$f.patch"
-          done
-          rns="$root/arrangements/EinsteinInitialData/Hydro_RNSID/src/rnsid.c"
-          patch --batch --fuzz=0 "$rns" "$b/rnsid_atmosphere.patch"
-          patch --batch --fuzz=0 "$rns" "$b/rnsid_cold_projection.patch"
-          patch --batch --fuzz=0 "$root/arrangements/EinsteinEvolve/GRHydro/src/GRHydro_Con2Prim.F90" "$b/c2p_bracket.patch"
-          git config --global --add safe.directory "$root/cactusjar.git/.git"
-          export DET_SRC="$root/arrangements/McLachlan/ML_BSSN/src/ML_BSSN_EnforceEverywhere.cc"
-          export MOL_SRC="$root/arrangements/CactusNumerical/MoL/src/Counter.c"
-          python3 - <<'PY'
-          import pathlib,hashlib,os,difflib,json
-          p=pathlib.Path(os.environ['DET_SRC']);raw=p.read_bytes()
-          assert hashlib.sha256(raw).hexdigest()=='d14325231f3250491f7afb4d45834b2b147a2fcd4c5159c933379d647c26f702'
-          s=raw.decode()
-          expr='kmadd(ToReal(2),kmul(gt12L,kmul(gt13L,gt23L)),knmsub(gt33L,kmul(gt12L,gt12L),kmsub(gt22L,kmsub(gt11L,gt33L,kmul(gt13L,gt13L)),kmul(gt11L,kmul(gt23L,gt23L)))))'
-          first='CCTK_REAL_VEC detgt CCTK_ATTRIBUTE_UNUSED = ToReal(1);'
-          second='    detgt = ToReal(1);'
-          assert s.count(first)==s.count(second)==1
-          t=s.replace(first,'CCTK_REAL_VEC detgt CCTK_ATTRIBUTE_UNUSED = '+expr+';').replace(second,'    detgt = '+expr+';')
-          assert t.count(expr)==2
-          d=pathlib.Path('/evidence')
-          (d/'native_determinant.patch').write_text(''.join(difflib.unified_diff(s.splitlines(True),t.splitlines(True),fromfile=p.name,tofile=p.name+'.fixed')))
-          p.write_text(t)
-          c=pathlib.Path(os.environ['MOL_SRC']);cr=c.read_bytes()
-          assert hashlib.sha256(cr).hexdigest()=='40865f8bc42da17d7c0a8cf312cfbea2907e8a8a7b5311a8a31ca148725cff0a'
-          cs=cr.decode()
-          assert '#include <stdlib.h>' not in cs and '#include <string.h>' not in cs
-          cs=cs.replace('#include "cctk_Parameters.h"','#include "cctk_Parameters.h"\n#include <stdlib.h>\n#include <string.h>')
-          anchor='''      }\n    }\n  }\n/* #endif */\n}\n'''
-          addition='''      }\n    }\n    const char *j0740_force = getenv("J0740_FORCE_RK_PROLONGATION");\n    if (j0740_force && strcmp(j0740_force, "1") == 0)\n    {\n      if (!CCTK_IsFunctionAliased("EnableProlongating"))\n      {\n        CCTK_ERROR("J0740 AMR probe requires Carpet EnableProlongating");\n      }\n      EnableProlongating(1);\n      CCTK_INFO("J0740 AMR probe: RK prolongation force-enabled by runtime environment");\n    }\n  }\n/* #endif */\n}\n'''
-          begin=cs.index('void MoL_SetCounter(CCTK_ARGUMENTS)\n{')
-          finish=cs.index('\nvoid MoL_DecrementCounter(CCTK_ARGUMENTS)\n{',begin)
-          function=cs[begin:finish]
-          assert function.count(anchor)==1
-          ct=cs[:begin]+function.replace(anchor,addition,1)+cs[finish:]
-          (d/'runtime_prolongation.patch').write_text(''.join(difflib.unified_diff(cs.splitlines(True),ct.splitlines(True),fromfile=c.name,tofile=c.name+'.probe')))
-          c.write_text(ct)
-          (d/'build_source_manifest.json').write_text(json.dumps({'source_commit':'06d078224491b3b36f342c523821e1eb128d7c69','container_image':pathlib.Path('/evidence/image-digest.txt').read_text().strip(),'cactus_archive_sha256':'cd6732c89e286b0ab9c857168348c4ecc444a751ebd1a1a37656e255dbb020dc','base_engine_artifact_sha256':'5f204eab0e25787ea42a68b457e69298b2793e62ab586dee3b15067bb0a90c2a','determinant_source_original_sha256':hashlib.sha256(raw).hexdigest(),'determinant_source_probe_sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'mol_counter_original_sha256':hashlib.sha256(cr).hexdigest(),'mol_counter_probe_sha256':hashlib.sha256(c.read_bytes()).hexdigest(),'build_command':'make -C /tmp/et-control/Cactus -j2 sim','mode':'compile once; same binary uses J0740_FORCE_RK_PROLONGATION=0/1 in paired runs'},indent=2)+'\n')
-          PY
-          gcc --version > /evidence/compiler.txt
-          gfortran --version >> /evidence/compiler.txt
-          make -C "$root" -j2 sim 2>&1 | tee /evidence/rebuild.log
-          cp "$exe" /evidence/cactus_sim
-          chmod +x /evidence/cactus_sim
-          SH
-          docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$(cat evidence/image-digest.txt)" /evidence/build_probe.sh
-          sha256sum evidence/cactus_sim > evidence/executable.sha256
-          sha256sum -c evidence/executable.sha256
