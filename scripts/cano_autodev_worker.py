@@ -367,6 +367,29 @@ class NeonJobStore:
             """)
             self.diagnostic_stage = "policy_contract"
             _verify_worker_policies(cur.fetchall(), self.owner_key)
+            # RLS constrains rows, not columns. Table-wide UPDATE would let a
+            # worker rewrite immutable goals, IDs and independent receipts.
+            cur.execute("""
+                SELECT has_table_privilege(current_user::text,
+                           'public.cano_code_jobs', 'UPDATE'),
+                       ARRAY(SELECT a.attname::text
+                             FROM pg_attribute AS a
+                             WHERE a.attrelid='public.cano_code_jobs'::regclass
+                               AND a.attnum>0 AND NOT a.attisdropped
+                               AND has_column_privilege(current_user::text,
+                                   a.attrelid, a.attnum, 'UPDATE')
+                             ORDER BY a.attname)
+            """)
+            grants = cur.fetchone()
+            allowed = {"attempts", "branch_name", "commit_sha", "finished_at",
+                       "pr_url", "reason_code", "started_at", "status", "updated_at"}
+            if (not isinstance(grants, (tuple, list)) or len(grants) != 2
+                    or grants[0] is not False
+                    or not isinstance(grants[1], (tuple, list))
+                    or len(grants[1]) != len(allowed)
+                    or any(not isinstance(column, str) for column in grants[1])
+                    or set(grants[1]) != allowed):
+                raise PermissionError("Worker queue UPDATE privilege contract mismatch")
 
     def claim_one(self) -> Job | None:
         with self._connect() as conn, conn.cursor() as cur:
