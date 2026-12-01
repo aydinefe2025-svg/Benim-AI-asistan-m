@@ -661,12 +661,15 @@ def main() -> int:
             and groq_key and gh_token and model_name):
         print("CANO draft worker not configured; queue untouched")
         return 1
+    stage = "worker_role_verification"
     try:
         db = NeonJobStore(db_url, owner_key)
         db.verify_worker_role()
         github = GitHubDrafts(gh_token)
+        stage = "stale_job_lookup"
         stale = db.stale_running_one()
         if stale is not None:
+            stage = "stale_job_reconciliation"
             status = reconcile_job(stale, db, github)
             print("CANO draft worker recovery: " + status)
             if status != "stale_without_branch_blocked":
@@ -675,8 +678,10 @@ def main() -> int:
             # Continue with at most one new queued task in this run.
         # A committed draft with a lost CI dispatch is an unfinished task.
         # Check its immutable PR/branch/SHA before claiming any fresh job.
+        stage = "unverified_pr_lookup"
         unfinished_ci = db.unverified_pr_one()
         if unfinished_ci is not None:
+            stage = "ci_receipt_reconciliation"
             recovery = recover_ci_dispatch(unfinished_ci, github)
             print("CANO draft worker CI recovery: " + recovery)
             # A draft already has a Core CI run in flight, or the lost
@@ -685,17 +690,21 @@ def main() -> int:
             if recovery in ("ci_dispatch_recovered", "ci_already_started"):
                 return 0
             return 1
+        stage = "queued_job_claim"
         job = db.claim_one()
         if job is None:
             print("CANO draft worker: no queued job")
             return 0
+        stage = "model_and_draft_pr"
         model = GroqRewriteModel(groq_key, model_name)
         status = process_job(job, db, github, model)
         # A receipt exists in Neon. Neither goal nor identifiers are logged.
         print("CANO draft worker: " + status)
         return 0 if status == "pr_open" else 1
-    except Exception:
-        print("CANO draft worker: infrastructure failure; reconcile queue state")
+    except Exception as exc:
+        # Log only a fixed stage and exception class; never raw exception data.
+        print("CANO draft worker: infrastructure failure at "
+              + stage + " (" + type(exc).__name__ + "); reconcile queue state")
         return 1
 
 
