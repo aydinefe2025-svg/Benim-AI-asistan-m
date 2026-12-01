@@ -431,6 +431,8 @@ class WorkerCredentialGuardTests(unittest.TestCase):
         class GuardCursor(FakePGCursor):
             def fetchone(self):
                 sql = self.queries[-1][0]
+                if 'has_column_privilege' in sql:
+                    return (False, ['attempts', 'branch_name', 'commit_sha', 'finished_at', 'pr_url', 'reason_code', 'started_at', 'status', 'updated_at'])
                 if 'FROM pg_auth_members' in sql:
                     return (inherited_memberships > 0,)
                 if 'FROM pg_roles' in sql:
@@ -492,7 +494,7 @@ class WorkerCredentialGuardTests(unittest.TestCase):
     def test_accepts_only_rls_enforced_worker_and_queries_metadata(self):
         store, cur = self.store(('cano_autodev_worker', False, False), (True, False))
         store.verify_worker_role()
-        self.assertEqual(len(cur.queries), 4)
+        self.assertEqual(len(cur.queries), 5)
         self.assertIn('FROM pg_roles', cur.queries[0][0])
         self.assertIn('FROM pg_auth_members', cur.queries[1][0])
         self.assertIn('FROM pg_class', cur.queries[2][0])
