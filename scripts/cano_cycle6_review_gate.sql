@@ -19,14 +19,16 @@ BEGIN
  SELECT * INTO j FROM public.cano_code_jobs
  WHERE id='5b774f2b-fc69-4a1b-aad2-6640df578360'::uuid
  FOR UPDATE;
- IF NOT FOUND OR j.status <> 'ci_verified' OR j.attempts <> 1
+ IF NOT FOUND
+    OR p_pr_url IS NULL OR p_head_sha IS NULL OR p_ci_url IS NULL
+    OR p_deploy_id IS NULL OR p_deploy_finished_at IS NULL
+    OR j.status <> 'ci_verified' OR j.attempts <> 1
     OR j.deploy_id IS NOT NULL OR j.finished_at IS NOT NULL
     OR j.branch_name <> 'cano/owner-job-'||j.id::text
     OR j.pr_url <> p_pr_url
     OR j.commit_sha <> p_head_sha
     OR j.ci_run_url <> p_ci_url
     OR p_deploy_id !~ '^dep-[a-z0-9]{12,32}$'
-    OR p_deploy_finished_at IS NULL
     OR p_deploy_finished_at < j.started_at
     OR p_deploy_finished_at > clock_timestamp()
  THEN
