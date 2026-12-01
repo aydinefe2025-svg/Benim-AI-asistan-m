@@ -35,7 +35,8 @@ def verify_operator_approval(receipt, comment, operator_id, now):
         if (receipt['expected_status'] != 'ci_verified'
                 or type(receipt['expected_attempts']) is not int
                 or receipt['expected_attempts'] != 1
-                or receipt['expected_branch'] != 'cano/owner-job-' + jid
+                or receipt['expected_branch'] not in ('cano/owner-job-' + jid,
+                                                       'cano-autodev-' + jid.replace('-', ''))
                 or receipt['expected_deploy_id'] is not None
                 or receipt['expected_finished_at'] is not None
                 or receipt['write_authorized'] is not False):
