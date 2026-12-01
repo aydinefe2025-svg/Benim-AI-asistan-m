@@ -17,6 +17,13 @@ _CANONICAL_DEPLOY = re.compile(r"dep-[a-z0-9]{12,32}\Z")
 _RENDER_SERVICE = "srv-dbiulm8473hc73amkjtg"
 _STAGES = ("queued", "running", "pr_open", "ci_verified")
 _ACTIVE = frozenset(_STAGES)
+_BLOCKED_REASON_LABELS = {
+    "missing_safe_target": "güvenli hedef dosya belirtilmedi",
+    "unsafe_candidate": "önerilen kod güvenlik denetimini geçmedi",
+    "source_or_model_unavailable": "kaynak veya model erişilemedi",
+    "github_write_needs_reconcile": "GitHub yazımı ayrıca doğrulanmalı",
+    "interrupted_no_github_branch": "kesilen iş için GitHub dalı bulunamadı",
+}
 
 
 def _safe_deployed_receipts(jobs):
@@ -83,6 +90,9 @@ def render_owner_code_status(st, jobs):
         latest_label = "En yeni kod işi: CI doğrulama etiketi. "
     elif latest_status == "blocked":
         latest_label = "En yeni kod işi: engellendi. "
+        reason = jobs[0].get("reason_code")
+        if isinstance(reason, str) and reason in _BLOCKED_REASON_LABELS:
+            latest_label += f"Neden: {_BLOCKED_REASON_LABELS[reason]}. "
     st.info(
         f"{latest_label}"
         f"🛠️ CANO kod işleri — Son {stats['total']} kayıt: "
