@@ -93,7 +93,7 @@ jobs:
               p=(d/f'original/continue.{name}.par').read_text()
               p=configure(name,p)
               if name == 'control':
-                  for key,value in [('TmunuBase::timelevels','3'),('TmunuBase::prolongation_type','"Lagrange"')]:
+                  for key,value in [('TmunuBase::timelevels','3')]:
                       p,n=re.subn(r'(?m)^([ \\t]*'+re.escape(key)+r'[ \\t]*=[ \\t]*).*$',lambda m:m.group(1)+value,p)
                       assert n==1,(key,n)
               (d/name/'continue.par').write_text(p)
@@ -103,9 +103,8 @@ jobs:
           control=re.sub(r'/evidence/control/', '/evidence/ARM/', control)
           baseline_lines=baseline.splitlines(); control_lines=control.splitlines()
           diffs=[(a,b) for a,b in zip(baseline_lines,control_lines) if a!=b]
-          assert len(diffs)==2 and all(a.strip().startswith('TmunuBase::') and b.strip().startswith('TmunuBase::') for a,b in diffs),diffs
+          assert len(diffs)==1 and all(a.strip().startswith('TmunuBase::') and b.strip().startswith('TmunuBase::') for a,b in diffs),diffs
           assert any(a.strip().endswith('=  1') and b.strip().endswith('=  3') for a,b in diffs),diffs
-          assert any(a.strip().endswith('= none') and 'Lagrange' in b for a,b in diffs),diffs
           PY
           sha256sum evidence/input/checkpoint.it_344064.h5 > evidence/checkpoint.sha256
           sha256sum evidence/baseline/incoming/checkpoint.it_344064.h5 evidence/control/incoming/checkpoint.it_344064.h5 > evidence/copied_checkpoints.sha256
@@ -212,7 +211,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import pathlib,json,math
-          root=pathlib.Path('evidence');report={'engine_sha256':(root/'executable.sha256').read_text().split()[0] if (root/'executable.sha256').exists() else None,'single_executable_used_for_both_arms':True,'hypothesis':'TmunuBase AMR boundary settings: baseline timelevels=1/prolongation=none; control timelevels=3/prolongation=Lagrange','baseline_reproduction':{},'arms':{},'physical_stability_certified':False}
+          root=pathlib.Path('evidence');report={'engine_sha256':(root/'executable.sha256').read_text().split()[0] if (root/'executable.sha256').exists() else None,'single_executable_used_for_both_arms':True,'hypothesis':'TmunuBase AMR boundary storage depth: baseline timelevels=1; control timelevels=3','baseline_reproduction':{},'arms':{},'physical_stability_certified':False}
           expected={344064:[2.40484603317919e-06,2.40484660331281e-06,1.55910037124154e-06],344192:[2.4032184541256e-06,2.40321890101417e-06,1.55719244389886e-06]}
           for arm in ('baseline','control'):
               d=root/arm; rec={'exit_code':(d/'exit_code.txt').read_text().strip() if (d/'exit_code.txt').exists() else None,'series':{},'endpoint_checkpoint':(d/'checkpoints/checkpoint.it_344320.h5').exists()}
