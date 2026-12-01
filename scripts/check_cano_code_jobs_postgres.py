@@ -65,16 +65,21 @@ def run(database_url: str) -> dict:
             )
             assert cursor.fetchone() == (False, False), "Web app can mutate code-job states"
 
-    a = CodeJobStore(database_url, OWNER_A, connect=_app_connection)
-    b = CodeJobStore(database_url, OWNER_B, connect=_app_connection)
+    import uuid
+    run_tag = uuid.uuid4().hex
+    owner_a = "oidc_" + run_tag + uuid.uuid4().hex
+    owner_b = "oidc_" + run_tag + uuid.uuid4().hex
+    test_goal = GOAL + " run " + run_tag
+    a = CodeJobStore(database_url, owner_a, connect=_app_connection)
+    b = CodeJobStore(database_url, owner_b, connect=_app_connection)
     a.verify_schema()
     b.verify_schema()
-    first = a.enqueue(GOAL)
+    first = a.enqueue(test_goal)
     assert first["status"] == "queued" and not first["duplicate"], "First code job failed"
-    duplicate = a.enqueue(GOAL)
+    duplicate = a.enqueue(test_goal)
     assert duplicate["duplicate"] and duplicate["id"] == first["id"], "Duplicate code job inserted"
     assert b.recent() == [], "Owner B saw owner A's job"
-    other = b.enqueue(GOAL)
+    other = b.enqueue(test_goal)
     assert other["status"] == "queued" and other["id"] != first["id"], "Other owner lost job"
     assert [item["id"] for item in a.recent()] == [first["id"]], "Owner A saw foreign job"
     assert [item["id"] for item in b.recent()] == [other["id"]], "Owner B saw foreign job"
@@ -115,7 +120,7 @@ def run(database_url: str) -> dict:
             )
             assert cursor.fetchone()[0] == 2, "Committed job readback failed"
 
-    concurrency = _run_concurrent_enqueue_acceptance(database_url)
+    concurrency = _run_concurrent_enqueue_acceptance(database_url, test_goal)
     return {
         "status": "verified",
         "database": "disposable_pg",
@@ -131,14 +136,15 @@ def run(database_url: str) -> dict:
     }
 
 
-def _run_concurrent_enqueue_acceptance(database_url: str) -> dict:
+def _run_concurrent_enqueue_acceptance(database_url: str, test_goal: str) -> dict:
     """Exercise real enqueue calls on overlapping, independent PG backends."""
     from concurrent.futures import ThreadPoolExecutor
     import threading
     import time
+    import uuid
 
-    owner_duplicate = "oidc_" + "d" * 64
-    owner_limit = "oidc_" + "e" * 64
+    owner_duplicate = "oidc_" + uuid.uuid4().hex * 2
+    owner_limit = "oidc_" + uuid.uuid4().hex * 2
     application_name = "cano_code_jobs_cycle7"
     connect_pids: list[int] = []
     pids_lock = threading.Lock()
@@ -215,7 +221,7 @@ def _run_concurrent_enqueue_acceptance(database_url: str) -> dict:
             )
 
     try:
-        duplicate_goals = [GOAL] * 4
+        duplicate_goals = [test_goal] * 4
         duplicate_results, overlap, sessions = batch(owner_duplicate, duplicate_goals)
         assert len(set(connect_pids[-4:])) == 4, "Duplicate race reused a PostgreSQL backend"
         assert overlap >= 2, "No overlapping PostgreSQL transactions were observed"
@@ -230,7 +236,7 @@ def _run_concurrent_enqueue_acceptance(database_url: str) -> dict:
             "Concurrent duplicate did not produce exactly one insertion"
         )
 
-        limit_goals = [GOAL + " concurrent target " + str(index) for index in range(4)]
+        limit_goals = [test_goal + " concurrent target " + str(index) for index in range(4)]
         limit_results, _, _ = batch(owner_limit, limit_goals)
         created = [result[1] for result in limit_results if result[0] == "ok"]
         rejected = [result for result in limit_results if result[0] == "runtime_error"]
