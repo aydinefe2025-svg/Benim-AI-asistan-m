@@ -39,6 +39,12 @@ class ReleaseApprovalBindingTests(unittest.TestCase):
     def test_fresh_exact_approval_matches(self):
         self.assertIs(self.check(), True)
 
+    def test_same_job_worker_branch_only(self):
+        branch = 'cano-autodev-' + self.receipt['job_id'].replace('-', '')
+        self.assertTrue(self.check(receipt=dict(self.receipt, expected_branch=branch)))
+        self.assertFalse(self.check(receipt=dict(self.receipt, expected_branch='cano-autodev-' + 'f' * 32)))
+        self.assertFalse(self.check(receipt=dict(self.receipt, expected_branch=branch + '-other')))
+
     def test_wrong_operator_and_wrong_issue_fail_closed(self):
         self.assertFalse(self.check(operator=988))
         changed = deepcopy(self.comment)
