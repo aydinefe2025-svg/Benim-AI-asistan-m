@@ -310,6 +310,15 @@ class NeonJobStore:
         self.owner_key = owner_key
         self.diagnostic_stage = "connection_open"
         import psycopg
+        from psycopg.conninfo import conninfo_to_dict
+        try:
+            connection_fields = conninfo_to_dict(database_url)
+        except Exception:
+            raise ValueError("worker_uri_parse_invalid") from None
+        if connection_fields.get("user") != "cano_autodev_worker":
+            raise PermissionError("worker_uri_role_mismatch")
+        if connection_fields.get("dbname") != "assistant_pg":
+            raise PermissionError("worker_uri_database_mismatch")
         self._connect = lambda: psycopg.connect(database_url, connect_timeout=8)
 
     def verify_worker_role(self) -> None:
@@ -657,6 +666,9 @@ class GroqRewriteModel:
 def _safe_worker_error_category(exc: Exception) -> str:
     """Map database/network exceptions to fixed labels without logging their text."""
     message = str(exc).lower()
+    if message in ("worker_uri_parse_invalid", "worker_uri_role_mismatch",
+                   "worker_uri_database_mismatch"):
+        return message
     if "password authentication failed" in message or "no password supplied" in message:
         return "authentication_rejected"
     if ("could not translate host name" in message
