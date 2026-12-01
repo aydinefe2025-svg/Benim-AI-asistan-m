@@ -321,6 +321,8 @@ class NeonJobStore:
                 WHERE rolname = current_user
             """)
             role = cur.fetchone()
+            # Fixed diagnostic stage only: never print the observed role or URI.
+            self.diagnostic_stage = "identity_contract"
             if role != ("cano_autodev_worker", False, False):
                 raise PermissionError("Dedicated least-privilege role required")
             self.diagnostic_stage = "membership_query"
