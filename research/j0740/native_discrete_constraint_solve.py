@@ -149,7 +149,9 @@ def main(src,dst):
     delta=np.exp(4*phi)[...,None,None]*(dA+gt*dKtrace[...,None,None]/3)
     mx=float(np.max(abs(delta)));assert np.isfinite(mx) and mx>0
     scale=min(1.,4e-8/mx)
-    u*=scale;delta*=scale;dA*=scale;dKtrace*=scale
+    u*=scale;delta*=scale
+    dA=tensor(u[...,:6]);dKtrace=u[...,6]
+    assert np.max(abs(delta-np.exp(4*phi)[...,None,None]*(dA+gt*dKtrace[...,None,None]/3)))<1e-15
     Q=np.einsum('...ij,...jk->...ik',gi,dA)
     dh=np.sum(H*u,axis=-1)+(2/3)*dKtrace**2-np.einsum('...ij,...ji->...',Q,Q)
     dm=forward(C,D,u,h)
