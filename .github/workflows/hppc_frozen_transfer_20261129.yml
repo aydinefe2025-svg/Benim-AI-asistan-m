@@ -42,7 +42,8 @@ jobs:
           python -m py_compile research/hppc_scaled_cloud_20261125/longer_prefix.py
           python research/hppc_scaled_cloud_20261125/longer_prefix.py "$RUNNER_TEMP/hppc/extracted" "$RUNNER_TEMP/hppc-result"
           sha256sum "$RUNNER_TEMP/hppc-result/longer_prefix.json"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: hppc-longer-prefix-audit
           path: ${{ runner.temp }}/hppc-result/longer_prefix.json
