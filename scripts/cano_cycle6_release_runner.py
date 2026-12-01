@@ -192,9 +192,12 @@ def main():
     except EvidenceBlocked as exc:
         print("CANO_CYCLE6_RESULT=" + str(exc))
         return 1
-    except Exception:
-        # Do not print provider payloads, URLs with credentials, or exception text.
-        print("CANO_CYCLE6_RESULT=external_or_database_failure")
+    except Exception as exc:
+        # Keep failure categories useful without exposing provider payloads or secrets.
+        category = type(exc).__name__
+        if category not in {"HTTPError", "URLError", "TimeoutError", "OperationalError", "InterfaceError", "ProgrammingError"}:
+            category = "external_or_database_failure"
+        print("CANO_CYCLE6_RESULT=" + category)
         return 1
 
 
