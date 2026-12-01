@@ -158,7 +158,7 @@ jobs:
           (d/'native_determinant.patch').write_text(''.join(difflib.unified_diff(s.splitlines(True),t.splitlines(True),fromfile=p.name,tofile=p.name+'.fixed')))
           p.write_text(t)
           q=pathlib.Path(os.environ['TUNMU_CCL']);qr=q.read_bytes();qs=qr.decode()
-          matches=list(re.finditer(r'(?m)^([ \\t]*STRING[ \\t]+prolongation_type[^\\n]*)$',qs))
+          matches=list(re.finditer(r'(?m)^( *STRING +prolongation_type[^\\r\\n]*)$',qs))
           assert len(matches)==1 and 'STEERABLE=' not in matches[0].group(1),[(m.group(0)) for m in matches]
           qt=qs[:matches[0].start(1)]+matches[0].group(1)+' STEERABLE=RECOVER'+qs[matches[0].end(1):]
           assert qt.count('prolongation_type')==qs.count('prolongation_type')
