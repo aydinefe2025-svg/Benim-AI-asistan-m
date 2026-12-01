@@ -19,6 +19,18 @@ class ReleaseReceiptTests(unittest.TestCase):
         self.assertEqual(v['expected_status'],'ci_verified')
         self.assertEqual(v['finished_at'],'2026-11-29T20:20:10Z')
         self.assertEqual(v['live_sha'],C)
+    def test_worker_branch_is_bound_to_the_same_job_and_still_needs_regression(self):
+        f = fixture()
+        branch = 'cano-autodev-' + J.replace('-', '')
+        f['job']['branch_name'] = f['pr']['head'] = branch
+        self.assertEqual(verify_release_receipt(**f)['expected_branch'], branch)
+        f['pr']['head'] = f['job']['branch_name'] = 'cano-autodev-' + 'f' * 32
+        self.assertIsNone(verify_release_receipt(**f))
+        f['pr']['head'] = f['job']['branch_name'] = branch
+        f['files'].pop()
+        f['pr']['changed_files'] = 1
+        self.assertIsNone(verify_release_receipt(**f))
+
     def test_mismatches_refused(self):
         for section,key,value in [('job','attempts',2),('job','status','running'),('job','deploy_id','dep-other'),('job','finished_at','2026-11-29T20:20:10Z'),('job','branch_name','wrong'),('job','pr_url','https://example.org/pull/7'),('job','ci_run_url',f'https://github.com/{R}/actions/runs/11'),('pr','number',8),('pr','merged',False),('pr','base','other'),('pr','head_repo_full_name','other/repo'),('pr','head_sha',C),('deploy','status','deactivated'),('deploy','service_id','srv-other'),('deploy','finished_at','bad'),('ancestry','base_sha',A),('ancestry','head_sha',A),('ancestry','merge_base_sha',A),('ancestry','behind_by',1),('ancestry','status','diverged')]:
             with self.subTest(section=section,key=key):
