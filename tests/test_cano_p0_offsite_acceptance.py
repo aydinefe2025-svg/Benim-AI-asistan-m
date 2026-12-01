@@ -43,6 +43,7 @@ class OwnerP0AcceptanceTests(unittest.TestCase):
             "archive": self.archive.name,
             "archive_size_bytes": 100,
             "archive_sha256": "1" * 64,
+            "excluded_table_data": ["cano_context_proof.signing_key"],
             "application_source_preflight": {
                 "profile": "full", "required_tables_matched": 9,
                 "nonempty_table_verified": True, "source_host_pinned": True,
@@ -79,8 +80,12 @@ class OwnerP0AcceptanceTests(unittest.TestCase):
     def test_complete_same_ciphertext_and_full_table_parity_passes(self):
         report = gate.accept(receipt=self.receipt)
         self.assertEqual(report["status"], "PASS")
-        self.assertEqual(report["table_count"], 19)
-        self.assertEqual(report["row_count"], 133)
+        self.assertEqual(report["table_count"], 20)
+        self.assertEqual(report["row_count"], 140)
+        self.assertEqual(report["schema_table_count"], 21)
+        self.assertTrue(report["ordinary_table_content_parity"])
+        self.assertFalse(report["protected_key_recovery_verified"])
+        self.assertFalse(report["all_table_content_parity"])
         self.assertTrue(report["isolated_restore"])
         self.assertFalse(report["render_pg18_source_backed_up"])
         self.assertFalse(report["live_app_environment_mapping_independently_verified"])
@@ -93,6 +98,19 @@ class OwnerP0AcceptanceTests(unittest.TestCase):
         report = gate.accept(receipt=self.receipt)
         self.assertEqual(report["table_count"], 20)
         self.assertEqual(report["row_count"], 140)
+
+    def test_unsigned_key_exclusion_metadata_refused_before_restore(self):
+        self.metadata.pop("excluded_table_data")
+        self.receipt.write_text(json.dumps(self.metadata))
+        with self.assertRaisesRegex(gate.AcceptanceBlocked, "protected_key_exclusion_unverified"):
+            gate.accept(receipt=self.receipt)
+        self.mocks[4].assert_not_called()
+
+    def test_release_receipt_mismatch_fails_closed(self):
+        changed = {**INVENTORY, "cano_release_gate.approved_receipt": (7, "d" * 32)}
+        with patch.object(gate, "_inventory", side_effect=(INVENTORY, changed, INVENTORY)):
+            with self.assertRaisesRegex(gate.AcceptanceBlocked, "source_restore_parity_mismatch"):
+                gate.accept(receipt=self.receipt)
 
     def test_missing_offsite_download_never_restores(self):
         del os.environ["CANO_OFFSITE_DOWNLOAD_URL"]
