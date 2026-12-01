@@ -706,6 +706,33 @@ def _configuration_issues(owner_key: str, db_url: str, groq_key: str,
     return tuple(issues)
 
 
+def _probe_source_and_model(github, model, goal: str) -> str:
+    """Read-only queue preflight; never claims a job or writes a PR."""
+    path = extract_target(goal)
+    if path is None:
+        return "target_invalid"
+    try:
+        source, _ = github.fetch(path)
+        if not isinstance(source, str) or len(source) > MAX_SOURCE:
+            return "source_invalid"
+    except Exception:
+        return "source_fetch_failed"
+    try:
+        model.rewrite(goal, path, source)
+    except Exception as exc:
+        status = getattr(exc, "status_code", None)
+        if status in (401, 403):
+            return "model_auth_rejected"
+        if status == 404:
+            return "model_not_found"
+        if status == 429:
+            return "model_rate_limited"
+        if isinstance(status, int) and 500 <= status <= 599:
+            return "model_provider_error"
+        return "model_request_failed"
+    return "source_and_model_ok"
+
+
 def main() -> int:
     # Missing explicit opt-in or credentials cannot claim jobs or incur calls.
     if os.getenv("CANO_AUTODEV_ENABLED") != "true":
@@ -728,6 +755,12 @@ def main() -> int:
         db = NeonJobStore(db_url, owner_key)
         db.verify_worker_role()
         github = GitHubDrafts(gh_token)
+        if os.getenv("CANO_AUTODEV_DIAGNOSTIC_ONLY") == "true":
+            result = _probe_source_and_model(
+                github, GroqRewriteModel(groq_key, model_name),
+                SELF_DEVELOPMENT_GOAL)
+            print("CANO draft worker preflight: " + result)
+            return 0 if result == "source_and_model_ok" else 1
         stage = "stale_job_lookup"
         stale = db.stale_running_one()
         if stale is not None:
