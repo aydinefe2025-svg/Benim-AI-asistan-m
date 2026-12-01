@@ -1,3 +1,4 @@
+BEGIN;
 -- Narrow reviewer bridge for the single verified Cycle6 job.
 -- Additive and idempotent. The reviewer never receives owner_key or queue access.
 CREATE OR REPLACE FUNCTION cano_release_gate.approve_cycle6_receipt(
@@ -51,3 +52,4 @@ REVOKE INSERT(job_id,owner_key,pr_url,head_sha,ci_url,deploy_id,deploy_finished_
  ON cano_release_gate.approved_receipt FROM cano_release_receipt_reviewer;
 GRANT EXECUTE ON FUNCTION cano_release_gate.approve_cycle6_receipt(text,text,text,text,timestamptz)
  TO cano_release_receipt_reviewer;
+COMMIT;
