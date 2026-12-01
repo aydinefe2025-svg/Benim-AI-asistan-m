@@ -308,19 +308,33 @@ class NeonJobStore:
         if not isinstance(database_url, str) or not database_url.startswith(("postgresql://", "postgres://")):
             raise ValueError("PostgreSQL worker URL required")
         self.owner_key = owner_key
+        self.diagnostic_stage = "connection_open"
         import psycopg
+        from psycopg.conninfo import conninfo_to_dict
+        try:
+            connection_fields = conninfo_to_dict(database_url)
+        except Exception:
+            raise ValueError("worker_uri_parse_invalid") from None
+        if connection_fields.get("user") != "cano_autodev_worker":
+            raise PermissionError("worker_uri_role_mismatch")
+        if connection_fields.get("dbname") != "assistant_pg":
+            raise PermissionError("worker_uri_database_mismatch")
         self._connect = lambda: psycopg.connect(database_url, connect_timeout=8)
 
     def verify_worker_role(self) -> None:
         """Refuse an admin, RLS-bypass or ordinary web credential *before* claiming."""
+        self.diagnostic_stage = "connection_or_identity_query"
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute("""
                 SELECT rolname, rolbypassrls, rolsuper FROM pg_roles
                 WHERE rolname = current_user
             """)
             role = cur.fetchone()
+            # Fixed diagnostic stage only: never print the observed role or URI.
+            self.diagnostic_stage = "identity_contract"
             if role != ("cano_autodev_worker", False, False):
                 raise PermissionError("Dedicated least-privilege role required")
+            self.diagnostic_stage = "membership_query"
             # A NOINHERIT role can still SET ROLE to a granted role. Direct
             # membership is enough to open a privileged path even when this
             # login itself is neither SUPERUSER nor BYPASSRLS. Fail closed.
@@ -334,6 +348,7 @@ class NeonJobStore:
             """)
             if cur.fetchone() != (False,):
                 raise PermissionError("Worker role membership is not permitted")
+            self.diagnostic_stage = "rls_catalog_query"
             cur.execute("""
                 SELECT relrowsecurity, relforcerowsecurity FROM pg_class
                 WHERE oid='public.cano_code_jobs'::regclass
@@ -341,6 +356,7 @@ class NeonJobStore:
             rls = cur.fetchone()
             if not rls or rls[0] is not True:
                 raise PermissionError("Code queue must enforce RLS")
+            self.diagnostic_stage = "policy_catalog_query"
             # Read-only server-side policy contract. Merely enabling RLS does
             # not stop future overly permissive PUBLIC or worker policies.
             # Never echo the private owner key or actual policy predicates.
@@ -349,6 +365,7 @@ class NeonJobStore:
                 FROM pg_policies
                 WHERE schemaname='public' AND tablename='cano_code_jobs'
             """)
+            self.diagnostic_stage = "policy_contract"
             _verify_worker_policies(cur.fetchall(), self.owner_key)
             # RLS constrains rows, not columns. Table-wide UPDATE would let a
             # worker rewrite immutable goals, IDs and independent receipts.
@@ -669,6 +686,87 @@ class GroqRewriteModel:
         return candidate["content"]
 
 
+def _safe_worker_error_category(exc: Exception) -> str:
+    """Map database/network exceptions to fixed labels without logging their text."""
+    message = str(exc).lower()
+    if message in ("worker_uri_parse_invalid", "worker_uri_role_mismatch",
+                   "worker_uri_database_mismatch"):
+        return message
+    if "password authentication failed" in message or "no password supplied" in message:
+        return "authentication_rejected"
+    if ("could not translate host name" in message
+            or "name or service not known" in message
+            or "temporary failure in name resolution" in message):
+        return "dns_resolution"
+    if "ssl" in message or "tls" in message or "certificate verify failed" in message:
+        return "tls_error"
+    if "timed out" in message or "timeout expired" in message:
+        return "network_timeout"
+    if "connection refused" in message:
+        return "connection_refused"
+    if "no route to host" in message or "network is unreachable" in message:
+        return "network_unreachable"
+    if "server closed the connection" in message:
+        return "connection_lost"
+    return "unclassified"
+
+
+
+def _configuration_issues(owner_key: str, db_url: str, groq_key: str,
+                          gh_token: str, model_name: str) -> tuple[str, ...]:
+    """Return fixed labels only; never include secret contents in diagnostics."""
+    issues = []
+    if not re.fullmatch(r"oidc_[0-9a-f]{64}", owner_key):
+        issues.append("owner_key_format")
+    if not db_url.startswith(("postgresql://", "postgres://")):
+        issues.append("database_url_scheme")
+    if not groq_key:
+        issues.append("groq_key_missing")
+    if not gh_token:
+        issues.append("github_token_missing")
+    if not model_name:
+        issues.append("model_missing")
+    return tuple(issues)
+
+
+def _probe_source_and_model(github, model, goal: str) -> str:
+    """Read-only queue preflight; never claims a job or writes a PR."""
+    path = extract_target(goal)
+    if path is None:
+        return "target_invalid"
+    try:
+        source, _ = github.fetch(path)
+        if not isinstance(source, str) or len(source) > MAX_SOURCE:
+            return "source_invalid"
+    except Exception:
+        return "source_fetch_failed"
+    try:
+        proposed = model.rewrite(goal, path, source)
+    except Exception as exc:
+        status = getattr(exc, "status_code", None)
+        if status in (401, 403):
+            return "model_auth_rejected"
+        if status == 404:
+            return "model_not_found"
+        if status == 429:
+            return "model_rate_limited"
+        if isinstance(status, int) and 500 <= status <= 599:
+            return "model_provider_error"
+        return "model_request_failed"
+    try:
+        validate_candidate(source, proposed)
+    except ValueError as exc:
+        reason = str(exc)
+        if reason in {"invalid_text", "invalid_size", "no_change",
+                      "invalid_python", "imports_changed", "change_too_large",
+                      "unsafe_operation_added"}:
+            return "candidate_" + reason
+        return "candidate_rejected"
+    except Exception:
+        return "candidate_rejected"
+    return "source_and_model_ok"
+
+
 def main() -> int:
     # Missing explicit opt-in or credentials cannot claim jobs or incur calls.
     if os.getenv("CANO_AUTODEV_ENABLED") != "true":
@@ -679,17 +777,28 @@ def main() -> int:
     gh_token = os.getenv("GH_TOKEN", "")
     model_name = os.getenv("CANO_AUTODEV_MODEL", "")
     owner_key = os.getenv("CANO_AUTODEV_OWNER_KEY", "")
-    if not (re.fullmatch(r"oidc_[0-9a-f]{64}", owner_key)
-            and db_url.startswith(("postgresql://", "postgres://"))
-            and groq_key and gh_token and model_name):
-        print("CANO draft worker not configured; queue untouched")
+    config_issues = _configuration_issues(
+        owner_key, db_url, groq_key, gh_token, model_name)
+    if config_issues:
+        print("CANO draft worker configuration invalid: "
+              + ",".join(config_issues) + "; queue untouched")
         return 1
+    db = None
+    stage = "worker_role_verification"
     try:
         db = NeonJobStore(db_url, owner_key)
         db.verify_worker_role()
         github = GitHubDrafts(gh_token)
+        if os.getenv("CANO_AUTODEV_DIAGNOSTIC_ONLY") == "true":
+            result = _probe_source_and_model(
+                github, GroqRewriteModel(groq_key, model_name),
+                SELF_DEVELOPMENT_GOAL)
+            print("CANO draft worker preflight: " + result)
+            return 0 if result == "source_and_model_ok" else 1
+        stage = "stale_job_lookup"
         stale = db.stale_running_one()
         if stale is not None:
+            stage = "stale_job_reconciliation"
             status = reconcile_job(stale, db, github)
             print("CANO draft worker recovery: " + status)
             if status != "stale_without_branch_blocked":
@@ -698,8 +807,10 @@ def main() -> int:
             # Continue with at most one new queued task in this run.
         # A committed draft with a lost CI dispatch is an unfinished task.
         # Check its immutable PR/branch/SHA before claiming any fresh job.
+        stage = "unverified_pr_lookup"
         unfinished_ci = db.unverified_pr_one()
         if unfinished_ci is not None:
+            stage = "ci_receipt_reconciliation"
             recovery = recover_ci_dispatch(unfinished_ci, github)
             print("CANO draft worker CI recovery: " + recovery)
             # A draft already has a Core CI run in flight, or the lost
@@ -708,17 +819,32 @@ def main() -> int:
             if recovery in ("ci_dispatch_recovered", "ci_already_started"):
                 return 0
             return 1
+        stage = "queued_job_claim"
         job = db.claim_one()
         if job is None:
             print("CANO draft worker: no queued job")
             return 0
+        stage = "model_and_draft_pr"
         model = GroqRewriteModel(groq_key, model_name)
         status = process_job(job, db, github, model)
         # A receipt exists in Neon. Neither goal nor identifiers are logged.
         print("CANO draft worker: " + status)
         return 0 if status == "pr_open" else 1
-    except Exception:
-        print("CANO draft worker: infrastructure failure; reconcile queue state")
+    except Exception as exc:
+        # Log only fixed stage names, exception class and five-character SQLSTATE.
+        # Never print raw exception data, request data, goals, or credentials.
+        diagnostic_stage = stage
+        if stage == "worker_role_verification":
+            diagnostic_stage += "/" + getattr(db, "diagnostic_stage", "constructor")
+        sqlstate = getattr(exc, "sqlstate", None)
+        safe_sqlstate = sqlstate if isinstance(sqlstate, str) and re.fullmatch(
+            r"[0-9A-Z]{5}", sqlstate
+        ) else "none"
+        category = _safe_worker_error_category(exc)
+        print("CANO draft worker: infrastructure failure at "
+              + diagnostic_stage + " (" + type(exc).__name__
+              + ", sqlstate=" + safe_sqlstate
+              + ", category=" + category + "); reconcile queue state")
         return 1
 
 

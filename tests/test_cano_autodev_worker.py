@@ -319,6 +319,36 @@ class IntegrationBoundaryTests(unittest.TestCase):
             self.assertEqual(main(), 0)
 
 
+
+class WorkerURIContractTests(unittest.TestCase):
+    """Use the real libpq conninfo parser; forbid any connection."""
+    def test_worker_uri_preflight(self):
+        from unittest.mock import patch
+        from scripts.cano_autodev_worker import NeonJobStore, _safe_worker_error_category
+        owner = "oidc_" + "a" * 64
+        cases = (
+            ("postgresql://synthetic_admin:fake@example.invalid/assistant_pg", PermissionError, "worker_uri_role_mismatch"),
+            ("postgresql://cano_autodev_worker:fake@example.invalid/assistant_pg?user=synthetic_admin", PermissionError, "worker_uri_role_mismatch"),
+            ("postgresql://example.invalid/assistant_pg", PermissionError, "worker_uri_role_mismatch"),
+            ("postgresql://cano_autodev_worker:fake@example.invalid/other", PermissionError, "worker_uri_database_mismatch"),
+            ("postgresql://cano_autodev_worker:fake@example.invalid/assistant_pg?dbname=other", PermissionError, "worker_uri_database_mismatch"),
+            ("postgresql://cano_autodev_worker:fake@example.invalid", PermissionError, "worker_uri_database_mismatch"),
+            ("postgresql://cano_autodev_worker:fake@example.invalid/assistant_pg?invalid_option=synthetic", ValueError, "worker_uri_parse_invalid"),
+        )
+        with patch("psycopg.connect", side_effect=AssertionError("network forbidden")) as connect:
+            for uri, error, label in cases:
+                with self.subTest(label=label):
+                    with self.assertRaisesRegex(error, "^" + label + "$") as caught:
+                        NeonJobStore(uri, owner)
+                    self.assertEqual(_safe_worker_error_category(caught.exception), label)
+            for uri in (
+                "postgresql://cano_autodev_worker:fake@example.invalid/assistant_pg?sslmode=require",
+                "postgres://cano_autodev_worker:fake@example.invalid/assistant_pg",
+            ):
+                NeonJobStore(uri, owner)
+            connect.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -439,7 +469,10 @@ class WorkerCredentialGuardTests(unittest.TestCase):
         ]:
             with self.subTest(role=roles), self.assertRaises(PermissionError):
                 store, _ = self.store(roles)
-                store.verify_worker_role()
+                try:
+                    store.verify_worker_role()
+                finally:
+                    self.assertEqual(store.diagnostic_stage, "identity_contract")
 
     def test_reject_worker_inheriting_any_other_role_before_claim(self):
         # rolbypassrls=false is NOT sufficient. Role membership could give
@@ -643,3 +676,113 @@ class StaleUnwrittenJobRecoveryTests(unittest.TestCase):
             db.claim_one.assert_called_once_with()
             process.assert_called_once()
             self.assertEqual(process.call_args.args[0], new)
+
+
+class SanitizedWorkerErrorCategoryTests(unittest.TestCase):
+    def test_connection_failures_map_to_fixed_categories(self):
+        from scripts.cano_autodev_worker import _safe_worker_error_category
+        cases = [
+            ("password authentication failed for user secret-name", "authentication_rejected"),
+            ("could not translate host name hidden.example", "dns_resolution"),
+            ("SSL certificate verify failed for hidden.example", "tls_error"),
+            ("connection to hidden.example timed out", "network_timeout"),
+            ("connection refused at hidden.example", "connection_refused"),
+            ("no route to host hidden.example", "network_unreachable"),
+            ("server closed the connection unexpectedly", "connection_lost"),
+        ]
+        for message, expected in cases:
+            with self.subTest(expected=expected):
+                self.assertEqual(_safe_worker_error_category(RuntimeError(message)), expected)
+                self.assertNotIn(message, _safe_worker_error_category(RuntimeError(message)))
+
+    def test_unknown_error_returns_fixed_label_without_echoing_message(self):
+        from scripts.cano_autodev_worker import _safe_worker_error_category
+        secret_like = "owner-key oidc_private-value"
+        self.assertEqual(
+            _safe_worker_error_category(RuntimeError(secret_like)),
+            "unclassified",
+        )
+
+
+class SanitizedConfigurationGateTests(unittest.TestCase):
+    def test_valid_configuration_has_no_issues(self):
+        from scripts.cano_autodev_worker import _configuration_issues
+        self.assertEqual(_configuration_issues(
+            "oidc_" + "a" * 64, "postgresql://redacted", "hidden",
+            "token", "model"), ())
+
+    def test_invalid_configuration_returns_fixed_labels_only(self):
+        from scripts.cano_autodev_worker import _configuration_issues
+        result = _configuration_issues(
+            "private-owner-value", "redacted-host/path", "", "token", "")
+        self.assertEqual(result, (
+            "owner_key_format", "database_url_scheme",
+            "groq_key_missing", "model_missing",
+        ))
+        self.assertNotIn("private-owner-value", repr(result))
+        self.assertNotIn("redacted-host", repr(result))
+
+
+class ReadOnlyPreflightTests(unittest.TestCase):
+    def test_fetch_and_model_are_distinguished_without_leaking_errors(self):
+        from scripts.cano_autodev_worker import _probe_source_and_model, SELF_DEVELOPMENT_GOAL
+        source = FakeGitHub()
+        model = FakeModel()
+        self.assertEqual(_probe_source_and_model(source, model, SELF_DEVELOPMENT_GOAL),
+                         "source_and_model_ok")
+        self.assertEqual(source.calls, [("fetch", "core/cano_development_status.py")])
+        self.assertEqual(len(model.calls), 1)
+
+        class BrokenSource:
+            def fetch(self, path):
+                raise RuntimeError("private-token-string")
+        self.assertEqual(_probe_source_and_model(BrokenSource(), model, SELF_DEVELOPMENT_GOAL),
+                         "source_fetch_failed")
+
+        class ModelError(Exception):
+            status_code = 401
+        class BrokenModel:
+            def rewrite(self, *args):
+                raise ModelError("private-token-string")
+        self.assertEqual(_probe_source_and_model(FakeGitHub(), BrokenModel(),
+                                                  SELF_DEVELOPMENT_GOAL),
+                         "model_auth_rejected")
+
+    def test_preflight_uses_same_candidate_gate_without_writes(self):
+        from scripts.cano_autodev_worker import _probe_source_and_model, SELF_DEVELOPMENT_GOAL
+        for candidate, expected in (
+            (REWRITE, "source_and_model_ok"),
+            (SOURCE, "candidate_no_change"),
+            ("import os\n" + REWRITE, "candidate_imports_changed"),
+            ("def greeting(:\n    pass\n", "candidate_invalid_python"),
+            ("def greeting():\n    return eval('1+2')\n", "candidate_unsafe_operation_added"),
+            (None, "candidate_invalid_text"),
+        ):
+            with self.subTest(expected=expected):
+                gh = FakeGitHub()
+                self.assertEqual(_probe_source_and_model(
+                    gh, FakeModel(candidate), SELF_DEVELOPMENT_GOAL), expected)
+                self.assertEqual(gh.calls, [("fetch", "core/cano_development_status.py")])
+
+    def test_preflight_never_claims_or_writes(self):
+        from scripts.cano_autodev_worker import main
+        from unittest.mock import patch, MagicMock
+        db = MagicMock()
+        gh = FakeGitHub()
+        model = FakeModel()
+        with patch.dict("os.environ", {
+            "CANO_AUTODEV_ENABLED": "true",
+            "CANO_AUTODEV_DIAGNOSTIC_ONLY": "true",
+            "CANO_AUTODEV_DATABASE_URL": "postgresql://example.invalid/db",
+            "GROQ_API_KEY": "placeholder", "GH_TOKEN": "placeholder",
+            "CANO_AUTODEV_MODEL": "placeholder",
+            "CANO_AUTODEV_OWNER_KEY": "oidc_" + "a" * 64,
+        }, clear=True), patch("scripts.cano_autodev_worker.NeonJobStore",
+                              return_value=db), patch("scripts.cano_autodev_worker.GitHubDrafts",
+                                                      return_value=gh), patch(
+                 "scripts.cano_autodev_worker.GroqRewriteModel", return_value=model):
+            self.assertEqual(main(), 0)
+        db.claim_one.assert_not_called()
+        db.stale_running_one.assert_not_called()
+        db.unverified_pr_one.assert_not_called()
+        self.assertEqual(gh.calls, [("fetch", "core/cano_development_status.py")])
