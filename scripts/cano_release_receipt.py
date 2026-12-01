@@ -27,7 +27,9 @@ def verify_release_receipt(job, pr, runs, deploy, ancestry, files):
         jid = job['id']
         if str(UUID(jid)) != jid:
             return None
-        branch = 'cano/owner-job-' + jid
+        branch = job['branch_name']
+        if branch not in ('cano/owner-job-' + jid, 'cano-autodev-' + jid.replace('-', '')):
+            return None
         number = pr['number']
         if type(number) is not int or number <= 0:
             return None
