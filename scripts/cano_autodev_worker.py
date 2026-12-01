@@ -718,7 +718,7 @@ def _probe_source_and_model(github, model, goal: str) -> str:
     except Exception:
         return "source_fetch_failed"
     try:
-        model.rewrite(goal, path, source)
+        proposed = model.rewrite(goal, path, source)
     except Exception as exc:
         status = getattr(exc, "status_code", None)
         if status in (401, 403):
@@ -730,6 +730,17 @@ def _probe_source_and_model(github, model, goal: str) -> str:
         if isinstance(status, int) and 500 <= status <= 599:
             return "model_provider_error"
         return "model_request_failed"
+    try:
+        validate_candidate(source, proposed)
+    except ValueError as exc:
+        reason = str(exc)
+        if reason in {"invalid_text", "invalid_size", "no_change",
+                      "invalid_python", "imports_changed", "change_too_large",
+                      "unsafe_operation_added"}:
+            return "candidate_" + reason
+        return "candidate_rejected"
+    except Exception:
+        return "candidate_rejected"
     return "source_and_model_ok"
 
 
