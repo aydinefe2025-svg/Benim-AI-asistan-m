@@ -74,5 +74,22 @@ class ReleaseApprovalBindingTests(unittest.TestCase):
             self.assertFalse(self.check(comment=dict(self.comment, body=body)))
 
 
+    def test_timestamp_precision_never_silently_truncates(self):
+        comment = dict(self.comment, created_at='2026-12-01T19:59:30.123456Z',
+                       updated_at='2026-12-01T19:59:30.123456Z')
+        self.assertTrue(self.check(comment=comment))
+        for created, updated in (
+            ('2026-12-01T19:59:30.1234561Z', '2026-12-01T19:59:30.1234562Z'),
+            ('2026-12-01T20:00:00.0000001Z', '2026-12-01T20:00:00.0000001Z'),
+        ):
+            with self.subTest(created=created, updated=updated):
+                self.assertFalse(self.check(comment=dict(comment, created_at=created, updated_at=updated)))
+        receipt = dict(self.receipt, finished_at='2026-12-01T19:59:30.1234569Z')
+        earlier = dict(comment, created_at='2026-12-01T19:59:30.1234561Z',
+                       updated_at='2026-12-01T19:59:30.1234561Z',
+                       body=comment['body'].replace(self.receipt['finished_at'], receipt['finished_at']))
+        self.assertFalse(self.check(receipt=receipt, comment=earlier))
+
+
 if __name__ == '__main__':
     unittest.main()
