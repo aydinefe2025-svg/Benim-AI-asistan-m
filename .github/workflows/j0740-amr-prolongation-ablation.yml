@@ -62,7 +62,7 @@ jobs:
                   assert sum(bool(re.search(r'::'+q+r'(\s|$|\[)',n,re.I)) for n in names)==9,(q,names)
           p=(d/'original/continue.par').read_text()
           substitutions={
-            'Cactus::cctk_final_time':'252.09375',
+            'Cactus::cctk_final_time':'252.1875',
             'IO::recover':'"auto"',
             'IO::recover_and_remove':'no',
           }
@@ -191,7 +191,7 @@ jobs:
             sha256sum -c evidence/executable.sha256 || status=22
             if [ "$rc" -ne 0 ]; then status=1; fi
             if ! grep -F 'checkpoint.it_344064.h5' "evidence/$arm/native.log"; then status=1; fi
-            if ! test -s "evidence/$arm/checkpoints/checkpoint.it_344192.h5"; then status=1; fi
+            if ! test -s "evidence/$arm/checkpoints/checkpoint.it_344320.h5"; then status=1; fi
             if grep -Eq 'NaN/Inf value\(s\) found|scheduling graceful termination of Cactus|count > GRHydro_countmax|Setting the point to atmosphere|Could not solve quadratic equation' "evidence/$arm/native.log"; then status=1; fi
           done
           exit "$status"
@@ -203,7 +203,7 @@ jobs:
           root=pathlib.Path('evidence');report={'engine_sha256':(root/'executable.sha256').read_text().split()[0] if (root/'executable.sha256').exists() else None,'single_executable_used_for_both_arms':True,'hypothesis':'MoL intermediate-step AMR prolongation disabled (baseline) versus enabled (control)','baseline_reproduction':{},'arms':{},'physical_stability_certified':False}
           expected={344064:[2.40484603317919e-06,2.40484660331281e-06,1.55910037124154e-06],344192:[7.44680424300146e-06,7.44680388578419e-06,5.51788381939593e-06]}
           for arm in ('baseline','control'):
-              d=root/arm; rec={'exit_code':(d/'exit_code.txt').read_text().strip() if (d/'exit_code.txt').exists() else None,'series':{},'endpoint_checkpoint':(d/'checkpoints/checkpoint.it_344192.h5').exists()}
+              d=root/arm; rec={'exit_code':(d/'exit_code.txt').read_text().strip() if (d/'exit_code.txt').exists() else None,'series':{},'endpoint_checkpoint':(d/'checkpoints/checkpoint.it_344320.h5').exists()}
               for path in sorted((d/'run').rglob('*.asc')):
                   if any(t in path.name.lower() for t in ('ml_mom.norm2','ml_ham.norm2','dens.maximum','dens.sum')):
                       rows=[]
@@ -285,7 +285,7 @@ jobs:
             evidence/baseline/exit_code.txt
             evidence/baseline/native.log
             evidence/baseline/run/**/*.asc
-            evidence/baseline/checkpoints/checkpoint.it_344192.h5
+            evidence/baseline/checkpoints/checkpoint.it_344320.h5
             evidence/control/continue.par
             evidence/control/exit_code.txt
             evidence/control/native.log
