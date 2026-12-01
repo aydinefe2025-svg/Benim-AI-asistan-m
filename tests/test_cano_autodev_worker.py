@@ -745,6 +745,22 @@ class ReadOnlyPreflightTests(unittest.TestCase):
                                                   SELF_DEVELOPMENT_GOAL),
                          "model_auth_rejected")
 
+    def test_preflight_uses_same_candidate_gate_without_writes(self):
+        from scripts.cano_autodev_worker import _probe_source_and_model, SELF_DEVELOPMENT_GOAL
+        for candidate, expected in (
+            (REWRITE, "source_and_model_ok"),
+            (SOURCE, "candidate_no_change"),
+            ("import os\n" + REWRITE, "candidate_imports_changed"),
+            ("def greeting(:\n    pass\n", "candidate_invalid_python"),
+            ("def greeting():\n    return eval('1+2')\n", "candidate_unsafe_operation_added"),
+            (None, "candidate_invalid_text"),
+        ):
+            with self.subTest(expected=expected):
+                gh = FakeGitHub()
+                self.assertEqual(_probe_source_and_model(
+                    gh, FakeModel(candidate), SELF_DEVELOPMENT_GOAL), expected)
+                self.assertEqual(gh.calls, [("fetch", "core/cano_development_status.py")])
+
     def test_preflight_never_claims_or_writes(self):
         from scripts.cano_autodev_worker import main
         from unittest.mock import patch, MagicMock
