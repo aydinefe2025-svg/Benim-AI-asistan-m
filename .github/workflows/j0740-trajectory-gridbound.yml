@@ -39,10 +39,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          fetch_artifact() {
+            local id="$1" dst="$2" attempt
+            for attempt in 1 2 3 4 5; do
+              if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$dst.part" && test -s "$dst.part"; then
+                mv "$dst.part" "$dst"; return 0
+              fi
+              rm -f "$dst.part"
+              echo "artifact $id: attempt $attempt failed" >&2
+              if [ "$attempt" -lt 5 ]; then sleep "$((2**attempt))"; fi
+            done
+            return 1
+          }
           mkdir -p evidence/incoming evidence/run evidence/checkpoints engine
           for pair in '15177726961 source' '15313662609 engine' '15405839254 previous'; do
               read -r id name <<< "$pair"
-              gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$id"/zip > "$name.zip"
+              fetch_artifact "$id" "$name.zip"
           done
           printf '%s\n' 'c34ef2530dad60bd22e0009b0aa7f298909371023ec94cdde88bfef892d63073  source.zip' '5f204eab0e25787ea42a68b457e69298b2793e62ab586dee3b15067bb0a90c2a  engine.zip' '9c5010216b32e1d3d241a8230c634b224fec71e8781b2f7275d8d22345c1f850  previous.zip' > evidence/input.sha256
           if [ "$LABEL" = baseline ]; then
@@ -56,8 +68,8 @@ jobs:
               diag_id=15406939259
               diag_sha=c441213de8fc34761e01002a70a9f533999a45fe9fadefb7fe1a53bc4f018174
           fi
-          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$endpoint_id"/zip > endpoint.zip
-          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$diag_id"/zip > diag.zip
+          fetch_artifact "$endpoint_id" endpoint.zip
+          fetch_artifact "$diag_id" diag.zip
           printf '%s  %s\n' "$endpoint_sha" endpoint.zip "$diag_sha" diag.zip >> evidence/input.sha256
           sha256sum -c evidence/input.sha256
           unzip -q source.zip control.par model_rnsid_crust.rns mpa1_eos_omni_fixed.dat image-digest.txt -d evidence
@@ -102,7 +114,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15415771511/zip > measured.zip
+          fetch_artifact() {
+            local id="$1" dst="$2" attempt
+            for attempt in 1 2 3 4 5; do
+              if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$dst.part" && test -s "$dst.part"; then
+                mv "$dst.part" "$dst"; return 0
+              fi
+              rm -f "$dst.part"
+              echo "artifact $id: attempt $attempt failed" >&2
+              if [ "$attempt" -lt 5 ]; then sleep "$((2**attempt))"; fi
+            done
+            return 1
+          }
+          fetch_artifact 15415771511 measured.zip
           echo '8b74a3ed823118d41edce12baf111bb32b658005d121bcd1fada3f75247ffeb0  measured.zip' | sha256sum -c -
           unzip -p measured.zip response_fit.json > evidence/response_fit.json
           python3 - <<'PY'
@@ -195,8 +219,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15408564105/zip > reference.zip
-          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15407982684/zip > baseline-diag.zip
+          fetch_artifact() {
+            local id="$1" dst="$2" attempt
+            for attempt in 1 2 3 4 5; do
+              if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$dst.part" && test -s "$dst.part"; then
+                mv "$dst.part" "$dst"; return 0
+              fi
+              rm -f "$dst.part"
+              echo "artifact $id: attempt $attempt failed" >&2
+              if [ "$attempt" -lt 5 ]; then sleep "$((2**attempt))"; fi
+            done
+            return 1
+          }
+          fetch_artifact 15408564105 reference.zip
+          fetch_artifact 15407982684 baseline-diag.zip
           printf '%s\n' 'd1cf75d27b2c3abaca0606eaa70d9f6b1145e891a38f6189a6ea0d583b1c9cf1  reference.zip' '589b0ada43e53332a69beae24feb6828c14cebfa89058bfdb797a4ae0736bc29  baseline-diag.zip' | sha256sum -c -
           python3 -m pip install numpy
           python3 - <<'PY'
