@@ -91,7 +91,9 @@ jobs:
               p=configure(name,p)
               if name == 'control':
                   for key,value in [('TmunuBase::timelevels','3'),('TmunuBase::prolongation_type','"Lagrange"')]:
-                      p,n=re.subn(r'^([ \\t]*'+re.escape(key)+r'\\s*=\\s*).*
+                      p,n=re.subn(r'(?m)^([ \\t]*'+re.escape(key)+r'[ \\t]*=[ \\t]*).*$',lambda m:m.group(1)+value,p)
+                      assert n==1,(key,n)
+              (d/name/'continue.par').write_text(p)
           baseline=(d/'baseline/continue.par').read_text()
           control=(d/'control/continue.par').read_text()
           baseline=re.sub(r'/evidence/baseline/', '/evidence/ARM/', baseline)
@@ -185,7 +187,6 @@ jobs:
           status=0
           for arm in baseline control; do
             force_prolongation=0
-            force_prolongation=0
             sha256sum -c evidence/executable.sha256 || exit 20
             sha256sum -c evidence/checkpoint.sha256 || exit 21
             sha256sum -c evidence/copied_checkpoints.sha256 || exit 23
@@ -274,7 +275,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: j0740-single-engine-amr-prolongation-ablation
+          name: j0740-tmunu-amr-boundary-test
           path: |
             evidence/input_artifacts.sha256
             evidence/input/checkpoint.it_344064.h5
@@ -307,7 +308,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: j0740-single-engine-amr-prolongation-summary
+          name: j0740-tmunu-amr-boundary-summary
           path: |
             evidence/amr_ablation_report.json
             evidence/executable.sha256
