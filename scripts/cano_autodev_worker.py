@@ -652,6 +652,28 @@ class GroqRewriteModel:
         return candidate["content"]
 
 
+def _safe_worker_error_category(exc: Exception) -> str:
+    """Map database/network exceptions to fixed labels without logging their text."""
+    message = str(exc).lower()
+    if "password authentication failed" in message or "no password supplied" in message:
+        return "authentication_rejected"
+    if ("could not translate host name" in message
+            or "name or service not known" in message
+            or "temporary failure in name resolution" in message):
+        return "dns_resolution"
+    if "ssl" in message or "tls" in message or "certificate verify failed" in message:
+        return "tls_error"
+    if "timed out" in message or "timeout expired" in message:
+        return "network_timeout"
+    if "connection refused" in message:
+        return "connection_refused"
+    if "no route to host" in message or "network is unreachable" in message:
+        return "network_unreachable"
+    if "server closed the connection" in message:
+        return "connection_lost"
+    return "unclassified"
+
+
 def main() -> int:
     # Missing explicit opt-in or credentials cannot claim jobs or incur calls.
     if os.getenv("CANO_AUTODEV_ENABLED") != "true":
@@ -717,9 +739,11 @@ def main() -> int:
         safe_sqlstate = sqlstate if isinstance(sqlstate, str) and re.fullmatch(
             r"[0-9A-Z]{5}", sqlstate
         ) else "none"
+        category = _safe_worker_error_category(exc)
         print("CANO draft worker: infrastructure failure at "
               + diagnostic_stage + " (" + type(exc).__name__
-              + ", sqlstate=" + safe_sqlstate + "); reconcile queue state")
+              + ", sqlstate=" + safe_sqlstate
+              + ", category=" + category + "); reconcile queue state")
         return 1
 
 
