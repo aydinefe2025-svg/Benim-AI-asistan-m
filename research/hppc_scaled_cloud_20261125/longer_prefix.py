@@ -8,18 +8,19 @@ import replay as r
 import passive_nonlinear as pn
 import feedback_identifiability as fi
 ROOT=pathlib.Path(sys.argv[1]);OUT=pathlib.Path(sys.argv[2])
-DURATIONS=(5,10,20,30)
+DURATIONS=(5,6,7,8,9)
 def masks(t,start,end):
     common=t>=start+max(DURATIONS)
     if end<=start+max(DURATIONS) or not common.any():raise ValueError("insufficient pulse duration")
     return common
 def selftest():
     t=np.arange(1000)*.1
-    common=masks(t,20,60)
-    assert np.flatnonzero(common)[0]==500
+    common=masks(t,20,29.98)
+    assert np.flatnonzero(common)[0]==290
     assert all(np.all(t[common]>=20+d) for d in DURATIONS)
-    assert np.sum(common)==500
-    try:masks(t,20,49)
+    assert np.sum(common)==710
+    assert np.any(common & (t<29.98))
+    try:masks(t,20,28)
     except ValueError:pass
     else:raise AssertionError("short pulse accepted")
     print("Matched target and insufficient pulse checks passed")
@@ -60,7 +61,7 @@ def main():
             x={"group":group,"member":p.relative_to(ROOT).as_posix(),"sha256":hashlib.sha256(p.read_bytes()).hexdigest()}
             try:x.update(run(p));x["status"]="evaluated"
             except (ValueError,AssertionError,IndexError,RuntimeError,np.linalg.LinAlgError) as e:x.update(status="rejected",reason=type(e).__name__+": "+str(e)[:200])
-            rows.append(x);print("TRACE",x["member"],x["status"],flush=True)
+            rows.append(x);print("TRACE",x["member"],x["status"],x.get("reason",""),flush=True)
     summary={}
     for group in ("low","control"):
         rr=[x for x in rows if x["group"]==group];valid=[x for x in rr if x["status"]=="evaluated"]
@@ -81,7 +82,12 @@ def main():
                 assert z["all"]["points"]==s["base"]["all"]["points"]
                 s["durations"][str(d)]=z
         summary[group]=s
-    report={"scope":"exploratory 32 already observed same-archive traces; duration tradeoff on common target and own holdout; known current; physical release forbidden","summary":summary,"results":rows,"physical_release_allowed":False}
+    coverage_ok=all(s["evaluated"]==s["expected"] for s in summary.values())
+    accepted=[d for d in DURATIONS if all(s["durations"].get(str(d),{}).get("research_gate_pass",False) for s in summary.values())]
+    report={"coverage_pass":coverage_ok,"research_gate_pass":bool(accepted),"accepted_durations_s":accepted,"scope":"exploratory 32 already observed same-archive traces; duration tradeoff on common target and own holdout; known current; physical release forbidden","summary":summary,"results":rows,"physical_release_allowed":False}
     OUT.mkdir(parents=True,exist_ok=True);p=OUT/"longer_prefix.json";p.write_text(json.dumps(report,indent=2,allow_nan=False))
     print("SUMMARY",json.dumps(summary),flush=True);print("SHA256",hashlib.sha256(p.read_bytes()).hexdigest(),flush=True)
+    print("ACCEPTANCE",json.dumps({"coverage_pass":coverage_ok,"research_gate_pass":bool(accepted),"accepted_durations_s":accepted}),flush=True)
+    if not coverage_ok:raise SystemExit("FAIL: incomplete experimental coverage")
+    if not accepted:raise SystemExit("FAIL: no duration passes all research acceptance criteria")
 if __name__=="__main__":main()
