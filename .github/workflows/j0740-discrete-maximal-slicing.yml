@@ -104,13 +104,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch --depth=1 origin 9b7bd1ca1fa91ec945948a108ac6d74671fe2aa8
-          git show FETCH_HEAD:research/j0740/spatial_audit.py > research/j0740/spatial_audit.py
-          git fetch --depth=1 origin 50d42b1b0a2e145151396ff2cbf16a2de5a7245e
-          git show FETCH_HEAD:research/j0740/z4c_term_replay.py > research/j0740/z4c_term_replay.py
-          git fetch --depth=1 origin 762166034f1bd95b02cb7722524b7073fcd9e646
-          git show FETCH_HEAD:research/j0740/z4c_controlled_diagnosis.py > research/j0740/z4c_controlled_diagnosis.py
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git rev-parse --verify HEAD
+          python3 - <<'PY'
+          import os, urllib.request, json, base64, hashlib, pathlib
+          for sha,name in [('9b7bd1ca1fa91ec945948a108ac6d74671fe2aa8','spatial_audit.py'),('50d42b1b0a2e145151396ff2cbf16a2de5a7245e','z4c_term_replay.py'),('762166034f1bd95b02cb7722524b7073fcd9e646','z4c_controlled_diagnosis.py')]:
+              path='research/j0740/'+name
+              url=f'https://api.github.com/repos/{os.environ["GITHUB_REPOSITORY"]}/contents/{path}?ref={sha}'
+              req=urllib.request.Request(url,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'})
+              with urllib.request.urlopen(req,timeout=60) as r: meta=json.load(r)
+              data=base64.b64decode(meta['content'])
+              assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()==meta['sha']
+              pathlib.Path(path).write_bytes(data)
+              print('PINNED_HELPER',sha,meta['sha'],path,flush=True)
+          PY
           python3 -m pip install --target /tmp/j0740-py numpy==2.2.6 scipy==1.15.3
+          PYTHONPATH=/tmp/j0740-py python3 -c 'import numpy, scipy; print(numpy.__version__, scipy.__version__)'
           python3 - <<'PY'
           import os,urllib.request,urllib.error,hashlib,pathlib
           class NoRedirect(urllib.request.HTTPRedirectHandler):
