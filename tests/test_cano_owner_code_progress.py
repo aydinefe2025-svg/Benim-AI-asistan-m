@@ -22,6 +22,28 @@ class FakeStreamlit:
 
 
 class OwnerCodeStatusTests(unittest.TestCase):
+    def test_blocked_reason_uses_only_fixed_translations(self):
+        for reason, label in (
+            ("source_or_model_unavailable", "kaynak veya model erişilemedi"),
+            ("unsafe_candidate", "önerilen kod güvenlik denetimini geçmedi"),
+        ):
+            with self.subTest(reason=reason):
+                st = FakeStreamlit()
+                render_owner_code_status(st, [
+                    {"status": "blocked", "reason_code": reason,
+                     "goal": "PRIVATE GOAL", "owner_key": "PRIVATE OWNER"},
+                ])
+                self.assertIn(label, st.messages[0])
+                self.assertNotIn("PRIVATE", st.messages[0])
+                self.assertEqual([], st.links)
+
+        st = FakeStreamlit()
+        render_owner_code_status(st, [
+            {"status": "blocked", "reason_code": "SECRET UNKNOWN REASON"},
+        ])
+        self.assertIn("En yeni kod işi: engellendi.", st.messages[0])
+        self.assertNotIn("SECRET", st.messages[0])
+
     def test_owner_jobs_without_ci_deploy_are_unverified_and_private(self):
         st = FakeStreamlit()
         jobs = [
