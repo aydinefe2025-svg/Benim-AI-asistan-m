@@ -143,6 +143,7 @@ jobs:
           export DET_SRC="$root/arrangements/McLachlan/ML_BSSN/src/ML_BSSN_EnforceEverywhere.cc"
           export MOL_SRC="$root/arrangements/CactusNumerical/MoL/src/Counter.c"
           export TUNMU_CCL="$root/arrangements/EinsteinBase/TmunuBase/param.ccl"
+          export CACTUS_ROOT="$root"
           python3 - <<'PY'
           import pathlib,hashlib,os,difflib,json,re
           p=pathlib.Path(os.environ['DET_SRC']);raw=p.read_bytes()
@@ -155,6 +156,16 @@ jobs:
           t=s.replace(first,'CCTK_REAL_VEC detgt CCTK_ATTRIBUTE_UNUSED = '+expr+';').replace(second,'    detgt = '+expr+';')
           assert t.count(expr)==2
           d=pathlib.Path('/evidence')
+          srcroot=pathlib.Path(os.environ['CACTUS_ROOT']);sd=d/'source_terms';sd.mkdir(exist_ok=True)
+          rels=['arrangements/McLachlan/ML_BSSN/src/ML_BSSN_EvolutionInteriorSplitBy1.cc','arrangements/McLachlan/ML_BSSN/src/ML_BSSN_EvolutionInteriorSplitBy2.cc','arrangements/McLachlan/ML_BSSN/src/ML_BSSN_EvolutionInteriorSplitBy3.cc','arrangements/McLachlan/ML_BSSN/src/ML_BSSN_EnforceEverywhere.cc','arrangements/McLachlan/ML_BSSN/schedule.ccl','arrangements/EinsteinBase/TmunuBase/schedule.ccl','arrangements/EinsteinBase/TmunuBase/param.ccl']
+          rels += [str(x.relative_to(srcroot)) for x in sorted(srcroot.glob('arrangements/EinsteinEvolve/GRHydro/src/*Tmunu*'))]
+          manifest=[]
+          for rel in dict.fromkeys(rels):
+              qsrc=srcroot/rel
+              assert qsrc.is_file(),rel
+              dst=sd/rel.replace('/','__');data=qsrc.read_bytes();dst.write_bytes(data)
+              manifest.append({'path':rel,'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)})
+          (sd/'source_manifest.json').write_text(json.dumps(manifest,indent=2))
           (d/'native_determinant.patch').write_text(''.join(difflib.unified_diff(s.splitlines(True),t.splitlines(True),fromfile=p.name,tofile=p.name+'.fixed')))
           p.write_text(t)
           q=pathlib.Path(os.environ['TUNMU_CCL']);qr=q.read_bytes();qs=qr.decode()
@@ -178,7 +189,7 @@ jobs:
           ct=cs[:begin]+function.replace(anchor,addition,1)+cs[finish:]
           (d/'runtime_prolongation.patch').write_text(''.join(difflib.unified_diff(cs.splitlines(True),ct.splitlines(True),fromfile=c.name,tofile=c.name+'.probe')))
           c.write_text(ct)
-          (d/'build_source_manifest.json').write_text(json.dumps({'source_commit':'06d078224491b3b36f342c523821e1eb128d7c69','container_image':pathlib.Path('/evidence/image-digest.txt').read_text().strip(),'cactus_archive_sha256':'cd6732c89e286b0ab9c857168348c4ecc444a751ebd1a1a37656e255dbb020dc','base_engine_artifact_sha256':'5f204eab0e25787ea42a68b457e69298b2793e62ab586dee3b15067bb0a90c2a','determinant_source_original_sha256':hashlib.sha256(raw).hexdigest(),'determinant_source_probe_sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'tmunu_param_original_sha256':hashlib.sha256(qr).hexdigest(),'tmunu_param_probe_sha256':hashlib.sha256(q.read_bytes()).hexdigest(),'mol_counter_original_sha256':hashlib.sha256(cr).hexdigest(),'mol_counter_probe_sha256':hashlib.sha256(c.read_bytes()).hexdigest(),'build_command':'make -C /tmp/et-control/Cactus -j2 sim','mode':'compile once; same binary uses J0740_FORCE_RK_PROLONGATION=0/1 in paired runs'},indent=2)+'\n')
+          (d/'build_source_manifest.json').write_text(json.dumps({'source_commit':'06d078224491b3b36f342c523821e1eb128d7c69','container_image':pathlib.Path('/evidence/image-digest.txt').read_text().strip(),'cactus_archive_sha256':'cd6732c89e286b0ab9c857168348c4ecc444a751ebd1a1a37656e255dbb020dc','base_engine_artifact_sha256':'5f204eab0e25787ea42a68b457e69298b2793e62ab586dee3b15067bb0a90c2a','determinant_source_original_sha256':hashlib.sha256(raw).hexdigest(),'determinant_source_probe_sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'source_manifest':json.loads((d/'source_terms/source_manifest.json').read_text()),'tmunu_param_original_sha256':hashlib.sha256(qr).hexdigest(),'tmunu_param_probe_sha256':hashlib.sha256(q.read_bytes()).hexdigest(),'mol_counter_original_sha256':hashlib.sha256(cr).hexdigest(),'mol_counter_probe_sha256':hashlib.sha256(c.read_bytes()).hexdigest(),'build_command':'make -C /tmp/et-control/Cactus -j2 sim','mode':'compile once; same binary uses J0740_FORCE_RK_PROLONGATION=0/1 in paired runs'},indent=2)+'\n')
           PY
           gcc --version > /evidence/compiler.txt
           gfortran --version >> /evidence/compiler.txt
@@ -325,6 +336,7 @@ jobs:
             evidence/executable.sha256
             evidence/checkpoint.sha256
             evidence/build_source_manifest.json
+            evidence/source_terms/**
             evidence/baseline/exit_code.txt
             evidence/baseline/continue.par
             evidence/baseline/native.log
