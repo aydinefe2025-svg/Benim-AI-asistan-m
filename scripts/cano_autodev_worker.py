@@ -674,6 +674,24 @@ def _safe_worker_error_category(exc: Exception) -> str:
     return "unclassified"
 
 
+
+def _configuration_issues(owner_key: str, db_url: str, groq_key: str,
+                          gh_token: str, model_name: str) -> tuple[str, ...]:
+    """Return fixed labels only; never include secret contents in diagnostics."""
+    issues = []
+    if not re.fullmatch(r"oidc_[0-9a-f]{64}", owner_key):
+        issues.append("owner_key_format")
+    if not db_url.startswith(("postgresql://", "postgres://")):
+        issues.append("database_url_scheme")
+    if not groq_key:
+        issues.append("groq_key_missing")
+    if not gh_token:
+        issues.append("github_token_missing")
+    if not model_name:
+        issues.append("model_missing")
+    return tuple(issues)
+
+
 def main() -> int:
     # Missing explicit opt-in or credentials cannot claim jobs or incur calls.
     if os.getenv("CANO_AUTODEV_ENABLED") != "true":
@@ -684,10 +702,11 @@ def main() -> int:
     gh_token = os.getenv("GH_TOKEN", "")
     model_name = os.getenv("CANO_AUTODEV_MODEL", "")
     owner_key = os.getenv("CANO_AUTODEV_OWNER_KEY", "")
-    if not (re.fullmatch(r"oidc_[0-9a-f]{64}", owner_key)
-            and db_url.startswith(("postgresql://", "postgres://"))
-            and groq_key and gh_token and model_name):
-        print("CANO draft worker not configured; queue untouched")
+    config_issues = _configuration_issues(
+        owner_key, db_url, groq_key, gh_token, model_name)
+    if config_issues:
+        print("CANO draft worker configuration invalid: "
+              + ",".join(config_issues) + "; queue untouched")
         return 1
     db = None
     stage = "worker_role_verification"
