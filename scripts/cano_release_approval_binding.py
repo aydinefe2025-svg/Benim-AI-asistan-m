@@ -15,7 +15,7 @@ FIELDS = ('job_id', 'expected_pr_url', 'expected_head', 'expected_ci_url',
 
 def _utc(value):
     if not isinstance(value, str) or not re.fullmatch(
-            r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?Z', value):
+            r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z', value):
         raise ValueError('invalid UTC timestamp')
     return datetime.fromisoformat(value[:-1] + '+00:00')
 
