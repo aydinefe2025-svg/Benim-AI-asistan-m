@@ -19,7 +19,7 @@ TESTS = frozenset({
     "tests/test_cano_owner_code_progress.py",
     "tests/test_cano_code_job_receipt_links.py",
 })
-BRANCH = re.compile(r"cano/owner-job-[0-9a-f]{8}-[a-z0-9-]{3,48}\Z")
+BRANCH = re.compile(r"(?:cano/owner-job-[0-9a-f]{8}-[a-z0-9-]{3,48}|cano-autodev-[0-9a-f]{32})\Z")
 SHA = re.compile(r"[a-f0-9]{40}\Z")
 # Reject new imports, execution, file/network/API access, reflection, and
 # owner/private-data readers even if they are hidden in strings/comments.
