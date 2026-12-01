@@ -718,3 +718,52 @@ class SanitizedConfigurationGateTests(unittest.TestCase):
         ))
         self.assertNotIn("private-owner-value", repr(result))
         self.assertNotIn("redacted-host", repr(result))
+
+
+class ReadOnlyPreflightTests(unittest.TestCase):
+    def test_fetch_and_model_are_distinguished_without_leaking_errors(self):
+        from scripts.cano_autodev_worker import _probe_source_and_model, SELF_DEVELOPMENT_GOAL
+        source = FakeGitHub()
+        model = FakeModel()
+        self.assertEqual(_probe_source_and_model(source, model, SELF_DEVELOPMENT_GOAL),
+                         "source_and_model_ok")
+        self.assertEqual(source.calls, [("fetch", "core/cano_development_status.py")])
+        self.assertEqual(len(model.calls), 1)
+
+        class BrokenSource:
+            def fetch(self, path):
+                raise RuntimeError("private-token-string")
+        self.assertEqual(_probe_source_and_model(BrokenSource(), model, SELF_DEVELOPMENT_GOAL),
+                         "source_fetch_failed")
+
+        class ModelError(Exception):
+            status_code = 401
+        class BrokenModel:
+            def rewrite(self, *args):
+                raise ModelError("private-token-string")
+        self.assertEqual(_probe_source_and_model(FakeGitHub(), BrokenModel(),
+                                                  SELF_DEVELOPMENT_GOAL),
+                         "model_auth_rejected")
+
+    def test_preflight_never_claims_or_writes(self):
+        from scripts.cano_autodev_worker import main
+        from unittest.mock import patch, MagicMock
+        db = MagicMock()
+        gh = FakeGitHub()
+        model = FakeModel()
+        with patch.dict("os.environ", {
+            "CANO_AUTODEV_ENABLED": "true",
+            "CANO_AUTODEV_DIAGNOSTIC_ONLY": "true",
+            "CANO_AUTODEV_DATABASE_URL": "postgresql://example.invalid/db",
+            "GROQ_API_KEY": "placeholder", "GH_TOKEN": "placeholder",
+            "CANO_AUTODEV_MODEL": "placeholder",
+            "CANO_AUTODEV_OWNER_KEY": "oidc_" + "a" * 64,
+        }, clear=True), patch("scripts.cano_autodev_worker.NeonJobStore",
+                              return_value=db), patch("scripts.cano_autodev_worker.GitHubDrafts",
+                                                      return_value=gh), patch(
+                 "scripts.cano_autodev_worker.GroqRewriteModel", return_value=model):
+            self.assertEqual(main(), 0)
+        db.claim_one.assert_not_called()
+        db.stale_running_one.assert_not_called()
+        db.unverified_pr_one.assert_not_called()
+        self.assertEqual(gh.calls, [("fetch", "core/cano_development_status.py")])
