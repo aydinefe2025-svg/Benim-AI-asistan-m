@@ -220,10 +220,22 @@ jobs:
               if log.exists():
                   txt=log.read_text(errors='replace')
                   rec['nan_inf_log_match']=any(s in txt for s in ('NaN/Inf value(s) found','Floating point exception'))
-          cfg=d/'continue.par'
-          rec['parameter_sha256']=__import__('hashlib').sha256(cfg.read_bytes()).hexdigest() if cfg.exists() else None
-          rec['rk_prolongation_environment']='0' if arm=='baseline' else '1'
-          report['arms'][arm]=rec
+              cfg=d/'continue.par'
+              rec['parameter_sha256']=__import__('hashlib').sha256(cfg.read_bytes()).hexdigest() if cfg.exists() else None
+              rec['rk_prolongation_environment']='0' if arm=='baseline' else '1'
+              rec['probe_log_observed']='J0740 AMR probe: RK prolongation force-enabled by runtime environment' in (d/'native.log').read_text(errors='replace') if (d/'native.log').exists() else False
+              if rec['exit_code']!='0' or not rec['endpoint_checkpoint'] or rec['nan_inf_log_match']:
+                  raise SystemExit(f'{arm}: simulation status, endpoint, or finite-value gate failed')
+              if rec['parameter_sha256'] is None:
+                  raise SystemExit(f'{arm}: missing parameter file')
+              if rec['probe_log_observed'] != (arm=='control'):
+                  raise SystemExit(f'{arm}: runtime prolongation intervention not observed as expected')
+              for required in ('ml_bssn-ml_mom.norm2.asc','ml_bssn-ml_ham.norm2.asc','grhydro-dens.sum.asc','grhydro-dens.maximum.asc'):
+                  if required not in rec['series'] or len(rec['series'][required]) < 2:
+                      raise SystemExit(f'{arm}: missing raw time series {required}')
+              report['arms'][arm]=rec
+          if report['arms']['baseline']['parameter_sha256'] != report['arms']['control']['parameter_sha256']:
+              raise SystemExit('paired arms do not have identical parameter files')
           baseline_files=list((root/'baseline/run').rglob('*ml_mom.norm2.asc'))
           if len(baseline_files)==1:
               data={}
@@ -268,3 +280,28 @@ jobs:
             evidence/control/checkpoints/checkpoint.it_344192.h5
             evidence/amr_ablation_report.json
           if-no-files-found: warn
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-single-engine-amr-prolongation-summary
+          path: |
+            evidence/amr_ablation_report.json
+            evidence/executable.sha256
+            evidence/checkpoint.sha256
+            evidence/build_source_manifest.json
+            evidence/baseline/exit_code.txt
+            evidence/baseline/continue.par
+            evidence/baseline/native.log
+            evidence/baseline/run/**/ml_bssn-ml_ham.norm2.asc
+            evidence/baseline/run/**/ml_bssn-ml_mom.norm2.asc
+            evidence/baseline/run/**/grhydro-dens.sum.asc
+            evidence/baseline/run/**/grhydro-dens.maximum.asc
+            evidence/control/exit_code.txt
+            evidence/control/continue.par
+            evidence/control/native.log
+            evidence/control/run/**/ml_bssn-ml_ham.norm2.asc
+            evidence/control/run/**/ml_bssn-ml_mom.norm2.asc
+            evidence/control/run/**/grhydro-dens.sum.asc
+            evidence/control/run/**/grhydro-dens.maximum.asc
+          if-no-files-found: warn
+          retention-days: 90
