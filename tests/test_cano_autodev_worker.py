@@ -666,3 +666,22 @@ class SanitizedWorkerErrorCategoryTests(unittest.TestCase):
             _safe_worker_error_category(RuntimeError(secret_like)),
             "unclassified",
         )
+
+
+class SanitizedConfigurationGateTests(unittest.TestCase):
+    def test_valid_configuration_has_no_issues(self):
+        from scripts.cano_autodev_worker import _configuration_issues
+        self.assertEqual(_configuration_issues(
+            "oidc_" + "a" * 64, "postgresql://redacted", "hidden",
+            "token", "model"), ())
+
+    def test_invalid_configuration_returns_fixed_labels_only(self):
+        from scripts.cano_autodev_worker import _configuration_issues
+        result = _configuration_issues(
+            "private-owner-value", "redacted-host/path", "", "token", "")
+        self.assertEqual(result, (
+            "owner_key_format", "database_url_scheme",
+            "groq_key_missing", "model_missing",
+        ))
+        self.assertNotIn("private-owner-value", repr(result))
+        self.assertNotIn("redacted-host", repr(result))
