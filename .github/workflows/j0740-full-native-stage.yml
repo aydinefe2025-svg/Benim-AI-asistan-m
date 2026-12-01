@@ -274,6 +274,7 @@ jobs:
           path: inputs
       - name: Compare actual native matter-coupled constraints by stage and region
         run: |
+          python3 -m pip install numpy
           python3 - <<'PY'
           import pathlib,json,numpy as np
           p=pathlib.Path('inputs');a=p/'full-native-stage-baseline';b=p/'full-native-stage-corrected'
