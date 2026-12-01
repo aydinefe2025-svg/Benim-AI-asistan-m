@@ -105,7 +105,7 @@ jobs:
           diffs=[(a,b) for a,b in zip(baseline_lines,control_lines) if a!=b]
           assert len(diffs)==2 and all(a.strip().startswith('TmunuBase::') and b.strip().startswith('TmunuBase::') for a,b in diffs),diffs
           assert any(a.strip().split('=')[0].strip().endswith('timelevels') and a.strip().endswith('=  1') and b.strip().endswith('=  3') for a,b in diffs),diffs
-          assert any(a.strip().split('=')[0].strip().endswith('prolongation_type') and a.strip().endswith('= none') and 'Lagrange' in b for a,b in diffs),diffs,diffs
+          assert any(a.strip().split('=')[0].strip().endswith('prolongation_type') and a.strip().endswith('= none') and 'Lagrange' in b for a,b in diffs),diffs
           PY
           sha256sum evidence/input/checkpoint.it_344064.h5 > evidence/checkpoint.sha256
           sha256sum evidence/baseline/incoming/checkpoint.it_344064.h5 evidence/control/incoming/checkpoint.it_344064.h5 > evidence/copied_checkpoints.sha256
