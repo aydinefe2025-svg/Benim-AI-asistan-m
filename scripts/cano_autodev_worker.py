@@ -308,11 +308,13 @@ class NeonJobStore:
         if not isinstance(database_url, str) or not database_url.startswith(("postgresql://", "postgres://")):
             raise ValueError("PostgreSQL worker URL required")
         self.owner_key = owner_key
+        self.diagnostic_stage = "connection_open"
         import psycopg
         self._connect = lambda: psycopg.connect(database_url, connect_timeout=8)
 
     def verify_worker_role(self) -> None:
         """Refuse an admin, RLS-bypass or ordinary web credential *before* claiming."""
+        self.diagnostic_stage = "connection_or_identity_query"
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute("""
                 SELECT rolname, rolbypassrls, rolsuper FROM pg_roles
@@ -321,6 +323,7 @@ class NeonJobStore:
             role = cur.fetchone()
             if role != ("cano_autodev_worker", False, False):
                 raise PermissionError("Dedicated least-privilege role required")
+            self.diagnostic_stage = "membership_query"
             # A NOINHERIT role can still SET ROLE to a granted role. Direct
             # membership is enough to open a privileged path even when this
             # login itself is neither SUPERUSER nor BYPASSRLS. Fail closed.
@@ -334,6 +337,7 @@ class NeonJobStore:
             """)
             if cur.fetchone() != (False,):
                 raise PermissionError("Worker role membership is not permitted")
+            self.diagnostic_stage = "rls_catalog_query"
             cur.execute("""
                 SELECT relrowsecurity, relforcerowsecurity FROM pg_class
                 WHERE oid='public.cano_code_jobs'::regclass
@@ -341,6 +345,7 @@ class NeonJobStore:
             rls = cur.fetchone()
             if not rls or rls[0] is not True:
                 raise PermissionError("Code queue must enforce RLS")
+            self.diagnostic_stage = "policy_catalog_query"
             # Read-only server-side policy contract. Merely enabling RLS does
             # not stop future overly permissive PUBLIC or worker policies.
             # Never echo the private owner key or actual policy predicates.
@@ -349,6 +354,7 @@ class NeonJobStore:
                 FROM pg_policies
                 WHERE schemaname='public' AND tablename='cano_code_jobs'
             """)
+            self.diagnostic_stage = "policy_contract"
             _verify_worker_policies(cur.fetchall(), self.owner_key)
 
     def claim_one(self) -> Job | None:
@@ -702,9 +708,18 @@ def main() -> int:
         print("CANO draft worker: " + status)
         return 0 if status == "pr_open" else 1
     except Exception as exc:
-        # Log only a fixed stage and exception class; never raw exception data.
+        # Log only fixed stage names, exception class and five-character SQLSTATE.
+        # Never print raw exception data, request data, goals, or credentials.
+        diagnostic_stage = stage
+        if stage == "worker_role_verification":
+            diagnostic_stage += "/" + getattr(db, "diagnostic_stage", "constructor")
+        sqlstate = getattr(exc, "sqlstate", None)
+        safe_sqlstate = sqlstate if isinstance(sqlstate, str) and re.fullmatch(
+            r"[0-9A-Z]{5}", sqlstate
+        ) else "none"
         print("CANO draft worker: infrastructure failure at "
-              + stage + " (" + type(exc).__name__ + "); reconcile queue state")
+              + diagnostic_stage + " (" + type(exc).__name__
+              + ", sqlstate=" + safe_sqlstate + "); reconcile queue state")
         return 1
 
 
