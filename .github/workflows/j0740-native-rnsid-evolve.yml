@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Retrieve original EOS and tested dependency lock
+      - name: Restore verified original EOS, parameters and native executable
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -39,7 +39,7 @@ jobs:
           class NoRedirect(urllib.request.HTTPRedirectHandler):
               def redirect_request(self,*args,**kw): return None
           opener=urllib.request.build_opener(NoRedirect)
-          for aid,sha,member in [(15177726961,'c34ef2530dad60bd22e0009b0aa7f298909371023ec94cdde88bfef892d63073','mpa1_eos_omni_fixed.dat'),(15514611453,'962756dfb5dae2300ad2bbf09b6d8f0bf13d0ebfd3d54b6a6951a7a6f13bcf42','evidence/dependency-revisions.json')]:
+          for aid,sha,member in [(15177726961,'c34ef2530dad60bd22e0009b0aa7f298909371023ec94cdde88bfef892d63073','mpa1_eos_omni_fixed.dat'),(15535050756,'4461e06a7cf36115d8cb374def2f359758bce7aedb265890b7ad792a73257f46','legacy.par'),(15534788103,'f7f5e294c57da2f2e37f48ed84aa8256ebdd0c7e86525b98cef467c1798c2683','evidence/native-executable.sha256')]:
               p=e/f'{aid}.zip'
               for attempt in range(5):
                   try:
@@ -62,6 +62,17 @@ jobs:
               with zipfile.ZipFile(p) as z:
                   b=z.read(member)
                   (e/pathlib.Path(member).name).write_bytes(b)
+                  if aid==15535050756:
+                      for name in ('legacy.par','consistent.par','actual-dependencies.json'):
+                          (e/('original-'+name)).write_bytes(z.read(name))
+                  if aid==15534788103:
+                      import shutil
+                      exe=pathlib.Path('workspace/Cactus/exe/cactus_sim')
+                      exe.parent.mkdir(parents=True,exist_ok=True)
+                      with z.open('workspace/Cactus/exe/cactus_sim') as inp,exe.open('wb') as out:
+                          shutil.copyfileobj(inp,out)
+                      exe.chmod(0o755)
+                      assert hashlib.file_digest(exe.open('rb'),'sha256').hexdigest()=='9182d3a437eb1881c955353c8fe57c1e6def82fd0d2e5c7178c8cc91af3c665c'
                   if aid==15177726961:
                       d=e/'initial';d.mkdir()
                       for src,dst in [('run/cactus-source/Cactus-source-Hydro_RNSID.tar.gz','rnsid-source.tar.gz'),('model_rnsid_crust.rns','model_rnsid_crust.rns'),('mpa1_eos_omni_fixed.dat','mpa1_eos_omni_fixed.dat')]:
@@ -75,54 +86,13 @@ jobs:
         run: |
           set -euo pipefail
           python3 research/j0740/sample_native_rotating_grid.py evidence/initial | tee evidence/direct-input.log
-      - name: Fetch exact reference engine and enforce dependency revisions
+      - name: Verify unchanged binary and reproduced full initial state
         shell: bash
         run: |
           set -euo pipefail
-          git clone --no-checkout https://github.com/EinsteinToolkit/AsterX.git "$GITHUB_WORKSPACE/AsterX"
-          cd "$GITHUB_WORKSPACE/AsterX"
-          git checkout --detach 798923260dbaecbfc1b3f68f2ed76295f0e9b11b
-          test "$(git rev-parse HEAD)" = 798923260dbaecbfc1b3f68f2ed76295f0e9b11b
-          sha256sum scripts/download.sh scripts/build.sh scripts/asterx.th > "$GITHUB_WORKSPACE/evidence/upstream-build.sha256"
-          bash scripts/download.sh 2>&1 | tee "$GITHUB_WORKSPACE/evidence/download.log"
-          cd "$GITHUB_WORKSPACE/workspace/Cactus"
-          python3 - <<'PY'
-          import json,pathlib,subprocess,os
-          e=pathlib.Path(os.environ['GITHUB_WORKSPACE'],'evidence')
-          expected=json.loads((e/'dependency-revisions.json').read_text())
-          actual={}
-          for p,sha in expected.items():
-              rev=subprocess.check_output(['git','-C',p,'rev-parse','HEAD'],text=True).strip()
-              if rev!=sha:
-                  subprocess.run(['git','-C',p,'fetch','--depth=1','origin',sha],check=True)
-                  subprocess.run(['git','-C',p,'checkout','--detach',sha],check=True)
-              actual[p]=subprocess.check_output(['git','-C',p,'rev-parse','HEAD'],text=True).strip()
-          assert actual==expected
-          (e/'actual-dependencies.json').write_text(json.dumps(actual,indent=2))
-          print('PINNED_DEPENDENCIES',len(actual),flush=True)
-          PY
-          cd "$GITHUB_WORKSPACE"
-          python3 research/j0740/install_z4c_mpa1_eos.py AsterX | tee evidence/source-patch.log
-          python3 research/j0740/install_z4c_rnsid_loader.py AsterX | tee evidence/rnsid-patch.log
-      - name: Compile patched native CPU engine
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$GITHUB_WORKSPACE/AsterX"
-          bash scripts/build.sh 2>&1 | tee "$GITHUB_WORKSPACE/evidence/build.log"
-          exe="$GITHUB_WORKSPACE/workspace/Cactus/exe/cactus_sim"
-          test -x "$exe"
-          sha256sum "$exe" > "$GITHUB_WORKSPACE/evidence/native-executable.sha256"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: j0740-native-mpa1-rnsid-engine
-          path: |
-            workspace/Cactus/exe/cactus_sim
-            evidence/native-executable.sha256
-            evidence/actual-dependencies.json
-            evidence/source-patch.log
-          if-no-files-found: error
-          retention-days: 30
+          echo '0d74b8bfbe62b26a1fa2fe6fc5cdefb9698f00489e9ab2f09681159f3ba75587  evidence/initial/direct.bin' | sha256sum -c -
+          echo '9182d3a437eb1881c955353c8fe57c1e6def82fd0d2e5c7178c8cc91af3c665c  workspace/Cactus/exe/cactus_sim' | sha256sum -c -
+          ldd workspace/Cactus/exe/cactus_sim | tee evidence/engine-libraries.log
       - name: Evolve actual rotating star on native Z4c and AsterX, both EOS modes
         shell: bash
         run: |
@@ -132,40 +102,18 @@ jobs:
           python3 - <<'PY'
           import os,re,pathlib
           root=pathlib.Path(os.environ['GITHUB_WORKSPACE'])
-          s=(root/'AsterX/AsterX/test/magTOV_Z4c_AMR.par').read_text()
-          def param(key,value):
-              global s
-              s,n=re.subn(r'(?m)^[ \t]*'+re.escape(key)+r'[ \t]*=.*$',lambda m:key+' = '+str(value),s)
-              assert n<=1,(key,n)
-              if n==0:s+='\n'+key+' = '+str(value)+'\n'
-          s=s.replace('    BoxInBox\n','')
-          s=re.sub(r'(?m)^BoxInBox::.*\n','',s)
-          for axis in 'xyz':
-              param('CarpetX::'+axis+'min',-24)
-              param('CarpetX::'+axis+'max',24)
-              param('CarpetX::ncells_'+axis,64)
-          for key,val in {
-              'CarpetX::max_num_levels':1,'CarpetX::regrid_every':128000,'CarpetX::dtfac':.25,
-              'CarpetX::poison_undefined_values':'no','HydroBaseX::initial_hydro':'"tov"',
-              'TOVSolverX::j0740_initial_data':f'"{root}/evidence/initial/direct.bin"',
-              'TOVSolverX::TOV_Cowling':'no','AsterSeeds::Ab':0.0,
-              'Con2PrimFactory::rho_abs_min':1e-12,'Con2PrimFactory::p_atmo':3.389582862118854e-17,
-              'Con2PrimFactory::eps_atmo':.00010168059340443205,'Con2PrimFactory::atmo_tol':1e-5,
-              'Con2PrimFactory::unit_test':'no','Con2PrimFactory::use_temperature':'no',
-              'Con2PrimFactory::thermal_eos_atmo':'no','EOSX::initial_data_eos':'"PWPolytropic"',
-              'EOSX::evolution_eos':'"Hybrid"','EOSX::rho_min':1e-14,'EOSX::rho_max':.002721,
-              'EOSX::eps_min':0.,'EOSX::eps_max':2.,'EOSX::gamma_th':1.75,
-              'EOSX::j0740_cold_table':f'"{root}/evidence/mpa1_eos_omni_fixed.dat"',
-              'Cactus::cctk_itlast':4,'IO::out_every':1,'TimerReport::out_every':1,
-              'CarpetX::out_norm_vars':'"HydroBaseX::rho HydroBaseX::eps HydroBaseX::press Z4c::HC Z4c::MtC Z4c::Theta AsterX::con2prim_flag"',
-              'CarpetX::out_norm_omit_unstable':'no',
-          }.items():param(key,val)
-          # Replace multiline TSV output group to avoid hundreds of GB of grid dumps.
-          s,n=re.subn(r'(?ms)^CarpetX::out_tsv_vars\s*=\s*".*?"', 'CarpetX::out_tsv_vars = " "',s)
-          assert n==1
           for mode in ('legacy','consistent'):
-              param('EOSX::j0740_consistent_derivatives','yes' if mode=='consistent' else 'no')
+              p=pathlib.Path('original-'+mode+'.par')
+              original=p.read_text()
+              a='Con2PrimFactory::c2p_prime = "Noble"'
+              b='Con2PrimFactory::c2p_second = "Palenzuela"'
+              assert original.count(a)==original.count(b)==1
+              assert 'EOSX::evolution_eos = "Hybrid"' in original
+              s=original.replace(a,'Con2PrimFactory::c2p_prime = "Palenzuela"').replace(b,'Con2PrimFactory::c2p_second = "RePrimAnd"')
+              assert s.replace('Con2PrimFactory::c2p_prime = "Palenzuela"',a).replace('Con2PrimFactory::c2p_second = "RePrimAnd"',b)==original
+              assert str(root)+'/evidence/initial/direct.bin' in s
               pathlib.Path(mode+'.par').write_text(s)
+              print('HYBRID_SOLVER_CONFIGURATION',mode,'Palenzuela','RePrimAnd',flush=True)
           PY
           exe="$GITHUB_WORKSPACE/workspace/Cactus/exe/cactus_sim"
           for mode in legacy consistent; do
