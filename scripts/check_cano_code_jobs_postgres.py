@@ -50,11 +50,13 @@ def run(database_url: str) -> dict:
             cursor.execute("SELECT 1 FROM pg_roles WHERE rolname='agent_task_app'")
             if cursor.fetchone() is None:
                 cursor.execute("CREATE ROLE agent_task_app NOLOGIN")
-            cursor.execute(
-                (ROOT / "scripts" / "provision_cano_code_jobs.sql").read_text(
-                    encoding="utf-8"
+            cursor.execute("SELECT to_regclass('public.cano_code_jobs')")
+            if cursor.fetchone()[0] is None:
+                cursor.execute(
+                    (ROOT / "scripts" / "provision_cano_code_jobs.sql").read_text(
+                        encoding="utf-8"
+                    )
                 )
-            )
             cursor.execute(
                 "SELECT has_table_privilege('agent_task_app', "
                 "'public.cano_code_jobs', 'UPDATE'), "
