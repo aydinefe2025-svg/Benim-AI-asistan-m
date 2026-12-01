@@ -319,6 +319,36 @@ class IntegrationBoundaryTests(unittest.TestCase):
             self.assertEqual(main(), 0)
 
 
+
+class WorkerURIContractTests(unittest.TestCase):
+    """Use the real libpq conninfo parser; forbid any connection."""
+    def test_worker_uri_preflight(self):
+        from unittest.mock import patch
+        from scripts.cano_autodev_worker import NeonJobStore, _safe_worker_error_category
+        owner = "oidc_" + "a" * 64
+        cases = (
+            ("postgresql://synthetic_admin:fake@example.invalid/assistant_pg", PermissionError, "worker_uri_role_mismatch"),
+            ("postgresql://cano_autodev_worker:fake@example.invalid/assistant_pg?user=synthetic_admin", PermissionError, "worker_uri_role_mismatch"),
+            ("postgresql://example.invalid/assistant_pg", PermissionError, "worker_uri_role_mismatch"),
+            ("postgresql://cano_autodev_worker:fake@example.invalid/other", PermissionError, "worker_uri_database_mismatch"),
+            ("postgresql://cano_autodev_worker:fake@example.invalid/assistant_pg?dbname=other", PermissionError, "worker_uri_database_mismatch"),
+            ("postgresql://cano_autodev_worker:fake@example.invalid", PermissionError, "worker_uri_database_mismatch"),
+            ("postgresql://cano_autodev_worker:fake@example.invalid/assistant_pg?invalid_option=synthetic", ValueError, "worker_uri_parse_invalid"),
+        )
+        with patch("psycopg.connect", side_effect=AssertionError("network forbidden")) as connect:
+            for uri, error, label in cases:
+                with self.subTest(label=label):
+                    with self.assertRaisesRegex(error, "^" + label + "$") as caught:
+                        NeonJobStore(uri, owner)
+                    self.assertEqual(_safe_worker_error_category(caught.exception), label)
+            for uri in (
+                "postgresql://cano_autodev_worker:fake@example.invalid/assistant_pg?sslmode=require",
+                "postgres://cano_autodev_worker:fake@example.invalid/assistant_pg",
+            ):
+                NeonJobStore(uri, owner)
+            connect.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
 
