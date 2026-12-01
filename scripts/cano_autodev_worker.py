@@ -689,6 +689,7 @@ def main() -> int:
             and groq_key and gh_token and model_name):
         print("CANO draft worker not configured; queue untouched")
         return 1
+    db = None
     stage = "worker_role_verification"
     try:
         db = NeonJobStore(db_url, owner_key)
