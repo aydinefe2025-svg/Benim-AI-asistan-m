@@ -1,0 +1,166 @@
+name: J0740 native discrete maximal slicing candidate
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/j0740-discrete-maximal-slicing.yml'
+      - 'research/j0740/discrete_maximal_slicing.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native_cpu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    container: lwji/carpetx@sha256:8ad8994a62e619ed7f7805958c59da1b3ae7c9cf331bbd9021295c0489e67028
+    env:
+      ARM: baseline
+      ACCELERATOR: cpu
+      REAL_PRECISION: real64
+      MODE: optimize
+      OMPI_ALLOW_RUN_AS_ROOT: '1'
+      OMPI_ALLOW_RUN_AS_ROOT_CONFIRM: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Restore verified original EOS, parameters and native executable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          python3 - <<'PY'
+          import os,urllib.request,urllib.error,time,hashlib,pathlib,zipfile
+          e=pathlib.Path('evidence')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kw): return None
+          opener=urllib.request.build_opener(NoRedirect)
+          for aid,sha,member in [(15177726961,'c34ef2530dad60bd22e0009b0aa7f298909371023ec94cdde88bfef892d63073','mpa1_eos_omni_fixed.dat'),(15538568472,'eafdb8a21d8f6701373aa95ce664cdea8631e74d6a9a4a6a64986a892a6f7b45','legacy.par'),(15538248359,'f6353f0259938a50a027d80610088d637fef4b3055c85c018b48bd22ae426e5c','evidence/native-executable.sha256')]:
+              p=e/f'{aid}.zip'
+              for attempt in range(5):
+                  try:
+                      req=urllib.request.Request(f'https://api.github.com/repos/{os.environ["GITHUB_REPOSITORY"]}/actions/artifacts/{aid}/zip',headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'})
+                      try: response=opener.open(req,timeout=60)
+                      except urllib.error.HTTPError as x:
+                          if x.code not in (301,302,303,307,308): raise
+                          response=urllib.request.urlopen(x.headers['Location'],timeout=120)
+                      h=hashlib.sha256()
+                      with response,p.open('wb') as out:
+                          while chunk:=response.read(1024*1024):
+                              h.update(chunk);out.write(chunk)
+                      if h.hexdigest()!=sha: raise ValueError('artifact SHA mismatch')
+                      break
+                  except Exception as ex:
+                      p.unlink(missing_ok=True)
+                      print('artifact',aid,'attempt',attempt+1,type(ex).__name__,flush=True)
+                      if attempt==4:raise
+                      time.sleep(2**(attempt+1))
+              with zipfile.ZipFile(p) as z:
+                  b=z.read(member)
+                  (e/pathlib.Path(member).name).write_bytes(b)
+                  if aid==15538568472:
+                      for name in ('legacy.par','consistent.par','actual-dependencies.json'):
+                          (e/('original-'+name)).write_bytes(z.read(name))
+                      for name in z.namelist():
+                          if name.startswith('legacy/norms/') and name.endswith('.tsv'):
+                              dst=e/'reference'/'norms'/pathlib.Path(name).name
+                              dst.parent.mkdir(parents=True,exist_ok=True)
+                              dst.write_bytes(z.read(name))
+                  if aid==15538248359:
+                      import shutil
+                      exe=pathlib.Path('workspace/Cactus/exe/cactus_sim')
+                      exe.parent.mkdir(parents=True,exist_ok=True)
+                      with z.open('workspace/Cactus/exe/cactus_sim') as inp,exe.open('wb') as out:
+                          shutil.copyfileobj(inp,out)
+                      exe.chmod(0o755)
+                      assert hashlib.file_digest(exe.open('rb'),'sha256').hexdigest()=='6e50ba40dd221dc0be28488ed7d5b76d7c9ab3aaae2f3620ca35922f973253f0'
+                  if aid==15177726961:
+                      d=e/'initial';d.mkdir()
+                      for src,dst in [('run/cactus-source/Cactus-source-Hydro_RNSID.tar.gz','rnsid-source.tar.gz'),('model_rnsid_crust.rns','model_rnsid_crust.rns'),('mpa1_eos_omni_fixed.dat','mpa1_eos_omni_fixed.dat')]:
+                          (d/dst).write_bytes(z.read(src))
+              p.unlink()
+          eos=e/'mpa1_eos_omni_fixed.dat'
+          assert hashlib.sha256(eos.read_bytes()).hexdigest()=='8eae30bda179579b8ca2f1a2a97ba034d1583de1485193d40f2eb83ca7503d91'
+          PY
+      - name: Sample original rotating equilibrium on exact full 64-cubed grid
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 research/j0740/sample_native_rotating_grid.py evidence/initial | tee evidence/direct-input.log
+      - name: Verify unchanged binary and reproduced full initial state
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '0d74b8bfbe62b26a1fa2fe6fc5cdefb9698f00489e9ab2f09681159f3ba75587  evidence/initial/direct.bin' | sha256sum -c -
+          echo '6e50ba40dd221dc0be28488ed7d5b76d7c9ab3aaae2f3620ca35922f973253f0  workspace/Cactus/exe/cactus_sim' | sha256sum -c -
+          ldd workspace/Cactus/exe/cactus_sim | tee evidence/engine-libraries.log
+      - name: Solve discrete maximal slicing from actual native baseline, preserve physical fields
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin 9b7bd1ca1fa91ec945948a108ac6d74671fe2aa8
+          git show FETCH_HEAD:research/j0740/spatial_audit.py > research/j0740/spatial_audit.py
+          git fetch --depth=1 origin 50d42b1b0a2e145151396ff2cbf16a2de5a7245e
+          git show FETCH_HEAD:research/j0740/z4c_term_replay.py > research/j0740/z4c_term_replay.py
+          git fetch --depth=1 origin 762166034f1bd95b02cb7722524b7073fcd9e646
+          git show FETCH_HEAD:research/j0740/z4c_controlled_diagnosis.py > research/j0740/z4c_controlled_diagnosis.py
+          python3 -m pip install --target /tmp/j0740-py numpy==2.2.6 scipy==1.15.3
+          python3 - <<'PY'
+          import os,urllib.request,urllib.error,hashlib,pathlib
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kw):return None
+          req=urllib.request.Request('https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/artifacts/15544041535/zip',headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'})
+          try: response=urllib.request.build_opener(NoRedirect).open(req,timeout=60)
+          except urllib.error.HTTPError as x:
+              if x.code not in (301,302,303,307,308):raise
+              response=urllib.request.urlopen(x.headers['Location'],timeout=120)
+          h=hashlib.sha256()
+          with response,open('/tmp/native.zip','wb') as f:
+              while b:=response.read(1024*1024):
+                  h.update(b);f.write(b)
+          assert h.hexdigest()=='21dc8fb08435d0a82ea555e8d5c9e3835fbc428fedb05be41932170e83f6c0ec'
+          PY
+          PYTHONPATH=/tmp/j0740-py OPENBLAS_NUM_THREADS=2 python3 research/j0740/discrete_maximal_slicing.py /tmp/native.zip evidence/initial/direct.bin evidence/initial/candidate.bin | tee evidence/lapse-solve.log
+          mv evidence/initial/direct.bin evidence/initial/original-direct.bin
+          mv evidence/initial/candidate.bin evidence/initial/direct.bin
+          sha256sum evidence/initial/direct.bin > evidence/candidate.sha256
+          rm /tmp/native.zip
+      - name: Run controlled native evolution without recompiling
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LD_LIBRARY_PATH="/usr/local/lib:/usr/local/lib64:"
+          python3 research/j0740/z4c_controlled_diagnosis.py prepare "$ARM" evidence
+          cd evidence
+          mpiexec -n 1 "$GITHUB_WORKSPACE/workspace/Cactus/exe/cactus_sim" -L 3 "$ARM.par" 2>&1 | tee "$ARM.log"
+          cd ..
+          python3 research/j0740/z4c_controlled_diagnosis.py analyze "$ARM" evidence
+          python3 - <<'PY'
+          import json,pathlib
+          p=pathlib.Path('evidence/baseline-result.json')
+          a=json.loads(p.read_text())
+          a['arm']='discrete_maximal_slicing'
+          a['candidate_improvement']=all(x<=1 for x in a['peak_ratio_to_archived_baseline']) and any(x<.99 for x in a['peak_ratio_to_archived_baseline'][1:]) and a['density_max_drift']<=a['reference_density_max_drift'] and a['max_sampled_c2p_flag']<=4
+          p.write_text(json.dumps(a,indent=2))
+          print(json.dumps(a,indent=2))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-maximal-slicing-candidate
+          path: |
+            evidence/*.json
+            evidence/*.log
+            evidence/*.sha256
+            evidence/*.par
+            evidence/initial/direct.log
+            evidence/initial/direct.stdout
+            evidence/baseline/norms/*.tsv
+          if-no-files-found: warn
+          retention-days: 30
