@@ -222,6 +222,54 @@ class OwnerP0AcceptanceTests(unittest.TestCase):
                         Path(root) / "different.canoenc", len(b"genuine-ciphertext-fixture"), "0"*64)
 
 
+class CurrentCatalogCoverageTests(unittest.TestCase):
+    def test_inventory_checks_protected_table_presence_without_hashing_keys(self):
+        from unittest.mock import MagicMock
+        conn = MagicMock()
+        conn.__enter__.return_value = conn
+        catalog = sorted(gate.SCHEMA_TABLES)
+        queries = []
+        def execute(statement):
+            queries.append(statement)
+            result = MagicMock()
+            if "information_schema.tables" in statement:
+                result.fetchall.return_value = catalog
+            elif 'FROM "cano_context_proof"."signing_key"' in statement:
+                result.fetchone.return_value = (0,)
+            else:
+                result.fetchone.return_value = (7, "b" * 32)
+            return result
+        conn.execute.side_effect = execute
+        with patch.object(gate, "_connect_database", return_value=conn):
+            self.assertEqual(len(gate._inventory(SOURCE)), 20)
+            self.assertFalse(any("signing_key" in q for q in queries))
+            queries.clear()
+            self.assertEqual(len(gate._inventory(TARGET, require_empty_registry=True)), 20)
+            key_queries = [q for q in queries if "signing_key" in q]
+            self.assertEqual(key_queries, ['SELECT count(*)::bigint FROM "cano_context_proof"."signing_key"'])
+
+    def test_missing_registry_or_release_table_refused(self):
+        from unittest.mock import MagicMock
+        for omitted in (gate.PROTECTED_TABLE, ("cano_release_gate", "approved_receipt")):
+            with self.subTest(omitted=omitted):
+                conn = MagicMock()
+                conn.__enter__.return_value = conn
+                conn.execute.return_value.fetchall.return_value = list(gate.SCHEMA_TABLES - {omitted})
+                with patch.object(gate, "_connect_database", return_value=conn):
+                    with self.assertRaisesRegex(gate.AcceptanceBlocked, "table_coverage_mismatch"):
+                        gate._inventory(SOURCE)
+
+    def test_nonempty_restored_registry_refused(self):
+        from unittest.mock import MagicMock
+        conn = MagicMock()
+        conn.__enter__.return_value = conn
+        conn.execute.return_value.fetchall.return_value = list(gate.SCHEMA_TABLES)
+        conn.execute.return_value.fetchone.return_value = (1,)
+        with patch.object(gate, "_connect_database", return_value=conn):
+            with self.assertRaisesRegex(gate.AcceptanceBlocked, "protected_registry_not_empty"):
+                gate._inventory(TARGET, require_empty_registry=True)
+
+
 def hashlib_sha(content):
     import hashlib
     return hashlib.sha256(content).hexdigest()
