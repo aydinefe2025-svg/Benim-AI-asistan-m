@@ -1,7 +1,8 @@
 """Gauge-only candidate using immutable native data; no constraint fitting."""
 import json,sys,pathlib,zipfile,hashlib
 import numpy as np
-from scipy.sparse.linalg import LinearOperator,bicgstab
+from scipy.sparse.linalg import LinearOperator,gmres
+from scipy.fft import dstn,idstn
 from spatial_audit import load,partition
 from z4c_term_replay import sym,deriv
 
@@ -16,6 +17,41 @@ def operator(a,gu,contract,pot):
     return z
 def interior(a):return a[4:-4,4:-4,4:-4]
 def digest(a):return hashlib.sha256(a).hexdigest()
+
+def solve_delta(alpha,gu,contract,pot,res):
+    shape=interior(alpha).shape; size=int(np.prod(shape))
+    def unpack(x):
+        b=np.zeros_like(alpha);interior(b)[:]=x.reshape(shape);return b
+    def matvec(x):return interior(operator(unpack(x),gu,contract,pot)).ravel()
+    L=LinearOperator((size,size),matvec=matvec,dtype=np.float64)
+    # Approximate inverse of positive constant-coefficient Dirichlet Laplacian.
+    lam=np.zeros(shape)
+    for k,n in enumerate(shape):
+        theta=np.pi*np.arange(1,n+1)/(n+1)
+        scale=float(np.median(interior(gu[...,k,k])))
+        assert np.isfinite(scale) and scale>0
+        s=[1,1,1];s[k]=n
+        lam+=scale*(4*np.sin(theta/2)**2/.75**2).reshape(s)
+    lam+=max(0.,float(np.median(interior(pot))))
+    def precondition(x):return idstn(dstn(x.reshape(shape),type=1,norm='ortho')/lam,type=1,norm='ortho').ravel()
+    M=LinearOperator((size,size),matvec=precondition,dtype=np.float64)
+    rhs=-interior(res).ravel();history=[]
+    x,info=gmres(L,rhs,M=M,rtol=1e-9,atol=0,restart=40,maxiter=30,callback=history.append,callback_type='pr_norm')
+    true_ratio=float(np.linalg.norm(L@x-rhs)/np.linalg.norm(rhs))
+    print('MAXIMAL_SLICING_SOLVER',info,len(history),true_ratio,flush=True)
+    if info!=0 or not np.isfinite(true_ratio) or true_ratio>1e-8:raise RuntimeError(f'elliptic solve failed: {info}, residual {true_ratio}')
+    return unpack(x),info
+
+def selftest():
+    n=33; q=np.indices((n,)*3,dtype=float);r2=((q-(n-1)/2)**2).sum(0); shape=r2.shape
+    a=np.ones(shape);g=np.broadcast_to(np.eye(3),shape+(3,3)).copy();g*= (1+.5*np.exp(-r2/50))[...,None,None];g[...,0,1]=g[...,1,0]=.03*np.exp(-r2/50)
+    c=.005*(q-(n-1)/2).transpose(1,2,3,0)*np.exp(-r2/50)[...,None];p=.03*np.exp(-r2/50)
+    target=np.zeros(shape);u=interior(target); xx=np.indices(u.shape);u[:]=.001*np.prod(np.sin(np.pi*(xx+1)/(u.shape[0]+1)),axis=0)
+    rhs=-operator(target,g,c,p)
+    delta,info=solve_delta(a,g,c,p,rhs)
+    assert np.max(np.abs(delta-target))<1e-10
+    assert np.all(delta[:4]==0) and np.all(delta[-4:]==0)
+    print('manufactured variable-coefficient solution and fixed boundary PASS',np.max(np.abs(delta-target)))
 
 def main(archive,initial,out):
     with zipfile.ZipFile(archive) as z:
@@ -57,16 +93,9 @@ def main(archive,initial,out):
         res=operator(alpha,gu,contract,pot)
         print(json.dumps({'trace_split_projection':projections,'initial_maximal_slicing_residual_rms':float(np.sqrt(np.mean(res[mask]**2))),'initial_alpha_H_rms':float(np.sqrt(np.mean((alpha[mask]*hc[mask])**2))),'initial_K_max':float(np.max(np.abs(K[mask]))),'initial_Theta_max':float(np.max(np.abs(v('z4c-theta',1)[...,0][mask])))},indent=2),flush=True)
         # Exact fourth-order discrete maximal slicing, fixed outer four vertex layers.
-        shape=interior(alpha).shape;size=int(np.prod(shape))
-        def unpack(x):
-            b=np.zeros_like(alpha);interior(b)[:]=x.reshape(shape);return b
-        def matvec(x):return interior(operator(unpack(x),gu,contract,pot)).ravel()
-        diag=pot+30/(12*.75**2)*np.trace(gu,axis1=-2,axis2=-1)
-        pre=LinearOperator((size,size),matvec=lambda x:x/interior(diag).ravel(),dtype=np.float64)
-        L=LinearOperator((size,size),matvec=matvec,dtype=np.float64)
-        delta,info=bicgstab(L,-interior(res).ravel(),M=pre,rtol=1e-9,atol=0,maxiter=600)
-        if info!=0:raise RuntimeError(f'elliptic solve failed: {info}')
-        delta=unpack(delta);candidate=alpha+delta
+        selftest()
+        delta,info=solve_delta(alpha,gu,contract,pot,res)
+        candidate=alpha+delta
         actual=operator(candidate,gu,contract,pot)
         ratio=np.linalg.norm(interior(actual))/np.linalg.norm(interior(res))
         envelope=np.linalg.norm(actual[mask])/np.linalg.norm(res[mask])
