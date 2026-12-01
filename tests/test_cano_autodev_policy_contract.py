@@ -26,13 +26,16 @@ def correct_policies(owner=OWNER):
 
 
 class Cursor:
-    def __init__(self, policies):
+    def __init__(self, policies, grants=(False, ['attempts', 'branch_name', 'commit_sha', 'finished_at', 'pr_url', 'reason_code', 'started_at', 'status', 'updated_at'])):
         self.policies = policies
+        self.grants = grants
         self.sql = ""
     def __enter__(self): return self
     def __exit__(self, *args): return False
     def execute(self, sql, params=None): self.sql = sql
     def fetchone(self):
+        if "has_column_privilege" in self.sql:
+            return self.grants
         if "FROM pg_auth_members" in self.sql:
             return (False,)  # Existing policy fixtures represent an isolated role.
         if "FROM pg_roles" in self.sql:
@@ -53,10 +56,10 @@ class Connection:
     def cursor(self): return self.cursor_obj
 
 
-def store_with(policies):
+def store_with(policies, grants=None):
     store = NeonJobStore.__new__(NeonJobStore)
     store.owner_key = OWNER
-    cursor = Cursor(policies)
+    cursor = Cursor(policies) if grants is None else Cursor(policies, grants)
     store._connect = lambda: Connection(cursor)
     return store
 
@@ -64,6 +67,14 @@ def store_with(policies):
 class WorkerRLSStartupContract(unittest.TestCase):
     def test_exact_existing_owner_scoped_policy_contract_permitted(self):
         store_with(correct_policies()).verify_worker_role()
+
+    def test_broad_or_drifted_update_grants_refused_before_claim(self):
+        allowed = ['attempts', 'branch_name', 'commit_sha', 'finished_at', 'pr_url', 'reason_code', 'started_at', 'status', 'updated_at']
+        for grants in ((True, allowed), (False, allowed + ['owner_key']),
+                       (False, allowed + ['deploy_id']), (False, allowed[:-1]),
+                       (False, None)):
+            with self.subTest(grants=grants), self.assertRaisesRegex(PermissionError, "privilege"):
+                store_with(correct_policies(), grants).verify_worker_role()
 
     def test_other_owner_policy_must_block_before_any_claim(self):
         with self.assertRaisesRegex(PermissionError, "RLS"):
