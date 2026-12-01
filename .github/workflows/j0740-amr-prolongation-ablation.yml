@@ -201,7 +201,7 @@ jobs:
           python3 - <<'PY'
           import pathlib,json,math
           root=pathlib.Path('evidence');report={'engine_sha256':(root/'executable.sha256').read_text().split()[0] if (root/'executable.sha256').exists() else None,'single_executable_used_for_both_arms':True,'hypothesis':'MoL intermediate-step AMR prolongation disabled (baseline) versus enabled (control)','baseline_reproduction':{},'arms':{},'physical_stability_certified':False}
-          expected={344064:[2.40484603317919e-06,2.40484660331281e-06,1.55910037124154e-06],344192:[2.4032184541256e-06,2.40321890101417e-06,1.55719244389886e-06]}
+          expected={344064:[2.40484603317919e-06,2.40484660331281e-06,1.55910037124154e-06],344192:[7.44680424300146e-06,7.44680388578419e-06,5.51788381939593e-06]}
           for arm in ('baseline','control'):
               d=root/arm; rec={'exit_code':(d/'exit_code.txt').read_text().strip() if (d/'exit_code.txt').exists() else None,'series':{},'endpoint_checkpoint':(d/'checkpoints/checkpoint.it_344192.h5').exists()}
               for path in sorted((d/'run').rglob('*.asc')):
@@ -254,9 +254,11 @@ jobs:
                   fields=line.split()
                   if fields and fields[0].isdigit() and int(fields[0]) in expected:
                       data[int(fields[0])]=[float(x) for x in fields[1:]]
-              report['baseline_reproduction']={'reference_source':'archived #1177 native baseline trace','observed':data,'pass':all(it in data and len(data[it])>=4 and all(math.isclose(data[it][j+1],v,rel_tol=1e-10,abs_tol=0.) for j,v in enumerate(vals)) for it,vals in expected.items())}
+              report['baseline_reproduction']={'reference_source':'#1178 uninstrumented native baseline artifact 46516563952','observed':data,'pass':all(it in data and len(data[it])>=4 and all(math.isclose(data[it][j+1],v,rel_tol=1e-10,abs_tol=0.) for j,v in enumerate(vals)) for it,vals in expected.items())}
           (root/'amr_ablation_report.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
           print(json.dumps(report,indent=2))
+          if not report['baseline_reproduction'].get('pass',False):
+              raise SystemExit('invalid ablation: same-engine baseline did not reproduce the #1178 native momentum onset; artifacts preserved')
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
