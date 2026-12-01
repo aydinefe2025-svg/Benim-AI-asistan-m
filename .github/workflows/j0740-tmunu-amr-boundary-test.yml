@@ -144,7 +144,7 @@ jobs:
           export MOL_SRC="$root/arrangements/CactusNumerical/MoL/src/Counter.c"
           export TUNMU_CCL="$root/arrangements/EinsteinBase/TmunuBase/param.ccl"
           python3 - <<'PY'
-          import pathlib,hashlib,os,difflib,json
+          import pathlib,hashlib,os,difflib,json,re
           p=pathlib.Path(os.environ['DET_SRC']);raw=p.read_bytes()
           assert hashlib.sha256(raw).hexdigest()=='d14325231f3250491f7afb4d45834b2b147a2fcd4c5159c933379d647c26f702'
           s=raw.decode()
