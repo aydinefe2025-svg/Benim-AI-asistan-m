@@ -48,6 +48,17 @@ class ReleaseEligibilityTests(unittest.TestCase):
     def test_legitimate_narrow_owner_progress_fix_is_preapproved(self):
         self.assertEqual((True, "bounded_diff_eligible"), assess(copy_pr(), copy_files()))
 
+    def test_worker_identity_does_not_remove_source_or_regression_requirements(self):
+        pr = copy_pr()
+        pr['head']['ref'] = 'cano-autodev-' + 'a' * 32
+        self.assertEqual((True, "bounded_diff_eligible"), assess(pr, copy_files()))
+        pr['changed_files'] = 1
+        self.assertEqual((False, "incomplete_diff"), assess(pr, copy_files()[:1]))
+        pr['changed_files'] = 2
+        files = copy_files()
+        files[0]['deletions'] = 1
+        self.assertEqual((False, "source_deletion_requires_review"), assess(pr, files))
+
     def test_wrong_repo_branch_base_head_sha_or_closed_pr_are_not_preapproved(self):
         changes = [
             ("head", {"repo": {"full_name": "other/attacker"}}),
