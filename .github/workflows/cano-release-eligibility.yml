@@ -20,7 +20,7 @@ jobs:
   safe-owner-release:
     # Never consume Neon jobs or run an untrusted fork/candidate. Other PRs
     # are skipped and must not be interpreted as eligible.
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'cano/owner-job-') }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.event.pull_request.head.ref, 'cano/owner-job-') || startsWith(github.event.pull_request.head.ref, 'cano-autodev-')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
