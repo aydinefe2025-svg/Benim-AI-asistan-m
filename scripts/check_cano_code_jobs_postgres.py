@@ -199,12 +199,12 @@ def _run_concurrent_enqueue_acceptance(database_url: str) -> dict:
         with connection.cursor() as cursor:
             cursor.execute("""
                 CREATE OR REPLACE FUNCTION public.cano_cycle7_enqueue_delay()
-                RETURNS trigger LANGUAGE plpgsql AS $
+                RETURNS trigger LANGUAGE plpgsql AS $cano_body$
                 BEGIN
                     PERFORM pg_sleep(0.35);
                     RETURN NEW;
                 END
-                $
+                $cano_body$
             """)
             cursor.execute(
                 "CREATE TRIGGER cano_cycle7_enqueue_delay "
