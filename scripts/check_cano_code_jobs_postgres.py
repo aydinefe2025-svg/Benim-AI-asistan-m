@@ -280,6 +280,14 @@ if __name__ == "__main__":
     url = os.environ.get("TEST_TASK_DATABASE_URL", "")
     try:
         print(json.dumps(run(url), sort_keys=True))
+    except AssertionError as exc:
+        # Assertion messages are fixed source literals; never print DB values.
+        print(json.dumps({
+            "status": "failed",
+            "error_type": "AssertionError",
+            "assertion": str(exc),
+        }, sort_keys=True))
+        raise SystemExit(1)
     except Exception as exc:
         # Never include database credentials in logs, including driver errors.
         print(json.dumps({"status": "failed", "error_type": type(exc).__name__}))
