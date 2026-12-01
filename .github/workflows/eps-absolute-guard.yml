@@ -7,6 +7,8 @@ on:
       - research/eps_lab_v4/evaluate_absolute_guard.py
       - research/eps_lab_v4/intake_tecnalia.py
       - research/eps_lab_v4/profile_tecnalia.py
+      - research/eps_lab_v4/audit_tecnalia_physics.py
+      - research/eps_lab_v4/evaluate_continuous_guard.py
       - .github/workflows/eps-absolute-guard.yml
   workflow_dispatch:
 permissions:
@@ -26,10 +28,13 @@ jobs:
       - run: python -m pip install numpy==1.26.4 pandas==2.2.3
       - run: python -m unittest -v test_guard.py
       - run: python evaluate_absolute_guard.py
+      - run: python evaluate_continuous_guard.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: EPS-absolute-guard
-          path: research/eps_lab_v4/EPS_ABSOLUTE_GUARD.json
+          path: |
+            research/eps_lab_v4/EPS_ABSOLUTE_GUARD.json
+            research/eps_lab_v4/EPS_CONTINUOUS_GUARD.json
           if-no-files-found: error
   independent_source:
     runs-on: ubuntu-24.04
@@ -42,10 +47,13 @@ jobs:
       - run: command -v 7z || sudo apt-get install -y p7zip-full
       - run: python intake_tecnalia.py
       - run: python profile_tecnalia.py
+      - run: python -m pip install numpy==1.26.4 pandas==2.2.3
+      - run: python audit_tecnalia_physics.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: EPS-TECNALIA-source
           path: |
             research/eps_lab_v4/EPS_TECNALIA_INTAKE.json
             research/eps_lab_v4/EPS_TECNALIA_SCHEMA.json
+            research/eps_lab_v4/EPS_TECNALIA_PHYSICS.json
           if-no-files-found: error
