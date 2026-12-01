@@ -437,7 +437,10 @@ class WorkerCredentialGuardTests(unittest.TestCase):
         ]:
             with self.subTest(role=roles), self.assertRaises(PermissionError):
                 store, _ = self.store(roles)
-                store.verify_worker_role()
+                try:
+                    store.verify_worker_role()
+                finally:
+                    self.assertEqual(store.diagnostic_stage, "identity_contract")
 
     def test_reject_worker_inheriting_any_other_role_before_claim(self):
         # rolbypassrls=false is NOT sufficient. Role membership could give
