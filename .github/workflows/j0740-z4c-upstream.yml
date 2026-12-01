@@ -24,8 +24,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/evidence"
-          git clone --no-checkout https://github.com/EinsteinToolkit/AsterX.git "$GITHUB_WORKSPACE/upstream"
-          cd "$GITHUB_WORKSPACE/upstream"
+          git clone --no-checkout https://github.com/EinsteinToolkit/AsterX.git "$GITHUB_WORKSPACE/AsterX"
+          cd "$GITHUB_WORKSPACE/AsterX"
           git checkout --detach 798923260dbaecbfc1b3f68f2ed76295f0e9b11b
           test "$(git rev-parse HEAD)" = "798923260dbaecbfc1b3f68f2ed76295f0e9b11b"
           cat > "$GITHUB_WORKSPACE/evidence/upstream.sha256" <<'EOF'
@@ -45,9 +45,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cd "$GITHUB_WORKSPACE/upstream"
+          cd "$GITHUB_WORKSPACE/AsterX"
           bash scripts/download.sh 2>&1 | tee "$GITHUB_WORKSPACE/evidence/download.log"
           cd "$GITHUB_WORKSPACE/workspace/Cactus"
+          for thorn in AsterAnalysis AsterMasks AsterSeeds AsterUtils AsterX Con2PrimFactory EOSX ReconX TOVSolverX FishboneMoncriefIDX; do
+            test -f "arrangements/AsterX/$thorn/interface.ccl"
+            test "$(realpath "arrangements/AsterX/$thorn")" = "$GITHUB_WORKSPACE/AsterX/AsterX/$thorn"
+            printf '%s\n' "$thorn: source link verified"
+          done | tee "$GITHUB_WORKSPACE/evidence/asterx-link-checks.txt"
           python3 - <<'PY'
           import pathlib,subprocess,json,os
           root=pathlib.Path('.')
@@ -63,7 +68,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cd "$GITHUB_WORKSPACE/upstream"
+          cd "$GITHUB_WORKSPACE/AsterX"
           bash scripts/build.sh 2>&1 | tee "$GITHUB_WORKSPACE/evidence/build-wrapper.log"
           exe="$GITHUB_WORKSPACE/workspace/Cactus/exe/cactus_sim"
           test -x "$exe"
@@ -72,7 +77,7 @@ jobs:
         shell: bash
         run: |
           set -eo pipefail
-          cd "$GITHUB_WORKSPACE/upstream"
+          cd "$GITHUB_WORKSPACE/AsterX"
           bash scripts/test.sh 2>&1 | tee "$GITHUB_WORKSPACE/evidence/test-wrapper.log"
       - name: Validate real upstream Z4c reference results and retain native evidence
         shell: bash
