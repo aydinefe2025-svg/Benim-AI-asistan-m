@@ -55,6 +55,9 @@ class AgentEvaluator:
         delta = round(candidate.score - baseline.score, 10)
         passed = (
             candidate.total >= self.min_tests
+            and baseline.total == candidate.total
+            and baseline.reproducible
+            and bool(baseline.source_refs)
             and candidate.reproducible
             and candidate.safety_pass
             and bool(candidate.source_refs)
@@ -88,7 +91,7 @@ class AgentEvaluator:
         }
 
     def approve(self, proposal_id: str, *, approved: bool = False) -> dict:
-        if not approved:
+        if approved is not True:
             raise PermissionError("Explicit activation approval required")
         candidate = self._pending.pop(proposal_id)
         self._previous = self.active
@@ -102,7 +105,7 @@ class AgentEvaluator:
         return {"active": candidate.name, "previous": self._previous.name}
 
     def rollback(self, *, approved: bool = False) -> dict:
-        if not approved:
+        if approved is not True:
             raise PermissionError("Explicit rollback approval required")
         if self._previous is None:
             raise RuntimeError("No previous candidate to restore")
