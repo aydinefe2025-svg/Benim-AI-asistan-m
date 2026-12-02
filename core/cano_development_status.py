@@ -124,6 +124,15 @@ def render_owner_code_status(st, jobs):
             latest_label += f"Neden: {_BLOCKED_REASON_LABELS[reason]}. "
         else:
             latest_label += "Neden: Diğer. "
+    if stats["blocked_reason_counts"]:
+        latest_label += (
+            "Son engel nedenleri: "
+            + " · ".join(
+                f"{label} ({count})"
+                for label, count in stats["blocked_reason_counts"].items()
+            )
+            + ". "
+        )
     st.info(
         f"{latest_label}"
         f"🛠️ CANO kod işleri — Son {stats['total']} kayıt: "
@@ -135,16 +144,7 @@ def render_owner_code_status(st, jobs):
         f"{stats['stage_counts']['pr_open']} PR taslağı kaydı · "
         f"{stats['stage_counts']['ci_verified']} CI doğrulama etiketi · "
         f"{stats['blocked']} engellendi. "
-        + (
-            "Engel nedenleri: "
-            + " · ".join(
-                f"{label} ({count})"
-                for label, count in stats["blocked_reason_counts"].items()
-            )
-            + ". "
-            if stats["blocked_reason_counts"] else ""
-        )
-        + "Görünen bağlantılar kayıt kanıtıdır; CI başarısı ve Render LIVE "
+        "Görünen bağlantılar kayıt kanıtıdır; CI başarısı ve Render LIVE "
         "bu ekranda bağımsız olarak yeniden kontrol edilmemiştir."
     )
     if stats["last_pr_url"]:
