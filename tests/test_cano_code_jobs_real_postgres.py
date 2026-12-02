@@ -236,7 +236,8 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
         with psycopg.connect(self.app_url, autocommit=True) as conn, conn.cursor() as cur:
             cur.execute("SELECT set_config('cano.owner_key', %s, false)", (owner_b,))
             cur.execute("SELECT id FROM public.cano_code_jobs")
-            self.assertEqual(cur.fetchall(), [])
+            visible_ids = {str(row[0]) for row in cur.fetchall()}
+            self.assertEqual(visible_ids, {second["id"]})
             with self.assertRaises(psycopg.errors.InsufficientPrivilege):
                 cur.execute(
                     """
