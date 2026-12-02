@@ -72,7 +72,7 @@ def euler_state(a,g,eos,q,phi,pars):
     vs=dot(v,mv(g,v));assert np.max(vs)<1 and np.min(vs)>-1e-14
     W=1/np.sqrt(1-vs)
     H=C-np.log(alpha)+np.log(W)
-    assert np.max(H[~region])<=eos.Hfloor,'stellar support touches cut'
+    assert not np.any(H[~region]>eos.Hfloor),'stellar support touches cut'
     rho=eos.from_H(np.where(region,H,eos.Hfloor))
     active=(rho>eos.floor*(1+1e-9))&region
     out=a.copy();out[...,16]=rho
