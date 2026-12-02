@@ -1,0 +1,28 @@
+{
+  "files": {
+    "README_TR.md": "aab8a2c01142e4ba25fd322a268d0221ad5f4c5fca16eeb77a9b235be51c636a",
+    "REV_T_REGRESSION.log": "783fc7e6189d71c2e404930365397fc8c984f82b9d7bd9cbe19f98e551ea7b70",
+    "REV_U_TESTS.log": "b36e1fcb4e3ab0466931e33bb1e907be9f1edb32cfc7f4aa3937658b48c285c7",
+    "baseline_step/BELT_SWEEP_ENVELOPE_NO_TEETH.step": "4838eeedb9c09ec1b5fa5012d36ca43310efa76073cfd50318a7f7e5ea46ecc7",
+    "baseline_step/DRIVEN_YAW_RING_BLANK_NO_TEETH_NO_MOUNT.step": "88ad832666c305063124e6e93568bff18ef180407bc2b9a78d7bc2ed04ef7eaf",
+    "baseline_step/MOTOR_PULLEY_BLANK_NO_SHAFT_PROFILE.step": "1b236c057cfe8d344659be5521fef2b9708aa1fe5f413c48d5be11245c30a913",
+    "create_manifest.py": "289851fca4af9d2c6f91c33eaad4cf3542b3b24af4be3bf3fa2124bd413dcc8b",
+    "output/CANO_R1_V2_REVU_48_NODE_PITCH_GUIDE_ONLY.glb": "3e88f406edfbb00d078c3d0023ac3afbcfd35187c986af422226aa4ecc35c0ff",
+    "output/MOTOR_20T_NOMINAL_TIP_BLANK_NO_TEETH_NO_SHAFT.step": "cc2ddf1390602f01dd01d9fdfc5ba3f459bc2458581abce1ead1e9a4024d45cf",
+    "output/MOTOR_20T_NOMINAL_TIP_BLANK_NO_TEETH_NO_SHAFT.stl": "4365f71291fef4dd7522ff87a175685a5bd152e182d262f3463e9b6fae619b09",
+    "output/OUTER_PITCH_GUIDE_NOT_A_BELT.step": "270779f7b3bad6726cc8f14da8f415f153111cd5fec20ca12ce528ad04094dc3",
+    "output/OUTER_PITCH_GUIDE_NOT_A_BELT.stl": "965bce1b5f18858fb9c2d8293c958d27d99b8279488d8f3efb9dc5720544ca50",
+    "output/REV_U_PULLEY_INTERFERENCE_AUDIT.json": "088e55bf3dd4682f9afb3ac89e87a060a2e6f41ed9f21736fe5f41ba9c2f36dc",
+    "output/YAW_60T_NOMINAL_TIP_BLANK_NO_TEETH_NO_MOUNT.step": "a03043c09107b7440a236220b46fae7fd7f1aaefd31e3ff87ee70c7e5805a502",
+    "output/YAW_60T_NOMINAL_TIP_BLANK_NO_TEETH_NO_MOUNT.stl": "ffccf2b55de1f4e66f39c388e32c7b70bb1786c75c885c184f64c8b59737fb95",
+    "requirements.txt": "88d825bf4661032d464c9759d0ce1bb215495fa27192330a513ae2a75726301c",
+    "revU_pulley_audit.py": "7a00aaffb1d39b485a4c2d67fa34587f9883fabc547ca1846dad44f326ccc98e",
+    "source/R1_V2_M2_BOLT_CORRECTED_45PART_DEMO.glb": "d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d",
+    "test_revU.py": "883e4de0574a0f525eade285dd28d7e3ae544dfe200c350aed8dcda5d5e0fb22",
+    "verify_revU_package.py": "55f11ea7aaec6fae0796e3c90b3a8d26f253430c2b6d471f78961be00fea4579",
+    "yaw_belt_reference.py": "7da1ef2d81e4b673134da0788304c65b3f125e666074ca6e3a09a827a03ef11f"
+  },
+  "physical_release": "NO_GO",
+  "revision": "Rev U reference CAD correction",
+  "source": "45-part Rev C GLB"
+}
