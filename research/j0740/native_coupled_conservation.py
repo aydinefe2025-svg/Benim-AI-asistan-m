@@ -1,12 +1,13 @@
 """Continue validated coupled native input; measure actual densitized mass and J."""
 import json,sys,math,re,pathlib,zipfile,hashlib
-import numpy as np
-from spatial_audit import load,unique_grid,partition
+if len(sys.argv)<2 or sys.argv[1]!='prepare':
+    import numpy as np
+    from spatial_audit import load,partition
 DX=.75
 STEPS=16
 TIMES=(0,4,8,12,16)
 CANDIDATE='ffe8829b93a5a716e881d76f22aed89526536819a989ac212535b6649e645f7e'
-TARGET=np.array([2.4100687536389045,.6872385859682141])
+TARGET=(2.4100687536389045,.6872385859682141)
 def sha(p):
     with open(p,'rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
 def prepare(root):
