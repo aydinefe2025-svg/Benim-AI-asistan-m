@@ -94,7 +94,8 @@ def support_sweep(a0,a1):
     rows=[]
     for f in fractions:
         before=support_stats(a0,f);after=support_stats(a1,f)
-        rows.append({'before':before,'after':after,\n      'matter_support_sweep':support_sweep(a,a2),
+        rows.append({'before':before,'after':after,
+      'matter_support_sweep':support_sweep(a,a2),
                      'relative_change':{
                        'M0':abs(after['M0']/before['M0']-1) if before['M0'] else None,
                        'Jz':abs(after['Jz']/before['Jz']-1) if before['Jz'] else None}})
