@@ -105,6 +105,8 @@ def render_owner_code_status(st, jobs):
         reason = jobs[0].get("reason_code")
         if isinstance(reason, str) and reason in _BLOCKED_REASON_LABELS:
             latest_label += f"Neden: {_BLOCKED_REASON_LABELS[reason]}. "
+        else:
+            latest_label += "Neden: Diğer. "
     st.info(
         f"{latest_label}"
         f"🛠️ CANO kod işleri — Son {stats['total']} kayıt: "
