@@ -80,6 +80,9 @@ SELF_DEVELOPMENT_GOAL = (
     "başarı iddiası yerine gerekçeli engel kaydet."
 )
 
+OWNER_REPAIR_REQUEST = "CANO engellenen geliştirmeyi yeniden dene"
+
+
 def infer_code_goal(message, history):
     """A natural CANO action request; preserve old explicit routing unchanged."""
     if not isinstance(message, str):
@@ -95,6 +98,8 @@ def infer_code_goal(message, history):
     # An explicit self-development command is a request for one bounded
     # developer job, not an invitation to generate another model-only plan.
     # Keep the goal stable so the persistent queue can deduplicate retries.
+    if normalized.rstrip("!.") == _ascii(OWNER_REPAIR_REQUEST):
+        return OWNER_REPAIR_REQUEST
     if normalized.rstrip("!.") in {
         "kendini gelistir", "kendini gelistir cano",
         "cano kendini gelistir",
