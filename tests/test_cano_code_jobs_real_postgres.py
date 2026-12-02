@@ -38,16 +38,15 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
         # Validate the target and require an empty, dedicated database before
         # registering cleanup or issuing any DDL. Never drop pre-existing objects.
         with psycopg.connect(cls.admin_url) as conn, conn.cursor() as cur:
-            cur.execute("SELECT current_database(), inet_server_addr()::text")
-            database, server_address = cur.fetchone()
+            database = conn.info.dbname
+            if conn.info.host not in ("localhost", "127.0.0.1", "::1"):
+                raise RuntimeError(
+                    f"refusing non-local PostgreSQL host {conn.info.host!r}"
+                )
             if database != EXPECTED_DATABASE:
                 raise RuntimeError(
                     f"refusing non-disposable database {database!r}; "
                     f"expected {EXPECTED_DATABASE!r}"
-                )
-            if server_address not in ("127.0.0.1", "::1"):
-                raise RuntimeError(
-                    f"refusing non-local PostgreSQL target {server_address!r}"
                 )
             cur.execute(
                 """
@@ -130,9 +129,9 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
             raise RuntimeError("refusing PostgreSQL test cleanup without disposable-target opt-in")
         with psycopg.connect(cls.admin_url, autocommit=True) as conn:
             with conn.cursor() as cur:
-                cur.execute("SELECT current_database(), inet_server_addr()::text")
-                database, server_address = cur.fetchone()
-                if database != EXPECTED_DATABASE or server_address not in ("127.0.0.1", "::1"):
+                if conn.info.host not in ("localhost", "127.0.0.1", "::1"):
+                    raise RuntimeError("refusing cleanup through a non-local PostgreSQL host")
+                if conn.info.dbname != EXPECTED_DATABASE:
                     raise RuntimeError("refusing cleanup outside the validated disposable database")
                 if getattr(cls, "created_table", False):
                     cur.execute("DROP TABLE public.cano_code_jobs CASCADE")
