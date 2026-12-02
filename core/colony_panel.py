@@ -369,10 +369,32 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                     baseline = measured["baseline"]
                     candidate = measured["candidate"]
                     st.write(
-                        f"Dersler kapalı: {baseline.passed}/{baseline.total} "
-                        f"({baseline.score:.0%}); açık: {candidate.passed}/{candidate.total} "
+                        f"İlk deneme (eski ölçüm): dersler kapalı {baseline.passed}/{baseline.total} "
+                        f"({baseline.score:.0%}); açık {candidate.passed}/{candidate.total} "
                         f"({candidate.score:.0%}); fark: {measured['delta']:+.0%}."
                     )
+                    repeat = measured.get("repeat_metrics")
+                    repeat_delta = measured.get("repeat_delta")
+                    reliable = measured.get("comparison_reliable")
+                    if repeat is not None:
+                        off, on = repeat["baseline"], repeat["candidate"]
+                        st.write(
+                            f"İki denemede de başarılı: dersler kapalı "
+                            f"{off['both_passes_passed']}/{baseline.total}; açık "
+                            f"{on['both_passes_passed']}/{candidate.total}; "
+                            f"tekrarlanabilir başarı farkı: {repeat_delta:+.0%}."
+                        )
+                        st.caption(
+                            f"İkinci deneme: kapalı {off['second_pass_passed']}/{baseline.total}; "
+                            f"açık {on['second_pass_passed']}/{candidate.total}. "
+                            f"Başarısız çağrılar: kapalı {off['failed_calls']}/{off['total_calls']}; "
+                            f"açık {on['failed_calls']}/{on['total_calls']}."
+                        )
+                        if reliable is not True:
+                            st.warning("Güvenilir iyileşme kanıtı değil: denemeler tutarsız "
+                                       "veya sağlayıcı çağrısı başarısız. İlk puanı başarı saymayın.")
+                    else:
+                        st.info("Eski oturum ölçümü: iki denemede ortak başarı sayısı mevcut değil.")
                     st.caption(
                         "Tekrar tutarlılığı — kapalı: "
                         f"{measured['reproducible']['baseline']}; açık: "
@@ -393,6 +415,9 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                         "regressed_case_ids": measured["regressed_case_ids"],
                         "improved_case_ids": measured["improved_case_ids"],
                         "case_results": measured["case_results"],
+                        "repeat_metrics": repeat,
+                        "repeat_delta": repeat_delta,
+                        "comparison_reliable": reliable,
                         "benchmark_sha256": measured["benchmark_sha256"],
                         "comparison": measured["comparison"],
                         "model_weights_updated": False,
@@ -411,7 +436,7 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                 st.caption(
                     f"{saved_benchmark['created_at']} · "
                     f"{saved_benchmark['dataset_ref']} · "
-                    f"ders kapalı {saved_benchmark['baseline_passed']}/"
+                    f"ilk deneme: ders kapalı {saved_benchmark['baseline_passed']}/"
                     f"{saved_benchmark['total_cases']} → açık "
                     f"{saved_benchmark['candidate_passed']}/"
                     f"{saved_benchmark['total_cases']} · "
