@@ -209,6 +209,31 @@ class IntegrationBoundaryTests(unittest.TestCase):
         self.assertIn("RETURNING j.id::text,j.goal", statement)
         self.assertIn("owner_key=%s", statement)
 
+    def test_blocked_reason_persistence_allows_only_fixed_candidate_codes(self):
+        from scripts.cano_autodev_worker import (
+            CANDIDATE_REJECTION_CODES, NeonJobStore,
+        )
+        for code in CANDIDATE_REJECTION_CODES:
+            with self.subTest(code=code):
+                cursor = FakePGCursor()
+                store = NeonJobStore.__new__(NeonJobStore)
+                store._connect = lambda: FakePGConnection(cursor)
+                store.owner_key = "oidc_" + "a" * 64
+                store.block("00000000-0000-0000-0000-000000000001", code)
+                self.assertEqual(len(cursor.queries), 1)
+                self.assertEqual(cursor.queries[0][1][0], code)
+
+        cursor = FakePGCursor()
+        store = NeonJobStore.__new__(NeonJobStore)
+        store._connect = lambda: FakePGConnection(cursor)
+        store.owner_key = "oidc_" + "a" * 64
+        with self.assertRaisesRegex(ValueError, "^Unapproved reason code$"):
+            store.block(
+                "00000000-0000-0000-0000-000000000001",
+                "PRIVATE_UNKNOWN_REASON",
+            )
+        self.assertEqual(cursor.queries, [])
+
     def test_draft_pr_never_includes_private_goal_text(self):
         from scripts.cano_autodev_worker import GitHubDrafts
         request_log = []
