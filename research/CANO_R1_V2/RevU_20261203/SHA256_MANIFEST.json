@@ -1,8 +1,9 @@
 {
   "files": {
-    "README_TR.md": "aab8a2c01142e4ba25fd322a268d0221ad5f4c5fca16eeb77a9b235be51c636a",
+    "CURRENT_ENGINEERING_GATE.json": "f86f2fa883d22f2d58d3f525d79ba3f4ac419a29aa31d31466ba0ddcddb9e395",
+    "README_TR.md": "1b3d70c436e7014e6aef3ff5582c768a4c6a0ce66f391625aa24ca7a173efc66",
     "REV_T_REGRESSION.log": "783fc7e6189d71c2e404930365397fc8c984f82b9d7bd9cbe19f98e551ea7b70",
-    "REV_U_TESTS.log": "b36e1fcb4e3ab0466931e33bb1e907be9f1edb32cfc7f4aa3937658b48c285c7",
+    "REV_U_TESTS.log": "27b3040129acd91d3d9f7b504a63d3aad05bbd1c32d510e56d9ffe40cd2d0ce6",
     "baseline_step/BELT_SWEEP_ENVELOPE_NO_TEETH.step": "4838eeedb9c09ec1b5fa5012d36ca43310efa76073cfd50318a7f7e5ea46ecc7",
     "baseline_step/DRIVEN_YAW_RING_BLANK_NO_TEETH_NO_MOUNT.step": "88ad832666c305063124e6e93568bff18ef180407bc2b9a78d7bc2ed04ef7eaf",
     "baseline_step/MOTOR_PULLEY_BLANK_NO_SHAFT_PROFILE.step": "1b236c057cfe8d344659be5521fef2b9708aa1fe5f413c48d5be11245c30a913",
@@ -19,7 +20,7 @@
     "revU_pulley_audit.py": "7a00aaffb1d39b485a4c2d67fa34587f9883fabc547ca1846dad44f326ccc98e",
     "source/R1_V2_M2_BOLT_CORRECTED_45PART_DEMO.glb": "d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d",
     "test_revU.py": "883e4de0574a0f525eade285dd28d7e3ae544dfe200c350aed8dcda5d5e0fb22",
-    "verify_revU_package.py": "55f11ea7aaec6fae0796e3c90b3a8d26f253430c2b6d471f78961be00fea4579",
+    "verify_revU_package.py": "959af3069dee50908262f551e73bf81b88668387607a34eaf726e9dddc969a69",
     "yaw_belt_reference.py": "7da1ef2d81e4b673134da0788304c65b3f125e666074ca6e3a09a827a03ef11f"
   },
   "physical_release": "NO_GO",
