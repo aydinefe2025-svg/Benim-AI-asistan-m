@@ -1,0 +1,1000 @@
+{
+  "actuator_command_generated": false,
+  "adjacent_pairs": [
+    "base--yaw",
+    "yaw--upper",
+    "upper--forearm",
+    "forearm--wrist"
+  ],
+  "broadphase": {
+    "base--yaw": {
+      "angle_range_deg": [
+        -120,
+        120
+      ],
+      "candidate_part_pairs": [
+        {
+          "angle_count": 241,
+          "first_deg": -120,
+          "last_deg": 120,
+          "part_a": "base",
+          "part_b": "yaw"
+        }
+      ],
+      "checked_1degree_positions": 241,
+      "joint_index": 0
+    },
+    "forearm--wrist": {
+      "angle_range_deg": [
+        -90,
+        90
+      ],
+      "candidate_part_pairs": [
+        {
+          "angle_count": 35,
+          "first_deg": 56,
+          "last_deg": 90,
+          "part_a": "forearm",
+          "part_b": "wrist_bottom_clamp_revB"
+        },
+        {
+          "angle_count": 15,
+          "first_deg": 76,
+          "last_deg": 90,
+          "part_a": "forearm",
+          "part_b": "wrist_top_clamp_revB"
+        },
+        {
+          "angle_count": 5,
+          "first_deg": -90,
+          "last_deg": -86,
+          "part_a": "forearm_bottom_clamp_revB",
+          "part_b": "wrist"
+        },
+        {
+          "angle_count": 2,
+          "first_deg": -90,
+          "last_deg": -89,
+          "part_a": "forearm_top_clamp_revB",
+          "part_b": "wrist"
+        },
+        {
+          "angle_count": 181,
+          "first_deg": -90,
+          "last_deg": 90,
+          "part_a": "pin_wrist",
+          "part_b": "wrist"
+        }
+      ],
+      "checked_1degree_positions": 181,
+      "joint_index": 3
+    },
+    "upper--forearm": {
+      "angle_range_deg": [
+        -145,
+        0
+      ],
+      "candidate_part_pairs": [
+        {
+          "angle_count": 146,
+          "first_deg": -145,
+          "last_deg": 0,
+          "part_a": "pin_elbow",
+          "part_b": "forearm"
+        }
+      ],
+      "checked_1degree_positions": 146,
+      "joint_index": 2
+    },
+    "yaw--upper": {
+      "angle_range_deg": [
+        -25,
+        32
+      ],
+      "candidate_part_pairs": [
+        {
+          "angle_count": 58,
+          "first_deg": -25,
+          "last_deg": 32,
+          "part_a": "pin_shoulder",
+          "part_b": "upper"
+        }
+      ],
+      "checked_1degree_positions": 58,
+      "joint_index": 1
+    }
+  },
+  "exact_CGAL_only_at_discrete_joint_angles": true,
+  "joint_bore_tolerance_or_load_fitness_certified": false,
+  "model": "REV_N_PROVISIONAL_4DOF",
+  "motor_or_cable_fits_proven": false,
+  "narrowphase": {
+    "actual_positive_volume_contacts": [],
+    "all_sampled_cases_without_positive_volume_contact": true,
+    "cases": [
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -120,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -115,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -110,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -105,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -100,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -95,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -90,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -85,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -80,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -75,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -70,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -65,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -60,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -55,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -50,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -45,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -40,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -35,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -30,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -25,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -20,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -15,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -10,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": -5,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 0,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 5,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 10,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 15,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 20,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 25,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 30,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 35,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 40,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 45,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 50,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 55,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 60,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 65,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 70,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 75,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 80,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 85,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 90,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 95,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 100,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 105,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 110,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 115,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "base--yaw",
+        "joint_deg": 120,
+        "part_a": "base",
+        "part_b": "yaw",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -90,
+        "part_a": "forearm_bottom_clamp_revB",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -90,
+        "part_a": "forearm_top_clamp_revB",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -90,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -85,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -80,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -75,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -70,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -65,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -60,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -55,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -50,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -45,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -40,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -35,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -30,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -25,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -20,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -15,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -10,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": -5,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 0,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 5,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 10,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 15,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 20,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 25,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 30,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 35,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 40,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 45,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 50,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 55,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 60,
+        "part_a": "forearm",
+        "part_b": "wrist_bottom_clamp_revB",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 60,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 65,
+        "part_a": "forearm",
+        "part_b": "wrist_bottom_clamp_revB",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 65,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 70,
+        "part_a": "forearm",
+        "part_b": "wrist_bottom_clamp_revB",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 70,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 75,
+        "part_a": "forearm",
+        "part_b": "wrist_bottom_clamp_revB",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 75,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 80,
+        "part_a": "forearm",
+        "part_b": "wrist_bottom_clamp_revB",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 80,
+        "part_a": "forearm",
+        "part_b": "wrist_top_clamp_revB",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 80,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 85,
+        "part_a": "forearm",
+        "part_b": "wrist_bottom_clamp_revB",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 85,
+        "part_a": "forearm",
+        "part_b": "wrist_top_clamp_revB",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 85,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 90,
+        "part_a": "forearm",
+        "part_b": "wrist_bottom_clamp_revB",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 90,
+        "part_a": "forearm",
+        "part_b": "wrist_top_clamp_revB",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "forearm--wrist",
+        "joint_deg": 90,
+        "part_a": "pin_wrist",
+        "part_b": "wrist",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "upper--forearm",
+        "joint_deg": -145,
+        "part_a": "pin_elbow",
+        "part_b": "forearm",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "upper--forearm",
+        "joint_deg": -140,
+        "part_a": "pin_elbow",
+        "part_b": "forearm",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "upper--forearm",
+        "joint_deg": -135,
+        "part_a": "pin_elbow",
+        "part_b": "forearm",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "upper--forearm",
+        "joint_deg": -130,
+        "part_a": "pin_elbow",
+        "part_b": "forearm",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "upper--forearm",
+        "joint_deg": -125,
+        "part_a": "pin_elbow",
+        "part_b": "forearm",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "upper--forearm",
+        "joint_deg": -120,
+        "part_a": "pin_elbow",
+        "part_b": "forearm",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "upper--forearm",
+        "joint_deg": -115,
+        "part_a": "pin_elbow",
+        "part_b": "forearm",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "upper--forearm",
+        "joint_deg": -110,
+        "part_a": "pin_elbow",
+        "part_b": "forearm",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "upper--forearm",
+        "joint_deg": -105,
+        "part_a": "pin_elbow",
+        "part_b": "forearm",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "upper--forearm",
+        "joint_deg": -100,
+        "part_a": "pin_elbow",
+        "part_b": "forearm",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "upper--forearm",
+        "joint_deg": -95,
+        "part_a": "pin_elbow",
+        "part_b": "forearm",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "upper--forearm",
+        "joint_deg": -90,
+        "part_a": "pin_elbow",
+        "part_b": "forearm",
+        "volume_mm3": 0.0
+      },
+      {
+        "CGAL_positive_volume_intersection": false,
+        "group_pair": "upper--forearm",
+        "joint_deg": -85,
+        "part_a": "pin_elbow",
+        "part_b": "forearm",
