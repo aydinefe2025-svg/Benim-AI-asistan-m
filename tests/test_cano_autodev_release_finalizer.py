@@ -104,6 +104,12 @@ class AutodevReleaseFinalizerTests(unittest.TestCase):
         items[5] = files
         self.assertIsNone(validate_evidence(JOB, BRANCH, *items, LIVE))
 
+    def test_pr_list_is_locator_only_and_full_detail_is_fetched(self):
+        source = (Path(__file__).resolve().parents[1]
+                  / "scripts" / "cano_autodev_release_finalizer.py").read_text()
+        self.assertIn('candidate = pulls[0]', source)
+        self.assertIn('pr = _gh(gh_token, f"/repos/{REPO}/pulls/{number}")', source)
+
     def test_sql_gate_keeps_separate_logins_owner_scope_expiry_and_no_broad_grants(self):
         sql = (Path(__file__).resolve().parents[1]
                / "scripts" / "cano_autodev_release_gate.sql").read_text().lower()
@@ -115,6 +121,12 @@ class AutodevReleaseFinalizerTests(unittest.TestCase):
         self.assertIn("status = 'deployed'", sql)
         self.assertIn("expires_at > clock_timestamp()", sql)
         self.assertIn("set consumed_at = clock_timestamp()", sql)
+        self.assertIn("j.status = 'ci_verified'", sql)
+        self.assertIn("a.consumed_at is not null", sql)
+        self.assertIn("a.expires_at > clock_timestamp()", sql)
+        self.assertIn("expires_at <= clock_timestamp()", sql)
+        self.assertIn("alter function cano_release_gate.finalize(uuid)", sql)
+        self.assertIn("revoke set option for cano_release_finalizer_owner", sql)
         self.assertIn("from public", sql)
         self.assertIn("to cano_release_receipt_reviewer", sql)
         self.assertIn("to cano_release_finalizer_exec", sql)
