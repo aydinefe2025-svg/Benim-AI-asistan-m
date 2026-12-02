@@ -1,0 +1,356 @@
+{
+  "schema": "j0740.half-dt-and-archived-force-evidence.v1",
+  "half_timestep_run": 46973378829,
+  "archived_hdf5_run": 46972392045,
+  "half_timestep": {
+    "schema": "j0740.corrected.half_dt.v1",
+    "candidate_sha256": "636281f3418c90cd84999869a51de07af45bf5dc718e9454f9dbae654ce0cfbb",
+    "executed_steps": 8,
+    "t_final": 0.75,
+    "iterations": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "M0_J_history": [
+      [
+        2.4100687536389067,
+        0.6872385859682142
+      ],
+      [
+        2.410068753639122,
+        0.6870861160494774
+      ],
+      [
+        2.410068753639392,
+        0.6871069167380566
+      ],
+      [
+        2.410068753639718,
+        0.6871369529376153
+      ],
+      [
+        2.41006875364008,
+        0.6871624144317281
+      ],
+      [
+        2.4100687536404637,
+        0.6871893907459272
+      ],
+      [
+        2.410068753640864,
+        0.6871955821925894
+      ],
+      [
+        2.410068753641279,
+        0.6872129282619093
+      ],
+      [
+        2.4100687536417,
+        0.6872339389176358
+      ]
+    ],
+    "initial_target_error": [
+      8.881784197001252e-16,
+      2.220446049250313e-16
+    ],
+    "threshold_fraction": 0.002,
+    "max_target_error": [
+      1.1599610161283636e-12,
+      0.00022185878652580815
+    ],
+    "max_relative_drift": [
+      1.1590728377086634e-12,
+      0.0002218587865260302
+    ],
+    "native_conservation_pass": true,
+    "H_L2_history": [
+      0.0022402091504284856,
+      0.0022400548781839284,
+      0.0022396904077522806,
+      0.0022389932954814855,
+      0.002237921475336098,
+      0.0022364921044354335,
+      0.002234759479709502,
+      0.0022328002710374456,
+      0.002230700151120398
+    ],
+    "M_L2_history": [
+      [
+        4.5836434857970943e-07,
+        4.5836434857971473e-07,
+        8.074587864657062e-08
+      ],
+      [
+        6.061348770004859e-06,
+        6.0565443348256086e-06,
+        4.260007144936594e-06
+      ],
+      [
+        6.102131416241796e-06,
+        6.097414928449227e-06,
+        4.637773785461678e-06
+      ],
+      [
+        6.210314456103932e-06,
+        6.205960742142619e-06,
+        5.134182850093894e-06
+      ],
+      [
+        6.322548160758245e-06,
+        6.3192293911213756e-06,
+        5.577052337043591e-06
+      ],
+      [
+        6.4505395677970914e-06,
+        6.448901438372669e-06,
+        5.953345172868471e-06
+      ],
+      [
+        6.658749535500918e-06,
+        6.655686833657167e-06,
+        6.305625681817977e-06
+      ],
+      [
+        7.012413680854957e-06,
+        7.0089904586357915e-06,
+        6.702266014262885e-06
+      ],
+      [
+        7.544155248256877e-06,
+        7.542676452581196e-06,
+        7.1775601540696225e-06
+      ]
+    ],
+    "momentum_non_growth": false,
+    "peak_density_drift": 0.004896645724487447,
+    "max_C2P_flag": 4.0,
+    "physical_stability_certified": false,
+    "H_peak_ratio_to_control": 1.0,
+    "M_peak_ratios_to_control": [
+      0.9930392439614639,
+      0.9927728587533936,
+      0.9935277555395781
+    ],
+    "matched_time_M_increment_ratios": {
+      "0.1875": [
+        0.9730546063015036,
+        0.9741491039156832,
+        0.9607936262742524
+      ],
+      "0.375": [
+        0.9795107161263068,
+        0.9807193150105282,
+        0.978938979024834
+      ],
+      "0.5625": [
+        0.9854543004102343,
+        0.986061703113757,
+        0.9860955024529575
+      ],
+      "0.75": [
+        0.9925923033540396,
+        0.9923088495955357,
+        0.993454597870204
+      ]
+    },
+    "comparison_pass": true
+  },
+  "archived_euler_screen": {
+    "schema": "j0740.archived.euler-force-screen.v1",
+    "scope": "stationary Euler gradient proxies; no RK-stage flux/source attribution",
+    "z0_radial_rms_envelope": 4.722902589239406e-18,
+    "steps": {
+      "1": {
+        "core": {
+          "cells": 1088,
+          "radial_fraction_of_velocity_increment_squared": 0.13355016968470373,
+          "comparisons": {
+            "2_pressure_over_enthalpy": {
+              "signed_cosine": 0.08709796047953584,
+              "rms_estimator": 0.000657945883313829,
+              "rms_measured_radial_dz_dt": 0.0003711154008036549
+            },
+            "2_log_specific_enthalpy": {
+              "signed_cosine": 0.09268557623219857,
+              "rms_estimator": 0.0014311174171134484,
+              "rms_measured_radial_dz_dt": 0.0003711154008036549
+            },
+            "4_pressure_over_enthalpy": {
+              "signed_cosine": 0.10060321468791494,
+              "rms_estimator": 0.0014974221982498607,
+              "rms_measured_radial_dz_dt": 0.0003711154008036549
+            },
+            "4_log_specific_enthalpy": {
+              "signed_cosine": 0.09407539040422047,
+              "rms_estimator": 0.001448730978909602,
+              "rms_measured_radial_dz_dt": 0.0003711154008036549
+            }
+          }
+        },
+        "envelope": {
+          "cells": 1024,
+          "radial_fraction_of_velocity_increment_squared": 0.8055910765498813,
+          "comparisons": {
+            "2_pressure_over_enthalpy": {
+              "signed_cosine": 0.8815517692838102,
+              "rms_estimator": 0.0805942415253044,
+              "rms_measured_radial_dz_dt": 0.006945202572973312
+            },
+            "2_log_specific_enthalpy": {
+              "signed_cosine": -0.6485158115104576,
+              "rms_estimator": 0.007248932234217852,
+              "rms_measured_radial_dz_dt": 0.006945202572973312
+            },
+            "4_pressure_over_enthalpy": {
+              "signed_cosine": 0.8866025796587843,
+              "rms_estimator": 0.06406185975933586,
+              "rms_measured_radial_dz_dt": 0.006945202572973312
+            },
+            "4_log_specific_enthalpy": {
+              "signed_cosine": -0.6400225052737497,
+              "rms_estimator": 0.006919503734838995,
+              "rms_measured_radial_dz_dt": 0.006945202572973312
+            }
+          }
+        },
+        "tenuous": {
+          "cells": 96,
+          "radial_fraction_of_velocity_increment_squared": 0.8994429852820515,
+          "comparisons": {
+            "2_pressure_over_enthalpy": {
+              "signed_cosine": 0.9553467809928482,
+              "rms_estimator": 2.6513601442108845,
+              "rms_measured_radial_dz_dt": 0.12475300091427802
+            },
+            "2_log_specific_enthalpy": {
+              "signed_cosine": -0.9179531042558717,
+              "rms_estimator": 0.018939107277980604,
+              "rms_measured_radial_dz_dt": 0.12475300091427802
+            },
+            "4_pressure_over_enthalpy": {
+              "signed_cosine": 0.9577757325709938,
+              "rms_estimator": 2.0130979499165784,
+              "rms_measured_radial_dz_dt": 0.12475300091427802
+            },
+            "4_log_specific_enthalpy": {
+              "signed_cosine": -0.9266904563877021,
+              "rms_estimator": 0.01790159358660819,
+              "rms_measured_radial_dz_dt": 0.12475300091427802
+            }
+          }
+        }
+      },
+      "2": {
+        "core": {
+          "cells": 1088,
+          "radial_fraction_of_velocity_increment_squared": 0.11147723750384396,
+          "comparisons": {
+            "2_pressure_over_enthalpy": {
+              "signed_cosine": 0.3309645929210344,
+              "rms_estimator": 0.000657945883313829,
+              "rms_measured_radial_dz_dt": 0.00037102896259713083
+            },
+            "2_log_specific_enthalpy": {
+              "signed_cosine": 0.3757321136165891,
+              "rms_estimator": 0.0014311174171134484,
+              "rms_measured_radial_dz_dt": 0.00037102896259713083
+            },
+            "4_pressure_over_enthalpy": {
+              "signed_cosine": 0.3840068304441247,
+              "rms_estimator": 0.0014974221982498607,
+              "rms_measured_radial_dz_dt": 0.00037102896259713083
+            },
+            "4_log_specific_enthalpy": {
+              "signed_cosine": 0.3754653596732683,
+              "rms_estimator": 0.001448730978909602,
+              "rms_measured_radial_dz_dt": 0.00037102896259713083
+            }
+          }
+        },
+        "envelope": {
+          "cells": 1024,
+          "radial_fraction_of_velocity_increment_squared": 0.7681953846000025,
+          "comparisons": {
+            "2_pressure_over_enthalpy": {
+              "signed_cosine": 0.8049038530109904,
+              "rms_estimator": 0.0805942415253044,
+              "rms_measured_radial_dz_dt": 0.004843363586081598
+            },
+            "2_log_specific_enthalpy": {
+              "signed_cosine": -0.4090487785661858,
+              "rms_estimator": 0.007248932234217852,
+              "rms_measured_radial_dz_dt": 0.004843363586081598
+            },
+            "4_pressure_over_enthalpy": {
+              "signed_cosine": 0.820534096304387,
+              "rms_estimator": 0.06406185975933586,
+              "rms_measured_radial_dz_dt": 0.004843363586081598
+            },
+            "4_log_specific_enthalpy": {
+              "signed_cosine": -0.4381806902662954,
+              "rms_estimator": 0.006919503734838995,
+              "rms_measured_radial_dz_dt": 0.004843363586081598
+            }
+          }
+        },
+        "tenuous": {
+          "cells": 96,
+          "radial_fraction_of_velocity_increment_squared": 0.9021978489627213,
+          "comparisons": {
+            "2_pressure_over_enthalpy": {
+              "signed_cosine": 0.9482303418952858,
+              "rms_estimator": 2.6513601442108845,
+              "rms_measured_radial_dz_dt": 0.06888831876674321
+            },
+            "2_log_specific_enthalpy": {
+              "signed_cosine": -0.9407584027202642,
+              "rms_estimator": 0.018939107277980604,
+              "rms_measured_radial_dz_dt": 0.06888831876674321
+            },
+            "4_pressure_over_enthalpy": {
+              "signed_cosine": 0.9515112224846578,
+              "rms_estimator": 2.0130979499165784,
+              "rms_measured_radial_dz_dt": 0.06888831876674321
+            },
+            "4_log_specific_enthalpy": {
+              "signed_cosine": -0.9481511616902327,
+              "rms_estimator": 0.01790159358660819,
+              "rms_measured_radial_dz_dt": 0.06888831876674321
+            }
+          }
+        }
+      }
+    }
+  },
+  "initial_gauge_centering_screen": {
+    "schema": "j0740.native_gauge_centering_screen.v1",
+    "scope": "deterministic native-centering screen; not exact discrete hydro RHS or a causal intervention",
+    "regions": {
+      "core": {
+        "n": 1088,
+        "raw_rigid_replay_rel_l2": 1.0163465149115688e-09,
+        "native_centered_rigid_mismatch_rel_l2": 0.008693921519784858,
+        "max_relative_native_lapse_difference": 0.008030953138733032,
+        "max_absolute_native_shift_difference": 0.00029866971236646583,
+        "lapse_gradient_vs_dz_signed_cosine": 0.034763826403676694,
+        "lapse_gradient_to_dz_norm_ratio": 1.4267348361169596
+      },
+      "envelope": {
+        "n": 1024,
+        "raw_rigid_replay_rel_l2": 1.303661383282995e-09,
+        "native_centered_rigid_mismatch_rel_l2": 0.004195870357780627,
+        "max_relative_native_lapse_difference": 0.0019034252681962016,
+        "max_absolute_native_shift_difference": 0.00028739728263411923,
+        "lapse_gradient_vs_dz_signed_cosine": 0.1879871952707655,
+        "lapse_gradient_to_dz_norm_ratio": 0.17347467520106966
+      }
+    }
+  }
+}
