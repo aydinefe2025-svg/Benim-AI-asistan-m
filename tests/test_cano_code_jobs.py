@@ -202,6 +202,67 @@ class RepeatingSelfDevelopmentTests(unittest.TestCase):
                              for sql, _ in cur.queries))
 
 
+class OwnerBlockedCycleRepairTests(RepeatingSelfDevelopmentTests):
+    def setUp(self):
+        super().setUp()
+        from core.cano_code_jobs import _CYCLE_SUFFIX
+        self.numbered = self.goal + '\nDöngü 7' + _CYCLE_SUFFIX
+        self.command = 'CANO engellenen geliştirmeyi yeniden dene'
+
+    def latest(self, *, goal=None, state='blocked', reason='unsafe_candidate',
+               attempts=1, branch=None, pr=None, ci=None, deploy=None,
+               age=120):
+        return self.old(state, goal=self.numbered if goal is None else goal,
+                        age_minutes=age) + (reason, attempts, branch, pr, ci, deploy)
+
+    def test_explicit_owner_retry_creates_one_new_receipt_same_cycle(self):
+        from core.cano_solution_dispatch import infer_code_goal
+        from scripts.cano_autodev_worker import extract_target
+        cur = LifecycleCursor(latest=self.latest())
+        goal = infer_code_goal(self.command, [])
+        self.assertIsNotNone(goal)
+        receipt = self.store(cur).enqueue(goal)
+        self.assertFalse(receipt['duplicate'])
+        inserts = [p for sql,p in cur.queries if 'INSERT INTO public.cano_code_jobs' in sql]
+        self.assertEqual(len(inserts), 1)
+        self.assertEqual(inserts[0][0], OWNER)
+        self.assertEqual(inserts[0][2], self.numbered + '\nOnarım denemesi: 1')
+        self.assertEqual(extract_target(inserts[0][2]), 'core/cano_development_status.py')
+        self.assertFalse(any('UPDATE public.cano_code_jobs' in sql or 'DELETE FROM' in sql for sql,_ in cur.queries))
+
+    def test_retry_refuses_ambiguous_or_already_retried_job(self):
+        from core.cano_solution_dispatch import infer_code_goal
+        goal = infer_code_goal(self.command, [])
+        self.assertIsNotNone(goal)
+        for latest in (
+            self.latest(state='running'), self.latest(state='deployed'),
+            self.latest(reason='github_write_needs_reconcile'),
+            self.latest(branch='old-branch'), self.latest(pr='old-pr'),
+            self.latest(ci='old-ci'), self.latest(deploy='old-deploy'),
+            self.latest(attempts=2), self.latest(age=1),
+            self.latest(goal=self.numbered + '\nOnarım denemesi: 1'),
+            self.latest(goal=self.numbered + ' invalid'),
+        ):
+            with self.subTest(latest=latest):
+                cur = LifecycleCursor(latest=latest)
+                self.assertTrue(self.store(cur).enqueue(goal)['duplicate'])
+                self.assertFalse(any('INSERT INTO' in sql for sql,_ in cur.queries))
+
+    def test_successful_repair_advances_only_after_deployment(self):
+        cur = LifecycleCursor(latest=self.old('deployed', goal=self.numbered + '\nOnarım denemesi: 1'))
+        receipt = self.store(cur).enqueue(self.goal)
+        self.assertFalse(receipt['duplicate'])
+        insert = next(p for sql,p in cur.queries if 'INSERT INTO' in sql)
+        self.assertIn('Döngü 8:', insert[2])
+        self.assertNotIn('Onarım denemesi:', insert[2])
+
+    def test_manual_goal_cannot_bypass_retry_checks(self):
+        cur = LifecycleCursor(latest=self.latest())
+        with self.assertRaises(ValueError):
+            self.store(cur).enqueue(self.numbered + '\nOnarım denemesi: 1')
+        self.assertFalse(any('INSERT INTO' in sql for sql,_ in cur.queries))
+
+
 if __name__=="__main__":
     unittest.main()
 
