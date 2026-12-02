@@ -159,12 +159,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: j0740-coupled-input
-          path: |
-            evidence/*.bin
-            evidence/*.log
-            evidence/*.sha256
-            evidence/*.json
-            evidence/*.txtinput
+          path: evidence/input
       - name: Solve coupled native constraints and Euler equation
         run: |
           set -euo pipefail
@@ -174,7 +169,12 @@ jobs:
         if: always()
         with:
           name: j0740-coupled-candidate
-          path: evidence/
+          path: |
+            evidence/*.bin
+            evidence/*.log
+            evidence/*.sha256
+            evidence/*.json
+            evidence/*.txt
           if-no-files-found: warn
           retention-days: 30
 
