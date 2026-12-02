@@ -71,13 +71,23 @@ def summarize_recent_code_jobs(jobs):
             label = _BLOCKED_REASON_LABELS.get(code, "Diğer") if isinstance(code, str) else "Diğer"
             counts[label] = counts.get(label, 0) + 1
     if len(counts) > 5:
-        ranked = sorted(((label, n) for label, n in counts.items() if label != "Diğer"), key=lambda item: (-item[1], item[0]))
-        keep = dict(ranked[:4])
+        candidates = [(-n, label) for label, n in counts.items() if label != "Diğer"]
+        ranked = []
+        while candidates and len(ranked) < 4:
+            pair = min(candidates)
+            label = pair[1]
+            ranked.append((label, counts[label]))
+            candidates = [item for item in candidates if item[1] != label]
+        keep = dict(ranked)
         other = counts.get("Diğer", 0) + sum(n for label, n in counts.items() if label != "Diğer" and label not in keep)
         if other:
             keep["Diğer"] = other
         counts = keep
-    blocked_reason_counts = dict(sorted(counts.items(), key=lambda item: (-item[1], item[0])))
+    ordered = []
+    while counts:
+        label = min((-n, name) for name, n in counts.items())[1]
+        ordered.append((label, counts.pop(label)))
+    blocked_reason_counts = dict(ordered)
     completed = [
         receipt for receipt in _safe_deployed_receipts(records)
         if receipt["pr"] and receipt["ci"] and receipt["deploy"]
