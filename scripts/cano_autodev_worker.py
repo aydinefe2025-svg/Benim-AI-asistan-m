@@ -478,11 +478,11 @@ class NeonJobStore:
                 raise RuntimeError("Job record transition lost")
 
     def block(self, job_id: str, reason: str) -> None:
-        if reason not in {
+        if reason not in ({
             "missing_safe_target", "unsafe_candidate",
             "source_or_model_unavailable", "github_write_needs_reconcile",
             "interrupted_no_github_branch"
-        }:
+        } | CANDIDATE_REJECTION_CODES):
             raise ValueError("Unapproved reason code")
         with self._connect() as conn, conn.cursor() as cur:
             cur.execute("""
