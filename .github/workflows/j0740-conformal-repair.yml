@@ -6,6 +6,7 @@ on:
       - '.github/workflows/j0740-conformal-repair.yml'
       - 'research/j0740/conformal_hamilton_predictor.py'
       - 'research/j0740/apply_conformal_predictor.py'
+      - 'research/j0740/audit_native_rnsid_integrals.py'
       - 'research/j0740/native_conformal_candidate.py'
   workflow_dispatch:
 permissions:
