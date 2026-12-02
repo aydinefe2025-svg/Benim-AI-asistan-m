@@ -10,34 +10,6 @@ permissions:
   contents: read
   actions: read
 jobs:
-  archived_spatial:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Verify code and load exact archived spatial helper
-        run: |
-          set -euo pipefail
-          python3 -m py_compile research/j0740/native_coupled_conservation.py
-          git fetch --depth=1 origin 9b7bd1ca1fa91ec945948a108ac6d74671fe2aa8
-          git show FETCH_HEAD:research/j0740/spatial_audit.py > research/j0740/spatial_audit.py
-          python3 -m venv /tmp/j0740-venv
-          /tmp/j0740-venv/bin/pip install --only-binary=:all: numpy==2.2.6
-          /tmp/j0740-venv/bin/python research/j0740/native_coupled_conservation.py selftest
-      - name: Localize existing native H and M without repeating calculation
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --location --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/15607687374/zip" -o /tmp/native.zip
-          /tmp/j0740-venv/bin/python research/j0740/native_coupled_conservation.py spatial /tmp/native.zip | tee spatial-result.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: j0740-coupled-spatial-result
-          path: spatial-result.json
-          if-no-files-found: warn
-          retention-days: 30
   native_cpu:
     runs-on: ubuntu-24.04
     timeout-minutes: 100
@@ -142,10 +114,164 @@ jobs:
           set -euo pipefail
           python3 -m py_compile research/j0740/native_coupled_conservation.py
           python3 research/j0740/native_coupled_conservation.py prepare evidence
+          python3 - <<'PY'
+          import pathlib,re
+          p=pathlib.Path('evidence/extended.par')
+          s=p.read_text()
+          s,n=re.subn(r'(?m)^\s*CarpetX::out_tsv_vars\s*=\s*"[^"]*"', 'CarpetX::out_tsv_vars = "AsterX::cons_vector"', s)
+          assert n==1,n
+          assert re.search(r'(?m)^\s*Cactus::cctk_itlast\s*=\s*16\s*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-extended-native-diagnostics
+          path: |
+            evidence/extended.log
+            evidence/runner-health.log
+            evidence/native-exit.txt
+            evidence/extended.par
+            evidence/candidate.sha256
+            evidence/extended/norms/*.tsv
+          if-no-files-found: warn
+          retention-days: 30
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-extended-native-evidence
+          path: |
+            evidence/extended.log
+            evidence/extended.par
+            evidence/candidate.sha256
+            evidence/extended/norms/*.tsv
+            evidence/extended/**/asterx-cons_vector.it*.tsv
+          if-no-files-found: warn
+          retention-days: 30
+  native_physical_audit:
+    needs: native_cpu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: j0740-extended-native-evidence
+          path: evidence
+      - name: Reconstruct actual native conserved mass and angular momentum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin 9b7bd1ca1fa91ec945948a108ac6d74671fe2aa8
+          git show FETCH_HEAD:research/j0740/spatial_audit.py > research/j0740/spatial_audit.py
+          python3 -m venv /tmp/j0740-venv
+          /tmp/j0740-venv/bin/pip install --only-binary=:all: numpy==2.2.6
+          for row in '15608225417 candidate' '15608713811 accepted'; do
+            read -r id name <<< "$row"
+            curl --fail --silent --show-error --location --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" -o "/tmp/$name.zip"
+          done
+          echo 'e354b1cdb123e91d4a844b4b44daae6fe9f8841e29ca97709542cfe0d6caccf9  /tmp/candidate.zip' | sha256sum -c
+          echo '0812af4d59be7afc1f71f4243871956c8d93546dfe0d705bdafaa29450aa0cc9  /tmp/accepted.zip' | sha256sum -c
+          python3 - <<'PY'
+          import pathlib,zipfile
+          for archive,member,out in [('candidate','candidate.bin','evidence/initial/direct.bin'),('accepted','conformal-result.json','reference.json')]:
+              with zipfile.ZipFile('/tmp/'+archive+'.zip') as z:
+                  names=[n for n in z.namelist() if n.endswith(member)]
+                  assert len(names)==1,names
+                  p=pathlib.Path(out);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(z.read(names[0]))
+          PY
+          /tmp/j0740-venv/bin/python research/j0740/native_coupled_conservation.py analyze evidence reference.json | tee native-physical-audit.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-extended-native-physical-result
+          path: |
+            native-physical-audit.log
+            evidence/extended-result.json
+            evidence/extended/norms/*.tsv
+          if-no-files-found: warn
+          retention-days: 30
+,s)
+          p.write_text(s)
+          PY
           export LD_LIBRARY_PATH="/usr/local/lib:/usr/local/lib64:"
           cd evidence
-          mpiexec -n 1 "$GITHUB_WORKSPACE/workspace/Cactus/exe/cactus_sim" -L 3 extended.par 2>&1 | tee extended.log
-          grep -E 'total iterations:[[:space:]]+16$' extended.log
+          df -h . | tee runner-health.log
+          free -m | tee -a runner-health.log
+          (
+            while sleep 30; do
+              date -u
+              df -h .
+              free -m
+              grep 'total iterations:' extended.log | tail -1 || true
+            done
+          ) >>runner-health.log 2>&1 &
+          monitor=$!
+          trap 'kill "$monitor" 2>/dev/null || true' EXIT
+          set +e
+          timeout --signal=TERM --kill-after=60s 45m mpiexec -n 1 "$GITHUB_WORKSPACE/workspace/Cactus/exe/cactus_sim" -L 3 extended.par 2>&1 | tee extended.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          printf 'native_exit_code=%s\n' "$rc" | tee native-exit.txt
+          tail -n 80 extended.log
+          test "$rc" -eq 0
+          grep -E 'total iterations:[[:space:]]+16
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-extended-native-evidence
+          path: |
+            evidence/extended.log
+            evidence/extended.par
+            evidence/candidate.sha256
+            evidence/extended/norms/*.tsv
+            evidence/extended/**/asterx-cons_vector.it*.tsv
+          if-no-files-found: warn
+          retention-days: 30
+  native_physical_audit:
+    needs: native_cpu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: j0740-extended-native-evidence
+          path: evidence
+      - name: Reconstruct actual native conserved mass and angular momentum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin 9b7bd1ca1fa91ec945948a108ac6d74671fe2aa8
+          git show FETCH_HEAD:research/j0740/spatial_audit.py > research/j0740/spatial_audit.py
+          python3 -m venv /tmp/j0740-venv
+          /tmp/j0740-venv/bin/pip install --only-binary=:all: numpy==2.2.6
+          for row in '15608225417 candidate' '15608713811 accepted'; do
+            read -r id name <<< "$row"
+            curl --fail --silent --show-error --location --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" -o "/tmp/$name.zip"
+          done
+          echo 'e354b1cdb123e91d4a844b4b44daae6fe9f8841e29ca97709542cfe0d6caccf9  /tmp/candidate.zip' | sha256sum -c
+          echo '0812af4d59be7afc1f71f4243871956c8d93546dfe0d705bdafaa29450aa0cc9  /tmp/accepted.zip' | sha256sum -c
+          python3 - <<'PY'
+          import pathlib,zipfile
+          for archive,member,out in [('candidate','candidate.bin','evidence/initial/direct.bin'),('accepted','conformal-result.json','reference.json')]:
+              with zipfile.ZipFile('/tmp/'+archive+'.zip') as z:
+                  names=[n for n in z.namelist() if n.endswith(member)]
+                  assert len(names)==1,names
+                  p=pathlib.Path(out);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(z.read(names[0]))
+          PY
+          /tmp/j0740-venv/bin/python research/j0740/native_coupled_conservation.py analyze evidence reference.json | tee native-physical-audit.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-extended-native-physical-result
+          path: |
+            native-physical-audit.log
+            evidence/extended-result.json
+            evidence/extended/norms/*.tsv
+          if-no-files-found: warn
+          retention-days: 30
+ extended.log
           grep -Fx 'Done.' extended.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
