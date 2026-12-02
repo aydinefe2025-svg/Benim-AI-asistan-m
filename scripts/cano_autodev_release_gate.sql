@@ -136,6 +136,26 @@ GRANT EXECUTE ON FUNCTION cano_release_gate.approve_autodev_receipt(
     uuid, text, text, text, text, text, text, timestamptz
 ) TO cano_release_receipt_reviewer;
 
+-- Replace the existing finalizer only inside the same transaction as
+-- this entire migration. Restore its owner's SET/CREATE privileges temporarily.
+DO $ownership_begin$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_auth_members
+        WHERE roleid = 'cano_release_finalizer_owner'::regrole
+          AND member = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+          AND admin_option AND NOT inherit_option AND NOT set_option
+    ) THEN
+        RAISE EXCEPTION 'Authorized finalizer owner administration required';
+    END IF;
+    EXECUTE format(
+        'GRANT cano_release_finalizer_owner TO %I WITH SET TRUE, INHERIT FALSE',
+        current_user
+    );
+    GRANT CREATE ON SCHEMA cano_release_gate TO cano_release_finalizer_owner;
+END
+$ownership_begin$;
+
 -- Preserve the Cycle6 branch contract and admit only the deterministic
 -- owner-bound autodev branch for receipts approved by the function above.
 CREATE OR REPLACE FUNCTION cano_release_gate.finalize(p_job_id uuid)
@@ -203,27 +223,13 @@ REVOKE ALL ON FUNCTION cano_release_gate.finalize(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION cano_release_gate.finalize(uuid)
 TO cano_release_finalizer_exec;
 
--- Replace the established function as its dedicated owner. The queue owner
--- receives SET/CREATE only inside this transaction; both are revoked before
--- commit so the stored function remains owner-scoped and no admin path remains.
-DO $ownership$
+-- The whole file must be applied as one transaction. Restore the
+-- prior dedicated owner and remove all temporary installer privileges.
+ALTER FUNCTION cano_release_gate.finalize(uuid)
+    OWNER TO cano_release_finalizer_owner;
+REVOKE CREATE ON SCHEMA cano_release_gate FROM cano_release_finalizer_owner;
+DO $ownership_end$
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_auth_members
-        WHERE roleid = 'cano_release_finalizer_owner'::regrole
-          AND member = (SELECT oid FROM pg_roles WHERE rolname = current_user)
-          AND admin_option AND NOT inherit_option AND NOT set_option
-    ) THEN
-        RAISE EXCEPTION 'Authorized finalizer owner administration required';
-    END IF;
-    EXECUTE format(
-        'GRANT cano_release_finalizer_owner TO %I WITH SET TRUE, INHERIT FALSE',
-        current_user
-    );
-    GRANT CREATE ON SCHEMA cano_release_gate TO cano_release_finalizer_owner;
-    ALTER FUNCTION cano_release_gate.finalize(uuid)
-        OWNER TO cano_release_finalizer_owner;
-    REVOKE CREATE ON SCHEMA cano_release_gate FROM cano_release_finalizer_owner;
     EXECUTE format(
         'REVOKE SET OPTION FOR cano_release_finalizer_owner FROM %I',
         current_user
@@ -235,4 +241,4 @@ BEGIN
         RAISE EXCEPTION 'Temporary installation privileges remain';
     END IF;
 END
-$ownership$;
+$ownership_end$;
