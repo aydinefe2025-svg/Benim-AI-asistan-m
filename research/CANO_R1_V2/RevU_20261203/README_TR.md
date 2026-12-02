@@ -32,6 +32,10 @@ Bu yeni katı modelin 0 mm³ sonucu yalnız **yeni bilerek temas etmeyen görsel
 - Önceki Rev T: **48/48 regresyon testi taze tekrar geçti**. Eski paket `verify_package.py` manifest denetimi 27/27 PASS.
 - Temiz klasör bu paket üzerinden yeniden test edilmeli; `verify_revU_package.py` bütün SHA ve model fiziksel NO-GO kontrolünü gerçekleştirir.
 
+### Aktif tasarım kapısı
+
+`CURRENT_ENGINEERING_GATE.json`, eski Rev T katı kasnak–kayış montajını **RETRACTED / invalid** kabul eder ve Rev U referansını **yalnız görsel** mühendislik modeli olarak sınıflandırır. Hem üretim hem motor gücü daima **NO-GO**.
+
 ### Çalıştırma
 
 ```bash
