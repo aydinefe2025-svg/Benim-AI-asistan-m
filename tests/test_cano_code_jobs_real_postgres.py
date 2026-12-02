@@ -1,8 +1,8 @@
 """Real multi-connection PostgreSQL acceptance for the owner-scoped code queue.
 
-This test runs only against a disposable PostgreSQL service. It calls the
-production CodeJobStore.enqueue implementation over independent psycopg
-connections and drops all test objects afterward.
+Runs only in an explicitly opted-in, disposable PostgreSQL database. It calls
+production CodeJobStore.enqueue over independent psycopg connections and
+cleans up only objects created by this test.
 """
 from __future__ import annotations
 
@@ -18,23 +18,59 @@ from core.cano_code_jobs import CodeJobStore, MAX_ACTIVE_JOBS
 
 ADMIN_URL = os.getenv("CANO_CODE_JOBS_TEST_ADMIN_URL", "")
 APP_URL = os.getenv("CANO_CODE_JOBS_TEST_APP_URL", "")
+DISPOSABLE_OPT_IN = os.getenv("CANO_CODE_JOBS_TEST_DISPOSABLE", "") == "1"
+EXPECTED_DATABASE = "cano_code_jobs_test"
 
 
 @unittest.skipUnless(ADMIN_URL and APP_URL, "disposable PostgreSQL service not configured")
 class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if not DISPOSABLE_OPT_IN:
+            raise RuntimeError("real PostgreSQL tests require explicit disposable-target opt-in")
+
         cls.admin_url = ADMIN_URL
         cls.app_url = APP_URL
+        cls.created_role = False
+        cls.created_table = False
+        cls.created_function = False
+
+        # Validate the target and require an empty, dedicated database before
+        # registering cleanup or issuing any DDL. Never drop pre-existing objects.
+        with psycopg.connect(cls.admin_url) as conn, conn.cursor() as cur:
+            cur.execute("SELECT current_database(), inet_server_addr()::text")
+            database, server_address = cur.fetchone()
+            if database != EXPECTED_DATABASE:
+                raise RuntimeError(
+                    f"refusing non-disposable database {database!r}; "
+                    f"expected {EXPECTED_DATABASE!r}"
+                )
+            if server_address not in ("127.0.0.1", "::1"):
+                raise RuntimeError(
+                    f"refusing non-local PostgreSQL target {server_address!r}"
+                )
+            cur.execute(
+                """
+                SELECT to_regclass('public.cano_code_jobs'),
+                       to_regprocedure('public.cano_code_jobs_test_delay()'),
+                       EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cano_job_test_app')
+                """
+            )
+            table, function, role_exists = cur.fetchone()
+            if table is not None or function is not None or role_exists:
+                raise RuntimeError("disposable PostgreSQL target is not empty")
+
+        # unittest runs class cleanups even when setUpClass later raises.
+        cls.addClassCleanup(cls._cleanup_created_objects)
+
         with psycopg.connect(cls.admin_url, autocommit=True) as conn:
             with conn.cursor() as cur:
-                cur.execute("DROP TABLE IF EXISTS public.cano_code_jobs CASCADE")
-                cur.execute("DROP FUNCTION IF EXISTS public.cano_code_jobs_test_delay()")
                 cur.execute(
                     "CREATE ROLE cano_job_test_app LOGIN PASSWORD "
                     "'test-only-not-a-production-secret' NOSUPERUSER NOBYPASSRLS "
                     "NOCREATEDB NOCREATEROLE"
                 )
+                cls.created_role = True
                 cur.execute("""
                     CREATE TABLE public.cano_code_jobs (
                         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -56,6 +92,7 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
                         UNIQUE (owner_key, goal_hash)
                     )
                 """)
+                cls.created_table = True
                 cur.execute("ALTER TABLE public.cano_code_jobs ENABLE ROW LEVEL SECURITY")
                 cur.execute("ALTER TABLE public.cano_code_jobs FORCE ROW LEVEL SECURITY")
                 cur.execute("""
@@ -73,6 +110,7 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
                     END
                     $$
                 """)
+                cls.created_function = True
                 cur.execute("""
                     CREATE TRIGGER cano_code_jobs_test_delay_before_insert
                     BEFORE INSERT ON public.cano_code_jobs
@@ -84,13 +122,25 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
                 )
 
     @classmethod
-    def tearDownClass(cls):
+    def _cleanup_created_objects(cls):
+        # Recheck the opt-in and target identity immediately before cleanup.
+        if not getattr(cls, "created_role", False) and not getattr(cls, "created_table", False):
+            return
+        if not DISPOSABLE_OPT_IN:
+            raise RuntimeError("refusing PostgreSQL test cleanup without disposable-target opt-in")
         with psycopg.connect(cls.admin_url, autocommit=True) as conn:
             with conn.cursor() as cur:
-                cur.execute("DROP TABLE IF EXISTS public.cano_code_jobs CASCADE")
-                cur.execute("DROP FUNCTION IF EXISTS public.cano_code_jobs_test_delay()")
-                cur.execute("DROP OWNED BY cano_job_test_app")
-                cur.execute("DROP ROLE IF EXISTS cano_job_test_app")
+                cur.execute("SELECT current_database(), inet_server_addr()::text")
+                database, server_address = cur.fetchone()
+                if database != EXPECTED_DATABASE or server_address not in ("127.0.0.1", "::1"):
+                    raise RuntimeError("refusing cleanup outside the validated disposable database")
+                if getattr(cls, "created_table", False):
+                    cur.execute("DROP TABLE public.cano_code_jobs CASCADE")
+                if getattr(cls, "created_function", False):
+                    cur.execute("DROP FUNCTION public.cano_code_jobs_test_delay()")
+                if getattr(cls, "created_role", False):
+                    cur.execute("DROP OWNED BY cano_job_test_app")
+                    cur.execute("DROP ROLE cano_job_test_app")
 
     def setUp(self):
         with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
@@ -175,14 +225,28 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
             )
             self.assertEqual(cur.fetchone()[0], MAX_ACTIVE_JOBS)
 
-    def test_owner_rls_hides_and_separates_other_users_jobs(self):
+    def test_database_rls_hides_and_rejects_other_owners_rows(self):
         owner_a = self.owner_key("c")
         owner_b = self.owner_key("d")
-        goal = "Kullanıcıya özel bağımsız doğrulama görevi"
-        first = self.store(owner_a).enqueue(goal)
+        first = self.store(owner_a).enqueue("Kullanıcıya özel bağımsız doğrulama görevi")
         self.assertEqual(self.store(owner_b).recent(), [])
-        second = self.store(owner_b).enqueue(goal)
+        second = self.store(owner_b).enqueue("Kullanıcıya özel bağımsız doğrulama görevi")
         self.assertNotEqual(first["id"], second["id"])
+
+        # Bypass CodeJobStore's owner predicates to verify PostgreSQL RLS itself.
+        with psycopg.connect(self.app_url, autocommit=True) as conn, conn.cursor() as cur:
+            cur.execute("SELECT set_config('cano.owner_key', %s, false)", (owner_b,))
+            cur.execute("SELECT id FROM public.cano_code_jobs")
+            self.assertEqual(cur.fetchall(), [])
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                cur.execute(
+                    """
+                    INSERT INTO public.cano_code_jobs (owner_key, goal_hash, goal)
+                    VALUES (%s, %s, %s)
+                    """,
+                    (owner_a, "cross-owner-direct-insert", "must be rejected by RLS"),
+                )
+
         self.assertEqual(len(self.store(owner_a).recent()), 1)
         self.assertEqual(len(self.store(owner_b).recent()), 1)
 
