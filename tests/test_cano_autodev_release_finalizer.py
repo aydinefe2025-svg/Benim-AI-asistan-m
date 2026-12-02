@@ -7,6 +7,7 @@ from scripts.cano_autodev_release_finalizer import (
     SOURCE,
     WORKFLOWS,
     validate_evidence,
+    _safe_operational_error_category,
 )
 
 
@@ -63,6 +64,23 @@ def evidence():
 
 
 class AutodevReleaseFinalizerTests(unittest.TestCase):
+    def test_operational_errors_map_to_safe_categories_only(self):
+        cases = {
+            'could not translate host name "private.neon.tech"':
+                "database_dns_failure",
+            'connection to server at "host" timed out':
+                "database_connection_timeout",
+            "connection refused": "database_connection_refused",
+            "SSL error: certificate verify failed": "database_tls_failure",
+            "opaque provider error with sensitive details":
+                "database_operational_error_unclassified",
+        }
+        for message, expected in cases.items():
+            with self.subTest(expected=expected):
+                self.assertEqual(_safe_operational_error_category(None, message), expected)
+        self.assertEqual(_safe_operational_error_category("08006", "private detail"),
+                         "database_connection_failed")
+
     def test_exact_merged_ci_live_file_evidence_produces_receipt(self):
         items = evidence()
         receipt = validate_evidence(JOB, BRANCH, *items, LIVE)
