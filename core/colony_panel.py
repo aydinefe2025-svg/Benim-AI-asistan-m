@@ -442,6 +442,20 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                     f"{saved_benchmark['total_cases']} · "
                     f"gerileme {saved_benchmark['regressed_cases']}."
                 )
+                if "repeat_metrics_json" in saved_benchmark:
+                    repeat_saved = json.loads(saved_benchmark["repeat_metrics_json"])
+                    off, on = repeat_saved["baseline"], repeat_saved["candidate"]
+                    total = saved_benchmark["total_cases"]
+                    st.caption(
+                        f"İki denemede de başarılı: {off['both_passes_passed']}/{total} → "
+                        f"{on['both_passes_passed']}/{total}; başarısız çağrılar "
+                        f"{off['failed_calls']} / {on['failed_calls']}."
+                    )
+                    if not (saved_benchmark["baseline_reproducible"]
+                            and saved_benchmark["candidate_reproducible"]):
+                        st.warning("Güvenilir iyileşme kanıtı değil: kayıt tutarsız denemeler içeriyor.")
+                else:
+                    st.caption("Eski kayıt: ikinci deneme ayrıntıları mevcut değil.")
         if answer is None:
             st.warning("Görev yürütmek için model sağlayıcısı gerekli.")
         else:
@@ -745,8 +759,7 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                 "SELECT name FROM sqlite_master WHERE type='table' AND name='colony_reviews'"
             ).fetchone() else []
         with colony._db() as db:
-            data["benchmarks"] = [dict(row) for row in db.execute(
-                "SELECT * FROM colony_benchmarks ORDER BY created_at,id")]
+            data["benchmarks"] = colony._benchmark_rows(db, ordered=True)
         if owner_key and database_url:
             st.caption("PostgreSQL yedeği doğrulanmış kullanıcı hesabına bağlıdır.")
             if st.button("Ajan kayıtlarını kalıcı veritabanına yedekle",

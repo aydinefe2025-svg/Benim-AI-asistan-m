@@ -9,7 +9,7 @@ import re
 import sqlite3
 import tempfile
 from pathlib import Path
-from core.agent_colony import AgentColony
+from core.agent_colony import AgentColony, validate_repeat_metrics
 from core.agent_review_loop import AgentReviewLoop
 from core.collaborative_mission import CollaborativeMission
 
@@ -68,7 +68,9 @@ def restore_empty_colony(colony, snapshot):
     )
     seen_benchmark_ids = set()
     for row in benchmarks:
-        if not isinstance(row, dict) or set(row) != set(benchmark_columns):
+        if (not isinstance(row, dict)
+                or set(row) not in (set(benchmark_columns),
+                                    set(benchmark_columns) | {"repeat_metrics_json"})):
             raise ValueError("Invalid benchmark receipt fields")
         if (not isinstance(row["id"], str) or not 1 <= len(row["id"]) <= 80
                 or row["id"] in seen_benchmark_ids
@@ -96,6 +98,11 @@ def restore_empty_colony(colony, snapshot):
                 or (row["candidate_passed"] - row["baseline_passed"]
                     != row["improved_cases"] - row["regressed_cases"])):
             raise ValueError("Inconsistent benchmark receipt")
+        if "repeat_metrics_json" in row:
+            encoded = row["repeat_metrics_json"]
+            if (not isinstance(encoded, str) or len(encoded) > 1024
+                    or validate_repeat_metrics(json.loads(encoded), row) != encoded):
+                raise ValueError("Invalid repeat receipt")
 
     seen_mission_ids = set()
     for row in missions:
@@ -129,7 +136,7 @@ def restore_empty_colony(colony, snapshot):
     with colony._db() as db:
         db.execute("BEGIN IMMEDIATE")
         for table in ("colony_agents", "colony_feedback", "colony_reviews",
-                      "colony_missions", "colony_benchmarks"):
+                      "colony_missions", "colony_benchmarks", "colony_benchmark_repeats"):
             if db.execute("SELECT COUNT(*) FROM " + table).fetchone()[0]:
                 raise RuntimeError("Restore requires empty colony")
         for a in sorted(agents, key=lambda item: item['generation']):
@@ -145,6 +152,9 @@ def restore_empty_colony(colony, snapshot):
             db.execute("INSERT INTO colony_benchmarks VALUES (" +
                        ",".join("?" for _ in benchmark_columns) + ")",
                        tuple(row[k] for k in benchmark_columns))
+            if "repeat_metrics_json" in row:
+                db.execute("INSERT INTO colony_benchmark_repeats VALUES (?,?)",
+                           (row["id"], row["repeat_metrics_json"]))
         for row in missions:
             # An imported in-flight process is no longer running in this process;
             # require explicit operator resume rather than making duplicate calls.
@@ -165,7 +175,8 @@ def restore_empty_colony(colony, snapshot):
             ]),
         )
         for table, expected in collections:
-            saved = [dict(row) for row in db.execute("SELECT * FROM " + table)]
+            saved = (colony._benchmark_rows(db) if table == "colony_benchmarks"
+                     else [dict(row) for row in db.execute("SELECT * FROM " + table)])
             canonical = lambda rows: sorted(rows, key=lambda row: str(row["id"]))
             if canonical(saved) != canonical(expected):
                 raise RuntimeError("Colony snapshot readback mismatch")

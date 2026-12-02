@@ -51,6 +51,29 @@ def _lesson_signature(text):
     return " ".join(re.findall(r"\w+", unicodedata.normalize("NFKC", text).casefold()))
 
 
+def validate_repeat_metrics(metrics, receipt):
+    """Validate numeric-only repeat evidence against its unchanged legacy receipt."""
+    if not isinstance(metrics, dict) or set(metrics) != {"baseline", "candidate"}:
+        raise ValueError("Invalid repeat metrics")
+    keys = {"first_pass_passed", "second_pass_passed", "both_passes_passed",
+            "failed_calls", "total_calls"}
+    total = receipt["total_cases"]
+    for label, row in metrics.items():
+        if (not isinstance(row, dict) or set(row) != keys
+                or any(type(value) is not int for value in row.values())):
+            raise ValueError("Invalid repeat metric fields")
+        first, second, both = (row[k] for k in
+                               ("first_pass_passed", "second_pass_passed", "both_passes_passed"))
+        if (first != receipt[label + "_passed"] or not 0 <= second <= total
+                or not max(0, first + second - total) <= both <= min(first, second)
+                or row["total_calls"] != 2 * total
+                or not 0 <= row["failed_calls"] <= 2 * total - first - second
+                or (receipt[label + "_reproducible"] == 1
+                    and (first != second or first != both or row["failed_calls"] != 0))):
+            raise ValueError("Inconsistent repeat metrics")
+    return json.dumps(metrics, sort_keys=True, separators=(",", ":"))
+
+
 class AgentColony:
     def __init__(self, path, *, max_agents=12):
         if type(max_agents) is not int or not 1 <= max_agents <= 100:
@@ -85,6 +108,9 @@ class AgentColony:
                     improved_cases INTEGER NOT NULL,
                     regressed_cases INTEGER NOT NULL,
                     created_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS colony_benchmark_repeats (
+                    benchmark_id TEXT PRIMARY KEY REFERENCES colony_benchmarks(id) ON DELETE CASCADE,
+                    repeat_metrics_json TEXT NOT NULL);
             """)
 
     @contextmanager
@@ -248,6 +274,21 @@ class AgentColony:
             "regressed_cases": regressions,
             "created_at": now(),
         }
+        repeat_keys = {"repeat_metrics", "repeat_delta", "comparison_reliable"}
+        if repeat_keys.intersection(measured):
+            if not repeat_keys.issubset(measured):
+                raise ValueError("Incomplete repeat evidence")
+            metrics = measured["repeat_metrics"]
+            encoded = validate_repeat_metrics(metrics, record)
+            expected_delta = round(
+                (metrics["candidate"]["both_passes_passed"]
+                 - metrics["baseline"]["both_passes_passed"]) / total, 10)
+            if (type(measured["repeat_delta"]) not in (int, float)
+                    or measured["repeat_delta"] != expected_delta
+                    or measured["comparison_reliable"] is not (base_repeated and trial_repeated)):
+                raise ValueError("Inconsistent repeat comparison")
+        else:
+            encoded = None
         fields = tuple(record)
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -257,12 +298,45 @@ class AgentColony:
                 "INSERT INTO colony_benchmarks (" + ",".join(fields)
                 + ") VALUES (" + ",".join("?" for _ in fields) + ")",
                 tuple(record.values()))
-            observed = db.execute(
-                "SELECT * FROM colony_benchmarks WHERE id=?", (record["id"],)
-            ).fetchone()
-            if observed is None or dict(observed) != record:
+            if encoded is not None:
+                db.execute("INSERT INTO colony_benchmark_repeats VALUES (?,?)",
+                           (record["id"], encoded))
+                record["repeat_metrics_json"] = encoded
+            observed = self._benchmark_rows(db, benchmark_id=record["id"])
+            if observed != [record]:
                 raise RuntimeError("Benchmark receipt failed local readback")
         return record
+
+    @staticmethod
+    def _benchmark_rows(db, *, agent_id=None, benchmark_id=None, limit=None, ordered=False):
+        # Historical receipts remain unchanged; no invented second-pass data.
+        sql = ("SELECT b.*, r.repeat_metrics_json FROM colony_benchmarks AS b "
+               "LEFT JOIN colony_benchmark_repeats AS r ON r.benchmark_id=b.id")
+        args = []
+        if agent_id is not None:
+            sql += " WHERE b.agent_id=?"
+            args.append(agent_id)
+        elif benchmark_id is not None:
+            sql += " WHERE b.id=?"
+            args.append(benchmark_id)
+        if limit is not None:
+            sql += " ORDER BY b.created_at DESC, b.rowid DESC LIMIT ?"
+            args.append(limit)
+        elif ordered:
+            sql += " ORDER BY b.created_at,b.id"
+        else:
+            sql += " ORDER BY b.rowid"
+        result = []
+        for item in db.execute(sql, args):
+            row = dict(item)
+            if row["repeat_metrics_json"] is None:
+                del row["repeat_metrics_json"]
+            else:
+                encoded = row["repeat_metrics_json"]
+                if validate_repeat_metrics(json.loads(encoded), row) != encoded:
+                    raise ValueError("Invalid stored repeat metrics")
+            result.append(row)
+        return result
 
     def list_benchmarks(self, agent_id, *, limit=10):
         """Read per-agent non-sensitive A/B measurement summaries."""
@@ -270,11 +344,7 @@ class AgentColony:
         if type(limit) is not int or not 1 <= limit <= 100:
             raise ValueError("Invalid benchmark list limit")
         with self._db() as db:
-            rows = db.execute(
-                "SELECT * FROM colony_benchmarks WHERE agent_id=? "
-                "ORDER BY created_at DESC, rowid DESC LIMIT ?",
-                (agent_id, limit)).fetchall()
-        return [dict(row) for row in rows]
+            return self._benchmark_rows(db, agent_id=agent_id, limit=limit)
 
     def feedback(self, agent_id, task, lesson, evidence, *, accepted=False):
         if type(accepted) is not bool:
