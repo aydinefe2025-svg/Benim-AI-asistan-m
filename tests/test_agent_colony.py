@@ -193,6 +193,7 @@ class ColonyTests(unittest.TestCase):
 class ColonyStrictConsentTests(unittest.TestCase):
     def test_agent_creation_requires_literal_true(self):
         import sqlite3
+        from contextlib import closing
 
         for operation in ("spawn", "grow"):
             for value in ("false", "no", 1, [False], None, False):
@@ -206,7 +207,7 @@ class ColonyStrictConsentTests(unittest.TestCase):
                                 colony.spawn(founder, "review", "Check claims", approved=value)
                             else:
                                 colony.grow_specialists(approved=value)
-                        with sqlite3.connect(path) as db:
+                        with closing(sqlite3.connect(path)) as db:
                             self.assertEqual(db.execute(
                                 "SELECT COUNT(*) FROM colony_agents").fetchone()[0], 1)
                         if operation == "spawn":
