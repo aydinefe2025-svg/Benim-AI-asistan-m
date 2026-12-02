@@ -46,7 +46,7 @@ jobs:
           --health-retries 12
     env:
       CANO_OWNER_PROOF_MODE: off
-      CANO_CODE_JOBS_TEST_ADMIN_URL: postgresql://postgres:cano-test-only@localhost:5432/postgres
+      CANO_CODE_JOBS_TEST_ADMIN_URL: postgresql://postgres:cano-test-only@localhost:5432/cano_code_jobs_test
       CANO_CODE_JOBS_TEST_APP_URL: postgresql://cano_job_test_app:test-only-not-a-production-secret@localhost:5432/cano_code_jobs_test
       CANO_CODE_JOBS_TEST_DISPOSABLE: "1"
     steps:
