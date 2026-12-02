@@ -230,6 +230,25 @@ class OwnerBlockedCycleRepairTests(RepeatingSelfDevelopmentTests):
         self.assertEqual(extract_target(inserts[0][2]), 'core/cano_development_status.py')
         self.assertFalse(any('UPDATE public.cano_code_jobs' in sql or 'DELETE FROM' in sql for sql,_ in cur.queries))
 
+    def test_initial_cycle_can_be_repaired_once_and_then_advance(self):
+        from core.cano_code_jobs import _CYCLE_SUFFIX
+        from core.cano_solution_dispatch import infer_code_goal
+        from scripts.cano_autodev_worker import extract_target
+        repair_goal = self.goal + '\nDöngü 1' + _CYCLE_SUFFIX + '\nOnarım denemesi: 1'
+        request = infer_code_goal(self.command, [])
+        cur = LifecycleCursor(latest=self.latest(goal=self.goal))
+        self.assertFalse(self.store(cur).enqueue(request)['duplicate'])
+        inserted = next(p for sql,p in cur.queries if 'INSERT INTO public.cano_code_jobs' in sql)
+        self.assertEqual(inserted[2], repair_goal)
+        self.assertEqual(extract_target(repair_goal), 'core/cano_development_status.py')
+        cur = LifecycleCursor(latest=self.latest(goal=repair_goal))
+        self.assertTrue(self.store(cur).enqueue(request)['duplicate'])
+        self.assertFalse(any('INSERT INTO' in sql for sql,_ in cur.queries))
+        cur = LifecycleCursor(latest=self.old('deployed', goal=repair_goal))
+        self.assertFalse(self.store(cur).enqueue(self.goal)['duplicate'])
+        inserted = next(p for sql,p in cur.queries if 'INSERT INTO public.cano_code_jobs' in sql)
+        self.assertEqual(inserted[2], self.goal + '\nDöngü 2' + _CYCLE_SUFFIX)
+
     def test_retry_refuses_ambiguous_or_already_retried_job(self):
         from core.cano_solution_dispatch import infer_code_goal
         goal = infer_code_goal(self.command, [])
