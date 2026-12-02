@@ -12,5 +12,8 @@ def verify():
     if hashlib.sha256(SRC.read_bytes()).hexdigest()!=SOURCE_SHA:raise AssertionError('Wrong source')
     r,_=audit();orig=json.loads((ROOT/'output/REV_U_PULLEY_INTERFERENCE_AUDIT.json').read_text())
     if r!=orig or orig['physical_release']!='NO_GO' or orig['power_up_permission']:raise AssertionError('Unsafe/changed report')
+    gate=json.loads((ROOT/'CURRENT_ENGINEERING_GATE.json').read_text())
+    if gate['physical_release']!='NO_GO' or gate['motor_power_authorized'] or gate['manufacturing_authorized'] or not gate['retracted_reference']['invalid_as_belt_contact_assembly']:
+        raise AssertionError('Outdated unsafe release gate')
     print(json.dumps({'status':'PASS','sha_files':len(m['files']),'baseline_intersections_reproduced':True,'physical_release':'NO_GO'},indent=2))
 if __name__=='__main__': verify()
