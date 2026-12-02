@@ -35,6 +35,24 @@ MAX_SOURCE = 14000
 MAX_CANDIDATE = 16000
 MAX_CHANGED_LINES = 120
 
+CANDIDATE_REJECTION_CODES = frozenset({
+    "model_invalid_output", "model_invalid_json", "model_invalid_edits",
+    "model_ambiguous_edits", "model_invalid_edit_result",
+    "candidate_invalid_text", "candidate_invalid_size", "candidate_no_change",
+    "candidate_invalid_python", "candidate_imports_changed",
+    "candidate_change_too_large", "candidate_unsafe_operation_added",
+})
+
+
+class CandidateRejected(ValueError):
+    """A fixed, non-sensitive reason for rejecting generated source."""
+    def __init__(self, code: str):
+        if code not in CANDIDATE_REJECTION_CODES:
+            raise ValueError("invalid_candidate_rejection_code")
+        self.code = code
+        super().__init__(code)
+
+
 
 @dataclass(frozen=True)
 class Job:
@@ -125,31 +143,31 @@ def validate_candidate(original: str, proposed: str) -> str:
     must still pass independent CI and human review before any merge.
     """
     if not isinstance(original, str) or not isinstance(proposed, str):
-        raise ValueError("invalid_text")
+        raise CandidateRejected("candidate_invalid_text")
     if (not original or not proposed or len(original) > MAX_SOURCE
             or len(proposed) > MAX_CANDIDATE or "\x00" in proposed):
-        raise ValueError("invalid_size")
+        raise CandidateRejected("candidate_invalid_size")
     if original == proposed:
-        raise ValueError("no_change")
+        raise CandidateRejected("candidate_no_change")
     try:
         original_imports, proposed_imports = _imports(original), _imports(proposed)
     except SyntaxError as exc:
-        raise ValueError("invalid_python") from exc
+        raise CandidateRejected("candidate_invalid_python") from exc
     if original_imports != proposed_imports:
-        raise ValueError("imports_changed")
+        raise CandidateRejected("candidate_imports_changed")
     changes = [line[2:] for line in difflib.ndiff(
         original.splitlines(), proposed.splitlines())
         if line.startswith(("+ ", "- "))]
     if len(changes) > MAX_CHANGED_LINES:
-        raise ValueError("change_too_large")
+        raise CandidateRejected("candidate_change_too_large")
     additions = [line[2:] for line in difflib.ndiff(
         original.splitlines(), proposed.splitlines()) if line.startswith("+ ")]
     if any(ADDED_HAZARDS.search(line) for line in additions):
-        raise ValueError("unsafe_operation_added")
+        raise CandidateRejected("candidate_unsafe_operation_added")
     old_risks = _unsafe_syntax_fingerprints(original)
     for structure, occurrences in _unsafe_syntax_fingerprints(proposed).items():
         if occurrences > old_risks.get(structure, 0):
-            raise ValueError("unsafe_operation_added")
+            raise CandidateRejected("candidate_unsafe_operation_added")
     return proposed
 
 
@@ -199,10 +217,12 @@ def process_job(job: Job, store, github, model) -> str:
             raise ValueError("source_too_large")
         proposal = model.rewrite(job.goal, path, source)
         candidate = validate_candidate(source, proposal)
-    except ValueError:
-        store.block(job.id, "unsafe_candidate")
+    except CandidateRejected as exc:
+        # Persist only an allowlisted reason code, never model text or source.
+        store.block(job.id, exc.code)
         return "blocked"
     except Exception:
+        # Provider, source and parser exceptions are not candidate findings.
         # Never print owner goals, API responses, tokens, or raw exceptions.
         store.block(job.id, "source_or_model_unavailable")
         return "blocked"
@@ -225,6 +245,7 @@ def process_job(job: Job, store, github, model) -> str:
     except Exception:
         return "pr_open_ci_dispatch_failed"
     return "pr_open"
+
 
 
 def reconcile_job(job: Job, store, github) -> str:
@@ -653,34 +674,34 @@ class GitHubDrafts:
 def _apply_model_edits(source: str, response: object) -> str:
     """Apply only unique, nonoverlapping complete-line edits to the fetched source."""
     if not isinstance(response, dict) or set(response) != {"edits"}:
-        raise ValueError("Invalid model object")
+        raise CandidateRejected("model_invalid_edits")
     edits = response["edits"]
     if not isinstance(edits, list) or not 1 <= len(edits) <= 4:
-        raise ValueError("Invalid edit count")
+        raise CandidateRejected("model_invalid_edits")
     spans = []
     for edit in edits:
         if not isinstance(edit, dict) or set(edit) != {"before", "after"}:
-            raise ValueError("Invalid edit object")
+            raise CandidateRejected("model_invalid_edits")
         before, after = edit["before"], edit["after"]
         if (not isinstance(before, str) or not isinstance(after, str)
                 or not before or before == after or "\x00" in after):
-            raise ValueError("Invalid edit text")
+            raise CandidateRejected("model_invalid_edits")
         start = source.find(before)
         end = start + len(before)
         if (start < 0 or source.find(before, start + 1) >= 0
                 or (start > 0 and source[start - 1] != "\n")
                 or (end < len(source) and not before.endswith("\n"))
                 or (end < len(source) and after and not after.endswith("\n"))):
-            raise ValueError("Ambiguous or incomplete edit anchor")
+            raise CandidateRejected("model_ambiguous_edits")
         spans.append((start, end, after))
     spans.sort(key=lambda span: span[0])
     if any(left[1] > right[0] for left, right in zip(spans, spans[1:])):
-        raise ValueError("Overlapping edit anchors")
+        raise CandidateRejected("model_ambiguous_edits")
     candidate = source
     for start, end, after in reversed(spans):
         candidate = candidate[:start] + after + candidate[end:]
     if not candidate or len(candidate) > MAX_CANDIDATE or candidate == source:
-        raise ValueError("Invalid edit result")
+        raise CandidateRejected("model_invalid_edit_result")
     return candidate
 
 
@@ -716,8 +737,13 @@ class GroqRewriteModel:
         )
         raw = completion.choices[0].message.content
         if not isinstance(raw, str) or len(raw) > MAX_CANDIDATE * 2:
-            raise ValueError("Invalid model output")
-        return _apply_model_edits(source, json.loads(raw))
+            raise CandidateRejected("model_invalid_output")
+        try:
+            payload = json.loads(raw)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            # JSON parser messages can contain a fragment of model output.
+            raise CandidateRejected("model_invalid_json") from None
+        return _apply_model_edits(source, payload)
 
 
 def _safe_worker_error_category(exc: Exception) -> str:
@@ -789,12 +815,9 @@ def _probe_source_and_model(github, model, goal: str) -> str:
         return "model_request_failed"
     try:
         validate_candidate(source, proposed)
-    except ValueError as exc:
-        reason = str(exc)
-        if reason in {"invalid_text", "invalid_size", "no_change",
-                      "invalid_python", "imports_changed", "change_too_large",
-                      "unsafe_operation_added"}:
-            return "candidate_" + reason
+    except CandidateRejected as exc:
+        return exc.code
+    except Exception:
         return "candidate_rejected"
     except Exception:
         return "candidate_rejected"
