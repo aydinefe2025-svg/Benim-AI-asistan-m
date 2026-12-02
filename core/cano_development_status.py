@@ -58,36 +58,20 @@ def _safe_deployed_receipts(jobs):
 
 
 def _blocked_reason_counts(records):
-    """Count only fixed labels from the eight newest owner-scoped receipts."""
     counts = {}
     for row in records[:8]:
-        if row.get("status") != "blocked":
-            continue
-        code = row.get("reason_code")
-        label = (
-            _BLOCKED_REASON_LABELS.get(code, "Diğer")
-            if isinstance(code, str) else "Diğer"
-        )
-        counts[label] = counts.get(label, 0) + 1
-
+        if row.get("status") == "blocked":
+            code = row.get("reason_code")
+            label = _BLOCKED_REASON_LABELS.get(code, "Diğer") if isinstance(code, str) else "Diğer"
+            counts[label] = counts.get(label, 0) + 1
     if len(counts) > 5:
-        ranked = sorted(
-            ((label, count) for label, count in counts.items()
-             if label != "Diğer"),
-            key=lambda item: (-item[1], item[0]),
-        )
+        ranked = sorted(((label, n) for label, n in counts.items() if label != "Diğer"), key=lambda item: (-item[1], item[0]))
         keep = dict(ranked[:4])
-        overflow = sum(
-            count for label, count in counts.items()
-            if label != "Diğer" and label not in keep
-        )
-        other = counts.get("Diğer", 0) + overflow
+        other = counts.get("Diğer", 0) + sum(n for label, n in counts.items() if label != "Diğer" and label not in keep)
         if other:
             keep["Diğer"] = other
         counts = keep
-
     return dict(sorted(counts.items(), key=lambda item: (-item[1], item[0])))
-
 
 def summarize_recent_code_jobs(jobs):
     """Summarize owner entries with complete, canonical PR/CI/Render receipts.
