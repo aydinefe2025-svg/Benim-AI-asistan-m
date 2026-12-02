@@ -48,6 +48,8 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
                     f"refusing non-disposable database {database!r}; "
                     f"expected {EXPECTED_DATABASE!r}"
                 )
+            cur.execute("SELECT inet_server_addr()::text")
+            cls.server_address = cur.fetchone()[0]
             cur.execute(
                 """
                 SELECT to_regclass('public.cano_code_jobs'),
@@ -70,6 +72,31 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
                     "NOCREATEDB NOCREATEROLE"
                 )
                 cls.created_role = True
+
+                # Validate the app URL before any production CodeJobStore calls.
+                with psycopg.connect(cls.app_url) as app_conn, app_conn.cursor() as app_cur:
+                    if (
+                        app_conn.info.host not in ("localhost", "127.0.0.1", "::1")
+                        or app_conn.info.dbname != EXPECTED_DATABASE
+                    ):
+                        raise RuntimeError("application URL does not target the disposable local database")
+                    app_cur.execute(
+                        """
+                        SELECT current_database(), inet_server_addr()::text,
+                               current_user, rol.rolsuper, rol.rolbypassrls
+                        FROM pg_roles AS rol
+                        WHERE rol.rolname = current_user
+                        """
+                    )
+                    app_database, app_server_address, app_role, is_superuser, bypasses_rls = app_cur.fetchone()
+                    if (
+                        app_database != EXPECTED_DATABASE
+                        or app_server_address != cls.server_address
+                        or app_role != "cano_job_test_app"
+                        or is_superuser
+                        or bypasses_rls
+                    ):
+                        raise RuntimeError("application connection is not the bounded non-superuser test role")
                 cur.execute("""
                     CREATE TABLE public.cano_code_jobs (
                         id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -133,6 +160,9 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
                     raise RuntimeError("refusing cleanup through a non-local PostgreSQL host")
                 if conn.info.dbname != EXPECTED_DATABASE:
                     raise RuntimeError("refusing cleanup outside the validated disposable database")
+                cur.execute("SELECT inet_server_addr()::text")
+                if cur.fetchone()[0] != getattr(cls, "server_address", None):
+                    raise RuntimeError("refusing cleanup on an unexpected PostgreSQL server")
                 if getattr(cls, "created_table", False):
                     cur.execute("DROP TABLE public.cano_code_jobs CASCADE")
                 if getattr(cls, "created_function", False):
