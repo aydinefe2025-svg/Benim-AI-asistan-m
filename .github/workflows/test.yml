@@ -27,3 +27,34 @@ jobs:
         run: python -m pip install "cryptography>=44,<51" "psycopg[binary]>=3.2,<4"
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+
+  real-postgres-code-job-concurrency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: cano-test-only
+          POSTGRES_DB: cano_code_jobs_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      CANO_OWNER_PROOF_MODE: off
+      CANO_CODE_JOBS_TEST_ADMIN_URL: postgresql://postgres:cano-test-only@localhost:5432/cano_code_jobs_test
+      CANO_CODE_JOBS_TEST_APP_URL: postgresql://cano_job_test_app:test-only-not-a-production-secret@localhost:5432/cano_code_jobs_test
+      CANO_CODE_JOBS_TEST_DISPOSABLE: "1"
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Install PostgreSQL driver
+        run: python -m pip install "psycopg[binary]>=3.2,<4"
+      - name: Exercise real multi-connection queue
+        run: python -m unittest discover -s tests -p "test_cano_code_jobs_real_postgres.py" -v
