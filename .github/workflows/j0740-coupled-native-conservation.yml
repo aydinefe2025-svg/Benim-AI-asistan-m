@@ -11,7 +11,7 @@ permissions:
   actions: read
 jobs:
   native_cpu:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 100
     container: lwji/carpetx@sha256:8ad8994a62e619ed7f7805958c59da1b3ae7c9cf331bbd9021295c0489e67028
     env:
@@ -108,7 +108,7 @@ jobs:
           PY
           echo 'ffe8829b93a5a716e881d76f22aed89526536819a989ac212535b6649e645f7e  evidence/initial/direct.bin' | sha256sum -c
           sha256sum evidence/initial/direct.bin > evidence/candidate.sha256
-      - name: Extend unchanged native evolution to sixteen RK4 steps
+      - name: Prepare exact long-run parameters and record runner limits
         shell: bash
         run: |
           set -euo pipefail
@@ -125,26 +125,53 @@ jobs:
           assert re.search(r'(?m)^CarpetX::out_tsv_every = 4$', s)
           p.write_text(s)
           PY
+          {
+            printf 'host=%s\n' "$(uname -srvmo)"
+            df -h evidence
+            free -m
+            for f in memory.max memory.swap.max memory.events cpu.max; do
+              if [ -r "/sys/fs/cgroup/$f" ]; then
+                printf '%s\n' "$f"
+                cat "/sys/fs/cgroup/$f"
+              fi
+            done
+            sha256sum evidence/extended.par evidence/initial/direct.bin
+          } > evidence/preflight.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: j0740-extended-native-preflight
+          path: |
+            evidence/preflight.txt
+            evidence/extended.par
+            evidence/candidate.sha256
+          if-no-files-found: error
+          retention-days: 30
+      - name: Extend unchanged native evolution to sixteen RK4 steps
+        shell: bash
+        run: |
+          set -euo pipefail
           export LD_LIBRARY_PATH="/usr/local/lib:/usr/local/lib64:"
           cd evidence
-          (
-            while true; do
+          : > extended.log
+          : > runner-health.log
+          timeout --signal=TERM --kill-after=60s 45m mpiexec -n 1 "$GITHUB_WORKSPACE/workspace/Cactus/exe/cactus_sim" -L 3 extended.par >extended.log 2>&1 &
+          native=$!
+          trap 'kill "$native" 2>/dev/null || true' EXIT
+          while kill -0 "$native" 2>/dev/null; do
+            {
               date -u
               df -h .
-              free -m
-              tail -n 4 extended.log 2>/dev/null || true
-              sleep 30
-            done
-          ) > >(tee runner-health.log) 2>&1 &
-          monitor=$!
-          trap 'kill "$monitor" 2>/dev/null || true' EXIT
-          set +e
-          timeout --signal=TERM --kill-after=60s 45m mpiexec -n 1 "$GITHUB_WORKSPACE/workspace/Cactus/exe/cactus_sim" -L 3 extended.par 2>&1 | tee extended.log
-          codes=("${PIPESTATUS[@]}")
-          set -e
-          printf 'native_exit_code=%s tee_exit_code=%s\n' "${codes[0]}" "${codes[1]}" | tee native-exit.txt
-          test "${codes[0]}" -eq 0
-          test "${codes[1]}" -eq 0
+              head -n 6 /proc/meminfo
+              if [ -r /sys/fs/cgroup/memory.events ]; then cat /sys/fs/cgroup/memory.events; fi
+              tail -n 8 extended.log
+            } | tee -a runner-health.log
+            sleep 20
+          done
+          rc=0
+          wait "$native" || rc=$?
+          printf 'native_exit_code=%s\n' "$rc" | tee native-exit.txt
+          tail -n 80 extended.log
+          test "$rc" -eq 0
           grep -E 'total iterations:[[:space:]]+16[[:space:]]*$' extended.log
           grep -Fx 'Done.' extended.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
