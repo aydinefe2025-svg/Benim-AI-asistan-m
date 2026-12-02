@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 import re
+import unicodedata
 from typing import Callable, Sequence
 
 from core.agent_evolution import CandidateResult
@@ -27,6 +28,14 @@ class BenchmarkCase:
             raise ValueError("Benchmark case fields must be nonempty strings")
 
 
+def benchmark_prompt_identity(prompt: str) -> str:
+    """Conservative duplicate key only; never modify the actual prompt or hash."""
+    normalized = unicodedata.normalize("NFKC", prompt).casefold()
+    # Ignore invisible formatting characters that can disguise copied cases.
+    visible = "".join(ch for ch in normalized if unicodedata.category(ch) != "Cf")
+    return " ".join(visible.split())
+
+
 def _canonical_cases(cases: Sequence[BenchmarkCase]) -> list[dict[str, str]]:
     if not cases or len(cases) > 50:
         raise ValueError("Benchmark must include 1 to 50 cases")
@@ -34,7 +43,7 @@ def _canonical_cases(cases: Sequence[BenchmarkCase]) -> list[dict[str, str]]:
         raise ValueError("Benchmark contains an invalid case")
     if len({case.case_id for case in cases}) != len(cases):
         raise ValueError("Duplicate benchmark case identifiers")
-    if len({" ".join(case.prompt.split()) for case in cases}) != len(cases):
+    if len({benchmark_prompt_identity(case.prompt) for case in cases}) != len(cases):
         raise ValueError("Duplicate benchmark prompts; use distinct questions")
     return [
         {"id": case.case_id, "prompt": case.prompt, "expected": case.expected}

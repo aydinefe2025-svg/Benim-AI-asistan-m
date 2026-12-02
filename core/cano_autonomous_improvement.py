@@ -13,6 +13,7 @@ from core.agent_review_loop import AgentReviewLoop
 from core.provider_failure import failure_category
 from core.benchmark_harness import (
     BenchmarkCase,
+    benchmark_prompt_identity,
     parse_memory_benchmark_cases,
     reject_deterministic_memory_cases,
     run_paired_benchmark,
@@ -159,7 +160,7 @@ def run_bounded_improvement_cycle(
         holdout = parse_memory_benchmark_cases(holdout_cases_json, max_cases=5)
         if len(holdout) != 5:
             raise ValueError("Five holdout cases required")
-        normalized = lambda suite: {" ".join(c.prompt.split()).casefold() for c in suite}
+        normalized = lambda suite: {benchmark_prompt_identity(c.prompt) for c in suite}
         if normalized(cases) & normalized(holdout):
             raise ValueError("Holdout prompts overlap primary suite")
     for case in (*cases, *(holdout or ())):
