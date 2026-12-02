@@ -191,7 +191,7 @@ jobs:
           cd evidence
           mpiexec -n 1 "$GITHUB_WORKSPACE/workspace/Cactus/exe/cactus_sim" -L 3 "$ARM.par" 2>&1 | tee "$ARM.log"
           cd ..
-          python3 research/j0740/native_conformal_candidate.py analyze "$ARM" evidence
+          python3 research/j0740/native_coupled_candidate.py analyze "$ARM" evidence
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
