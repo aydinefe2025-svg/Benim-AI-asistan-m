@@ -164,6 +164,11 @@ jobs:
         with:
           name: j0740-conformal-factors
           path: evidence/factors
+      - name: Independently audit native RNSID velocity and mass/J integrals
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 research/j0740/audit_native_rnsid_integrals.py evidence/initial/direct.bin evidence/factors/factor.bin | tee evidence/native-integral-audit.json
       - name: Apply predictor only after verified nonlinear solve
         shell: bash
         run: |
