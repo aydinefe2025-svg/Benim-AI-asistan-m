@@ -165,5 +165,35 @@ class CodeJobReceiptLinksTests(unittest.TestCase):
         self.assertNotIn("SECRET OWNER", str(ui.messages))
 
 
+    def test_blocked_reason_summary_is_safe_bounded_and_limited_to_recent_eight(self):
+        rows = [
+            {"status": "blocked", "reason_code": code}
+            for code in (
+                "missing_safe_target",
+                "unsafe_candidate",
+                "model_invalid_output",
+                "model_invalid_json",
+                "model_invalid_edits",
+                "source_or_model_unavailable",
+                "private-provider-response-123",
+                "unsafe_candidate",
+            )
+        ]
+        rows.append({"status": "blocked", "reason_code": "candidate_invalid_text"})
+        stats = summarize_recent_code_jobs(rows)
+        reasons = stats["blocked_reason_counts"]
+        self.assertLessEqual(len(reasons), 5)
+        self.assertEqual(8, sum(reasons.values()))
+        self.assertEqual(3, reasons["Diğer"])
+        self.assertNotIn("private-provider-response-123", str(reasons))
+        self.assertNotIn("candidate_invalid_text", str(reasons))
+        self.assertIn("önerilen kod güvenlik denetimini geçmedi", str(reasons))
+
+        ui = FakeUI()
+        render_owner_code_status(ui, rows)
+        self.assertIn("Son engel nedenleri:", ui.messages[0])
+        self.assertNotIn("private-provider-response-123", ui.messages[0])
+
+
 if __name__ == "__main__":
     unittest.main()

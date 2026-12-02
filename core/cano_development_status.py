@@ -64,6 +64,30 @@ def summarize_recent_code_jobs(jobs):
     Render identifiers. Even a complete receipt is not a fresh remote check.
     """
     records = [row for row in jobs if isinstance(row, dict)]
+    counts = {}
+    for row in records[:8]:
+        if row.get("status") == "blocked":
+            code = row.get("reason_code")
+            label = _BLOCKED_REASON_LABELS.get(code, "Diğer") if isinstance(code, str) else "Diğer"
+            counts[label] = counts.get(label, 0) + 1
+    if len(counts) > 5:
+        candidates = [(-n, label) for label, n in counts.items() if label != "Diğer"]
+        ranked = []
+        while candidates and len(ranked) < 4:
+            pair = min(candidates)
+            label = pair[1]
+            ranked.append((label, counts[label]))
+            candidates = [item for item in candidates if item[1] != label]
+        keep = dict(ranked)
+        other = counts.get("Diğer", 0) + sum(n for label, n in counts.items() if label != "Diğer" and label not in keep)
+        if other:
+            keep["Diğer"] = other
+        counts = keep
+    ordered = []
+    while counts:
+        label = min((-n, name) for name, n in counts.items())[1]
+        ordered.append((label, counts.pop(label)))
+    blocked_reason_counts = dict(ordered)
     completed = [
         receipt for receipt in _safe_deployed_receipts(records)
         if receipt["pr"] and receipt["ci"] and receipt["deploy"]
@@ -80,6 +104,7 @@ def summarize_recent_code_jobs(jobs):
         "active": sum(stage_counts.values()),
         "stage_counts": stage_counts,
         "blocked": sum(row.get("status") == "blocked" for row in records),
+        "blocked_reason_counts": blocked_reason_counts,
         "last_pr_url": completed[0]["pr"] if completed else None,
     }
 
@@ -105,6 +130,17 @@ def render_owner_code_status(st, jobs):
         reason = jobs[0].get("reason_code")
         if isinstance(reason, str) and reason in _BLOCKED_REASON_LABELS:
             latest_label += f"Neden: {_BLOCKED_REASON_LABELS[reason]}. "
+        else:
+            latest_label += "Neden: Diğer. "
+    if stats["blocked_reason_counts"]:
+        latest_label += (
+            "Son engel nedenleri: "
+            + " · ".join(
+                f"{label} ({count})"
+                for label, count in stats["blocked_reason_counts"].items()
+            )
+            + ". "
+        )
     st.info(
         f"{latest_label}"
         f"🛠️ CANO kod işleri — Son {stats['total']} kayıt: "
