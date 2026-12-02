@@ -26,6 +26,8 @@ class OwnerCodeStatusTests(unittest.TestCase):
         for reason, label in (
             ("source_or_model_unavailable", "kaynak veya model erişilemedi"),
             ("unsafe_candidate", "önerilen kod güvenlik denetimini geçmedi"),
+            ("model_invalid_json", "model yanıtı okunabilir JSON biçiminde değildi"),
+            ("candidate_unsafe_operation_added", "aday güvenlik denetimini geçmedi"),
         ):
             with self.subTest(reason=reason):
                 st = FakeStreamlit()
