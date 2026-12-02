@@ -29,6 +29,7 @@ jobs:
           python3 -m venv /tmp/j0740-replay
           /tmp/j0740-replay/bin/pip install --only-binary=:all: numpy==2.2.6 scipy==1.15.3
           /tmp/j0740-replay/bin/python research/j0740/conformal_hamilton_predictor.py --selftest
+          /tmp/j0740-replay/bin/python research/j0740/apply_conformal_predictor.py --selftest
       - name: Restore verified baseline archive and exact dependency provenance
         env:
           GH_TOKEN: ${{ github.token }}
