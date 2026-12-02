@@ -91,7 +91,7 @@ class AgentEvaluator:
         }
 
     def approve(self, proposal_id: str, *, approved: bool = False) -> dict:
-        if not approved:
+        if approved is not True:
             raise PermissionError("Explicit activation approval required")
         candidate = self._pending.pop(proposal_id)
         self._previous = self.active
@@ -105,7 +105,7 @@ class AgentEvaluator:
         return {"active": candidate.name, "previous": self._previous.name}
 
     def rollback(self, *, approved: bool = False) -> dict:
-        if not approved:
+        if approved is not True:
             raise PermissionError("Explicit rollback approval required")
         if self._previous is None:
             raise RuntimeError("No previous candidate to restore")
