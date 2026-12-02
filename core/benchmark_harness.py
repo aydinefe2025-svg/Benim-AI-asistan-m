@@ -219,6 +219,26 @@ def run_paired_benchmark(
         )
         for label in responders
     }
+    # Keep the original first-pass receipt fields for compatibility. Report
+    # reliability separately using both already-observed passes, with no
+    # additional responder calls or raw prompt/output/error data.
+    repeat_metrics = {}
+    for label, passes in observed.items():
+        correctness = [
+            [answer == case["expected"] for answer, case in zip(one_pass, canonical)]
+            for one_pass in passes
+        ]
+        repeat_metrics[label] = {
+            "first_pass_correct": sum(correctness[0]),
+            "second_pass_correct": sum(correctness[1]),
+            "both_passes_correct": sum(a and b for a, b in zip(*correctness)),
+            "failed_calls": sum(answer is None for one_pass in passes for answer in one_pass),
+            "total_calls": 2 * total,
+        }
+    repeat_delta = round(
+        (repeat_metrics["candidate"]["both_passes_correct"]
+         - repeat_metrics["baseline"]["both_passes_correct"]) / total, 10
+    )
     baseline = CandidateResult(
         name=baseline_name, passed=scores["baseline"], total=total,
         source_refs=source_refs, reproducible=reproducibility["baseline"],
@@ -236,6 +256,9 @@ def run_paired_benchmark(
         "benchmark_sha256": digest,
         "reproducible": reproducibility,
         "case_results": case_outcomes,
+        "repeat_metrics": repeat_metrics,
+        "repeat_delta": repeat_delta,
+        "comparison_reliable": all(reproducibility.values()),
         "improved_case_ids": [item["case_id"] for item in case_outcomes
                               if item["outcome"] == "improved"],
         "regressed_case_ids": [item["case_id"] for item in case_outcomes
