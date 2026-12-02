@@ -104,6 +104,14 @@ class AutodevReleaseFinalizerTests(unittest.TestCase):
         items[5] = files
         self.assertIsNone(validate_evidence(JOB, BRANCH, *items, LIVE))
 
+    def test_rejection_returns_safe_category_without_payload(self):
+        items = list(evidence())
+        diagnostics = []
+        items[3] = dict(items[3], commit={"id": "c" * 40})
+        self.assertIsNone(validate_evidence(JOB, BRANCH, *items, LIVE,
+                                            diagnostics=diagnostics))
+        self.assertEqual(diagnostics, ["deploy_commit_contract"])
+
     def test_pr_list_is_locator_only_and_full_detail_is_fetched(self):
         source = (Path(__file__).resolve().parents[1]
                   / "scripts" / "cano_autodev_release_finalizer.py").read_text()
