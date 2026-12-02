@@ -1,0 +1,100 @@
+{
+  "compared_orientation_screen": {
+    "cases": [
+      {
+        "all_orientations_certified": false,
+        "belt_teeth": 100,
+        "min_ground_z_gap_mm": 7.0,
+        "min_static_base_axis_gap_mm": 7.611530600463041,
+        "motor_center_xyz_mm": [
+          0,
+          -58.61153060046304,
+          26.0
+        ],
+        "passed_orientations": 0,
+        "unresolved_link_gates_by_case": {
+          "forearm": 0,
+          "upper": 0,
+          "wrist": 6,
+          "yaw": 0
+        }
+      },
+      {
+        "all_orientations_certified": false,
+        "belt_teeth": 104,
+        "min_ground_z_gap_mm": 9.0,
+        "min_static_base_axis_gap_mm": 11.702785272028258,
+        "motor_center_xyz_mm": [
+          0,
+          -62.70278527202826,
+          28.0
+        ],
+        "passed_orientations": 0,
+        "unresolved_link_gates_by_case": {
+          "forearm": 0,
+          "upper": 0,
+          "wrist": 6,
+          "yaw": 0
+        }
+      }
+    ],
+    "crosscheck_revision": "Yaw Belt 100T / 104T",
+    "design_result": "104T CANDIDATE: static base gap model improved; WRIST remaining UNKNOWN in all six orientations",
+    "further_constraints": [
+      "OEM mounting axis and shaft datum",
+      "GT2 tooth geometry & belt manufacturer approved tension",
+      "yaw ring positive torque connection and independent bearing support",
+      "real drive fasteners, belt 3D collision sweep, source link frame survey",
+      "absolute yaw homing after power cycle / independent end stops",
+      "dual-channel hardware emergency stop and physical proof tests"
+    ],
+    "method": "Rev S six axis-aligned OEM outer dimension permutations, +/-2mm reference uncertainty and Rev M/N assumed model kinematics",
+    "moving_wrist_whole_angle_clearance_certified": false,
+    "physical_release": "NO_GO",
+    "whole_drivetrain_cable_belt_swept_clearance_certified": false
+  },
+  "firmware_motion_command_permission": false,
+  "geometry_scenario": {
+    "belt_teeth": 104,
+    "center_distance": 62.70278527202826,
+    "motor_center": [
+      0,
+      -62.70278527202826,
+      28.0
+    ],
+    "ratio": 3.0
+  },
+  "illustrative_load_only": {
+    "assumed_efficiency": 0.85,
+    "example_joint_torque_nm": 0.1,
+    "ideal_belt_tension_difference_N": 5.235987755982988,
+    "motor_torque_reference_nm": 0.03921568627450981,
+    "only_load_example_not_capacity_or_design_load": true
+  },
+  "manufacturing_ready": false,
+  "not_a_live_motor_controller": true,
+  "physical_release": "NO_GO",
+  "power_up_permission": false,
+  "real_hardware_evidence": {
+    "OEM_motor_STEP_and_output_axis": false,
+    "dual_channel_hardware_ESTOP_test": false,
+    "electrical_short_overcurrent_fault_test": false,
+    "hard_stop_mechanical_test": false,
+    "independent_absolute_yaw_position_reference": false,
+    "independent_pitch_drop_guard": false,
+    "measured_real_joint_axes_and_tolerances": false,
+    "motor_horn_coupling_and_bearing_loadpath": false,
+    "physical_load_endurance_fatigue_test": false,
+    "real_motor_continuous_torque_and_thermal": false,
+    "toothed_pulleys_and_belt_tension_measured": false,
+    "whole_angle_motor_belt_cable_clearance": false,
+    "yaw_positive_drive_attachment": false
+  },
+  "required_firmware_interlocks": [
+    "extended position control mode if 3:1 and yaw range ±120deg",
+    "independent absolute yaw output sensor / safe homing after power cycle",
+    "mechanical stops, redundant limit monitoring and fault-latched drive disable",
+    "physical dual-channel E-stop outside software motion controller"
+  ],
+  "source_sha256": "d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d"
+}
