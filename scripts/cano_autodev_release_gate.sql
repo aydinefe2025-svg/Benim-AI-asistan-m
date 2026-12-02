@@ -223,10 +223,10 @@ BEGIN
 END
 $function$;
 
-RESET ROLE;
 REVOKE ALL ON FUNCTION cano_release_gate.finalize(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION cano_release_gate.finalize(uuid)
 TO cano_release_finalizer_exec;
+RESET ROLE;
 
 -- The whole file must be applied as one transaction. Restore the
 -- prior dedicated owner and remove all temporary installer privileges.
