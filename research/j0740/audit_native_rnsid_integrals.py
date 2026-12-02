@@ -95,7 +95,6 @@ def support_sweep(a0,a1):
     for f in fractions:
         before=support_stats(a0,f);after=support_stats(a1,f)
         rows.append({'before':before,'after':after,
-      'matter_support_sweep':support_sweep(a,a2),
                      'relative_change':{
                        'M0':abs(after['M0']/before['M0']-1) if before['M0'] else None,
                        'Jz':abs(after['Jz']/before['Jz']-1) if before['Jz'] else None}})
@@ -124,6 +123,7 @@ def run(data_path,factor_path):
                 'velocity_slots':[19,20,21],'stored_lorentz_slot':22,
                 'coordinate_order':'z,y,x with x contiguous'},
       'before':before,'after':after,
+      'matter_support_sweep':support_sweep(a,a2),
       'relative_change':{
         'M0':abs(after['M0_baryon_geometric_units']/before['M0_baryon_geometric_units']-1),
         'Jz':abs(after['Jz_geometric_units']/before['Jz_geometric_units']-1)},
