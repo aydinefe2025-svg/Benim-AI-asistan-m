@@ -191,7 +191,7 @@ class CodeJobReceiptLinksTests(unittest.TestCase):
 
         ui = FakeUI()
         render_owner_code_status(ui, rows)
-        self.assertIn("Engel nedenleri:", ui.messages[0])
+        self.assertIn("Son engel nedenleri:", ui.messages[0])
         self.assertNotIn("private-provider-response-123", ui.messages[0])
 
 
