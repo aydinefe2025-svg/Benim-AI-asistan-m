@@ -176,7 +176,7 @@ class CodeJobReceiptLinksTests(unittest.TestCase):
                 "model_invalid_edits",
                 "source_or_model_unavailable",
                 "private-provider-response-123",
-                "candidate_no_change",
+                "unsafe_candidate",
             )
         ]
         rows.append({"status": "blocked", "reason_code": "candidate_invalid_text"})
@@ -184,7 +184,7 @@ class CodeJobReceiptLinksTests(unittest.TestCase):
         reasons = stats["blocked_reason_counts"]
         self.assertLessEqual(len(reasons), 5)
         self.assertEqual(8, sum(reasons.values()))
-        self.assertEqual(4, reasons["Diğer"])
+        self.assertEqual(3, reasons["Diğer"])
         self.assertNotIn("private-provider-response-123", str(reasons))
         self.assertNotIn("candidate_invalid_text", str(reasons))
         self.assertIn("önerilen kod güvenlik denetimini geçmedi", str(reasons))
