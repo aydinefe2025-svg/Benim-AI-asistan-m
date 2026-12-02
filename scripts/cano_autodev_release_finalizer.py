@@ -295,7 +295,7 @@ def finalize():
         raise EvidenceBlocked("executor_credential_missing")
     with _connection("cano_release_finalizer_exec", password) as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT cano_release_gate.finalize_autodev(%s::uuid)", (_job_id(),))
+            cur.execute("SELECT cano_release_gate.finalize(%s::uuid)", (_job_id(),))
             if cur.fetchone() != (True,):
                 raise EvidenceBlocked("database_finalizer_refused")
     print("CANO_AUTODEV_FINALIZE=PASS")
