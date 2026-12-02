@@ -218,10 +218,10 @@ class BenchmarkHarnessTests(unittest.TestCase):
             source_refs=("fixture:two-pass",), safety_pass=True)
         self.assertEqual(result["delta"], 0.5)  # Existing receipt semantics remain unchanged.
         self.assertEqual(result.get("repeat_metrics"), {
-            "baseline": {"first_pass_correct": 1, "second_pass_correct": 1,
-                         "both_passes_correct": 1, "failed_calls": 0, "total_calls": 4},
-            "candidate": {"first_pass_correct": 2, "second_pass_correct": 1,
-                          "both_passes_correct": 1, "failed_calls": 0, "total_calls": 4},
+            "baseline": {"first_pass_passed": 1, "second_pass_passed": 1,
+                         "both_passes_passed": 1, "failed_calls": 0, "total_calls": 4},
+            "candidate": {"first_pass_passed": 2, "second_pass_passed": 1,
+                          "both_passes_passed": 1, "failed_calls": 0, "total_calls": 4},
         })
         self.assertEqual(result.get("repeat_delta"), 0.0)
         self.assertIs(result.get("comparison_reliable"), False)
@@ -238,8 +238,8 @@ class BenchmarkHarnessTests(unittest.TestCase):
             "baseline", "candidate", cases, lambda _: "no", candidate,
             source_refs=("fixture:retry",), safety_pass=True)
         self.assertEqual(result.get("repeat_metrics", {}).get("candidate"), {
-            "first_pass_correct": 1, "second_pass_correct": 0,
-            "both_passes_correct": 0, "failed_calls": 1, "total_calls": 2})
+            "first_pass_passed": 1, "second_pass_passed": 0,
+            "both_passes_passed": 0, "failed_calls": 1, "total_calls": 2})
         self.assertEqual(result.get("repeat_delta"), 0.0)
         self.assertIs(result.get("comparison_reliable"), False)
         self.assertEqual(len(calls), 2)
