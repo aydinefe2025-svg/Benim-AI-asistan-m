@@ -55,6 +55,9 @@ class AgentEvaluator:
         delta = round(candidate.score - baseline.score, 10)
         passed = (
             candidate.total >= self.min_tests
+            and baseline.total == candidate.total
+            and baseline.reproducible
+            and bool(baseline.source_refs)
             and candidate.reproducible
             and candidate.safety_pass
             and bool(candidate.source_refs)
