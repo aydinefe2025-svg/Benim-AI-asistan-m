@@ -20,6 +20,37 @@ class AgentEvolutionTests(unittest.TestCase):
         self.assertEqual(result["active"], "stable")
         self.assertEqual(result["candidate"], "candidate")
 
+
+    def test_improvement_requires_reproducible_comparable_baseline(self):
+        from core.benchmark_harness import BenchmarkCase, run_benchmark
+        cases = (BenchmarkCase("a", "Check primary evidence", "verified"),)
+        answers = iter(("wrong", "verified"))
+        old = run_benchmark("unstable", cases, lambda _: next(answers),
+                            source_refs=("fixture:baseline",), safety_pass=True)
+        new = run_benchmark("stable", cases, lambda _: "verified",
+                            source_refs=("fixture:candidate",), safety_pass=True)
+        self.assertFalse(old.reproducible)
+        self.assertTrue(new.reproducible)
+        gate = AgentEvaluator(baseline=old, min_tests=1)
+        result = gate.evaluate(new)
+        self.assertEqual(result["status"], "rejected")
+        self.assertIsNone(result["proposal_id"])
+        self.assertEqual(gate.active, old)
+
+    def test_baseline_without_sources_or_matching_case_count_is_not_comparable(self):
+        candidate = CandidateResult("candidate", 10, 10, ("source",),
+                                    True, True, "a" * 64)
+        for old in (
+            CandidateResult("no-provenance", 8, 10, (), True, True, "a" * 64),
+            CandidateResult("wrong-total", 8, 11, ("source",), True, True, "a" * 64),
+        ):
+            with self.subTest(baseline=old.name):
+                gate = AgentEvaluator(baseline=old, min_tests=10)
+                result = gate.evaluate(candidate)
+                self.assertEqual(result["status"], "rejected")
+                self.assertIsNone(result["proposal_id"])
+                self.assertEqual(gate.active, old)
+
     def test_rejection_of_weak_unsupported_or_unsafe_versions(self):
         for candidate in (
             CandidateResult("weak",8,10,("b",),True,True,"a" * 64),
