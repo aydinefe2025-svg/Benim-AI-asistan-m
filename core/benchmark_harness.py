@@ -229,15 +229,15 @@ def run_paired_benchmark(
             for one_pass in passes
         ]
         repeat_metrics[label] = {
-            "first_pass_correct": sum(correctness[0]),
-            "second_pass_correct": sum(correctness[1]),
-            "both_passes_correct": sum(a and b for a, b in zip(*correctness)),
+            "first_pass_passed": sum(correctness[0]),
+            "second_pass_passed": sum(correctness[1]),
+            "both_passes_passed": sum(a and b for a, b in zip(*correctness)),
             "failed_calls": sum(answer is None for one_pass in passes for answer in one_pass),
             "total_calls": 2 * total,
         }
     repeat_delta = round(
-        (repeat_metrics["candidate"]["both_passes_correct"]
-         - repeat_metrics["baseline"]["both_passes_correct"]) / total, 10
+        (repeat_metrics["candidate"]["both_passes_passed"]
+         - repeat_metrics["baseline"]["both_passes_passed"]) / total, 10
     )
     baseline = CandidateResult(
         name=baseline_name, passed=scores["baseline"], total=total,
