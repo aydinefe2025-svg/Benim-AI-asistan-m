@@ -10,7 +10,7 @@ import re
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
-from core.cano_solution_dispatch import SELF_DEVELOPMENT_GOAL
+from core.cano_solution_dispatch import SELF_DEVELOPMENT_GOAL, OWNER_REPAIR_REQUEST
 from core.postgres_owner_proof import set_owner_context
 
 
@@ -23,8 +23,10 @@ _CYCLE_SUFFIX = (
 )
 _CYCLE_MATCH = re.compile(
     re.escape(SELF_DEVELOPMENT_GOAL) + r"\nDöngü ([1-9][0-9]*)" +
-    re.escape(_CYCLE_SUFFIX)
+    re.escape(_CYCLE_SUFFIX) + r"(\nOnarım denemesi: 1)?"
 )
+_REPAIR_SUFFIX = "\nOnarım denemesi: 1"
+_REPAIRABLE_REASONS = frozenset({"unsafe_candidate", "source_or_model_unavailable"})
 
 
 def _normalize(value: str) -> str:
@@ -82,12 +84,43 @@ class CodeJobStore:
         goal = goal.strip()
         if parse_code_request("CANO kod: " + goal) is None:
             raise ValueError("Invalid development request")
+        submitted_cycle = _CYCLE_MATCH.fullmatch(goal)
+        if submitted_cycle and submitted_cycle.group(2):
+            raise ValueError("Use the explicit owner repair request")
         with self._db() as conn, conn.cursor() as cur:
             self._scope(cur)
             # Serialize an owner's submissions across web sessions and workers.
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s)::bigint)",
                         ("cano-code:" + self.owner_key,))
-            if goal == SELF_DEVELOPMENT_GOAL:
+            if goal == OWNER_REPAIR_REQUEST:
+                cur.execute(
+                    "SELECT id::text,status,goal,created_at,finished_at,reason_code,"
+                    "attempts,branch_name,pr_url,ci_run_url,deploy_id "
+                    "FROM public.cano_code_jobs WHERE owner_key=%s AND goal LIKE %s "
+                    "ORDER BY created_at DESC,id DESC LIMIT 1",
+                    (self.owner_key, SELF_DEVELOPMENT_GOAL + "%"),
+                )
+                latest = cur.fetchone()
+                if not latest:
+                    raise ValueError("No prior development cycle to repair")
+                last_id, state, last_goal, created, finished, reason, attempts, branch, pr, ci, deploy = latest
+                match = _CYCLE_MATCH.fullmatch(last_goal) if isinstance(last_goal, str) else None
+                eligible = (
+                    state == "blocked" and reason in _REPAIRABLE_REASONS
+                    and type(attempts) is int and attempts == 1
+                    and all(value is None for value in (branch, pr, ci, deploy))
+                    and match is not None and not match.group(2)
+                    and isinstance(created, datetime) and created.tzinfo is not None
+                    and isinstance(finished, datetime) and finished.tzinfo is not None
+                    and finished >= created
+                    and datetime.now(timezone.utc) - finished >= _SELF_DEVELOPMENT_COOLDOWN
+                )
+                if not eligible:
+                    return {"id": last_id, "status": state, "duplicate": True}
+                goal = last_goal + _REPAIR_SUFFIX
+                if len(goal) > 1200:
+                    raise ValueError("Repair goal exceeds bound")
+            elif goal == SELF_DEVELOPMENT_GOAL:
                 # Preserve all prior immutable receipts. A completed cycle may
                 # advance once; running/blocked/recent cycles never auto-retry.
                 cur.execute(
