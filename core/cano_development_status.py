@@ -57,7 +57,13 @@ def _safe_deployed_receipts(jobs):
         }
 
 
-def _blocked_reason_counts(records):
+def summarize_recent_code_jobs(jobs):
+    """Summarize owner entries with complete, canonical PR/CI/Render receipts.
+
+    A stored deployed status is not evidence without its own PR, CI and
+    Render identifiers. Even a complete receipt is not a fresh remote check.
+    """
+    records = [row for row in jobs if isinstance(row, dict)]
     counts = {}
     for row in records[:8]:
         if row.get("status") == "blocked":
@@ -71,15 +77,7 @@ def _blocked_reason_counts(records):
         if other:
             keep["Diğer"] = other
         counts = keep
-    return dict(sorted(counts.items(), key=lambda item: (-item[1], item[0])))
-
-def summarize_recent_code_jobs(jobs):
-    """Summarize owner entries with complete, canonical PR/CI/Render receipts.
-
-    A stored deployed status is not evidence without its own PR, CI and
-    Render identifiers. Even a complete receipt is not a fresh remote check.
-    """
-    records = [row for row in jobs if isinstance(row, dict)]
+    blocked_reason_counts = dict(sorted(counts.items(), key=lambda item: (-item[1], item[0])))
     completed = [
         receipt for receipt in _safe_deployed_receipts(records)
         if receipt["pr"] and receipt["ci"] and receipt["deploy"]
@@ -96,7 +94,7 @@ def summarize_recent_code_jobs(jobs):
         "active": sum(stage_counts.values()),
         "stage_counts": stage_counts,
         "blocked": sum(row.get("status") == "blocked" for row in records),
-        "blocked_reason_counts": _blocked_reason_counts(records),
+        "blocked_reason_counts": blocked_reason_counts,
         "last_pr_url": completed[0]["pr"] if completed else None,
     }
 
