@@ -109,7 +109,8 @@ class CodeJobStore:
                     state == "blocked" and reason in _REPAIRABLE_REASONS
                     and type(attempts) is int and attempts == 1
                     and all(value is None for value in (branch, pr, ci, deploy))
-                    and match is not None and not match.group(2)
+                    and (last_goal == SELF_DEVELOPMENT_GOAL
+                         or (match is not None and not match.group(2)))
                     and isinstance(created, datetime) and created.tzinfo is not None
                     and isinstance(finished, datetime) and finished.tzinfo is not None
                     and finished >= created
@@ -117,7 +118,9 @@ class CodeJobStore:
                 )
                 if not eligible:
                     return {"id": last_id, "status": state, "duplicate": True}
-                goal = last_goal + _REPAIR_SUFFIX
+                base_goal = (SELF_DEVELOPMENT_GOAL + "\nDöngü 1" + _CYCLE_SUFFIX
+                             if last_goal == SELF_DEVELOPMENT_GOAL else last_goal)
+                goal = base_goal + _REPAIR_SUFFIX
                 if len(goal) > 1200:
                     raise ValueError("Repair goal exceeds bound")
             elif goal == SELF_DEVELOPMENT_GOAL:
