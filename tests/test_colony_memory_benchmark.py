@@ -102,6 +102,47 @@ class ColonyMemoryBenchmarkTests(unittest.TestCase):
                     self.assertTrue(all("Prefer primary evidence" in prompt
                                         for prompt in provider_prompts[1::2]))
 
+    def test_panel_exposes_repeat_results_and_warns_on_unstable_gain(self):
+        class RecordingUI(BenchmarkPanelUI):
+            def write(self, *args, **kwargs):
+                self.calls.append(("write", " ".join(map(str, args))))
+
+            def download_button(self, *args, **kwargs):
+                self.calls.append(("download", kwargs["data"]))
+
+        for stable in (True, False):
+            with self.subTest(stable=stable), tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "colony.sqlite3"
+                colony = AgentColony(path)
+                agent = colony.create_founder("researcher", "Verify evidence")
+                colony.feedback(agent, "*", "Prefer primary evidence",
+                                "review:fixture", accepted=True)
+                ui = RecordingUI(run_benchmark=True)
+                ui.case_json = json.dumps([{"case_id": "one", "prompt": "private question",
+                                           "expected": "private reference answer"}])
+                calls = []
+                outputs = iter(["miss", "private reference answer", "miss",
+                                "private reference answer" if stable else "other"])
+                def answer(prompt):
+                    calls.append(prompt)
+                    return next(outputs)
+                with patch("core.colony_panel._session_database_path", return_value=path):
+                    render_colony_panel(ui, answer=answer)
+                self.assertEqual(len(calls), 4)
+                self.assertTrue(any("İki denemede de" in message
+                                    for kind, message in ui.calls if kind == "write"))
+                self.assertEqual(any("Güvenilir iyileşme kanıtı değil" in message
+                                     for kind, message in ui.calls if kind == "warning"),
+                                 not stable)
+                report = json.loads(next(message for kind, message in ui.calls
+                                         if kind == "download"))
+                self.assertEqual(report["repeat_delta"], 1.0 if stable else 0.0)
+                self.assertIs(report["comparison_reliable"], stable)
+                self.assertEqual(report["repeat_metrics"]["candidate"]["both_passes_passed"],
+                                 int(stable))
+                self.assertNotIn("private question", repr(report))
+                self.assertNotIn("private reference answer", repr(report))
+
     def test_ui_case_parser_bounds_and_normalizes_human_labeled_cases(self):
         cases = parse_memory_benchmark_cases(
             '[{"case_id":" case-1 ","prompt":" Question? ","expected":" Answer "}]')
