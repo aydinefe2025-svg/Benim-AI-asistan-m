@@ -110,3 +110,28 @@ class AgentEvolutionTests(unittest.TestCase):
             with self.subTest(passed=passed,total=total):
                 with self.assertRaises(ValueError):
                     CandidateResult("bad",passed,total,("source",),True,True,"a" * 64)
+
+    def test_activation_rejects_nonboolean_approval(self):
+        for value in ("false", "no", 1, [False], None, False):
+            with self.subTest(value=value):
+                base = CandidateResult("stable", 8, 10, ("source",), True, True, "a" * 64)
+                candidate = CandidateResult("candidate", 9, 10, ("source",), True, True, "a" * 64)
+                evaluator = AgentEvaluator(baseline=base)
+                proposal = evaluator.evaluate(candidate)["proposal_id"]
+                with self.assertRaises(PermissionError):
+                    evaluator.approve(proposal, approved=value)
+                self.assertEqual(evaluator.active, base)
+                self.assertEqual(evaluator.approve(proposal, approved=True)["active"], "candidate")
+
+    def test_rollback_rejects_nonboolean_approval(self):
+        for value in ("false", "no", 1, [False], None, False):
+            with self.subTest(value=value):
+                base = CandidateResult("stable", 8, 10, ("source",), True, True, "a" * 64)
+                candidate = CandidateResult("candidate", 9, 10, ("source",), True, True, "a" * 64)
+                evaluator = AgentEvaluator(baseline=base)
+                proposal = evaluator.evaluate(candidate)["proposal_id"]
+                evaluator.approve(proposal, approved=True)
+                with self.assertRaises(PermissionError):
+                    evaluator.rollback(approved=value)
+                self.assertEqual(evaluator.active, candidate)
+                self.assertEqual(evaluator.rollback(approved=True)["active"], "stable")
