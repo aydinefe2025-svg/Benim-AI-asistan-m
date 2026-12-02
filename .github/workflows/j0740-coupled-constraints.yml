@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Fail fast on Python syntax errors
+        run: python3 -m py_compile research/j0740/coupled_euler_constraints.py research/j0740/conformal_hamilton_predictor.py research/j0740/native_coupled_candidate.py
       - name: Restore immutable spatial audit implementation and test algebra
         run: |
           set -euo pipefail
