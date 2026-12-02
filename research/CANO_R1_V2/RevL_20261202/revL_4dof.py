@@ -187,7 +187,7 @@ def scan(model,n=256,seed=20261202):
     if not isinstance(n,int) or n<1 or n>50000:raise ValueError('Invalid sample count')
     rng=np.random.default_rng(seed)
     angle_lo=np.deg2rad([-120.,-25.,-145.,-90.])
-    angle_hi=np.deg2rad([120.,100.,0.,90.])
+    angle_hi=np.deg2rad([120.,32.,0.,90.])
     mx=np.zeros(4);mxg=np.zeros(4);worst=[None]*4
     for i in range(n):
         q=rng.uniform(angle_lo,angle_hi)
