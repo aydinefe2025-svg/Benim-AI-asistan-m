@@ -64,6 +64,87 @@ def evidence():
 
 
 class AutodevReleaseFinalizerTests(unittest.TestCase):
+
+    def test_network_unreachable_before_query_uses_same_role_over_neon_https(self):
+        import http.client
+        import json
+        import os
+        import sys
+        import types
+        from unittest.mock import MagicMock, patch
+        from scripts import cano_autodev_release_finalizer as finalizer
+
+        class OperationalError(Exception):
+            pass
+
+        env = {
+            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_EVENT_NAME": "workflow_dispatch",
+            "GITHUB_REPOSITORY": REPO,
+            "CANO_AUTODEV_JOB_ID": JOB,
+            "CANO_AUTODEV_DATABASE_URL":
+                "postgresql://unused:unused@ep-example.c-7.eu-central-1.aws.neon.tech/assistant_pg",
+            "CANO_RELEASE_FINALIZER_EXEC": "test-only:p@ss",
+        }
+        response = MagicMock(status=200)
+        response.read.return_value = json.dumps({"results": [
+            {"rows": []}, {"rows": []}, {"rowCount": 1, "rows": [["t"]],
+             "fields": [{"dataTypeID": 16}]},
+        ]}).encode()
+        https = MagicMock()
+        https.getresponse.return_value = response
+        with patch.dict(os.environ, env, clear=True), patch.dict(
+            sys.modules, {"psycopg": types.SimpleNamespace(OperationalError=OperationalError)}
+        ), patch.object(finalizer, "_connection",
+                       side_effect=OperationalError("network is unreachable")), patch.object(
+            http.client, "HTTPSConnection", return_value=https
+        ) as client:
+            try:
+                finalizer.finalize()
+            except OperationalError:
+                self.fail("pre-query network failure must use the same-role HTTPS transport")
+        client.assert_called_once_with("api.c-7.eu-central-1.aws.neon.tech", timeout=20)
+        method, route = https.request.call_args.args[:2]
+        self.assertEqual((method, route), ("POST", "/sql"))
+        kwargs = https.request.call_args.kwargs
+        self.assertIn("cano_release_finalizer_exec:test-only%3Ap%40ss@ep-example.",
+                      kwargs["headers"]["Neon-Connection-String"])
+        self.assertNotIn("unused", kwargs["headers"]["Neon-Connection-String"])
+        queries = json.loads(kwargs["body"])["queries"]
+        self.assertEqual([q["query"] for q in queries[:2]],
+                         ["SET LOCAL statement_timeout = 10000",
+                          "SET LOCAL lock_timeout = 3000"])
+        self.assertEqual(queries[2], {
+            "query": "SELECT cano_release_gate.finalize($1::uuid)", "params": [JOB],
+        })
+        https.close.assert_called_once()
+
+    def test_authentication_error_does_not_switch_transport(self):
+        import http.client
+        import os
+        import sys
+        import types
+        from unittest.mock import patch
+        from scripts import cano_autodev_release_finalizer as finalizer
+
+        class OperationalError(Exception):
+            pass
+
+        env = {"GITHUB_REF": "refs/heads/main",
+               "GITHUB_EVENT_NAME": "workflow_dispatch",
+               "GITHUB_REPOSITORY": REPO,
+               "CANO_AUTODEV_JOB_ID": JOB,
+               "CANO_RELEASE_FINALIZER_EXEC": "test-only"}
+        with patch.dict(os.environ, env, clear=True), patch.dict(
+            sys.modules, {"psycopg": types.SimpleNamespace(OperationalError=OperationalError)}
+        ), patch.object(finalizer, "_connection",
+                       side_effect=OperationalError("password authentication failed")), patch.object(
+            http.client, "HTTPSConnection"
+        ) as client:
+            with self.assertRaises(OperationalError):
+                finalizer.finalize()
+            client.assert_not_called()
+
     def test_operational_errors_map_to_safe_categories_only(self):
         cases = {
             'could not translate host name "private.neon.tech"':

@@ -270,6 +270,93 @@ def _connection(role: str, password: str):
     )
 
 
+
+def _https_gate(role: str, password: str, query: str, params: tuple):
+    """Use Neon's HTTPS SQL transport with the original scoped login only."""
+    import http.client
+    parsed = urlsplit(os.getenv("CANO_AUTODEV_DATABASE_URL", ""))
+    host = parsed.hostname or ""
+    if (parsed.scheme not in ("postgresql", "postgres")
+            or parsed.port not in (None, 5432)
+            or unquote(parsed.path.lstrip("/")) != "assistant_pg"
+            or not re.fullmatch(
+                r"ep-[a-z0-9-]+[.]c-[0-9]+[.][a-z0-9-]+[.]aws[.]neon[.]tech", host)
+            or role not in ("cano_release_receipt_reviewer", "cano_release_finalizer_exec")):
+        raise EvidenceBlocked("database_https_target_rejected")
+    pieces = query.split("%s")
+    if len(pieces) != len(params) + 1:
+        raise EvidenceBlocked("database_https_query_contract")
+    parameterized = pieces[0] + "".join(
+        f"${index}{piece}" for index, piece in enumerate(pieces[1:], 1)
+    )
+    # A single non-interactive transaction preserves both server-side deadlines.
+    body = json.dumps({"queries": [
+        {"query": "SET LOCAL statement_timeout = 10000", "params": []},
+        {"query": "SET LOCAL lock_timeout = 3000", "params": []},
+        {"query": parameterized, "params": list(params)},
+    ]}).encode("utf-8")
+    connection_string = (
+        f"postgresql://{quote(role, safe='')}:{quote(password, safe='')}"
+        f"@{host}/assistant_pg?sslmode=require"
+    )
+    headers = {
+        "Content-Type": "application/json",
+        "Neon-Connection-String": connection_string,
+        "Neon-Raw-Text-Output": "true",
+        "Neon-Array-Mode": "true",
+    }
+    # HTTPSConnection uses certificate validation and never follows redirects.
+    api_host = "api." + host.split(".", 1)[1]
+    client = http.client.HTTPSConnection(api_host, timeout=20)
+    try:
+        client.request("POST", "/sql", body=body, headers=headers)
+        response = client.getresponse()
+        if response.status != 200:
+            raise EvidenceBlocked("database_https_request_rejected")
+        raw = response.read(65537)
+        if len(raw) > 65536:
+            raise EvidenceBlocked("database_https_response_too_large")
+        data = json.loads(raw)
+    except (OSError, http.client.HTTPException):
+        raise EvidenceBlocked("database_https_transport_failed") from None
+    except (ValueError, UnicodeError):
+        raise EvidenceBlocked("database_https_response_invalid") from None
+    finally:
+        client.close()
+    results = data.get("results") if isinstance(data, dict) else None
+    result = results[2] if isinstance(results, list) and len(results) == 3 else None
+    if (not isinstance(result, dict) or result.get("rowCount") != 1
+            or not isinstance(result.get("fields"), list)
+            or len(result["fields"]) != 1
+            or not isinstance(result["fields"][0], dict)
+            or result["fields"][0].get("dataTypeID") != 16
+            or result.get("rows") not in ([["t"]], [["f"]])):
+        raise EvidenceBlocked("database_https_result_invalid")
+    return result["rows"] == [["t"]]
+
+
+def _call_gate(role: str, password: str, query: str, params: tuple):
+    import psycopg
+    try:
+        conn = _connection(role, password)
+    except psycopg.OperationalError as exc:
+        # Only an unreachable network before any SQL can select the alternate
+        # transport. Authentication, TLS, and in-flight/commit errors fail closed.
+        state = getattr(exc, "sqlstate", None)
+        message = str(exc).lower()
+        if (state is not None
+                or any(value in message for value in (
+                    "authentication", "password", "certificate", "ssl error", "tls error"))
+                or _safe_operational_error_category(state, message)
+                != "database_network_unreachable"):
+            raise
+        return _https_gate(role, password, query, params)
+    with conn:
+        with conn.cursor() as cur:
+            cur.execute(query, params)
+            return cur.fetchone() == (True,)
+
+
 def review():
     if (os.getenv("GITHUB_REF") != "refs/heads/main"
             or os.getenv("GITHUB_EVENT_NAME") != "workflow_dispatch"
@@ -282,17 +369,15 @@ def review():
     if not all((gh_token, render_token, owner_key, password)):
         raise EvidenceBlocked("review_credentials_missing")
     receipt = _release_evidence(gh_token, render_token, _job_id())
-    with _connection("cano_release_receipt_reviewer", password) as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                """SELECT cano_release_gate.approve_autodev_receipt(
-                   %s::uuid,%s,%s,%s,%s,%s,%s,%s::timestamptz)""",
-                (receipt["job_id"], owner_key, receipt["branch_name"],
-                 receipt["pr_url"], receipt["head_sha"], receipt["ci_url"],
-                 receipt["deploy_id"], receipt["finished_at"]),
-            )
-            if cur.fetchone() != (True,):
-                raise EvidenceBlocked("database_review_gate_refused")
+    if not _call_gate(
+        "cano_release_receipt_reviewer", password,
+        """SELECT cano_release_gate.approve_autodev_receipt(
+           %s::uuid,%s,%s,%s,%s,%s,%s,%s::timestamptz)""",
+        (receipt["job_id"], owner_key, receipt["branch_name"],
+         receipt["pr_url"], receipt["head_sha"], receipt["ci_url"],
+         receipt["deploy_id"], receipt["finished_at"]),
+    ):
+        raise EvidenceBlocked("database_review_gate_refused")
     print("CANO_AUTODEV_REVIEW=PASS")
 
 
@@ -304,11 +389,11 @@ def finalize():
     password = os.getenv("CANO_RELEASE_FINALIZER_EXEC", "")
     if not password:
         raise EvidenceBlocked("executor_credential_missing")
-    with _connection("cano_release_finalizer_exec", password) as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT cano_release_gate.finalize(%s::uuid)", (_job_id(),))
-            if cur.fetchone() != (True,):
-                raise EvidenceBlocked("database_finalizer_refused")
+    if not _call_gate(
+        "cano_release_finalizer_exec", password,
+        "SELECT cano_release_gate.finalize(%s::uuid)", (_job_id(),),
+    ):
+        raise EvidenceBlocked("database_finalizer_refused")
     print("CANO_AUTODEV_FINALIZE=PASS")
 
 
