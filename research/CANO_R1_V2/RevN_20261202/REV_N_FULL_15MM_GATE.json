@@ -1,0 +1,243 @@
+{
+  "ALL_COLLISIONS_PROVEN_ABSENT": false,
+  "actuator_command_generated": false,
+  "ground_lower_mm": 12.311039260913006,
+  "limits_deg": {
+    "elbow": [
+      -145.0,
+      0.0
+    ],
+    "shoulder": [
+      -25.0,
+      32.0
+    ],
+    "wrist": [
+      -90.0,
+      90.0
+    ],
+    "yaw": [
+      -120.0,
+      120.0
+    ]
+  },
+  "link_part_inventory": {
+    "base": 1,
+    "forearm": 8,
+    "upper": 8,
+    "wrist": 16,
+    "yaw": 2
+  },
+  "model": "REV_L_M_PROVISIONAL_RIGID_4DOF",
+  "nonadjacent_min_separation_design_screen_mm": 15.0,
+  "not_a_fabrication_tolerance_or_standard_requirement": true,
+  "pair_results": [
+    {
+      "aabb_overlap_does_not_prove_mesh_contact": true,
+      "boxes_visited": 0,
+      "certified_min_axis_gap_mm": 21.99995867052614,
+      "guaranteed_vertical_gap_mm": 21.99995867052614,
+      "pair": [
+        "base",
+        "upper"
+      ],
+      "proof": "REV_M_ANALYTIC_Z_LOWER_BOUND_VERSUS_FIXED_BASE_Z_UPPER",
+      "proven_nonoverlap_subdomains": 1,
+      "unresolved_subdomains": 0,
+      "whole_angle_domain_certified_separated": true
+    },
+    {
+      "aabb_overlap_does_not_prove_mesh_contact": true,
+      "boxes_visited": 0,
+      "certified_min_axis_gap_mm": 59.41894284797313,
+      "guaranteed_vertical_gap_mm": 59.41894284797313,
+      "pair": [
+        "base",
+        "forearm"
+      ],
+      "proof": "REV_M_ANALYTIC_Z_LOWER_BOUND_VERSUS_FIXED_BASE_Z_UPPER",
+      "proven_nonoverlap_subdomains": 1,
+      "unresolved_subdomains": 0,
+      "whole_angle_domain_certified_separated": true
+    },
+    {
+      "aabb_overlap_does_not_prove_mesh_contact": true,
+      "boxes_visited": 997,
+      "budget": 8192,
+      "certified_min_axis_gap_mm": 15.209032537260889,
+      "depth": 12,
+      "pair": [
+        "base",
+        "wrist"
+      ],
+      "part_pair_refinement": {
+        "certified_clear_part_pairs": 16,
+        "total_part_pairs": 16,
+        "unresolved_part_pairs": []
+      },
+      "proof": "SOUND_PARTWISE_INTERVAL_AABB_BRANCH_AND_BOUND",
+      "proven_nonoverlap_subdomains": 410,
+      "unresolved_example_joint_intervals_rad": [
+        [
+          -2.0943951023931953,
+          -1.832595714594046
+        ],
+        [
+          -0.4363323129985824,
+          -0.1876228945893904
+        ],
+        [
+          -2.530727415391778,
+          -2.214386488467806
+        ],
+        [
+          -1.5707963267948966,
+          -1.1780972450961724
+        ]
+      ],
+      "unresolved_subdomains": 0,
+      "whole_angle_domain_certified_separated": true
+    },
+    {
+      "aabb_overlap_does_not_prove_mesh_contact": true,
+      "boxes_visited": 159,
+      "budget": 8192,
+      "certified_min_axis_gap_mm": 21.232924459648252,
+      "depth": 12,
+      "pair": [
+        "yaw",
+        "forearm"
+      ],
+      "proof": "SOUND_INTERVAL_AABB_BRANCH_AND_BOUND",
+      "proven_nonoverlap_subdomains": 80,
+      "unresolved_example_joint_intervals_rad": null,
+      "unresolved_subdomains": 0,
+      "whole_angle_domain_certified_separated": true
+    },
+    {
+      "aabb_overlap_does_not_prove_mesh_contact": true,
+      "boxes_visited": 163,
+      "budget": 8192,
+      "certified_min_axis_gap_mm": 15.049068169530926,
+      "depth": 12,
+      "pair": [
+        "yaw",
+        "wrist"
+      ],
+      "part_pair_refinement": {
+        "certified_clear_part_pairs": 32,
+        "total_part_pairs": 32,
+        "unresolved_part_pairs": []
+      },
+      "proof": "SOUND_PARTWISE_INTERVAL_AABB_BRANCH_AND_BOUND",
+      "proven_nonoverlap_subdomains": 73,
+      "unresolved_example_joint_intervals_rad": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          -0.3119776037939864,
+          -0.1876228945893904
+        ],
+        [
+          -2.530727415391778,
+          -2.372556951929792
+        ],
+        [
+          -1.5707963267948966,
+          -1.4726215563702154
+        ]
+      ],
+      "unresolved_subdomains": 0,
+      "whole_angle_domain_certified_separated": true
+    },
+    {
+      "aabb_overlap_does_not_prove_mesh_contact": true,
+      "boxes_visited": 1393,
+      "budget": 8192,
+      "certified_min_axis_gap_mm": null,
+      "convex_hull_refinement": {
+        "certified_min_axis_gap_mm": null,
+        "cleared_subdomains": 60,
+        "encloses_all_source_mesh_vertices": true,
+        "interval_nodes": 325,
+        "method": "XZ_CONVEX_HULL_VERTEX_INTERVAL_WITH_COMMON_YAW_SHOULDER_CANCELED",
+        "part_a": "upper",
+        "part_b": "wrist",
+        "physical_mechanical_clearance_approved": false,
+        "unresolved_subdomains": 103,
+        "whole_angle_domain_certified_separated": false
+      },
+      "depth": 12,
+      "pair": [
+        "upper",
+        "wrist"
+      ],
+      "part_pair_refinement": {
+        "certified_clear_part_pairs": 127,
+        "total_part_pairs": 128,
+        "unresolved_part_pairs": [
+          {
+            "interval_boxes_visited": 1559,
+            "part_a": "upper",
+            "part_b": "wrist",
+            "unresolved_subdomains": 638
+          }
+        ]
+      },
+      "proof": "UNRESOLVED_AFTER_PARTWISE_AABB; NOT_COLLISION_EVIDENCE",
+      "proven_nonoverlap_subdomains": 172,
+      "unresolved_example_joint_intervals_rad": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ],
+        [
+          -2.530727415391778,
+          -2.4911847995262812
+        ],
+        [
+          -1.5707963267948966,
+          -1.521708941582556
+        ]
+      ],
+      "unresolved_subdomains": 525,
+      "whole_angle_domain_certified_separated": false
+    }
+  ],
+  "physical_release": "NO_GO",
+  "scope": "SIX_NONADJACENT_LINK_PAIRS_ONLY; no adjacent links, cables or servo solids",
+  "source_sha256": "d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d",
+  "unresolved_pairs": [
+    [
+      "upper",
+      "wrist"
+    ]
+  ],
+  "whole_domain_proven_clear_pairs": [
+    [
+      "base",
+      "upper"
+    ],
+    [
+      "base",
+      "forearm"
+    ],
+    [
+      "base",
+      "wrist"
+    ],
+    [
+      "yaw",
+      "forearm"
+    ],
+    [
+      "yaw",
+      "wrist"
+    ]
+  ]
+}
