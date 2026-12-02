@@ -206,5 +206,53 @@ class BenchmarkHarnessTests(unittest.TestCase):
             self.assertEqual(provider.calls, 0)
 
 
+
+    def test_paired_repeat_metrics_expose_first_pass_overstatement(self):
+        cases = (BenchmarkCase("A", "Check source A", "yes"),
+                 BenchmarkCase("B", "Check source B", "yes"))
+        baseline_answers = iter(("yes", "no", "yes", "no"))
+        candidate_answers = iter(("yes", "yes", "no", "yes"))
+        result = run_paired_benchmark(
+            "baseline", "candidate", cases,
+            lambda _: next(baseline_answers), lambda _: next(candidate_answers),
+            source_refs=("fixture:two-pass",), safety_pass=True)
+        self.assertEqual(result["delta"], 0.5)  # Existing receipt semantics remain unchanged.
+        self.assertEqual(result.get("repeat_metrics"), {
+            "baseline": {"first_pass_correct": 1, "second_pass_correct": 1,
+                         "both_passes_correct": 1, "failed_calls": 0, "total_calls": 4},
+            "candidate": {"first_pass_correct": 2, "second_pass_correct": 1,
+                          "both_passes_correct": 1, "failed_calls": 0, "total_calls": 4},
+        })
+        self.assertEqual(result.get("repeat_delta"), 0.0)
+        self.assertIs(result.get("comparison_reliable"), False)
+
+    def test_paired_repeat_metrics_count_failed_calls_without_raw_error_text(self):
+        cases = (BenchmarkCase("A", "Check source A", "yes"),)
+        calls = []
+        def candidate(prompt):
+            calls.append(prompt)
+            if len(calls) == 2:
+                raise RuntimeError("private provider diagnostic")
+            return "yes"
+        result = run_paired_benchmark(
+            "baseline", "candidate", cases, lambda _: "no", candidate,
+            source_refs=("fixture:retry",), safety_pass=True)
+        self.assertEqual(result.get("repeat_metrics", {}).get("candidate"), {
+            "first_pass_correct": 1, "second_pass_correct": 0,
+            "both_passes_correct": 0, "failed_calls": 1, "total_calls": 2})
+        self.assertEqual(result.get("repeat_delta"), 0.0)
+        self.assertIs(result.get("comparison_reliable"), False)
+        self.assertEqual(len(calls), 2)
+        self.assertNotIn("private provider diagnostic", repr(result))
+
+    def test_paired_repeat_metrics_preserve_stable_improvement(self):
+        result = run_paired_benchmark(
+            "baseline", "candidate", (BenchmarkCase("A", "Check source A", "yes"),),
+            lambda _: "no", lambda _: "yes",
+            source_refs=("fixture:stable",), safety_pass=True)
+        self.assertEqual(result.get("repeat_delta"), 1.0)
+        self.assertIs(result.get("comparison_reliable"), True)
+
+
 if __name__ == "__main__":
     unittest.main()
