@@ -57,6 +57,38 @@ def _safe_deployed_receipts(jobs):
         }
 
 
+def _blocked_reason_counts(records):
+    """Count only fixed labels from the eight newest owner-scoped receipts."""
+    counts = {}
+    for row in records[:8]:
+        if row.get("status") != "blocked":
+            continue
+        code = row.get("reason_code")
+        label = (
+            _BLOCKED_REASON_LABELS.get(code, "Diğer")
+            if isinstance(code, str) else "Diğer"
+        )
+        counts[label] = counts.get(label, 0) + 1
+
+    if len(counts) > 5:
+        ranked = sorted(
+            ((label, count) for label, count in counts.items()
+             if label != "Diğer"),
+            key=lambda item: (-item[1], item[0]),
+        )
+        keep = dict(ranked[:4])
+        overflow = sum(
+            count for label, count in counts.items()
+            if label != "Diğer" and label not in keep
+        )
+        other = counts.get("Diğer", 0) + overflow
+        if other:
+            keep["Diğer"] = other
+        counts = keep
+
+    return dict(sorted(counts.items(), key=lambda item: (-item[1], item[0])))
+
+
 def summarize_recent_code_jobs(jobs):
     """Summarize owner entries with complete, canonical PR/CI/Render receipts.
 
@@ -80,6 +112,7 @@ def summarize_recent_code_jobs(jobs):
         "active": sum(stage_counts.values()),
         "stage_counts": stage_counts,
         "blocked": sum(row.get("status") == "blocked" for row in records),
+        "blocked_reason_counts": _blocked_reason_counts(records),
         "last_pr_url": completed[0]["pr"] if completed else None,
     }
 
@@ -118,7 +151,16 @@ def render_owner_code_status(st, jobs):
         f"{stats['stage_counts']['pr_open']} PR taslağı kaydı · "
         f"{stats['stage_counts']['ci_verified']} CI doğrulama etiketi · "
         f"{stats['blocked']} engellendi. "
-        "Görünen bağlantılar kayıt kanıtıdır; CI başarısı ve Render LIVE "
+        + (
+            "Engel nedenleri: "
+            + " · ".join(
+                f"{label} ({count})"
+                for label, count in stats["blocked_reason_counts"].items()
+            )
+            + ". "
+            if stats["blocked_reason_counts"] else ""
+        )
+        + "Görünen bağlantılar kayıt kanıtıdır; CI başarısı ve Render LIVE "
         "bu ekranda bağımsız olarak yeniden kontrol edilmemiştir."
     )
     if stats["last_pr_url"]:
