@@ -74,7 +74,7 @@ def support_stats(a, fraction):
     dv=np.sqrt(det)*DX**3
     threshold=float(rho.max())*fraction
     mask=(rho>threshold) if fraction else (rho>0)
-    h=1+eps/np.maximum(rho,np.finfo(float).tiny)+p/np.maximum(rho,np.finfo(float).tiny)
+    h=1+eps+p/np.maximum(rho,np.finfo(float).tiny)
     vxlo=gxx*vx+gxy*vy+gxz*vz
     vylo=gxy*vx+gyy*vy+gyz*vz
     m0=float(np.sum((rho*W*dv)[mask],dtype=np.longdouble))
@@ -89,6 +89,10 @@ def support_sweep(a0,a1):
     mode_i=int(np.argmax(counts))
     rho_max=float(positive.max())
     rho_mode=float(vals[mode_i])
+    base=moments(a0)
+    full=support_stats(a0,0.0)
+    assert abs(full['M0']/base['M0_baryon_geometric_units']-1)<1e-12
+    assert abs(full['Jz']/base['Jz_geometric_units']-1)<1e-12, (full['Jz'],base['Jz_geometric_units'])
     fractions=sorted(set([0.0,1e-7,1e-6,1e-5,1e-4,1e-3,
                           rho_mode/rho_max*0.99,rho_mode/rho_max*1.01]))
     rows=[]
