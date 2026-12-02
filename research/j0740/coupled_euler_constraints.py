@@ -101,6 +101,100 @@ def matter(a,gc,gv,recon):
         v=c2v(v);W=1/np.sqrt(1-dot(v,mv(gv,v)))
     hW2=(rho*(1+e)+p)*W**2
     return hW2-p,hW2[...,None]*mv(gv,v)
+
+def eos_derivatives(eos,rho):
+    x=np.log10(rho)
+    i=np.clip(np.searchsorted(eos.x,x,side='right')-1,0,len(eos.x)-2)
+    dx=eos.x[i+1]-eos.x[i]
+    dH=eos.H[i+1]-eos.H[i]
+    dx_dH=dx/dH
+    eps,p=eos.state(rho)
+    gamma=np.interp(x,eos.x,eos.g)
+    deps=(eos.e[i+1]-eos.e[i])/dx
+    dg=(eos.g[i+1]-eos.g[i])/dx
+    dr=rho*np.log(10)*dx_dH
+    de=deps*dx_dH
+    dp=p*np.log(10)*(gamma+x*dg)*dx_dH
+    return dr,de,dp
+
+class ReducedMatterJacobian:
+    """Exact piecewise-linear EOS response including the two global moment constraints."""
+    def __init__(self,a,gc,gv,c,eos,phi,recon):
+        self.a=a;self.gc=gc;self.gv=gv;self.c=c;self.phi=phi;self.recon=recon
+        self.rho,self.eps,self.p=[a[...,i] for i in (16,17,18)]
+        self.v=a[...,19:22];self.vl=mv(gc,self.v);self.vs=dot(self.v,self.vl)
+        self.W=1/np.sqrt(1-self.vs)
+        self.active=self.rho>eos.floor*(1+1e-9)
+        self.dv_om=np.where(self.active[...,None],phi/a[...,12,None],0.)
+        self.dr,self.de,self.dp=[np.where(self.active,x,0.) for x in eos_derivatives(eos,self.rho)]
+        self.dvvol=np.sqrt(np.linalg.det(gc))*DX**3
+        self.hden=self.rho*(1+self.eps)+self.p
+        self.jphi=dot(phi,self.vl)
+        self.rv,self.ev,self.pv=[c2v(x) for x in (self.rho,self.eps,self.p)]
+        self.hv=self.rv*(1+self.ev)+self.pv
+        if recon=='z_vec':
+            self.zv=c2v(self.W[...,None]*self.v)
+            self.zvl=mv(gv,self.zv);self.zvs=dot(self.zv,self.zvl)
+            self.Wv2=1+self.zvs
+        else:
+            self.vv=c2v(self.v);self.vvl=mv(gv,self.vv)
+            self.vvs=dot(self.vv,self.vvl);self.Wv2=1/(1-self.vvs)
+        zero=np.zeros_like(self.rho)
+        self.global_jac=np.column_stack([self.response(zero,1.,0.)[0],self.response(zero,0.,1.)[0]])
+        assert np.linalg.cond(self.global_jac)<1e8
+    def response(self,b,dC,dOm):
+        dv=self.dv_om*dOm
+        dlogW=.5*self.W**2*(-self.vs*b+2*dot(self.vl,dv))
+        dh=dC+dlogW
+        dr,de,dp=self.dr*dh,self.de*dh,self.dp*dh
+        dhden=dr*(1+self.eps)+self.rho*de+dp
+        djphi=dot(self.phi,mv(self.gc,dv))-self.jphi*b
+        dm=np.sum(self.dvvol*self.W*(dr+self.rho*(dlogW-1.5*b)))
+        dj=np.sum(self.dvvol*self.W**2*(dhden*self.jphi+self.hden*(djphi+self.jphi*(2*dlogW-1.5*b))))
+        return np.array([dm,dj]),(dr,de,dp,dv,dlogW)
+    def energy(self,dc):
+        b=v2c(dc/self.c)
+        global_rhs,_=self.response(b,0.,0.)
+        dC,dOm=np.linalg.solve(self.global_jac,-global_rhs)
+        _,(dr,de,dp,dv,dlogW)=self.response(b,dC,dOm)
+        dr,de,dp=[c2v(x) for x in (dr,de,dp)]
+        dhv=dr*(1+self.ev)+self.rv*de+dp
+        if self.recon=='z_vec':
+            dz=c2v(self.W[...,None]*(dv+self.v*dlogW[...,None]))
+            dw2=2*dot(self.zvl,dz)-self.zvs*dc/self.c
+        else:
+            dvv=c2v(dv)
+            dw2=self.Wv2**2*(2*dot(self.vvl,dvv)-self.vvs*dc/self.c)
+        return dhv*self.Wv2+self.hv*dw2-dp
+
+def reduced_step(geo,A,c,E,h,fluid_jac):
+    u=geo.u;dc=gradient(c)
+    def lap(a):
+        v=-dot(geo.contract,gradient(a))
+        for i in range(3):
+            for j in range(i+1):v+=(1 if i==j else 2)*u[...,i,j]*dd(a,i,j)
+        return v
+    A2=tr(A,u@A@u)
+    pot=2.5*dot(dc,mv(u,dc))/c**2+geo.rt-3*A2/c
+    shape=inner(c).shape;size=inner(c).size
+    def unpack(x):
+        a=np.zeros_like(c);inner(a)[:]=x.reshape(shape);return a
+    def matvec(x):
+        a=unpack(x)
+        geom=2*lap(a)-5*dot(dc,mv(u,gradient(a)))/c+pot*a
+        return -inner(geom-16*np.pi*fluid_jac.energy(a)).ravel()
+    lam=np.zeros(shape)
+    for k,n in enumerate(shape):
+        theta=np.pi*np.arange(1,n+1)/(n+1);sh=[1,1,1];sh[k]=n
+        lam+=(8*np.sin(theta/2)**2/DX**2*np.median(inner(u[...,k,k]))).reshape(sh)
+    P=LinearOperator((size,size),matvec=lambda x:idstn(dstn(x.reshape(shape),type=1,norm='ortho')/lam,type=1,norm='ortho').ravel(),dtype=float)
+    L=LinearOperator((size,size),matvec=matvec,dtype=float);rhs=inner(h).ravel();hist=[]
+    x,info=gmres(L,rhs,M=P,rtol=2e-5,atol=0,restart=50,maxiter=8,callback=hist.append,callback_type='pr_norm')
+    rel=float(np.linalg.norm(L@x-rhs)/np.linalg.norm(rhs))
+    print('REDUCED_COUPLED_NEWTON_LINEAR',info,len(hist),rel,flush=True)
+    assert rel<1e-3,('reduced linear solve failed',rel)
+    return unpack(x)
+
 class Geometry:
     def __init__(self,g,chi,A,K,G,alpha,beta,Ttt,Tti,Tij,H,M):
         self.g=g;self.chi0=chi;self.A0=A;self.K=K
@@ -236,6 +330,61 @@ def main(archive,rawfile,eosfile,out):
                 break
         else:
             raise RuntimeError('coupled line search failed: no decrease after recomputing matter and momentum')
+    else:raise RuntimeError('coupled residual gate not reached')
+    assert np.max(np.abs(chi/c-1))<.02 and np.max(np.abs(K))<1e-12
+    assert max(abs(drift))<.002 and max(scores)<.01
+    # Exact vertex conformal geometry and curvature; cell correction uses same ratio and averaged longitudinal part.
+    vertex,_=euler_state(v0,gv,eos,qv,phiv,par)
+    vertex[...,:6]=components(gv);vertex[...,6:12]=components((A+K[...,None,None]*g/3)/c[...,None,None])
+    a[...,:6]=components(gc)
+    delta=(A-geo.A0*(c/chi)[...,None,None]**1.5)/c[...,None,None]
+    a[...,6:12]=a0[...,6:12]*np.sqrt(cr)[...,None]+components(v2c(delta))
+    candidate=np.concatenate([pack(vertex),pack(a)],axis=1).astype('<f8')
+    assert np.all(np.isfinite(candidate))
+    candidate.tofile(out)
+    print(json.dumps({'candidate_sha256':sha(out),'target_M0_J':target.tolist(),'candidate_M0_J':moments(a,gc,phi).tolist(),'relative_mass_J':drift.tolist(),'Euler_first_integral_error':err,'Hamilton_relative_residual':scores[0],'momentum_relative_residual':scores[1],'fixed_lapse_and_conformal_metric':True,'full_stationary_Einstein_equilibrium_certified':False,'physical_stability_certified':False}),flush=True)
+if __name__=='__main__':
+    if sys.argv[1]=='--selftest':selftest()
+    else:main(*sys.argv[1:])    def trial(c,A,par):
+        cr=np.exp(v2c(np.log(c/chi)));gc=g0c/cr[...,None,None];gv=g/c[...,None,None]
+        a,par,drift,err=fluid(a0,gc,eos,q,phi,target,par)
+        E,S=matter(a,gc,gv,recon)
+        return cr,gc,gv,a,par,drift,err,E,S
+    for i in range(24):
+        cr,gc,gv,a,par,drift,err,E,S=trial(c,A,par)
+        A=geo.project(A,c,S)
+        h=geo.hamilton(A,c,E);m=geo.momentum(A,c,S)
+        scores=[norm(h)/norm(H),norm(m)/norm(M)]
+        print('COUPLED_ITERATION',i,scores,drift.tolist(),err,par.tolist(),flush=True)
+        if max(scores)<.01:break
+        jac=ReducedMatterJacobian(a,gc,gv,c,eos,phi,recon)
+        if i==0:
+            # Directional derivative checked against actual EOS/Euler constrained re-solve.
+            perturb=np.zeros_like(c);x=np.indices(inner(c).shape)
+            inner(perturb)[:]=np.prod(np.sin(np.pi*(x+1)/(inner(c).shape[0]+1)),axis=0)
+            step=1e-6
+            ep=trial(c+step*perturb,A,par)[7];em=trial(c-step*perturb,A,par)[7]
+            fd=(ep-em)/(2*step);analytic=jac.energy(perturb)
+            derivative_error=norm(fd-analytic)/norm(fd)
+            print('CONSTRAINED_MATTER_JACOBIAN_CHECK',derivative_error,flush=True)
+            assert derivative_error<.02
+        delta=reduced_step(geo,A,c,E,h,jac)
+        for k in range(12):
+            nextc=c+delta*2.**(-k)
+            if np.min(nextc)<=0 or np.max(np.abs(chi/nextc-1))>=.02:continue
+            nextA=A*(nextc/c)[...,None,None]**1.5
+            try:
+                _,_,_,_,nextpar,_,_,nextE,nextS=trial(nextc,nextA,par)
+            except (AssertionError,ValueError,FloatingPointError):continue
+            # Evaluate actual constrained-source residual before expensive projection.
+            pre=norm(geo.hamilton(nextA,nextc,nextE))/norm(H)
+            if pre>=scores[0]:continue
+            nextA=geo.project(nextA,nextc,nextS)
+            post=norm(geo.hamilton(nextA,nextc,nextE))/norm(H)
+            print('COUPLED_BACKTRACK',k,pre,post,flush=True)
+            if post<scores[0]:
+                c,A,par=nextc,nextA,nextpar;break
+        else:raise RuntimeError('constrained Newton line search failed')
     else:raise RuntimeError('coupled residual gate not reached')
     assert np.max(np.abs(chi/c-1))<.02 and np.max(np.abs(K))<1e-12
     assert max(abs(drift))<.002 and max(scores)<.01
