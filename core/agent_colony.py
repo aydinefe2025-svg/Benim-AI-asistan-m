@@ -118,7 +118,7 @@ class AgentColony:
         return dict(row)
 
     def spawn(self, parent_id, role, instructions, *, approved=False, max_generation=3):
-        if not approved:
+        if approved is not True:
             raise PermissionError("Spawn needs explicit authorization")
         if not role or not role.strip() or not instructions or not instructions.strip():
             raise ValueError("Role and instructions required")
@@ -145,7 +145,7 @@ class AgentColony:
         Repeat calls are idempotent by role. Growth requires an explicit
         authorization and respects max_agents and the generation limit.
         """
-        if not approved:
+        if approved is not True:
             raise PermissionError("Growth needs explicit authorization")
         if type(batch_size) is not int or not 1 <= batch_size <= 5:
             raise ValueError("Invalid growth batch")
@@ -277,6 +277,8 @@ class AgentColony:
         return [dict(row) for row in rows]
 
     def feedback(self, agent_id, task, lesson, evidence, *, accepted=False):
+        if type(accepted) is not bool:
+            raise ValueError("Feedback acceptance must be boolean")
         self.get(agent_id)
         if not all(isinstance(v, str) and v.strip() for v in (task, lesson, evidence)):
             raise ValueError("Feedback requires task, lesson and evidence")
@@ -285,7 +287,7 @@ class AgentColony:
                 "INSERT INTO colony_feedback(agent_id,task,lesson,evidence,accepted,created_at) "
                 "VALUES (?,?,?,?,?,?)",
                 (agent_id, task.strip(), lesson.strip(), evidence.strip(),
-                 int(bool(accepted)), now()))
+                 int(accepted), now()))
             return cursor.lastrowid
 
     def _lineage_ids(self, agent_id):
@@ -375,7 +377,7 @@ class AgentColony:
 
     def approve_feedback(self, feedback_id, *, approved=False):
         """Activate one previously pending lesson after an explicit owner action."""
-        if not approved:
+        if approved is not True:
             raise PermissionError("Explicit lesson approval required")
         if type(feedback_id) is not int or feedback_id <= 0:
             raise ValueError("Invalid feedback identifier")
