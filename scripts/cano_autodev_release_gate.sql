@@ -156,6 +156,10 @@ BEGIN
 END
 $ownership_begin$;
 
+-- Create/replace under the function's existing owner. The transaction
+-- is rolled back if any later assertion or cleanup fails.
+SET LOCAL ROLE cano_release_finalizer_owner;
+
 -- Preserve the Cycle6 branch contract and admit only the deterministic
 -- owner-bound autodev branch for receipts approved by the function above.
 CREATE OR REPLACE FUNCTION cano_release_gate.finalize(p_job_id uuid)
@@ -219,14 +223,13 @@ BEGIN
 END
 $function$;
 
+RESET ROLE;
 REVOKE ALL ON FUNCTION cano_release_gate.finalize(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION cano_release_gate.finalize(uuid)
 TO cano_release_finalizer_exec;
 
 -- The whole file must be applied as one transaction. Restore the
 -- prior dedicated owner and remove all temporary installer privileges.
-ALTER FUNCTION cano_release_gate.finalize(uuid)
-    OWNER TO cano_release_finalizer_owner;
 REVOKE CREATE ON SCHEMA cano_release_gate FROM cano_release_finalizer_owner;
 DO $ownership_end$
 BEGIN
