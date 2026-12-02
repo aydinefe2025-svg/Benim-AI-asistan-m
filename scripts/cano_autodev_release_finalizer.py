@@ -312,6 +312,31 @@ def finalize():
     print("CANO_AUTODEV_FINALIZE=PASS")
 
 
+
+def _safe_operational_error_category(sqlstate, message):
+    """Classify libpq connection errors without logging provider details."""
+    if sqlstate and sqlstate.startswith("08"):
+        return "database_connection_failed"
+    value = (message or "").lower()
+    patterns = (
+        (("could not translate host name", "name or service not known",
+          "temporary failure in name resolution"), "database_dns_failure"),
+        (("connection timed out", "timed out", "timeout expired", "connect timeout"),
+         "database_connection_timeout"),
+        (("connection refused",), "database_connection_refused"),
+        (("no route to host", "network is unreachable"),
+         "database_network_unreachable"),
+        (("ssl", "tls", "certificate verify failed"), "database_tls_failure"),
+        (("server closed the connection", "connection reset by peer"),
+         "database_server_disconnected"),
+        (("password authentication failed",), "database_authentication_failed"),
+    )
+    for needles, category in patterns:
+        if any(needle in value for needle in needles):
+            return category
+    return "database_operational_error_unclassified"
+
+
 def main():
     action = sys.argv[1] if len(sys.argv) == 2 else ""
     try:
@@ -333,6 +358,8 @@ def main():
             category = "database_authentication_failed"
         elif sqlstate and sqlstate.startswith("08"):
             category = "database_connection_failed"
+        elif category == "OperationalError":
+            category = _safe_operational_error_category(sqlstate, message)
         elif isinstance(exc, OSError):
             category = "external_network_failure"
         elif category not in {"HTTPError", "InterfaceError", "ProgrammingError", "OperationalError"}:
