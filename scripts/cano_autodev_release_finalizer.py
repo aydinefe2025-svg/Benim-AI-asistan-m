@@ -178,10 +178,14 @@ def _release_evidence(gh_token: str, render_token: str, job_id: str):
     pulls = _gh(gh_token, f"/repos/{REPO}/pulls?head={query}&base=main&state=closed&per_page=5")
     if not isinstance(pulls, list) or len(pulls) != 1:
         raise EvidenceBlocked("unique_merged_pr_not_found")
-    pr = pulls[0]
-    number = pr.get("number")
-    if type(number) is not int:
+    candidate = pulls[0]
+    number = candidate.get("number")
+    if type(number) is not int or number <= 0:
         raise EvidenceBlocked("invalid_pr_number")
+    # The search endpoint is only a locator: fetch the authoritative full PR.
+    pr = _gh(gh_token, f"/repos/{REPO}/pulls/{number}")
+    if not isinstance(pr, dict) or pr.get("number") != number:
+        raise EvidenceBlocked("invalid_pr_detail")
     head_sha = pr.get("head", {}).get("sha") if isinstance(pr.get("head"), dict) else None
     if not isinstance(head_sha, str) or not SHA.fullmatch(head_sha):
         raise EvidenceBlocked("invalid_pr_head")
