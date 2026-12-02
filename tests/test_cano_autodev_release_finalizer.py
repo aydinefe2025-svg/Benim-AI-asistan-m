@@ -71,9 +71,7 @@ class AutodevReleaseFinalizerTests(unittest.TestCase):
             "branch_name": BRANCH,
             "pr_url": f"https://github.com/{REPO}/pull/1210",
             "head_sha": HEAD,
-            "ci_url": f"https://github.com/{REPO}/actions/runs/{next(
-                key for key, value in WORKFLOWS.items() if value == "Core tests"
-            ) + 100}",
+            "ci_url": f"https://github.com/{REPO}/actions/runs/400902119",
             "deploy_id": "dep-dc7vfil9fdbs73cg04q0",
             "finished_at": "2026-12-02T10:51:09.321528Z",
         })
