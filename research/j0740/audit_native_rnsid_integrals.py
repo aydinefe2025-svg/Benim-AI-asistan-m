@@ -61,6 +61,49 @@ def moments(a):
       'axisymmetric_tangential_velocity_RMS_fraction':tangential,
     }
 
+def support_stats(a, fraction):
+    q=a[:,NVERT:].reshape(NFIELDS,64,64,64)
+    gxx,gxy,gxz,gyy,gyz,gzz=q[0:6]
+    vx,vy,vz=q[19:22]
+    rho,eps,p=q[16:19]
+    det=gxx*(gyy*gzz-gyz*gyz)-gxy*(gxy*gzz-gxz*gyz)+gxz*(gxy*gyz-gxz*gyy)
+    v2=(gxx*vx*vx+gyy*vy*vy+gzz*vz*vz+2*gxy*vx*vy+2*gxz*vx*vz+2*gyz*vy*vz)
+    W=1/np.sqrt(1-v2)
+    c=np.arange(64)*DX-23.625
+    z,y,x=np.meshgrid(c,c,c,indexing='ij')
+    dv=np.sqrt(det)*DX**3
+    threshold=float(rho.max())*fraction
+    mask=(rho>threshold) if fraction else (rho>0)
+    h=1+eps/np.maximum(rho,np.finfo(float).tiny)+p/np.maximum(rho,np.finfo(float).tiny)
+    vxlo=gxx*vx+gxy*vy+gxz*vz
+    vylo=gxy*vx+gyy*vy+gyz*vz
+    m0=float(np.sum((rho*W*dv)[mask],dtype=np.longdouble))
+    jz=float(np.sum((rho*h*W*W*(x*vylo-y*vxlo)*dv)[mask],dtype=np.longdouble))
+    return {'fraction_of_rho_max':fraction,'threshold':threshold,'cells':int(mask.sum()),
+            'M0':m0,'Jz':jz}
+
+def support_sweep(a0,a1):
+    rho=a0[16,NVERT:]
+    positive=rho[rho>0]
+    vals,counts=np.unique(positive,return_counts=True)
+    mode_i=int(np.argmax(counts))
+    rho_max=float(positive.max())
+    rho_mode=float(vals[mode_i])
+    fractions=sorted(set([0.0,1e-7,1e-6,1e-5,1e-4,1e-3,
+                          rho_mode/rho_max*0.99,rho_mode/rho_max*1.01]))
+    rows=[]
+    for f in fractions:
+        before=support_stats(a0,f);after=support_stats(a1,f)
+        rows.append({'before':before,'after':after,\n      'matter_support_sweep':support_sweep(a,a2),
+                     'relative_change':{
+                       'M0':abs(after['M0']/before['M0']-1) if before['M0'] else None,
+                       'Jz':abs(after['Jz']/before['Jz']-1) if before['Jz'] else None}})
+    return {'rho_positive_min':float(positive.min()),'rho_positive_max':rho_max,
+            'rho_most_frequent_value':rho_mode,'rho_most_frequent_count':int(counts[mode_i]),
+            'rho_quantiles':{str(q):float(np.quantile(positive,q)) for q in (0,.001,.01,.1,.5,.9,.99,1)},
+            'interpretation':'diagnostic-only support sweep; no acceptance threshold or data changed',
+            'rows':rows}
+
 def run(data_path,factor_path):
     a,data_sha=read(data_path)
     before=moments(a)
