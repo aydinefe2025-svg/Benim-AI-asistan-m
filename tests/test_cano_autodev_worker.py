@@ -2,7 +2,7 @@
 import unittest
 
 from scripts.cano_autodev_worker import (
-    extract_target, validate_candidate, process_job, Job,
+    extract_target, validate_candidate, process_job, Job, CandidateRejected,
 )
 
 
@@ -130,12 +130,47 @@ class WorkerTests(unittest.TestCase):
         self.assertFalse(github.calls)
         self.assertFalse(model.calls)
 
+    def test_model_parser_failure_is_classified_without_persisting_output(self):
+        from types import SimpleNamespace
+        from scripts.cano_autodev_worker import GroqRewriteModel
+
+        model = GroqRewriteModel.__new__(GroqRewriteModel)
+        model.model = "fixture"
+        model.client = SimpleNamespace(chat=SimpleNamespace(
+            completions=SimpleNamespace(create=lambda **kwargs: SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(
+                    content='{"edits": "PRIVATE_MODEL_TEXT"',
+                ))],
+            )),
+        ))
+        with self.assertRaises(CandidateRejected) as raised:
+            model.rewrite("safe goal", "core/example.py", SOURCE)
+        self.assertEqual(raised.exception.code, "model_invalid_json")
+        self.assertNotIn("PRIVATE_MODEL_TEXT", str(raised.exception))
+
+    def test_provider_value_error_is_not_mislabeled_as_unsafe_candidate(self):
+        class FailingModel:
+            def rewrite(self, goal, path, source):
+                raise ValueError("PRIVATE_PROVIDER_DETAILS")
+
+        db, github = FakeDatabase(), FakeGitHub()
+        outcome = process_job(
+            Job("job-private", "Fix core/example.py"),
+            db, github, FailingModel(),
+        )
+        self.assertEqual(outcome, "blocked")
+        self.assertEqual(db.blocked, [
+            ("job-private", "source_or_model_unavailable"),
+        ])
+        self.assertNotIn("PRIVATE_PROVIDER_DETAILS", repr(db.blocked))
+        self.assertFalse(any(call[0] == "draft" for call in github.calls))
+
     def test_invalid_generated_code_never_reaches_github_write(self):
         db, github, model = FakeDatabase(), FakeGitHub(), FakeModel(
             "import subprocess\n" + REWRITE)
         outcome = process_job(Job("job2", "Fix core/cano_development_status.py"), db, github, model)
         self.assertEqual(outcome, "blocked")
-        self.assertEqual(db.blocked, [("job2", "unsafe_candidate")])
+        self.assertEqual(db.blocked, [("job2", "candidate_imports_changed")])
         self.assertFalse(any(x[0] == "draft" for x in github.calls))
 
 
@@ -173,6 +208,31 @@ class IntegrationBoundaryTests(unittest.TestCase):
         self.assertIn("LIMIT 1", statement)
         self.assertIn("RETURNING j.id::text,j.goal", statement)
         self.assertIn("owner_key=%s", statement)
+
+    def test_blocked_reason_persistence_allows_only_fixed_candidate_codes(self):
+        from scripts.cano_autodev_worker import (
+            CANDIDATE_REJECTION_CODES, NeonJobStore,
+        )
+        for code in CANDIDATE_REJECTION_CODES:
+            with self.subTest(code=code):
+                cursor = FakePGCursor()
+                store = NeonJobStore.__new__(NeonJobStore)
+                store._connect = lambda: FakePGConnection(cursor)
+                store.owner_key = "oidc_" + "a" * 64
+                store.block("00000000-0000-0000-0000-000000000001", code)
+                self.assertEqual(len(cursor.queries), 1)
+                self.assertEqual(cursor.queries[0][1][0], code)
+
+        cursor = FakePGCursor()
+        store = NeonJobStore.__new__(NeonJobStore)
+        store._connect = lambda: FakePGConnection(cursor)
+        store.owner_key = "oidc_" + "a" * 64
+        with self.assertRaisesRegex(ValueError, "^Unapproved reason code$"):
+            store.block(
+                "00000000-0000-0000-0000-000000000001",
+                "PRIVATE_UNKNOWN_REASON",
+            )
+        self.assertEqual(cursor.queries, [])
 
     def test_draft_pr_never_includes_private_goal_text(self):
         from scripts.cano_autodev_worker import GitHubDrafts
