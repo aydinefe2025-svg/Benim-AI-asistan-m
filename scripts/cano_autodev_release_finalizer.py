@@ -58,22 +58,26 @@ def _render(token: str, path: str):
 
 
 def validate_evidence(job_id, branch, pr, workflows, service, deploy,
-                      ancestry, files, live_files, main_sha):
+                      ancestry, files, live_files, main_sha, diagnostics=None):
     """Return a compact receipt only when every provider witness agrees."""
-    if not isinstance(job_id, str) or not JOB_ID_RE.fullmatch(job_id):
+    def reject(reason):
+        if diagnostics is not None:
+            diagnostics.append(reason)
         return None
+    if not isinstance(job_id, str) or not JOB_ID_RE.fullmatch(job_id):
+        return reject("invalid_job_id")
     expected_branch = "cano-autodev-" + job_id.replace("-", "")
     if branch != expected_branch:
-        return None
+        return reject("branch_mismatch")
     if not isinstance(pr, dict) or not isinstance(service, dict):
-        return None
+        return reject("pr_or_service_shape")
     head = pr.get("head")
     base = pr.get("base")
     if not isinstance(head, dict) or not isinstance(base, dict):
-        return None
+        return reject("head_or_base_shape")
     head_repo = head.get("repo")
     if not isinstance(head_repo, dict):
-        return None
+        return reject("head_repo_shape")
     head_sha = head.get("sha")
     merge_sha = pr.get("merge_commit_sha")
     pr_url = pr.get("html_url")
@@ -87,14 +91,14 @@ def validate_evidence(job_id, branch, pr, workflows, service, deploy,
             or not isinstance(pr_url, str)
             or not re.fullmatch(
                 rf"https://github[.]com/{re.escape(REPO)}/pull/[1-9][0-9]*", pr_url)):
-        return None
+        return reject("merged_pr_contract")
     if (pr.get("changed_files") != len(files) or len(files) != 2
             or not isinstance(files, list) or not isinstance(live_files, dict)):
-        return None
+        return reject("file_count_contract")
     rows = {}
     for item in files:
         if not isinstance(item, dict):
-            return None
+            return reject("file_record_shape")
         path = item.get("filename")
         if (not isinstance(path, str) or path in rows
                 or item.get("status") != "modified"
@@ -103,18 +107,18 @@ def validate_evidence(job_id, branch, pr, workflows, service, deploy,
                 or type(item.get("additions")) is not int
                 or not isinstance(item.get("sha"), str)
                 or not SHA.fullmatch(item["sha"])):
-            return None
+            return reject("file_metadata_contract")
         if ((path == SOURCE and item["additions"] > 40)
                 or (path != SOURCE and item["additions"] + item["deletions"] > 250)):
-            return None
+            return reject("file_size_contract")
         rows[path] = item
     if SOURCE not in rows or len(set(rows).intersection(TESTS)) != 1:
-        return None
+        return reject("source_test_pair_contract")
     for path, item in rows.items():
         if live_files.get(path) != item["sha"]:
-            return None
+            return reject("live_blob_mismatch")
     if not isinstance(workflows, dict) or set(workflows) != set(WORKFLOWS.values()):
-        return None
+        return reject("workflow_set_contract")
     core = None
     for workflow_id, name in WORKFLOWS.items():
         run = workflows.get(name)
@@ -123,20 +127,20 @@ def validate_evidence(job_id, branch, pr, workflows, service, deploy,
                 or run.get("status") != "completed"
                 or run.get("conclusion") != "success"
                 or type(run.get("id")) is not int or run["id"] <= 0):
-            return None
+            return reject("workflow_run_contract")
         if workflow_id == 400902019:
             core = run
     if (service.get("id") != SERVICE_ID or service.get("branch") != "main"
             or service.get("autoDeploy") != "no"
             or service.get("autoDeployTrigger") not in ("off", None)):
-        return None
+        return reject("render_service_contract")
     if (not isinstance(deploy, dict) or deploy.get("status") != "live"
             or not isinstance(deploy.get("id"), str)
             or not re.fullmatch(r"dep-[a-z0-9]{12,32}", deploy["id"])):
-        return None
+        return reject("render_deploy_contract")
     commit = deploy.get("commit")
     if not isinstance(commit, dict) or commit.get("id") != main_sha:
-        return None
+        return reject("deploy_commit_contract")
     if (not isinstance(main_sha, str) or not SHA.fullmatch(main_sha)
             or not isinstance(ancestry, dict)
             or ancestry.get("base_sha") != merge_sha
@@ -144,16 +148,16 @@ def validate_evidence(job_id, branch, pr, workflows, service, deploy,
             or ancestry.get("merge_base_sha") != merge_sha
             or ancestry.get("behind_by") != 0
             or ancestry.get("status") not in ("identical", "ahead")):
-        return None
+        return reject("commit_ancestry_contract")
     finished = deploy.get("finishedAt")
     if not isinstance(finished, str) or not re.fullmatch(
             r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?Z",
             finished):
-        return None
+        return reject("deploy_finished_at_format")
     try:
         datetime.fromisoformat(finished[:-1] + "+00:00")
     except ValueError:
-        return None
+        return reject("deploy_finished_at_value")
     return {
         "job_id": job_id,
         "branch_name": expected_branch,
@@ -212,8 +216,8 @@ def _release_evidence(gh_token: str, render_token: str, job_id: str):
         raise EvidenceBlocked("invalid_pr_file_listing")
 
     service = _render(render_token, f"/services/{SERVICE_ID}")
-    if not isinstance(service, dict):
-        service = service.get("service") if isinstance(service, dict) else None
+    if isinstance(service, dict) and isinstance(service.get("service"), dict):
+        service = service["service"]
     deploys = _render(render_token, f"/services/{SERVICE_ID}/deploys?limit=1")
     if not isinstance(deploys, list) or len(deploys) != 1:
         raise EvidenceBlocked("missing_live_deploy")
@@ -238,11 +242,14 @@ def _release_evidence(gh_token: str, render_token: str, job_id: str):
             path = item["filename"]
             live = _gh(gh_token, f"/repos/{REPO}/contents/{quote(path, safe='/')}?ref={main_sha}")
             live_files[path] = live.get("sha") if isinstance(live, dict) else None
+    rejected = []
     receipt = validate_evidence(
         job_id, branch, pr, workflows, service, deploy, ancestry,
-        files, live_files, main_sha,
+        files, live_files, main_sha, diagnostics=rejected,
     )
     if receipt is None:
+        reason = rejected[0] if rejected else "unknown_evidence_mismatch"
+        print("CANO_AUTODEV_EVIDENCE_REJECTED=" + reason)
         raise EvidenceBlocked("release_evidence_mismatch")
     return receipt
 
