@@ -1,0 +1,8 @@
+/opt/pyvenv/lib/python3.13/site-packages/shapely/decorators.py:173: DeprecationWarning: The 'resolution' argument is deprecated. Use 'quad_segs' instead
+  result = func(*args, **kwargs)
+/opt/pyvenv/lib/python3.13/site-packages/shapely/decorators.py:173: DeprecationWarning: The 'resolution' argument is deprecated. Use 'quad_segs' instead
+  result = func(*args, **kwargs)
+----------------------------------------------------------------------
+Ran 21 tests in 5.306s
+
+OK
