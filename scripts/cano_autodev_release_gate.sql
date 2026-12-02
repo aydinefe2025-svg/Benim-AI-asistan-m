@@ -19,6 +19,7 @@ SET search_path TO 'pg_catalog'
 AS $function$
 DECLARE
     j public.cano_code_jobs%ROWTYPE;
+    a cano_release_gate.approved_receipt%ROWTYPE;
     canonical_branch text;
 BEGIN
     IF session_user <> 'cano_release_receipt_reviewer' THEN
@@ -73,6 +74,34 @@ BEGIN
            OR j.ci_run_url IS NOT NULL THEN
             RETURN false;
         END IF;
+    ELSIF j.status = 'ci_verified' THEN
+        -- A delayed execute environment may outlive the short receipt.
+        -- Renew only from fresh provider evidence for the exact same job,
+        -- owner, PR, commit and CI, and only after the old receipt expired.
+        IF j.branch_name <> p_branch_name
+           OR j.pr_url <> p_pr_url
+           OR j.commit_sha <> p_head_sha
+           OR j.ci_run_url <> p_ci_url THEN
+            RETURN false;
+        END IF;
+        SELECT * INTO a
+        FROM cano_release_gate.approved_receipt
+        WHERE job_id = p_job_id AND owner_key = p_owner_key
+        FOR UPDATE;
+        IF NOT FOUND OR a.consumed_at IS NOT NULL
+           OR a.expires_at > clock_timestamp()
+           OR a.pr_url <> p_pr_url OR a.head_sha <> p_head_sha
+           OR a.ci_url <> p_ci_url THEN
+            RETURN false;
+        END IF;
+        UPDATE cano_release_gate.approved_receipt
+        SET deploy_id = p_deploy_id,
+            deploy_finished_at = p_deploy_finished_at,
+            approved_at = clock_timestamp(),
+            expires_at = clock_timestamp() + interval '5 minutes'
+        WHERE job_id = p_job_id AND owner_key = p_owner_key
+          AND consumed_at IS NULL AND expires_at <= clock_timestamp();
+        RETURN FOUND;
     ELSE
         RETURN false;
     END IF;
@@ -173,3 +202,37 @@ $function$;
 REVOKE ALL ON FUNCTION cano_release_gate.finalize(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION cano_release_gate.finalize(uuid)
 TO cano_release_finalizer_exec;
+
+-- Replace the established function as its dedicated owner. The queue owner
+-- receives SET/CREATE only inside this transaction; both are revoked before
+-- commit so the stored function remains owner-scoped and no admin path remains.
+DO $ownership$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_auth_members
+        WHERE roleid = 'cano_release_finalizer_owner'::regrole
+          AND member = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+          AND admin_option AND NOT inherit_option AND NOT set_option
+    ) THEN
+        RAISE EXCEPTION 'Authorized finalizer owner administration required';
+    END IF;
+    EXECUTE format(
+        'GRANT cano_release_finalizer_owner TO %I WITH SET TRUE, INHERIT FALSE',
+        current_user
+    );
+    GRANT CREATE ON SCHEMA cano_release_gate TO cano_release_finalizer_owner;
+    ALTER FUNCTION cano_release_gate.finalize(uuid)
+        OWNER TO cano_release_finalizer_owner;
+    REVOKE CREATE ON SCHEMA cano_release_gate FROM cano_release_finalizer_owner;
+    EXECUTE format(
+        'REVOKE SET OPTION FOR cano_release_finalizer_owner FROM %I',
+        current_user
+    );
+    IF pg_has_role(current_user, 'cano_release_finalizer_owner', 'SET')
+       OR pg_has_role(current_user, 'cano_release_finalizer_owner', 'USAGE')
+       OR has_schema_privilege('cano_release_finalizer_owner',
+                               'cano_release_gate', 'CREATE') THEN
+        RAISE EXCEPTION 'Temporary installation privileges remain';
+    END IF;
+END
+$ownership$;
