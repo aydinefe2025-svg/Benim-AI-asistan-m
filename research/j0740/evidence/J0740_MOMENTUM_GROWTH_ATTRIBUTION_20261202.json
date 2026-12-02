@@ -1,0 +1,180 @@
+{
+  "history_relative_disagreement": 0.0,
+  "replay_limit": 1e-06,
+  "candidate_sha256": "636281f3418c90cd84999869a51de07af45bf5dc718e9454f9dbae654ce0cfbb",
+  "snapshots": {
+    "0": {
+      "replay_relative_error": 4.223978514365047e-07,
+      "regions": {
+        "outer_four_layers": {
+          "vertices": 89432,
+          "M_squared": 1.8540705791469355e-07,
+          "increment_squared": 0.0
+        },
+        "core": {
+          "vertices": 1077,
+          "M_squared": 2.3716072694564455e-21,
+          "increment_squared": 0.0
+        },
+        "envelope": {
+          "vertices": 1508,
+          "M_squared": 8.201199116519404e-22,
+          "increment_squared": 0.0
+        },
+        "low_density_interior": {
+          "vertices": 182608,
+          "M_squared": 2.4530907941090076e-26,
+          "increment_squared": 0.0
+        }
+      }
+    },
+    "1": {
+      "replay_relative_error": 4.121968187745643e-14,
+      "regions": {
+        "outer_four_layers": {
+          "vertices": 89432,
+          "M_squared": 1.244972097361146e-06,
+          "increment_squared": 1.04098098781708e-06
+        },
+        "core": {
+          "vertices": 1077,
+          "M_squared": 3.4478856526660626e-07,
+          "increment_squared": 3.4478856962099755e-07,
+          "signed_increment_projection": {
+            "div_A": 0.3771807212458761,
+            "connection_A": -0.0021952541547302926,
+            "trace_Khat": 0.11829387596390642,
+            "trace_2Theta": 0.04984147628155898,
+            "chi_gradient": 0.008767487147409065,
+            "matter": 0.4481116935159792
+          }
+        },
+        "envelope": {
+          "vertices": 1508,
+          "M_squared": 2.0157886555226604e-05,
+          "increment_squared": 2.0157886531133813e-05,
+          "signed_increment_projection": {
+            "div_A": -0.13491360558239884,
+            "connection_A": -7.36339404403905e-05,
+            "trace_Khat": 0.13493351253323804,
+            "trace_2Theta": 0.015385170156046754,
+            "chi_gradient": 0.008461277831693755,
+            "matter": 0.9762072790018598
+          }
+        },
+        "low_density_interior": {
+          "vertices": 182608,
+          "M_squared": 5.052099761120454e-06,
+          "increment_squared": 5.05209976099084e-06,
+          "signed_increment_projection": {
+            "div_A": -0.20774022779346366,
+            "connection_A": 0.000491091044708625,
+            "trace_Khat": 0.3595456328652184,
+            "trace_2Theta": 0.07674958340960217,
+            "chi_gradient": -0.0021374143273235583,
+            "matter": 0.7730913348012625
+          }
+        }
+      }
+    },
+    "2": {
+      "replay_relative_error": 7.525275715008253e-14,
+      "regions": {
+        "outer_four_layers": {
+          "vertices": 89432,
+          "M_squared": 4.403597442892913e-06,
+          "increment_squared": 4.137272084982502e-06
+        },
+        "core": {
+          "vertices": 1077,
+          "M_squared": 1.0037528782825698e-06,
+          "increment_squared": 1.0037528849916602e-06,
+          "signed_increment_projection": {
+            "div_A": 0.3591023403018148,
+            "connection_A": -0.005610227206969566,
+            "trace_Khat": -0.03299652569649263,
+            "trace_2Theta": 0.13754671519971914,
+            "chi_gradient": 0.0010557498126248471,
+            "matter": 0.5409019475893063
+          }
+        },
+        "envelope": {
+          "vertices": 1508,
+          "M_squared": 1.7954240217693144e-05,
+          "increment_squared": 1.7954240201916908e-05,
+          "signed_increment_projection": {
+            "div_A": -0.3213583307338898,
+            "connection_A": 0.00011370547567068137,
+            "trace_Khat": 0.3075261564087847,
+            "trace_2Theta": 0.07326416303732777,
+            "chi_gradient": 0.01844242335880355,
+            "matter": 0.9220118824533027
+          }
+        },
+        "low_density_interior": {
+          "vertices": 182608,
+          "M_squared": 7.424861315360381e-06,
+          "increment_squared": 7.424861315255413e-06,
+          "signed_increment_projection": {
+            "div_A": -0.27232242095238857,
+            "connection_A": 0.0011393607009801566,
+            "trace_Khat": 0.38759732492337434,
+            "trace_2Theta": 0.40150654591369855,
+            "chi_gradient": -0.008170181362660494,
+            "matter": 0.49024937077699404
+          }
+        }
+      }
+    },
+    "4": {
+      "replay_relative_error": 2.2038127493013264e-13,
+      "regions": {
+        "outer_four_layers": {
+          "vertices": 89432,
+          "M_squared": 1.1277035760925133e-05,
+          "increment_squared": 1.0872979820619638e-05
+        },
+        "core": {
+          "vertices": 1077,
+          "M_squared": 3.5571304040830376e-06,
+          "increment_squared": 3.5571304163455763e-06,
+          "signed_increment_projection": {
+            "div_A": 0.08357670457918413,
+            "connection_A": -0.006812349054322946,
+            "trace_Khat": -0.10089020156678162,
+            "trace_2Theta": 0.5065718562383018,
+            "chi_gradient": -0.008382534915628513,
+            "matter": 0.5259365247192466
+          }
+        },
+        "envelope": {
+          "vertices": 1508,
+          "M_squared": 1.294896585951922e-05,
+          "increment_squared": 1.2948965863554259e-05,
+          "signed_increment_projection": {
+            "div_A": -0.22433286271959296,
+            "connection_A": 0.0026114490316530565,
+            "trace_Khat": -0.07319796896302222,
+            "trace_2Theta": 0.5581802019608484,
+            "chi_gradient": 0.028848583381313807,
+            "matter": 0.7078905973087989
+          }
+        },
+        "low_density_interior": {
+          "vertices": 182608,
+          "M_squared": 1.7074905245637846e-05,
+          "increment_squared": 1.7074905245594698e-05,
+          "signed_increment_projection": {
+            "div_A": -0.16725266501941846,
+            "connection_A": 0.001339289345554252,
+            "trace_Khat": 0.0649682541365184,
+            "trace_2Theta": 0.9636621899920175,
+            "chi_gradient": -0.007436965168458216,
+            "matter": 0.14471989671378946
+          }
+        }
+      }
+    }
+  },
+  "scope": "full-region native increment; term attribution only on validated fourth-order interior"
+}
