@@ -33,8 +33,11 @@ RECOVERY_TABLES = (
 PUBLIC_TABLES = (*RECOVERY_TABLES, "cano_code_jobs")
 TABLES = tuple(sorted(
     [(RECOVERY_SCHEMA, name) for name in RECOVERY_TABLES] +
-    [("public", name) for name in PUBLIC_TABLES]
+    [("public", name) for name in PUBLIC_TABLES] +
+    [("cano_release_gate", "approved_receipt")]
 ))
+PROTECTED_TABLE = ("cano_context_proof", "signing_key")
+SCHEMA_TABLES = frozenset(TABLES) | {PROTECTED_TABLE}
 ALLOWED_SUFFIXES = (".amazonaws.com", ".notion.com", ".notion.so", ".storage.googleapis.com", "storage.googleapis.com")
 EARLIEST_BACKUP = datetime(2026, 11, 22, tzinfo=timezone.utc)
 
@@ -126,7 +129,7 @@ def _connect_database(dsn: str):
     return psycopg.connect(dsn, connect_timeout=15, sslmode=mode)
 
 
-def _inventory(dsn: str) -> dict:
+def _inventory(dsn: str, *, require_empty_registry: bool = False) -> dict:
     # Read-only, repeatable snapshot; PostgreSQL never sends private row content.
     result = {}
     with _connect_database(dsn) as connection:
@@ -135,10 +138,17 @@ def _inventory(dsn: str) -> dict:
         rows = connection.execute("""
             SELECT table_schema,table_name FROM information_schema.tables
             WHERE table_type='BASE TABLE'
-              AND table_schema IN ('public','cano_p0_neon_recovery_20261115')
+              AND table_schema NOT IN ('information_schema', 'pg_catalog')
+              AND table_schema NOT LIKE 'pg_%'
         """).fetchall()
-        if set(rows) != set(TABLES):
+        if set(rows) != SCHEMA_TABLES:
             raise AcceptanceBlocked("table_coverage_mismatch")
+        if require_empty_registry:
+            count = connection.execute(
+                'SELECT count(*)::bigint FROM "cano_context_proof"."signing_key"'
+            ).fetchone()[0]
+            if count != 0:
+                raise AcceptanceBlocked("protected_registry_not_empty")
         for schema, table in TABLES:
             # Identifiers are constants, never taken from users or a receipt.
             statement = (
@@ -189,6 +199,9 @@ def accept(*, receipt: Path, min_rows: int = 119) -> dict:
             or created.tzinfo is None or created < EARLIEST_BACKUP):
         raise AcceptanceBlocked("signed_current_source_proof_missing")
 
+    if metadata.get("excluded_table_data") != ["cano_context_proof.signing_key"]:
+        raise AcceptanceBlocked("protected_key_exclusion_unverified")
+
     original = Path(receipt).parent / metadata["archive"]
     if original.is_symlink() or not original.is_file():
         raise AcceptanceBlocked("archive_authentication_failed")
@@ -219,7 +232,7 @@ def accept(*, receipt: Path, min_rows: int = 119) -> dict:
                 or restore.get("restored_to_new_database") is not True
                 or restore.get("plaintext_sha256") != proof.get("plaintext_sha256")):
             raise AcceptanceBlocked("isolated_restore_unverified")
-        restored_inventory = _inventory(dst)
+        restored_inventory = _inventory(dst, require_empty_registry=True)
         # Source must not have changed while the recovery test was underway.
         after_inventory = _inventory(src)
         if original_inventory != restored_inventory or after_inventory != original_inventory:
@@ -233,13 +246,18 @@ def accept(*, receipt: Path, min_rows: int = 119) -> dict:
         "source_pg_major": _server_major(src),
         "target_pg_major": 18,
         "table_count": len(TABLES),
+        "schema_table_count": len(SCHEMA_TABLES),
         "row_count": sum(n for n, _ in original_inventory.values()),
         "offsite_redownload_bytes": byte_count,
         "same_ciphertext_sha256": archive_hash,
         "authenticated_archive": True,
         "signed_receipt": True,
         "isolated_restore": True,
-        "all_table_content_parity": True,
+        "ordinary_table_content_parity": True,
+        "all_table_content_parity": False,
+        "protected_registry_table_present": True,
+        "protected_registry_empty_on_restore": True,
+        "protected_key_recovery_verified": False,
         "live_app_environment_mapping_independently_verified": False,
         "render_pg18_source_backed_up": False,
     }

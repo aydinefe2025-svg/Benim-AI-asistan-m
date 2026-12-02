@@ -43,6 +43,7 @@ class OwnerP0AcceptanceTests(unittest.TestCase):
             "archive": self.archive.name,
             "archive_size_bytes": 100,
             "archive_sha256": "1" * 64,
+            "excluded_table_data": ["cano_context_proof.signing_key"],
             "application_source_preflight": {
                 "profile": "full", "required_tables_matched": 9,
                 "nonempty_table_verified": True, "source_host_pinned": True,
@@ -79,14 +80,37 @@ class OwnerP0AcceptanceTests(unittest.TestCase):
     def test_complete_same_ciphertext_and_full_table_parity_passes(self):
         report = gate.accept(receipt=self.receipt)
         self.assertEqual(report["status"], "PASS")
-        self.assertEqual(report["table_count"], 19)
-        self.assertEqual(report["row_count"], 133)
+        self.assertEqual(report["table_count"], 20)
+        self.assertEqual(report["row_count"], 140)
+        self.assertEqual(report["schema_table_count"], 21)
+        self.assertTrue(report["ordinary_table_content_parity"])
+        self.assertFalse(report["protected_key_recovery_verified"])
+        self.assertFalse(report["all_table_content_parity"])
         self.assertTrue(report["isolated_restore"])
         self.assertFalse(report["render_pg18_source_backed_up"])
         self.assertFalse(report["live_app_environment_mapping_independently_verified"])
         self.mocks[3].assert_called_once()
         self.mocks[4].assert_called_once()
         self.assertNotIn("synthetic@", json.dumps(report))
+
+    def test_current_release_receipt_table_included_in_parity(self):
+        self.assertIn(("cano_release_gate", "approved_receipt"), gate.TABLES)
+        report = gate.accept(receipt=self.receipt)
+        self.assertEqual(report["table_count"], 20)
+        self.assertEqual(report["row_count"], 140)
+
+    def test_unsigned_key_exclusion_metadata_refused_before_restore(self):
+        self.metadata.pop("excluded_table_data")
+        self.receipt.write_text(json.dumps(self.metadata))
+        with self.assertRaisesRegex(gate.AcceptanceBlocked, "protected_key_exclusion_unverified"):
+            gate.accept(receipt=self.receipt)
+        self.mocks[4].assert_not_called()
+
+    def test_release_receipt_mismatch_fails_closed(self):
+        changed = {**INVENTORY, "cano_release_gate.approved_receipt": (7, "d" * 32)}
+        with patch.object(gate, "_inventory", side_effect=(INVENTORY, changed, INVENTORY)):
+            with self.assertRaisesRegex(gate.AcceptanceBlocked, "source_restore_parity_mismatch"):
+                gate.accept(receipt=self.receipt)
 
     def test_missing_offsite_download_never_restores(self):
         del os.environ["CANO_OFFSITE_DOWNLOAD_URL"]
@@ -196,6 +220,54 @@ class OwnerP0AcceptanceTests(unittest.TestCase):
                 with self.assertRaisesRegex(gate.AcceptanceBlocked, "offsite_ciphertext_mismatch"):
                     _REAL_DOWNLOAD(OFFSITE_URL, OFFSITE_HOST,
                         Path(root) / "different.canoenc", len(b"genuine-ciphertext-fixture"), "0"*64)
+
+
+class CurrentCatalogCoverageTests(unittest.TestCase):
+    def test_inventory_checks_protected_table_presence_without_hashing_keys(self):
+        from unittest.mock import MagicMock
+        conn = MagicMock()
+        conn.__enter__.return_value = conn
+        catalog = sorted(gate.SCHEMA_TABLES)
+        queries = []
+        def execute(statement):
+            queries.append(statement)
+            result = MagicMock()
+            if "information_schema.tables" in statement:
+                result.fetchall.return_value = catalog
+            elif 'FROM "cano_context_proof"."signing_key"' in statement:
+                result.fetchone.return_value = (0,)
+            else:
+                result.fetchone.return_value = (7, "b" * 32)
+            return result
+        conn.execute.side_effect = execute
+        with patch.object(gate, "_connect_database", return_value=conn):
+            self.assertEqual(len(gate._inventory(SOURCE)), 20)
+            self.assertFalse(any("signing_key" in q for q in queries))
+            queries.clear()
+            self.assertEqual(len(gate._inventory(TARGET, require_empty_registry=True)), 20)
+            key_queries = [q for q in queries if "signing_key" in q]
+            self.assertEqual(key_queries, ['SELECT count(*)::bigint FROM "cano_context_proof"."signing_key"'])
+
+    def test_missing_registry_or_release_table_refused(self):
+        from unittest.mock import MagicMock
+        for omitted in (gate.PROTECTED_TABLE, ("cano_release_gate", "approved_receipt")):
+            with self.subTest(omitted=omitted):
+                conn = MagicMock()
+                conn.__enter__.return_value = conn
+                conn.execute.return_value.fetchall.return_value = list(gate.SCHEMA_TABLES - {omitted})
+                with patch.object(gate, "_connect_database", return_value=conn):
+                    with self.assertRaisesRegex(gate.AcceptanceBlocked, "table_coverage_mismatch"):
+                        gate._inventory(SOURCE)
+
+    def test_nonempty_restored_registry_refused(self):
+        from unittest.mock import MagicMock
+        conn = MagicMock()
+        conn.__enter__.return_value = conn
+        conn.execute.return_value.fetchall.return_value = list(gate.SCHEMA_TABLES)
+        conn.execute.return_value.fetchone.return_value = (1,)
+        with patch.object(gate, "_connect_database", return_value=conn):
+            with self.assertRaisesRegex(gate.AcceptanceBlocked, "protected_registry_not_empty"):
+                gate._inventory(TARGET, require_empty_registry=True)
 
 
 def hashlib_sha(content):
