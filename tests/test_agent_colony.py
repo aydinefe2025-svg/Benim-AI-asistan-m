@@ -188,6 +188,69 @@ class ColonyTests(unittest.TestCase):
             self.assertEqual(colony.lessons(child, task='irrelevant quantum graph'), [])
 
 
+
+
+class ColonyStrictConsentTests(unittest.TestCase):
+    def test_agent_creation_requires_literal_true(self):
+        import sqlite3
+
+        for operation in ("spawn", "grow"):
+            for value in ("false", "no", 1, [False], None, False):
+                with self.subTest(operation=operation, value=value):
+                    with tempfile.TemporaryDirectory() as folder:
+                        path = Path(folder) / "consent.sqlite3"
+                        colony = AgentColony(path)
+                        founder = colony.create_founder("research", "Check evidence")
+                        with self.assertRaises(PermissionError):
+                            if operation == "spawn":
+                                colony.spawn(founder, "review", "Check claims", approved=value)
+                            else:
+                                colony.grow_specialists(approved=value)
+                        with sqlite3.connect(path) as db:
+                            self.assertEqual(db.execute(
+                                "SELECT COUNT(*) FROM colony_agents").fetchone()[0], 1)
+                        if operation == "spawn":
+                            self.assertTrue(colony.spawn(
+                                founder, "review", "Check claims", approved=True))
+                        else:
+                            self.assertTrue(colony.grow_specialists(approved=True))
+
+    def test_nonboolean_feedback_never_becomes_an_accepted_lesson(self):
+        for value in ("false", "no", 1, [False], None, 0):
+            with self.subTest(value=value):
+                with tempfile.TemporaryDirectory() as folder:
+                    path = Path(folder) / "feedback.sqlite3"
+                    colony = AgentColony(path)
+                    founder = colony.create_founder("research", "Check evidence")
+                    with self.assertRaises(ValueError):
+                        colony.feedback(founder, "*", "Unapproved claim", "fixture", accepted=value)
+                    reopened = AgentColony(path)
+                    self.assertEqual(reopened.lessons(founder), [])
+                    reopened.feedback(founder, "*", "Pending claim", "fixture", accepted=False)
+                    self.assertEqual(reopened.lessons(founder), [])
+                    reopened.feedback(founder, "*", "Reviewed claim", "fixture", accepted=True)
+                    self.assertEqual([row["lesson"] for row in reopened.lessons(founder)],
+                                     ["Reviewed claim"])
+
+    def test_pending_lesson_approval_requires_literal_true(self):
+        for value in ("false", "no", 1, [False], None, False):
+            with self.subTest(value=value):
+                with tempfile.TemporaryDirectory() as folder:
+                    path = Path(folder) / "approval.sqlite3"
+                    colony = AgentColony(path)
+                    founder = colony.create_founder("research", "Check evidence")
+                    pending = colony.feedback(
+                        founder, "*", "Candidate lesson", "fixture", accepted=False)
+                    with self.assertRaises(PermissionError):
+                        colony.approve_feedback(pending, approved=value)
+                    reopened = AgentColony(path)
+                    self.assertEqual(reopened.lessons(founder), [])
+                    self.assertEqual(reopened.approve_feedback(
+                        pending, approved=True)["status"], "accepted")
+                    self.assertEqual([row["lesson"] for row in reopened.lessons(founder)],
+                                     ["Candidate lesson"])
+
+
 if __name__ == "__main__":
     unittest.main()
 
