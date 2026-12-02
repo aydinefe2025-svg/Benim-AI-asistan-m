@@ -297,55 +297,7 @@ def main(archive,rawfile,eosfile,out):
     C=np.median(np.interp(np.log10(a0[...,16][support]),eos.x,eos.H)+np.log(a0[...,12][support])-np.log(w[support]))
     om=np.sum(dot(phi[support],(a0[...,12,None]*a0[...,19:22]-a0[...,13:16])[support]))/np.sum(dot(phi[support],phi[support]))
     par=np.array([C,om]);c=chi.copy()
-    def evaluate(c,A,par):
-        ratio=c/chi;cr=np.exp(v2c(np.log(ratio)));gc=g0c/cr[...,None,None]
-        gv=g/c[...,None,None];a,par,drift,err=fluid(a0,gc,eos,q,phi,target,par)
-        E,S=matter(a,gc,gv,recon)
-        A=geo.project(A,c,S)
-        h=geo.hamilton(A,c,E);m=geo.momentum(A,c,S)
-        scores=[norm(h)/norm(H),norm(m)/norm(M)]
-        return a,par,drift,err,E,A,scores,gc,gv,cr
-    a,par,drift,err,E,A,scores,gc,gv,cr=evaluate(c,A,par)
-    for i in range(24):
-        print('COUPLED_ITERATION',i,scores,drift.tolist(),err,par.tolist(),flush=True)
-        if max(scores)<.01:break
-        nextc,_,_=solve(c,geo.u,geo.contract,geo.rt,tr(A,geo.u@A@geo.u),E,K)
-        # The frozen-source Newton solve is a direction, not a coupled step.
-        # Recompute EOS, Euler, both sources and the momentum projection at
-        # every trial; never accept a step solely on the frozen-source residual.
-        old=max(scores)
-        for backtrack in range(8):
-            fraction=2.**(-backtrack)
-            trialc=c+fraction*(nextc-c)
-            trialA=A*(trialc/c)[...,None,None]**1.5
-            try:
-                trial=evaluate(trialc,trialA,par)
-            except (AssertionError,FloatingPointError,ValueError) as exc:
-                print('COUPLED_TRIAL_REJECT',i,fraction,type(exc).__name__,flush=True)
-                continue
-            trialscore=max(trial[6])
-            print('COUPLED_TRIAL',i,fraction,trial[6],flush=True)
-            if trialscore < old*(1.-1e-4*fraction):
-                c=trialc;a,par,drift,err,E,A,scores,gc,gv,cr=trial
-                break
-        else:
-            raise RuntimeError('coupled line search failed: no decrease after recomputing matter and momentum')
-    else:raise RuntimeError('coupled residual gate not reached')
-    assert np.max(np.abs(chi/c-1))<.02 and np.max(np.abs(K))<1e-12
-    assert max(abs(drift))<.002 and max(scores)<.01
-    # Exact vertex conformal geometry and curvature; cell correction uses same ratio and averaged longitudinal part.
-    vertex,_=euler_state(v0,gv,eos,qv,phiv,par)
-    vertex[...,:6]=components(gv);vertex[...,6:12]=components((A+K[...,None,None]*g/3)/c[...,None,None])
-    a[...,:6]=components(gc)
-    delta=(A-geo.A0*(c/chi)[...,None,None]**1.5)/c[...,None,None]
-    a[...,6:12]=a0[...,6:12]*np.sqrt(cr)[...,None]+components(v2c(delta))
-    candidate=np.concatenate([pack(vertex),pack(a)],axis=1).astype('<f8')
-    assert np.all(np.isfinite(candidate))
-    candidate.tofile(out)
-    print(json.dumps({'candidate_sha256':sha(out),'target_M0_J':target.tolist(),'candidate_M0_J':moments(a,gc,phi).tolist(),'relative_mass_J':drift.tolist(),'Euler_first_integral_error':err,'Hamilton_relative_residual':scores[0],'momentum_relative_residual':scores[1],'fixed_lapse_and_conformal_metric':True,'full_stationary_Einstein_equilibrium_certified':False,'physical_stability_certified':False}),flush=True)
-if __name__=='__main__':
-    if sys.argv[1]=='--selftest':selftest()
-    else:main(*sys.argv[1:])    def trial(c,A,par):
+    def trial(c,A,par):
         cr=np.exp(v2c(np.log(c/chi)));gc=g0c/cr[...,None,None];gv=g/c[...,None,None]
         a,par,drift,err=fluid(a0,gc,eos,q,phi,target,par)
         E,S=matter(a,gc,gv,recon)
