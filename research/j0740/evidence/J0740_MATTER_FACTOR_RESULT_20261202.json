@@ -1,0 +1,133 @@
+{
+  "schema": "j0740.tmunu-source-factor-diagnostic.v1",
+  "initial_replay_error": 3.3544276464883825e-16,
+  "scope": "signed increments, not causal intervention; fixed initial masks",
+  "steps": {
+    "1": {
+      "native_field_relative_error": 3.545999653450018e-16,
+      "native_increment_relative_error": 7.568862876157986e-15,
+      "regions": {
+        "core": {
+          "points": 1077,
+          "projection_on_native_matter_increment": {
+            "rho": 0.0895364590065429,
+            "eps": -0.0006570883565897154,
+            "pressure": 0.024227129816950802,
+            "recovered_z": 0.8869261346883521,
+            "adm_metric": -0.0027191635778433935,
+            "conformal_inverse": 0.002686528422573057
+          },
+          "projection_on_native_total_momentum_increment": {
+            "rho": 0.047192578298401,
+            "eps": -0.0010919817842791463,
+            "pressure": 0.010599285854753877,
+            "recovered_z": 0.3914511096939929,
+            "adm_metric": -0.003536241860147862,
+            "conformal_inverse": 0.0034969433132553476
+          }
+        },
+        "envelope": {
+          "points": 1508,
+          "projection_on_native_matter_increment": {
+            "rho": 0.010391629058642455,
+            "eps": 0.006981322381013707,
+            "pressure": 0.00022629967250181369,
+            "recovered_z": 0.9823804182260196,
+            "adm_metric": 0.00014093475911007106,
+            "conformal_inverse": -0.00012060409728778716
+          },
+          "projection_on_native_total_momentum_increment": {
+            "rho": 0.00884937444433166,
+            "eps": 0.006327012003170833,
+            "pressure": 0.00019095452612811754,
+            "recovered_z": 0.9608218927932938,
+            "adm_metric": 0.00022998488936003166,
+            "conformal_inverse": -0.0002119396544226437
+          }
+        },
+        "low_density_interior": {
+          "points": 182608,
+          "projection_on_native_matter_increment": {
+            "rho": -0.025388077743579436,
+            "eps": 0.008903908699412134,
+            "pressure": -0.00015547054102382356,
+            "recovered_z": 1.0166357045621746,
+            "adm_metric": -5.2737011141037786e-05,
+            "conformal_inverse": 5.6672034157816606e-05
+          },
+          "projection_on_native_total_momentum_increment": {
+            "rho": -0.020405230425089495,
+            "eps": 0.006867383883630398,
+            "pressure": -0.00012970315100377603,
+            "recovered_z": 0.786755796378208,
+            "adm_metric": -4.265024634670667e-05,
+            "conformal_inverse": 4.573836186625979e-05
+          }
+        }
+      }
+    },
+    "2": {
+      "native_field_relative_error": 3.526858300702664e-16,
+      "native_increment_relative_error": 7.606179705332741e-15,
+      "regions": {
+        "core": {
+          "points": 1077,
+          "projection_on_native_matter_increment": {
+            "rho": 0.025981699342454513,
+            "eps": 0.00043532949657834055,
+            "pressure": 0.007780524850798543,
+            "recovered_z": 0.965758093145441,
+            "adm_metric": -0.010010911844282272,
+            "conformal_inverse": 0.010055265009006041
+          },
+          "projection_on_native_total_momentum_increment": {
+            "rho": 0.023073265940615727,
+            "eps": -0.00040405888785303523,
+            "pressure": 0.005263655199179477,
+            "recovered_z": 0.513005823222764,
+            "adm_metric": -0.009299126531612304,
+            "conformal_inverse": 0.009262388646217859
+          }
+        },
+        "envelope": {
+          "points": 1508,
+          "projection_on_native_matter_increment": {
+            "rho": 0.01659780792067524,
+            "eps": 0.006747560734341795,
+            "pressure": 0.00048111649050190577,
+            "recovered_z": 0.9761443936107551,
+            "adm_metric": 0.0005187388152060768,
+            "conformal_inverse": -0.0004896175714802756
+          },
+          "projection_on_native_total_momentum_increment": {
+            "rho": 0.009525510755951313,
+            "eps": 0.0049315922658746125,
+            "pressure": 0.0003249110017099524,
+            "recovered_z": 0.9072118945360608,
+            "adm_metric": 0.001283756104713755,
+            "conformal_inverse": -0.0012657822110076376
+          }
+        },
+        "low_density_interior": {
+          "points": 182608,
+          "projection_on_native_matter_increment": {
+            "rho": -0.04446935239073316,
+            "eps": 0.00875804862499176,
+            "pressure": -0.00036723431308446,
+            "recovered_z": 1.0360708259776228,
+            "adm_metric": -0.0001969606673035668,
+            "conformal_inverse": 0.00020467276850634833
+          },
+          "projection_on_native_total_momentum_increment": {
+            "rho": -0.023959326948160865,
+            "eps": 0.004308018835300926,
+            "pressure": -0.0002153049498577075,
+            "recovered_z": 0.5101118716214279,
+            "adm_metric": -0.00010533265740784909,
+            "conformal_inverse": 0.00010944487569118446
+          }
+        }
+      }
+    }
+  }
+}
