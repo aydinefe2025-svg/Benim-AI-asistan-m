@@ -1,0 +1,93 @@
+name: J0740 native-metric coupled repair solve
+on:
+  push:
+    branches:
+      - science/j0740-native-metric-coupled-repair-20261202
+    paths:
+      - '.github/workflows/j0740-coupled-native-metric-replay.yml'
+      - 'research/j0740/coupled_native_metric_candidate.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  coupled_solve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Fail fast on Python syntax errors
+        run: python3 -m py_compile research/j0740/coupled_native_metric_candidate.py
+      - name: Restore immutable spatial audit implementation and test algebra
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin 03f682ce56700d252073d3c1ed82017d2a3f7339
+          git show FETCH_HEAD:research/j0740/conformal_hamilton_predictor.py > research/j0740/conformal_hamilton_predictor.py
+          git fetch --depth=1 origin 9b7bd1ca1fa91ec945948a108ac6d74671fe2aa8
+          git show FETCH_HEAD:research/j0740/spatial_audit.py > research/j0740/spatial_audit.py
+          git fetch --depth=1 origin 50d42b1b0a2e145151396ff2cbf16a2de5a7245e
+          git show FETCH_HEAD:research/j0740/z4c_term_replay.py > research/j0740/z4c_term_replay.py
+          git fetch --depth=1 origin 769cd063a65057937ad9068423908d1baa7693f0
+          git show FETCH_HEAD:research/j0740/hamilton_source_replay.py > research/j0740/hamilton_source_replay.py
+          python3 -m venv /tmp/j0740-replay
+          /tmp/j0740-replay/bin/pip install --only-binary=:all: numpy==2.2.6 scipy==1.15.3
+          /tmp/j0740-replay/bin/python research/j0740/conformal_hamilton_predictor.py --selftest
+          /tmp/j0740-replay/bin/python research/j0740/coupled_native_metric_candidate.py --selftest
+      - name: Restore verified baseline archive and exact dependency provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          curl --fail --silent --show-error --location --retry 4 --connect-timeout 30 --max-time 900 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/15544041535/zip" -o /tmp/native.zip
+          echo '21dc8fb08435d0a82ea555e8d5c9e3835fbc428fedb05be41932170e83f6c0ec  /tmp/native.zip' | sha256sum -c | tee evidence/archive-sha.txt
+          python3 - <<'PY'
+          import json,zipfile,pathlib,re
+          with zipfile.ZipFile('/tmp/native.zip') as z:
+              names=[n for n in z.namelist() if n.endswith('actual-dependencies.json')]
+              assert names,names
+              d=json.loads(z.read(names[0]))
+              matches=[v for k,v in d.items() if 'spacetimex' in k.lower()]
+              assert len(set(matches))==1 and re.fullmatch('[0-9a-f]{40}',matches[0]),matches
+              pathlib.Path('evidence/dependency.json').write_text(json.dumps(d,indent=2))
+              pathlib.Path('evidence/spacetime-sha.txt').write_text(matches[0])
+          PY
+          git init /tmp/spacetime
+          git -C /tmp/spacetime fetch --depth=1 https://github.com/lwJi/SpacetimeX.git "$(cat evidence/spacetime-sha.txt)"
+          git -C /tmp/spacetime show FETCH_HEAD:Z4c/src/z4c_vars.hxx > evidence/z4c_vars.hxx
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('evidence/z4c_vars.hxx').read_text()
+          for anchor in ['MtC([&](int a)', 'dAtu(a, x)(x)', 'Gammat(a)(x, y) * Atu(x, y)', 'dKh(x) + 2 * dTheta(x)', 'Atu(a, x) * dchi(x) / (1 + chi)', '8 * T(M_PI)', 'eTti(a)', 'betaG(x) * eTij(a, x)', 'calc_inv(delta3 + gammat, T(1))']:
+              assert anchor in s,anchor
+          print('Pinned source formula anchors verified')
+          PY
+      - name: Reuse exact previously verified RNS grid and EOS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/input
+          curl --fail --silent --show-error --location --retry 4 --connect-timeout 30 --max-time 900 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/15603467742/zip" -o /tmp/j0740-input.zip
+          echo 'c9171700ea44fe167a4c208567d7a0c4fd5ea990adf792a5890384811a94ded9  /tmp/j0740-input.zip' | sha256sum -c
+          unzip -q /tmp/j0740-input.zip -d evidence/input
+          echo '0d74b8bfbe62b26a1fa2fe6fc5cdefb9698f00489e9ab2f09681159f3ba75587  evidence/input/initial/direct.bin' | sha256sum -c
+          echo '8eae30bda179579b8ca2f1a2a97ba034d1583de1485193d40f2eb83ca7503d91  evidence/input/mpa1_eos_omni_fixed.dat' | sha256sum -c
+      - name: Solve coupled native constraints and Euler equation
+        run: |
+          set -euo pipefail
+          OPENBLAS_NUM_THREADS=2 /tmp/j0740-replay/bin/python research/j0740/coupled_native_metric_candidate.py /tmp/native.zip evidence/input/initial/direct.bin evidence/input/mpa1_eos_omni_fixed.dat evidence/candidate.bin | tee evidence/coupled-solve.log
+          (cd evidence && sha256sum candidate.bin > candidate.sha256)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-native-metric-coupled-candidate
+          path: |
+            evidence/*.bin
+            evidence/*.log
+            evidence/*.sha256
+            evidence/*.json
+            evidence/*.txt
+          if-no-files-found: warn
+          retention-days: 30
+
