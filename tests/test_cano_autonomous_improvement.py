@@ -151,5 +151,23 @@ class BoundedImprovementTests(unittest.TestCase):
         self.assertEqual(self.colony.lessons(self.author), [])
 
 
+    def test_unicode_holdout_alias_is_rejected_before_review_or_model_calls(self):
+        for alias in ("Ｐrompt 0", "Pro\u200bmpt 0"):
+            with self.subTest(alias=alias):
+                import json
+                held = [{"case_id": f"held-{i}", "prompt": f"New held-out question {i}",
+                         "expected": "improved"} for i in range(5)]
+                held[0]["prompt"] = alias
+                client = FakeClient()
+                with self.assertRaisesRegex(ValueError, "Holdout prompts overlap"):
+                    run_bounded_improvement_cycle(
+                        self.colony, self.author, self.reviewer,
+                        "Review a short research summary.", self.cases_json(), "safe-v1",
+                        client=client, model="mock", holdout_cases_json=json.dumps(held),
+                        holdout_dataset_ref="safe-v2")
+                self.assertEqual(client.calls, 0)
+                self.assertEqual(self.colony.lessons(self.author), [])
+
+
 if __name__ == "__main__":
     unittest.main()
