@@ -270,6 +270,32 @@ class BoundedImprovementTests(unittest.TestCase):
                 client=client,model="mock",dataset_ref="safe-v1")
         self.assertEqual(client.calls, 1)
 
+    def test_memory_change_at_proposal_save_boundary_blocks_stale_candidate(self):
+        existing = self.colony.feedback(self.author, "Research evidence",
+            "Use approved fixture procedure.", "fixture evidence", accepted=True)
+        original = self.colony.feedback
+        injected = []
+        def change_before_insert(*args, **kwargs):
+            self.colony.withdraw_feedback(self.author, existing, approved=True)
+            injected.append(True)
+            return original(*args, **kwargs)
+        client = FakeClient()
+        with patch.object(self.colony, "feedback", side_effect=change_before_insert):
+            result = run_bounded_improvement_cycle(
+                self.colony, self.author, self.reviewer, "Review the evidence.",
+                self.cases_json(), "safe-v1", client=client, model="mock",
+                holdout_cases_json=self.cases_json().replace("Prompt ", "Held question "),
+                holdout_dataset_ref="safe-v2")
+        self.assertEqual(injected, [True])
+        self.assertEqual(client.calls, 44)
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["failure_stage"], "proposal_save")
+        self.assertIsNone(result["feedback_id"])
+        with self.colony._db() as db:
+            self.assertEqual([tuple(row) for row in db.execute(
+                "SELECT id,accepted FROM colony_feedback")], [(existing,0)])
+            self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0],"ok")
+
 
 if __name__ == "__main__":
     unittest.main()
