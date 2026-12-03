@@ -68,9 +68,9 @@ BEGIN
             RETURN false;
         END IF;
     ELSIF j.status = 'pr_open' THEN
-        IF j.branch_name <> p_branch_name
-           OR j.pr_url <> p_pr_url
-           OR j.commit_sha <> p_head_sha
+        IF j.branch_name IS DISTINCT FROM p_branch_name
+           OR j.pr_url IS DISTINCT FROM p_pr_url
+           OR j.commit_sha IS DISTINCT FROM p_head_sha
            OR j.ci_run_url IS NOT NULL THEN
             RETURN false;
         END IF;
@@ -78,10 +78,10 @@ BEGIN
         -- A delayed execute environment may outlive the short receipt.
         -- Renew only from fresh provider evidence for the exact same job,
         -- owner, PR, commit and CI, and only after the old receipt expired.
-        IF j.branch_name <> p_branch_name
-           OR j.pr_url <> p_pr_url
-           OR j.commit_sha <> p_head_sha
-           OR j.ci_run_url <> p_ci_url THEN
+        IF j.branch_name IS DISTINCT FROM p_branch_name
+           OR j.pr_url IS DISTINCT FROM p_pr_url
+           OR j.commit_sha IS DISTINCT FROM p_head_sha
+           OR j.ci_run_url IS DISTINCT FROM p_ci_url THEN
             RETURN false;
         END IF;
         SELECT * INTO a
