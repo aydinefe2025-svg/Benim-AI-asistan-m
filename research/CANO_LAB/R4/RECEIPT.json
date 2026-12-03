@@ -1,0 +1,39 @@
+{
+  "project": "CANO Lab R4",
+  "upstream": "a5e3dee8a4d82c43cd2271cc7d6e1b344599da8f",
+  "scope": "offline kinematic preflight plus synthetic task trace, not physical simulation",
+  "tests": {
+    "r4": 12,
+    "r3": 10,
+    "r2": 18,
+    "manifest": 8,
+    "scenarios": 7,
+    "accepted": 2,
+    "rejected": 5
+  },
+  "normal": {
+    "mass_g_synthetic": 42,
+    "trace_events": 74,
+    "joint_samples": 574,
+    "max_ik_error_m": 1.0682956747503949e-7,
+    "max_sampled_tip_deviation_m": 0.000009270901372624116,
+    "min_joint_center_z_m": 0.0624
+  },
+  "fixes": [
+    "regularized sequential IK",
+    "corrected pick before return from scale"
+  ],
+  "archive": {
+    "path": "/CANO_Lab_R4_Integrated.zip",
+    "sha256": "0daf42ba835d23db6e590faaab268a64925a5f931194549d8bb44447f490d381",
+    "bytes": 462800,
+    "library_file_id": "libfile_0f4153d336508191b72b0dced2eeb0b2"
+  },
+  "limitations": [
+    "Uncalibrated virtual table transform",
+    "Offline preflight, no real-time 3D execution",
+    "No mesh or self-collision, orientation or grasp physics",
+    "No real camera, robot, actual measurements, learned motion or hardware safety"
+  ],
+  "hardware_authorized": false
+}
