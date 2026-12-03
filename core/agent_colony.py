@@ -253,6 +253,8 @@ class AgentColony:
                 or not 1 <= total <= 10
                 or candidate.total != total
                 or not 0 <= initial <= total or not 0 <= improved <= total
+                or not 0 <= improvements <= min(total - initial, improved)
+                or not 0 <= regressions <= min(initial, total - improved)
                 or not 0 <= improvements + regressions <= total
                 or improved - initial != improvements - regressions
                 or type(base_repeated) is not bool
