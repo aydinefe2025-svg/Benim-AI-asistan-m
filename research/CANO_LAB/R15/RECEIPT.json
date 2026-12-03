@@ -1,0 +1,29 @@
+{
+  "project": "CANO Lab R15",
+  "upstream": "09ef8dba442ec2e977ee2554d69734b179cb186e",
+  "status": "ACCEPTED_SIMULATION_ONLY",
+  "cycles": 8,
+  "steps": 158400,
+  "scene": "8569e92703d04fe2a0d8f8de563d70b6",
+  "mass_g": {
+    "A": 73.0073592457767,
+    "B": 100.00926837787262,
+    "reference_post": 50.003825140658776
+  },
+  "negative": {
+    "status": "REJECTED",
+    "reason": "grasp lost:carry",
+    "steps": 4395
+  },
+  "source_sha256": "089437edf5aac3b8bd8de77e4aa7bc4c8f3af61d04d8678922ce5025d76ffc82",
+  "archive": {
+    "name": "CANO_Lab_R15_Multisample.zip",
+    "sha256": "638cdc87c881c52fa8fe8cb498acd159a688c110b679831d198681125e35d00f",
+    "bytes": 8590100,
+    "manifest": 13,
+    "sandbox": "cano-lab-r13-physics",
+    "key": "cano-lab/r15/CANO_Lab_R15_Multisample.zip"
+  },
+  "limits": "Modeled pads and friction, injected sensor noise, virtual cameras; no independent full-run repeat, real hardware or general research autonomy.",
+  "hardware_authorized": false
+}
