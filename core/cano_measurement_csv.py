@@ -17,6 +17,11 @@ def _display(number):
     v=format(number,"f")
     return v.rstrip("0").rstrip(".") if "." in v else v
 
+def _median(values):
+    ordered=sorted(values)
+    n=len(ordered)
+    return ordered[n//2] if n%2 else (ordered[n//2-1]+ordered[n//2])/2
+
 def summarize_measurements(raw):
     """Compute exact min/max/sum and rounded mean and sample spread."""
     if type(raw) is not bytes or not 1 <= len(raw) <= MAX_BYTES:
@@ -32,6 +37,7 @@ def summarize_measurements(raw):
     count=0
     total=Decimal(0)
     sum_squares=Decimal(0)
+    values=[]
     high=low=None
     unit=None
     with localcontext() as ctx:
@@ -59,6 +65,7 @@ def summarize_measurements(raw):
                 number=Decimal(value.replace(",","."))
                 total+=number
                 sum_squares+=number*number
+                values.append(number)
                 low=number if low is None else min(low,number)
                 high=number if high is None else max(high,number)
         except csv.Error as e:
@@ -67,6 +74,8 @@ def summarize_measurements(raw):
             raise ValueError("Ölçüm satırı bulunamadı.")
         quantum=Decimal("0.000000000001")
         mean=(total/count).quantize(quantum,rounding=ROUND_HALF_EVEN)
+        median=_median(values)
+        mad=_median([abs(value-median) for value in values])
         sample_stddev=mean_standard_error=None
         if count>1:
             variance=(count*sum_squares-total*total)/(count*(count-1))
@@ -76,6 +85,7 @@ def summarize_measurements(raw):
             "mean":_display(mean),"mean_decimal_places":12,"min":_display(low),"max":_display(high),
             "sample_stddev":sample_stddev,"mean_standard_error":mean_standard_error,
             "spread_decimal_places":12,
+            "median":_display(median),"median_absolute_deviation":_display(mad),
             "provider_calls":0,"input_sha256":hashlib.sha256(raw).hexdigest()}
 
 def render_measurement_audit(st,*,owner_key=None):
@@ -112,4 +122,7 @@ def render_measurement_audit(st,*,owner_key=None):
         st.caption(f"Örneklem standart sapması: {r['sample_stddev']} {r['unit']} · "
                    f"Ortalamanın standart hatası: {r['mean_standard_error']} {r['unit']}. "
                    "Standart hata bağımsız ölçümler varsayar; cihaz belirsizliği veya güven aralığı değildir.")
+    st.caption(f"Medyan: {r['median']} {r['unit']} · Medyan mutlak sapma (MAD): "
+               f"{r['median_absolute_deviation']} {r['unit']}. "
+               "Aykırı değerlere daha dayanıklı özet; hiçbir ölçüm çıkarılmadı.")
     st.code(json.dumps(r,ensure_ascii=False,indent=2),language="json")
