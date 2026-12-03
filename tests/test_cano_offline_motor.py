@@ -69,4 +69,40 @@ class OfflineMotorTest(unittest.TestCase):
         self.assertNotIn("fixture",str(r))
         with self.assertRaises(ValueError): OfflineMotor(self.app,self.app.path,scope="Owner A",approved_agents=[self.agent])
 
+    def test_invalid_saved_receipt_is_rejected_before_any_remaining_read(self):
+        import json
+        import sqlite3
+        from contextlib import closing
+        cases=(
+            {"action":"pending","agent_id":"blocked-agent","ids":[1],"site":"local"},
+            {"action":"accepted","agent_id":self.agent,"ids":[1],"site":"local"},
+            {"action":"pending","agent_id":self.agent,"ids":[True],"site":"local"},
+            {"action":"pending","agent_id":self.agent,"ids":[1,1],"site":"local"},
+            {"action":"pending","agent_id":self.agent,"ids":[1],"site":"local","lesson":"private"},
+        )
+        for i,value in enumerate(cases):
+            with self.subTest(i=i):
+                job=f"bad-{i}"
+                self.motor().run(job,tasks(self.agent),max_steps=1)
+                with closing(sqlite3.connect(self.store)) as db, db:
+                    db.execute("UPDATE offline_steps SET value=? WHERE job=? AND pos=0",
+                               (json.dumps(value),job))
+                with patch.object(self.app,"list_accepted_feedback",side_effect=AssertionError("remaining read")):
+                    with self.assertRaises(ValueError):
+                        self.motor().run(job,tasks(self.agent))
+                with closing(sqlite3.connect(self.store)) as db:
+                    self.assertEqual(db.execute("SELECT count(*) FROM offline_steps WHERE job=?",(job,)).fetchone()[0],1)
+
+    def test_noncontiguous_saved_steps_are_not_completed_receipts(self):
+        import json
+        import sqlite3
+        from contextlib import closing
+        job="gap"
+        self.motor().run(job,tasks(self.agent),max_steps=1)
+        with closing(sqlite3.connect(self.store)) as db, db:
+            db.execute("UPDATE offline_steps SET pos=2 WHERE job=?",(job,))
+        with patch.object(self.app,"list_pending_feedback",side_effect=AssertionError("unexpected read")):
+            with self.assertRaises(ValueError):
+                self.motor().run(job,tasks(self.agent))
+
 if __name__ == "__main__": unittest.main()
