@@ -1,0 +1,38 @@
+{
+  "project": "CANO Lab R14 diagnostics",
+  "upstream_r12": "b1e86ed9362aff6c6e1c04e897d64a82d8185db7",
+  "upstream_r11": "0dadd823d4e08e4a7fde296d348ab01d3855942d",
+  "status": "REJECTED",
+  "best_run": {
+    "completed_cycles": 1,
+    "steps": 31300,
+    "second_sample_measured": true,
+    "retrieval_gate": "vision outside work zone:sample_A",
+    "radial_offset_mm": 17.16
+  },
+  "last_run": {
+    "completed_cycles": 1,
+    "steps": 31300,
+    "reason": "vision outside work zone:sample_A",
+    "actual_position_m": [
+      0.23337566938155635,
+      -0.13209698820301555,
+      0.14575347783916723
+    ],
+    "target_m": [
+      0.22498701131387308,
+      -0.10495525768913483,
+      0.14616450167268408
+    ]
+  },
+  "archive": {
+    "name": "CANO_Lab_R14_Diagnostics.zip",
+    "sha256": "b6e615833dea62ffe26e0589fc355512bb5f8cfbf34bdcb268d86832dbdaa5a9",
+    "bytes": 41224,
+    "manifest": 10,
+    "key": "cano-lab/r14/CANO_Lab_R14_Diagnostics.zip",
+    "sandbox": "cano-lab-r13-physics"
+  },
+  "scope": "Eight diagnostic code variants, last run raw audit. Not all intermediate run logs preserved. Fixed compensation rejected, no full eight-cycle acceptance.",
+  "hardware_authorized": false
+}
