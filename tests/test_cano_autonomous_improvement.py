@@ -225,6 +225,51 @@ class BoundedImprovementTests(unittest.TestCase):
         self.assertIn("holdout_candidate_both_passes=5/5", row["evidence"])
         self.assertEqual(row["accepted"], 0)
 
+    def test_memory_change_during_candidate_benchmark_aborts_proposal(self):
+        feedback_id = self.colony.feedback(self.author, "Research evidence",
+            "Use the approved fixture procedure.", "fixture evidence", accepted=True)
+        client = FakeClient()
+        original = client.chat
+        def mutate_on_first_benchmark_call(model, system, prompt):
+            result = original(model, system, prompt)
+            if client.calls == 5:
+                self.colony.withdraw_feedback(self.author, feedback_id, approved=True)
+            return result
+        client.chat = mutate_on_first_benchmark_call
+        result = run_bounded_improvement_cycle(
+            self.colony, self.author, self.reviewer, "Review the evidence.",
+            self.cases_json(), "safe-v1", client=client, model="mock",
+            holdout_cases_json=self.cases_json().replace("Prompt ", "Held question "),
+            holdout_dataset_ref="safe-v2")
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["failure_stage"], "candidate_or_benchmark")
+        self.assertIsNone(result["feedback_id"])
+        self.assertEqual(client.calls, 5)
+        with self.colony._db() as db:
+            self.assertEqual(db.execute("SELECT id,accepted FROM colony_feedback").fetchone()["id"],
+                             feedback_id)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM colony_feedback").fetchone()[0], 1)
+
+    def test_direct_candidate_evaluation_rejects_even_withdrawal_and_reapproval(self):
+        feedback_id = self.colony.feedback(self.author, "Research evidence",
+            "Use the approved fixture procedure.", "fixture evidence", accepted=True)
+        client = FakeClient()
+        original = client.chat
+        def mutate_and_restore(model, system, prompt):
+            result = original(model, system, prompt)
+            if client.calls == 1:
+                self.colony.withdraw_feedback(self.author, feedback_id, approved=True)
+                self.colony.approve_feedback(feedback_id, approved=True, agent_id=self.author)
+            return result
+        client.chat = mutate_and_restore
+        with self.assertRaisesRegex(RuntimeError, "Memory changed"):
+            evaluate_lesson_candidate(
+                self.colony, self.author, LESSON,
+                tuple(BenchmarkCase(f"case-{i}",f"Research evidence Prompt {i}","improved")
+                      for i in range(5)),
+                client=client,model="mock",dataset_ref="safe-v1")
+        self.assertEqual(client.calls, 1)
+
 
 if __name__ == "__main__":
     unittest.main()
