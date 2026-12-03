@@ -1,0 +1,48 @@
+{
+  "project": "CANO Lab R5B",
+  "upstream": "c8b797e6b03b3ead6158eeb496e2901e06c34fac",
+  "upstream_archive_sha256": "072442b90085662f632bb04eee3585a67ba5ebec6f0b7b96cf6531e57f5b81c2",
+  "scope": "Conditional continuous linear joint intervals; stored source-derived outer bounds; nonadjacent body pairs only",
+  "segments": 573,
+  "jaw_sectors_per_segment": 20,
+  "broad_phase_pair_checks": 974100,
+  "broad_phase_candidate_sectors": 8332,
+  "candidate_pairs": [
+    [
+      12,
+      16
+    ],
+    [
+      13,
+      16
+    ]
+  ],
+  "wrist_roll_range_rad": [
+    0.49169517950855557,
+    0.5029952554642262
+  ],
+  "relative_refinement": {
+    "jaw_intervals": 80,
+    "SAT": 80,
+    "LP": 80,
+    "remaining_candidates": 0
+  },
+  "min_moving_bound_z_m": 0.015447330130087991,
+  "floor_negative_segments": 0,
+  "tests": {
+    "unit": 19,
+    "manifest": 25
+  },
+  "archive": {
+    "name": "CANO_Lab_R5B_Continuous.zip",
+    "sha256": "dbb4acd07dd94c29bd0424fa44bee1b42a0c817c46dea43d7a820800f0a1a1d1",
+    "bytes": 1055187,
+    "library_file_id": "libfile_0fc19a7d24188191901bbb5858e67169"
+  },
+  "limitations": [
+    "Original STL binary retrieval failed UTF-8 decode in current turn; conditional on archived bounds",
+    "Linear interpolation only; adjacent pairs, environment, payload, cables and real calibration excluded",
+    "No physical simulator, grasp contact dynamics, actual camera, motor learning or hardware safety"
+  ],
+  "hardware_authorized": false
+}
