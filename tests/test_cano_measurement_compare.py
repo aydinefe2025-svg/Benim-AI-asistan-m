@@ -143,6 +143,37 @@ class CompareTest(unittest.TestCase):
             with self.subTest(a=a,b=b):
                 self.assertEqual(verify_measurement_comparison(a,b,receipt,tol)["status"],"reproduced")
 
+    def test_verifier_reads_original_csv_without_primary_reader_or_number_parser(self):
+        import json
+        from core import cano_measurement_compare as engine
+        left=b'\xef\xbb\xbfid;value;unit\r\n"A";"1,250";"mm"\r\nB;-0,005;mm\r\n'
+        right=b'kimlik,deger,birim\nB,-0.004,mm\nA,1.251,mm\n'
+        correct=engine.compare_measurements(left,right,"0,001")
+        with patch.object(engine,"_read",side_effect=AssertionError("primary reader called")), patch.object(
+                engine,"_number",side_effect=AssertionError("primary numeric parser called")), patch.object(
+                engine.csv,"reader",side_effect=AssertionError("primary CSV reader called")):
+            verified=engine.verify_measurement_comparison(left,right,json.dumps(correct).encode(),"0,001")
+        self.assertEqual(verified["status"],"reproduced")
+        self.assertEqual(verified["comparison_status"],"match")
+        self.assertEqual(verified["verification_method"],"integer_exact_v1")
+
+    def test_independent_reader_rejects_forged_receipt_for_bad_source(self):
+        import json
+        from core import cano_measurement_compare as engine
+        valid=b"id,value,unit\nA,1,mm\n"
+        for bad in (b"id,value,unit\nA,1,mm\nA,2,mm\n",
+                    b"id,value,unit\nA,1,mm\nB,2,g\n",
+                    b'id,value,unit\nA,"1,25",mm\n',
+                    b'id,value,unit\nA,"1"oops,mm\n',
+                    b'id,value,unit\nA,"1,mm\n',
+                    b"id,value,unit\nA,1e2,mm\n",
+                    b"id,value,unit\nA,1,mm\n\n"):
+            forged=engine.compare_measurements(valid,valid,"0")
+            forged["left_sha256"]=hashlib.sha256(bad).hexdigest()
+            with self.subTest(bad=bad), patch.object(engine,"_read",return_value=({"A":__import__("decimal").Decimal(1)},"mm")):
+                with self.assertRaises(ValueError):
+                    engine.verify_measurement_comparison(bad,valid,json.dumps(forged).encode(),"0")
+
     def test_streamlit_explicit_compare(self):
         from importlib.util import find_spec
         if not find_spec("streamlit"): self.skipTest("Streamlit not installed")
