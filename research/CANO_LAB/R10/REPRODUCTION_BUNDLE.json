@@ -1,0 +1,246 @@
+{
+  "receipt": {
+    "project": "CANO Lab R10",
+    "upstream": "bf548ba5c630bf9025a54b375ae198b8ae27abc1",
+    "upstream_archive_sha256": "dc49907864d0b4496416b02b9e16e2db37dd834673acec6bf39b8d5d14da1eac",
+    "tests": {
+      "robot": 1,
+      "protocol": 6,
+      "replay_faults": 6,
+      "live_tasks": 5
+    },
+    "results": {
+      "live": {
+        "status": "ACCEPTED",
+        "mass_g": 73.00296500524585,
+        "repeat_std_g": 0.006969915142304524,
+        "calibration_gain": 0.9755956549243051,
+        "post_reference_g": 49.9991830888956,
+        "replicates_g": [
+          73.00943945245857,
+          73.00386793466305,
+          72.99558762861597
+        ],
+        "audit": [
+          {
+            "task": "reference_pre",
+            "zero_N": 0.010976280227485187,
+            "net_g": 51.25074076296436,
+            "std_g": 0.062493343299076395
+          },
+          {
+            "task": "sample_1",
+            "zero_N": 0.010903801911191337,
+            "net_g": 74.83575709254593,
+            "std_g": 0.06081529867273234
+          },
+          {
+            "task": "sample_2",
+            "zero_N": 0.010938653370917454,
+            "net_g": 74.83004620426205,
+            "std_g": 0.06066929727358467
+          },
+          {
+            "task": "sample_3",
+            "zero_N": 0.011040536039002163,
+            "net_g": 74.82155876788892,
+            "std_g": 0.061930215437029985
+          },
+          {
+            "task": "reference_post",
+            "zero_N": 0.01101264278530552,
+            "net_g": 51.249903416979606,
+            "std_g": 0.06093721875054976
+          }
+        ]
+      },
+      "offline_truth_g": 73,
+      "offline_error_g": 0.002965005245854968,
+      "replay_faults": {
+        "drift": {
+          "result": {
+            "status": "REJECTED",
+            "reason": "reference drift",
+            "audit": [
+              {
+                "task": "reference_pre",
+                "zero_N": 0.010976280227485187,
+                "net_g": 51.25074076296436,
+                "std_g": 0.062493343299076395
+              },
+              {
+                "task": "sample_1",
+                "zero_N": 0.010903801911191337,
+                "net_g": 74.83575709254593,
+                "std_g": 0.06081529867273234
+              },
+              {
+                "task": "sample_2",
+                "zero_N": 0.010938653370917454,
+                "net_g": 74.83004620426205,
+                "std_g": 0.06066929727358467
+              },
+              {
+                "task": "sample_3",
+                "zero_N": 0.011040536039002163,
+                "net_g": 74.82155876788892,
+                "std_g": 0.061930215437029985
+              },
+              {
+                "task": "reference_post",
+                "zero_N": 0.01101264278530552,
+                "net_g": 53.28863940066971,
+                "std_g": 0.06093721875054976
+              }
+            ]
+          },
+          "calls": [
+            "reference_pre",
+            "sample_1",
+            "sample_2",
+            "sample_3",
+            "reference_post"
+          ]
+        },
+        "repeat": {
+          "result": {
+            "status": "REJECTED",
+            "reason": "repeat disagreement",
+            "audit": [
+              {
+                "task": "reference_pre",
+                "zero_N": 0.010976280227485187,
+                "net_g": 51.25074076296436,
+                "std_g": 0.062493343299076395
+              },
+              {
+                "task": "sample_1",
+                "zero_N": 0.010903801911191337,
+                "net_g": 74.83575709254593,
+                "std_g": 0.06081529867273234
+              },
+              {
+                "task": "sample_2",
+                "zero_N": 0.010938653370917454,
+                "net_g": 77.8881501797972,
+                "std_g": 0.06066929727358466
+              },
+              {
+                "task": "sample_3",
+                "zero_N": 0.011040536039002163,
+                "net_g": 74.82155876788892,
+                "std_g": 0.061930215437029985
+              },
+              {
+                "task": "reference_post",
+                "zero_N": 0.01101264278530552,
+                "net_g": 51.249903416979606,
+                "std_g": 0.06093721875054976
+              }
+            ]
+          },
+          "calls": [
+            "reference_pre",
+            "sample_1",
+            "sample_2",
+            "sample_3",
+            "reference_post"
+          ]
+        },
+        "noise": {
+          "result": {
+            "status": "REJECTED",
+            "reason": "unstable or excessive zero",
+            "audit": [
+              {
+                "task": "reference_pre",
+                "zero_N": 0.010976280227485187,
+                "net_g": 51.25074076296436,
+                "std_g": 0.062493343299076395
+              }
+            ]
+          },
+          "calls": [
+            "reference_pre",
+            "sample_1"
+          ]
+        },
+        "zero": {
+          "result": {
+            "status": "REJECTED",
+            "reason": "unstable or excessive zero",
+            "audit": [
+              {
+                "task": "reference_pre",
+                "zero_N": 0.010976280227485187,
+                "net_g": 51.25074076296436,
+                "std_g": 0.062493343299076395
+              }
+            ]
+          },
+          "calls": [
+            "reference_pre",
+            "sample_1"
+          ]
+        },
+        "nan": {
+          "result": {
+            "status": "REJECTED",
+            "reason": "invalid sensor data",
+            "audit": [
+              {
+                "task": "reference_pre",
+                "zero_N": 0.010976280227485187,
+                "net_g": 51.25074076296436,
+                "std_g": 0.062493343299076395
+              }
+            ]
+          },
+          "calls": [
+            "reference_pre",
+            "sample_1"
+          ]
+        },
+        "stop": {
+          "result": {
+            "status": "REJECTED",
+            "reason": "task:injected_stop",
+            "audit": [
+              {
+                "task": "reference_pre",
+                "zero_N": 0.010976280227485187,
+                "net_g": 51.25074076296436,
+                "std_g": 0.062493343299076395
+              }
+            ]
+          },
+          "calls": [
+            "reference_pre",
+            "sample_1"
+          ]
+        }
+      },
+      "live_physics_steps": 52250,
+      "scope": "Five independently reset MuJoCo scenes, not continuous unloading/reloading. Sensor gain, zero offset and noise injected in software. Fault tests replay recorded data, not additional physical runs."
+    },
+    "archive": {
+      "name": "CANO_Lab_R10_Blind_Experiment.zip",
+      "sha256": "c2a8c2ccdbeaeb9725919fcd88c40c29b1ccdfecdb10236bba04cd761b38d4ec",
+      "bytes": 8217710,
+      "manifest": 9,
+      "storage": "ATL object storage",
+      "key": "cano-lab/r10/CANO_Lab_R10_Blind_Experiment.zip"
+    },
+    "hardware_authorized": false
+  },
+  "files": {
+    "r10_robot.py": "from pathlib import Path\nimport numpy as np, mujoco as m, xml.etree.ElementTree as ET, json\nfrom r9_camera import image,detect\nP=Path('/workspace/so101')\nQ=np.array([0,-1.2,1.3,.1,1.62,.8])\nS=m.MjModel.from_xml_path(str(P/'scene.xml'))\ndef point(q,local):\n d=m.MjData(S);d.qpos[:]=q;m.mj_forward(S,d);return d.xpos[6]+d.xmat[6].reshape(3,3)@local\ndef run(mass=.042,friction=1.5,offset=0.,jaw_close=0.,yaw=.35,decomp=True,release_lift=.04,plate_half=.03,plate_drop=0.,visible=True,guard=True,vision=True,policy=None,unsafe_approach=False,drop_during_carry=False):\n local=np.array([.008,0.,-.085]);q_dest=Q.copy();q_dest[0]=yaw\n fixture=point(Q,local);c=fixture.copy();dest=point(q_dest,local);c[1]+=offset\n top=c[2]-.012;target_top=dest[2]-.012-plate_drop\n root=ET.fromstring((P/'scene.xml').read_text());w=root.find('worldbody')\n if decomp:root.find('include').set('file','r8_decomp_robot.xml')\n ET.SubElement(w,'geom',name='pickup',type='cylinder',pos=f'{fixture[0]} {fixture[1]} {top-.05}',size='.008 .05',friction='.8 .01 .001')\n ET.SubElement(w,'geom',name='scale',type='box',pos=f'{dest[0]} {dest[1]} {target_top-.025}',size=f'{plate_half} {plate_half} .025',friction='.8 .01 .001')\n b=ET.SubElement(w,'body',name='sample',pos=' '.join(map(str,c)));ET.SubElement(b,'freejoint');ET.SubElement(b,'geom',name='sample_box',type='box',size='.012 .012 .012',mass=str(mass),friction=f'{friction} .01 .001',rgba=('1 .02 .02 1' if visible else '.2 .2 .2 1'))\n f=P/'r8_transfer_scene.xml';f.write_text(ET.tostring(root,encoding='unicode'));M=m.MjModel.from_xml_path(str(f));f.unlink()\n scan=Q.copy();scan[0]=-.5;scan[2]-=.25;scan[3]+=.25\n D=m.MjData(M);D.qpos[:6]=scan;D.ctrl[:]=scan;m.mj_forward(M,D)\n gid=lambda x:m.mj_name2id(M,m.mjtObj.mjOBJ_GEOM,x)\n bid=lambda x:m.mj_name2id(M,m.mjtObj.mjOBJ_BODY,x)\n sample,stand,scale,floor=[gid(x) for x in ('sample_box','pickup','scale','floor')]\n body=bid('sample');fingerids={bid('gripper'),bid('moving_jaw_so101_v1')}\n stages={};trace=[];forces=[];zero=[];vision_info={};current_step=0\n class Halt(Exception):pass\n def phase(name,t,seconds):\n  nonlocal current_step\n  start=D.ctrl.copy();n=round(seconds/M.opt.timestep);lost=0;dual=0;support=0;on_scale=0;floor_count=0;hand_count=0;env=0;maxforce=0.;v=[]\n  for i in range(n):\n   u=(i+1)/n;u=u*u*(3-2*u);D.ctrl[:]=start+u*(t-start)\n   if drop_during_carry and name==\"carry\" and i>=n//3:D.ctrl[5]=.8\n   m.mj_step(M,D);current_step+=1\n   if not np.isfinite(D.qpos).all():raise RuntimeError('nonfinite')\n   partners=set();fscale=0.\n   for k,co in enumerate(D.contact[:D.ncon]):\n    g1,g2=int(co.geom1),int(co.geom2);pair={g1,g2}\n    if sample in pair:\n     g=g1 if g2==sample else g2;partners.add(g)\n     if g==scale:\n      cf=np.zeros(6);m.mj_contactForce(M,D,k,cf);fscale+=float(cf[0]*abs(co.frame[2]))\n    elif (stand in pair or scale in pair or floor in pair) and any(int(M.geom_bodyid[g]) in range(2,8) for g in pair):env+=1\n   bset={int(M.geom_bodyid[g]) for g in partners}\n   dual+=fingerids<=bset;hand_count+=bool(bset&fingerids);support+=stand in partners;on_scale+=scale in partners;floor_count+=floor in partners\n   maxforce=max(maxforce,float(np.max(np.abs(D.actuator_force))))\n   if guard:\n    if env:raise Halt('robot_environment_contact:'+name)\n    if floor in partners:raise Halt('sample_floor_contact:'+name)\n    if name in ('lift','lift_hold','carry','carry_hold'):\n     lost=0 if fingerids<=bset else lost+1\n     if lost>=10:raise Halt('grasp_lost:'+name)\n    if name=='hold' and i==n-1 and not fingerids<=bset:raise Halt('no_dual_grasp:hold')\n   if name=='measure' and i>=n//2:forces.append(fscale)\n   if name=='scan_settle' and i>=n//2:zero.append(fscale)\n   if i%50==0:trace.append([name,float(D.time),*D.xpos[body].tolist(),*D.qpos[:6].tolist(),fscale])\n  stages[name]={'position':D.xpos[body].tolist(),'dual':dual,'hand':hand_count,'pickup':support,'scale':on_scale,'floor':floor_count,'robot_env_contacts':env,'steps':n,'max_actuator':maxforce,'velocity':float(np.linalg.norm(D.qvel[6:]))}\n try:\n  phase('scan_settle',scan,.6)\n  rgb=image(M,D)\n  try:xy,pixels=detect(rgb,top+.024)\n  except ValueError as e:raise Halt('vision:'+str(e))\n  actual=D.xpos[body,:2].copy() # audit only\n  err=float(np.linalg.norm(xy-actual))\n  delta=float(np.arctan2(fixture[1],fixture[0])-np.arctan2(xy[1],xy[0]))\n  vision_info={'xy':xy.tolist(),'truth_audit':actual.tolist(),'error_m':err,'pixels':pixels,'pan_correction_rad':delta,'image_rgb':rgb.tolist()}\n  if np.linalg.norm(xy-fixture[:2])>.009:raise Halt('vision:outside_pickup_window')\n  t=Q.copy()\n  if vision:t[0]+=delta if policy is None else float(policy[0]+policy[1]*(xy[1]-fixture[1])+policy[2]*(xy[0]-fixture[0]))\n  vision_info['applied_pan_rad']=float(t[0]);vision_info['policy_kind']='analytic_teacher' if policy is None else 'learned_linear'\n  if unsafe_approach:phase('unsafe_approach',t,2.)\n  else:\n   t[2]-=.25;t[3]+=.25;phase('approach_high',t,2.);t[2]+=.25;t[3]-=.25;phase('approach_lower',t,1.5)\n  phase('settle',t,.4);t[5]=jaw_close;phase('close',t,1.0);phase('hold',t,.5);t[2]-=.25;t[3]+=.25;phase('lift',t,1.5);phase('lift_hold',t,.8);t[0]=yaw;phase('carry',t,2.0);phase('carry_hold',t,.6);t[2]+=.25;t[3]-=.25;phase('lower',t,1.5);t[5]=.8;t[2]-=release_lift;t[3]+=release_lift;phase('release',t,1.0);t[2]-=.25-release_lift;t[3]+=.25-release_lift;phase('retract',t,1.5);phase('measure',t,6.)\n except Halt as e:\n  return {'pass':False,'halt':str(e),'steps':current_step,'sim_time_s':float(D.time),'vision':vision_info,'stages':stages,'trace':trace}\n\n f=np.array(forces);end=np.array(stages['measure']['position']);disp=stages['lift_hold']['position'][2]-stages['settle']['position'][2]\n carried=stages['lift_hold']['dual']==stages['lift_hold']['steps'] and stages['carry_hold']['dual']==stages['carry_hold']['steps'] and stages['carry']['dual']==stages['carry']['steps']\n free=all(stages[k]['pickup']==stages[k]['scale']==stages[k]['floor']==0 for k in ('lift_hold','carry','carry_hold'))\n released=stages['measure']['hand']==0 and stages['measure']['scale']==stages['measure']['steps'] and stages['measure']['floor']==0\n no_env=all(s['robot_env_contacts']==0 for s in stages.values())\n mass_est=float(f.mean()/9.81*1000)\n result={'friction':friction,'offset_m':offset,'jaw_close':jaw_close,'yaw':yaw,'decomposed':decomp,'lift_m':disp,'carried':carried,'free':free,'released':released,'no_robot_env_contact':no_env,'target_xy_error_m':float(np.linalg.norm((end-dest)[:2])),'force_mass_g':mass_est,'std_g':float(f.std()/9.81*1000),'warnings':sum(int(x.number) for x in D.warning),'stages':stages,'trace':trace}\n result['pass']=bool(carried and free and released and no_env and disp>.015 and result['target_xy_error_m']<.016 and result['std_g']<.5 and stages['measure']['velocity']<.01 and result['warnings']==0)\n result.update({'halt':None,'steps':current_step,'vision':vision_info,'zero_force_N':zero,'sample_force_N':forces});return result\n",
+    "r10_protocol.py": "import numpy as np\nclass Experiment:\n def __init__(self,source):self.source=source\n def run(self):\n  audit=[]\n  def observe(name):\n   raw=self.source.read(name)\n   if not raw.get('pass'):raise ValueError('task:'+str(raw.get('halt','failed')))\n   z=np.asarray(raw['zero_force_N'],dtype=float);f=np.asarray(raw['sample_force_N'],dtype=float)\n   if z.ndim!=1 or f.ndim!=1 or len(z)<100 or len(f)<100 or not np.isfinite(z).all() or not np.isfinite(f).all():raise ValueError('invalid sensor data')\n   if np.std(z)>.002 or np.std(f)>.003 or abs(np.mean(z))>.03:raise ValueError('unstable or excessive zero')\n   value=float((np.mean(f)-np.mean(z))/.00981)\n   if value<=0:raise ValueError('invalid net load')\n   audit.append({'task':name,'zero_N':float(np.mean(z)),'net_g':value,'std_g':float(np.std(f)/.00981)})\n   return value\n  try:\n   pre=observe('reference_pre')\n   if not 45<=pre<=55:raise ValueError('reference outside calibration range')\n   gain=50/pre\n   samples=[gain*observe('sample_'+str(i)) for i in (1,2,3)]\n   post=gain*observe('reference_post')\n   if abs(post-50)>.5:raise ValueError('reference drift')\n   if max(samples)-min(samples)>.5:raise ValueError('repeat disagreement')\n   return {'status':'ACCEPTED','mass_g':float(np.mean(samples)),'repeat_std_g':float(np.std(samples,ddof=1)),'calibration_gain':gain,'post_reference_g':post,'replicates_g':samples,'audit':audit}\n  except (ValueError,KeyError,TypeError,StopIteration) as e:\n   return {'status':'REJECTED','reason':str(e),'audit':audit}\n",
+    "r10_experiment.py": "import json,numpy as np,copy\nfrom pathlib import Path\nfrom r10_robot import run\nfrom r10_protocol import Experiment\np=Path('/workspace')\npolicy=json.loads((p/'R9_SUMMARY.json').read_text())['policy']\nclass SimSource:\n def __init__(self,masses):\n  self._masses=iter(masses);self.records={};self.rng=np.random.default_rng(101)\n def read(self,name):\n  mass=next(self._masses)\n  r=run(mass=mass,policy=policy,jaw_close=-.05,release_lift=.06,plate_half=.03)\n  if r['pass']:\n   for k in ('zero_force_N','sample_force_N'):\n    x=np.asarray(r[k]);r[k]=(1.025*x+.011+self.rng.normal(0,.0006,len(x))).tolist()\n  self.records[name]=r\n  print(name,'robot pass',r['pass'],flush=True)\n  return {k:r[k] for k in ('pass','halt','zero_force_N','sample_force_N') if k in r}\ns=SimSource([.05,.073,.073,.073,.05])\nres=Experiment(s).run()\nassert res['status']=='ACCEPTED',res\nassert abs(res['mass_g']-73)<.05,res\nprint('LIVE',json.dumps(res),flush=True)\nclass Replay:\n def __init__(self,fault):self.fault=fault;self.calls=[]\n def read(self,n):\n  self.calls.append(n);r=copy.deepcopy(s.records[n]);r={k:r[k] for k in ('pass','halt','zero_force_N','sample_force_N') if k in r}\n  if self.fault=='drift' and n=='reference_post':r['sample_force_N']=[v+.02 for v in r['sample_force_N']]\n  if self.fault=='repeat' and n=='sample_2':r['sample_force_N']=[v+.03 for v in r['sample_force_N']]\n  if self.fault=='noise' and n=='sample_1':r['sample_force_N']=[v+(.02 if i%2 else -.02) for i,v in enumerate(r['sample_force_N'])]\n  if self.fault=='zero' and n=='sample_1':r['zero_force_N']=[v+.05 for v in r['zero_force_N']]\n  if self.fault=='nan' and n=='sample_1':r['sample_force_N'][0]=float('nan')\n  if self.fault=='stop' and n=='sample_1':return {'pass':False,'halt':'injected_stop'}\n  return r\nfaults={}\nfor f in ('drift','repeat','noise','zero','nan','stop'):\n a=Replay(f);r=Experiment(a).run();assert r['status']=='REJECTED' and 'mass_g' not in r;faults[f]={'result':r,'calls':a.calls}\n print('REPLAY',f,r['reason'],flush=True)\nout={'live':res,'offline_truth_g':73,'offline_error_g':abs(res['mass_g']-73),'replay_faults':faults,'live_physics_steps':sum(r['steps'] for r in s.records.values()),'scope':'Five independently reset MuJoCo scenes, not continuous unloading/reloading. Sensor gain, zero offset and noise injected in software. Fault tests replay recorded data, not additional physical runs.'}\n(p/'R10_RESULT.json').write_text(json.dumps(out,indent=2))\n(p/'R10_RAW.json').write_text(json.dumps(s.records,separators=(',',':')))\nprint('SUMMARY',json.dumps(out),flush=True)\n",
+    "test_r10_robot.py": "import unittest,inspect,numpy as np\nimport r10_robot\nclass Contract(unittest.TestCase):\n def test_blind_observation(self):\n  r=r10_robot.run(mass=.042,jaw_close=-.05,release_lift=.06,plate_half=.03)\n  self.assertNotIn('mass_g',r)\n  self.assertTrue(r['pass'])\n  self.assertGreaterEqual(len(r['zero_force_N']),100)\n  self.assertGreaterEqual(len(r['sample_force_N']),100)\n  self.assertAlmostEqual(np.mean(r['sample_force_N'])/9.81,.042,places=5)\nif __name__=='__main__':unittest.main()\n",
+    "test_r10_protocol.py": "import unittest\nfrom r10_protocol import Experiment\nclass Source:\n def __init__(self, seq):self.seq=iter(seq);self.calls=[]\n def read(self,name):\n  self.calls.append(name)\n  v=next(self.seq)\n  return v if isinstance(v,dict) else {'pass':True,'zero_force_N':[.01]*150,'sample_force_N':[.01+v*.00981]*1000}\nclass Protocol(unittest.TestCase):\n def test_calibrate_repeat_verify(self):\n  s=Source([50,42,42.1,41.9,50]);r=Experiment(s).run()\n  self.assertEqual(r['status'],'ACCEPTED');self.assertAlmostEqual(r['mass_g'],42,places=6)\n  self.assertEqual(s.calls,['reference_pre','sample_1','sample_2','sample_3','reference_post'])\n def test_repeat_mismatch(self):\n  s=Source([50,42,45,42,50]);r=Experiment(s).run()\n  self.assertEqual(r['status'],'REJECTED');self.assertNotIn('mass_g',r)\n def test_reference_drift(self):\n  r=Experiment(Source([50,42,42,42,52])).run()\n  self.assertEqual(r['status'],'REJECTED')\n def test_task_stop(self):\n  s=Source([50,{'pass':False,'halt':'grasp_lost:carry'}]);r=Experiment(s).run()\n  self.assertEqual(r['status'],'REJECTED');self.assertEqual(len(s.calls),2)\n def test_invalid_reference(self):\n  s=Source([10]);r=Experiment(s).run();self.assertEqual(r['status'],'REJECTED');self.assertEqual(len(s.calls),1)\n def test_nonfinite(self):\n  s=Source([50,float('nan')]);self.assertEqual(Experiment(s).run()['status'],'REJECTED')\nif __name__=='__main__':unittest.main()\n",
+    "R10_RESULT.json": "{\n  \"live\": {\n    \"status\": \"ACCEPTED\",\n    \"mass_g\": 73.00296500524585,\n    \"repeat_std_g\": 0.006969915142304524,\n    \"calibration_gain\": 0.9755956549243051,\n    \"post_reference_g\": 49.9991830888956,\n    \"replicates_g\": [\n      73.00943945245857,\n      73.00386793466305,\n      72.99558762861597\n    ],\n    \"audit\": [\n      {\n        \"task\": \"reference_pre\",\n        \"zero_N\": 0.010976280227485187,\n        \"net_g\": 51.25074076296436,\n        \"std_g\": 0.062493343299076395\n      },\n      {\n        \"task\": \"sample_1\",\n        \"zero_N\": 0.010903801911191337,\n        \"net_g\": 74.83575709254593,\n        \"std_g\": 0.06081529867273234\n      },\n      {\n        \"task\": \"sample_2\",\n        \"zero_N\": 0.010938653370917454,\n        \"net_g\": 74.83004620426205,\n        \"std_g\": 0.06066929727358467\n      },\n      {\n        \"task\": \"sample_3\",\n        \"zero_N\": 0.011040536039002163,\n        \"net_g\": 74.82155876788892,\n        \"std_g\": 0.061930215437029985\n      },\n      {\n        \"task\": \"reference_post\",\n        \"zero_N\": 0.01101264278530552,\n        \"net_g\": 51.249903416979606,\n        \"std_g\": 0.06093721875054976\n      }\n    ]\n  },\n  \"offline_truth_g\": 73,\n  \"offline_error_g\": 0.002965005245854968,\n  \"replay_faults\": {\n    \"drift\": {\n      \"result\": {\n        \"status\": \"REJECTED\",\n        \"reason\": \"reference drift\",\n        \"audit\": [\n          {\n            \"task\": \"reference_pre\",\n            \"zero_N\": 0.010976280227485187,\n            \"net_g\": 51.25074076296436,\n            \"std_g\": 0.062493343299076395\n          },\n          {\n            \"task\": \"sample_1\",\n            \"zero_N\": 0.010903801911191337,\n            \"net_g\": 74.83575709254593,\n            \"std_g\": 0.06081529867273234\n          },\n          {\n            \"task\": \"sample_2\",\n            \"zero_N\": 0.010938653370917454,\n            \"net_g\": 74.83004620426205,\n            \"std_g\": 0.06066929727358467\n          },\n          {\n            \"task\": \"sample_3\",\n            \"zero_N\": 0.011040536039002163,\n            \"net_g\": 74.82155876788892,\n            \"std_g\": 0.061930215437029985\n          },\n          {\n            \"task\": \"reference_post\",\n            \"zero_N\": 0.01101264278530552,\n            \"net_g\": 53.28863940066971,\n            \"std_g\": 0.06093721875054976\n          }\n        ]\n      },\n      \"calls\": [\n        \"reference_pre\",\n        \"sample_1\",\n        \"sample_2\",\n        \"sample_3\",\n        \"reference_post\"\n      ]\n    },\n    \"repeat\": {\n      \"result\": {\n        \"status\": \"REJECTED\",\n        \"reason\": \"repeat disagreement\",\n        \"audit\": [\n          {\n            \"task\": \"reference_pre\",\n            \"zero_N\": 0.010976280227485187,\n            \"net_g\": 51.25074076296436,\n            \"std_g\": 0.062493343299076395\n          },\n          {\n            \"task\": \"sample_1\",\n            \"zero_N\": 0.010903801911191337,\n            \"net_g\": 74.83575709254593,\n            \"std_g\": 0.06081529867273234\n          },\n          {\n            \"task\": \"sample_2\",\n            \"zero_N\": 0.010938653370917454,\n            \"net_g\": 77.8881501797972,\n            \"std_g\": 0.06066929727358466\n          },\n          {\n            \"task\": \"sample_3\",\n            \"zero_N\": 0.011040536039002163,\n            \"net_g\": 74.82155876788892,\n            \"std_g\": 0.061930215437029985\n          },\n          {\n            \"task\": \"reference_post\",\n            \"zero_N\": 0.01101264278530552,\n            \"net_g\": 51.249903416979606,\n            \"std_g\": 0.06093721875054976\n          }\n        ]\n      },\n      \"calls\": [\n        \"reference_pre\",\n        \"sample_1\",\n        \"sample_2\",\n        \"sample_3\",\n        \"reference_post\"\n      ]\n    },\n    \"noise\": {\n      \"result\": {\n        \"status\": \"REJECTED\",\n        \"reason\": \"unstable or excessive zero\",\n        \"audit\": [\n          {\n            \"task\": \"reference_pre\",\n            \"zero_N\": 0.010976280227485187,\n            \"net_g\": 51.25074076296436,\n            \"std_g\": 0.062493343299076395\n          }\n        ]\n      },\n      \"calls\": [\n        \"reference_pre\",\n        \"sample_1\"\n      ]\n    },\n    \"zero\": {\n      \"result\": {\n        \"status\": \"REJECTED\",\n        \"reason\": \"unstable or excessive zero\",\n        \"audit\": [\n          {\n            \"task\": \"reference_pre\",\n            \"zero_N\": 0.010976280227485187,\n            \"net_g\": 51.25074076296436,\n            \"std_g\": 0.062493343299076395\n          }\n        ]\n      },\n      \"calls\": [\n        \"reference_pre\",\n        \"sample_1\"\n      ]\n    },\n    \"nan\": {\n      \"result\": {\n        \"status\": \"REJECTED\",\n        \"reason\": \"invalid sensor data\",\n        \"audit\": [\n          {\n            \"task\": \"reference_pre\",\n            \"zero_N\": 0.010976280227485187,\n            \"net_g\": 51.25074076296436,\n            \"std_g\": 0.062493343299076395\n          }\n        ]\n      },\n      \"calls\": [\n        \"reference_pre\",\n        \"sample_1\"\n      ]\n    },\n    \"stop\": {\n      \"result\": {\n        \"status\": \"REJECTED\",\n        \"reason\": \"task:injected_stop\",\n        \"audit\": [\n          {\n            \"task\": \"reference_pre\",\n            \"zero_N\": 0.010976280227485187,\n            \"net_g\": 51.25074076296436,\n            \"std_g\": 0.062493343299076395\n          }\n        ]\n      },\n      \"calls\": [\n        \"reference_pre\",\n        \"sample_1\"\n      ]\n    }\n  },\n  \"live_physics_steps\": 52250,\n  \"scope\": \"Five independently reset MuJoCo scenes, not continuous unloading/reloading. Sensor gain, zero offset and noise injected in software. Fault tests replay recorded data, not additional physical runs.\"\n}",
+    "README_R10.txt": "R10: blind protocol with 50 g reference, three replicates, final reference. Python 3.12, R9 dependencies. Extract nested R9 and R8 archives to /workspace then run test_r10_robot.py, test_r10_protocol.py, r10_experiment.py. Five separate reset scenes, not automated physical reload. Sensor noise, offset, gain injected; replay faults. The simulator knows model mass but Experiment receives only force readings and status. thresholds illustrative; physical operation unauthorized. No independent general research agent, real camera, robot or load cell. Focused tests observed red and green; supporting skill test-writing reference unavailable.",
+    "SHA256SUMS_R10.txt": "dc49907864d0b4496416b02b9e16e2db37dd834673acec6bf39b8d5d14da1eac  CANO_Lab_R9_Vision_Learning.zip\n3bdf08049ebe13f7bbe4dff8fd51a9bf485d15f1ef13e3762f574bd5316c4266  r10_robot.py\n547842c295889d1e4366b28ffbe5942b1c0a5993dcaee16eb9738cd80012c2a9  r10_protocol.py\n94e092d4484707922b3ccb50a1ca8d82c3382a5beb36c8cfc36ad5524667defa  r10_experiment.py\n584fbe95e6a8c8497998dfc1cbbd0e7eb936b04fa2135fe8f217fac403d7ea97  test_r10_robot.py\n36ccf30e18dc06ccaded2deafcb721a404c5e8541594a8430063a56aadd140c7  test_r10_protocol.py\n6211a82bd47e4165cab5e453e061e137f4b25d16c3a96f99ac9382b7bfe560cb  R10_RESULT.json\n5b4bf640a4254f13b91c435c34f6b75c252a2a7494f2771ac018207fea37de3a  R10_RAW.json\n8104c6523277b993107a68f56ab99a3e69879bc094ba89dff0c783353723af88  README_R10.txt\n"
+  }
+}
