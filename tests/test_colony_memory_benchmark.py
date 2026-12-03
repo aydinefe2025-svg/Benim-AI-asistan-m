@@ -143,6 +143,34 @@ class ColonyMemoryBenchmarkTests(unittest.TestCase):
                 self.assertNotIn("private question", repr(report))
                 self.assertNotIn("private reference answer", repr(report))
 
+    def test_explicit_local_profile_is_used_only_for_submitted_measurement(self):
+        class LocalUI(BenchmarkPanelUI):
+            def checkbox(self, label, **kwargs):
+                return kwargs.get("key") == "cano_memory_cold_profile"
+        class LocalClient:
+            def __init__(self): self.calls = []
+            def chat(self, model, system, prompt):
+                self.calls.append(model)
+                return "answer"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "colony.sqlite3"
+            colony = AgentColony(path)
+            agent = colony.create_founder("researcher", "Be precise.")
+            colony.feedback(agent, "Question about evidence", "Prefer primary evidence",
+                            "review:case-1", accepted=True)
+            for submit, expected in ((False, 0), (True, 4)):
+                ui = LocalUI(run_benchmark=submit)
+                client = LocalClient()
+                normal = []
+                with patch("core.colony_panel._session_database_path", return_value=path):
+                    render_colony_panel(ui, answer=lambda p: normal.append(p) or "answer",
+                                        local_benchmark_route=(client, "qwen3:8b"))
+                self.assertEqual(client.calls, ["qwen3:8b"] * expected)
+                self.assertEqual(normal, [])
+                if submit:
+                    self.assertEqual(ui.session_state["cano_memory_benchmark"]["measurement_profile"],
+                                     "local-cold-load")
+
     def test_ui_case_parser_bounds_and_normalizes_human_labeled_cases(self):
         cases = parse_memory_benchmark_cases(
             '[{"case_id":" case-1 ","prompt":" Question? ","expected":" Answer "}]')
