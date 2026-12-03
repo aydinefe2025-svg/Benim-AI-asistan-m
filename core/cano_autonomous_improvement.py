@@ -92,8 +92,20 @@ def _unchanged_memory(colony):
             if observer.execute("PRAGMA data_version").fetchone()[0] != version:
                 raise RuntimeError("Memory changed during candidate comparison")
 
-        yield check
-        check()
+        committed = False
+
+        @contextmanager
+        def save_transaction():
+            nonlocal committed
+            with observer:
+                observer.execute("BEGIN IMMEDIATE")
+                check()
+                yield observer
+            committed = True
+
+        yield check, save_transaction
+        if not committed:
+            check()
 
 
 def evaluate_lesson_candidate(
@@ -133,7 +145,7 @@ def evaluate_lesson_candidate(
             raise ValueError("Candidate lesson scope is invalid")
         _reject_obvious_sensitive_text(candidate_task)
     reject_deterministic_memory_cases(cases)
-    with _unchanged_memory(colony) as check:
+    with _unchanged_memory(colony) as (check, _):
         def respond(prompt, *, candidate=False):
             check()
             options = ({"additional_lessons": (lesson,),
@@ -223,6 +235,8 @@ def run_bounded_improvement_cycle(
             "failure_category": failure_category(exc),
             "failure_type": _safe_failure_type(exc), "failure_stage": "review",
         }
+    feedback_id = None
+    failure_stage = "candidate_or_benchmark"
     try:
         lesson = generate_lesson_candidate(review, client=client, model=model)
         with _unchanged_memory(colony) as check:
@@ -236,9 +250,27 @@ def run_bounded_improvement_cycle(
                     colony, author_id, lesson, holdout, client=client, model=model,
                     dataset_ref=holdout_dataset_ref, candidate_task=task,
                 )
+            if measured["eligible"] and held is not None and held["eligible"]:
+                evidence = (
+                    f"benchmark_sha256={measured['benchmark_sha256']}; "
+                    f"candidate={measured['candidate'].passed}/{measured['candidate'].total}; "
+                    f"baseline={measured['baseline'].passed}/{measured['baseline'].total}; "
+                    f"holdout_sha256={held['benchmark_sha256']}; "
+                    f"holdout_candidate={held['candidate'].passed}/{held['candidate'].total}; "
+                    f"holdout_baseline={held['baseline'].passed}/{held['baseline'].total}; "
+                    f"baseline_both_passes={measured['repeat_metrics']['baseline']['both_passes_passed']}/{measured['baseline'].total}; "
+                    f"candidate_both_passes={measured['repeat_metrics']['candidate']['both_passes_passed']}/{measured['candidate'].total}; "
+                    f"holdout_baseline_both_passes={held['repeat_metrics']['baseline']['both_passes_passed']}/{held['baseline'].total}; "
+                    f"holdout_candidate_both_passes={held['repeat_metrics']['candidate']['both_passes_passed']}/{held['candidate'].total}; "
+                    f"regressions=0; model={model}; review={review['id']}"
+                )
+                failure_stage = "proposal_save"
+                feedback_id = colony.feedback(
+                    author_id, task.strip(), lesson, evidence, accepted=False,
+                    _transaction=save_transaction,
+                )
     except Exception as exc:
-        # Keep the completed review durable, but never expose provider exception
-        # text or save an untested candidate lesson.
+        # Preserve the review but do not retain a stale or untested proposal.
         return {
             "status": "blocked",
             "review_id": review["id"],
@@ -248,44 +280,10 @@ def run_bounded_improvement_cycle(
             "provider_calls_max": call_cap,
             "model_weights_updated": False,
             "candidate_activated": False,
-            "failure_category": failure_category(exc),
+            "failure_category": "storage" if failure_stage == "proposal_save" else failure_category(exc),
             "failure_type": _safe_failure_type(exc),
-            "failure_stage": "candidate_or_benchmark",
+            "failure_stage": failure_stage,
         }
-    feedback_id = None
-    if measured["eligible"] and held is not None and held["eligible"]:
-        evidence = (
-            f"benchmark_sha256={measured['benchmark_sha256']}; "
-            f"candidate={measured['candidate'].passed}/{measured['candidate'].total}; "
-            f"baseline={measured['baseline'].passed}/{measured['baseline'].total}; "
-            f"holdout_sha256={held['benchmark_sha256']}; "
-            f"holdout_candidate={held['candidate'].passed}/{held['candidate'].total}; "
-            f"holdout_baseline={held['baseline'].passed}/{held['baseline'].total}; "
-            f"baseline_both_passes={measured['repeat_metrics']['baseline']['both_passes_passed']}/{measured['baseline'].total}; "
-            f"candidate_both_passes={measured['repeat_metrics']['candidate']['both_passes_passed']}/{measured['candidate'].total}; "
-            f"holdout_baseline_both_passes={held['repeat_metrics']['baseline']['both_passes_passed']}/{held['baseline'].total}; "
-            f"holdout_candidate_both_passes={held['repeat_metrics']['candidate']['both_passes_passed']}/{held['candidate'].total}; "
-            f"regressions=0; model={model}; review={review['id']}"
-        )
-        try:
-            feedback_id = colony.feedback(
-                author_id, task.strip(),
-                lesson, evidence, accepted=False,
-            )
-        except Exception as exc:
-            return {
-                "status": "blocked",
-                "review_id": review["id"],
-                "lesson": None,
-                "feedback_id": None,
-                "benchmark": None,
-                "provider_calls_max": call_cap,
-                "model_weights_updated": False,
-                "candidate_activated": False,
-                "failure_category": "storage",
-                "failure_type": _safe_failure_type(exc),
-                "failure_stage": "proposal_save",
-            }
     safe_result = {
         "status": ("review_pending" if feedback_id else
                    "holdout_required" if measured["eligible"] and holdout is None else
