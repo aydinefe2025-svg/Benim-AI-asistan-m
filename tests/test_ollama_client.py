@@ -75,10 +75,12 @@ class OllamaClientTests(unittest.TestCase):
 
     def test_repeatable_benchmark_mode_is_request_scoped(self):
         response = FakeResponse(json.dumps({"message": {"content": "UNKNOWN"}}).encode())
-        with patch("urllib.request.urlopen", return_value=response) as mocked:
+        with patch("urllib.request.urlopen", return_value=response) as mocked, \
+             patch("urllib.request.build_opener") as build:
+            build.return_value.open.return_value = response
             client = OllamaClient(repeatable_benchmark=True)
             self.assertEqual(client.chat("qwen3:8b", "system", "question"), "UNKNOWN")
-            payload = json.loads(mocked.call_args.args[0].data.decode())
+            payload = json.loads(build.return_value.open.call_args.args[0].data.decode())
             self.assertEqual(payload["keep_alive"], 0)
             self.assertIs(payload["think"], False)
             self.assertEqual(payload["options"], {
@@ -106,6 +108,24 @@ class OllamaClientTests(unittest.TestCase):
         self.assertEqual(route[1], "qwen3:8b")
         self.assertTrue(route[0].repeatable_benchmark)
         self.assertEqual(route[0].base_url, "http://127.0.0.1:11434")
+
+    def test_cold_mode_ignores_environment_proxy(self):
+        import os
+        from unittest.mock import Mock
+        response = FakeResponse(b'{"message":{"content":"ok"}}')
+        opener = Mock()
+        opener.open.return_value = response
+        with patch.dict(os.environ, {"http_proxy": "http://proxy.invalid:8888", "no_proxy": ""}), \
+             patch("urllib.request.build_opener", return_value=opener) as build, \
+             patch("urllib.request.urlopen", return_value=response) as ordinary:
+            self.assertEqual(OllamaClient(repeatable_benchmark=True).chat("qwen3:8b", "system", "probe"), "ok")
+        ordinary.assert_not_called()
+        opener.open.assert_called_once()
+        handlers = build.call_args.args
+        self.assertTrue(any(isinstance(h, urllib.request.ProxyHandler) and h.proxies == {} for h in handlers))
+        redirect = next(h for h in handlers if isinstance(h, urllib.request.HTTPRedirectHandler))
+        with self.assertRaises(urllib.error.HTTPError):
+            redirect.redirect_request(None, None, 302, "redirect", {}, "http://remote.invalid")
 
     def test_invalid_output_cap_is_rejected(self):
         for cap in (0, -1, True, 1.5):
