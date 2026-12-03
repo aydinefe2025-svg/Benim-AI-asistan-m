@@ -114,3 +114,40 @@ class BatchTest(unittest.TestCase):
         self.assertNotEqual(before["summary"],later["engine_fingerprints"]["summary"])
         engine.write_bytes(engine.read_bytes().replace(b"\r\n",b"\n").replace(b"\n",b"\r\n"))
         self.assertEqual((isolated()["executed"],isolated()["reused"]),(0,2))
+
+    def test_cache_with_valid_checksum_but_wrong_result_is_repaired(self):
+        import hashlib
+        from contextlib import closing
+        self.assertEqual(self.cli().returncode,3)
+        state=self.d/".cano-measurement-batch.sqlite3"
+        altered=0
+        with closing(sqlite3.connect(state)) as db, db:
+            for fingerprint,raw in db.execute("SELECT fingerprint,result FROM cached_jobs").fetchall():
+                item=json.loads(raw)
+                report=item["report"]
+                if report.get("schema")=="cano.measurement.v1" and report["count"]==2:
+                    report["mean"]="999"
+                elif report.get("schema")=="cano.measurement_compare.v1":
+                    item["status"]="ok"
+                    report["status"]="match"
+                else:
+                    continue
+                modified=json.dumps(item,sort_keys=True,separators=(",",":"))
+                db.execute("UPDATE cached_jobs SET result=?,sha=? WHERE fingerprint=?",
+                           (modified,hashlib.sha256(modified.encode()).hexdigest(),fingerprint))
+                altered+=1
+        self.assertEqual(altered,2)
+        # Limited execution budget: repaired summary must not let the fake comparison
+        # pass its dependent before the comparison itself is independently repaired.
+        limited=json.loads(self.cli("--max-jobs","1").stdout)
+        self.assertEqual(self.statuses(limited),{"summary":"ok","paired":"pending",
+                         "dependent":"pending","independent":"ok"})
+        self.assertEqual((limited["executed"],limited["reused"]),(1,1))
+        self.assertEqual(limited["jobs"][0]["report"]["mean"],"3")
+        repaired=self.cli()
+        self.assertEqual(repaired.returncode,3,repaired.stderr)
+        receipt=json.loads(repaired.stdout)
+        self.assertEqual(self.statuses(receipt),{"summary":"ok","paired":"different",
+                         "dependent":"blocked","independent":"ok"})
+        self.assertEqual((receipt["executed"],receipt["reused"]),(1,2))
+        self.assertEqual(json.loads(self.cli().stdout)["reused"],3)
