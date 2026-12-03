@@ -13,6 +13,11 @@ class OllamaError(RuntimeError):
     """Raised when Ollama is unreachable or returns an invalid response."""
 
 
+class _NoBenchmarkRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(newurl, code, "Benchmark redirect rejected", headers, fp)
+
+
 class OllamaClient:
     def __init__(self, base_url: str = "http://127.0.0.1:11434", timeout: int = 180,
                  max_output_tokens: int | None = None,
@@ -47,7 +52,12 @@ class OllamaClient:
             method="POST" if data is not None else "GET",
         )
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            # Keep local benchmark requests on the explicit endpoint, regardless
+            # of environment proxy settings or server redirect responses.
+            opener = (urllib.request.build_opener(
+                urllib.request.ProxyHandler({}), _NoBenchmarkRedirect()).open
+                if self.repeatable_benchmark else urllib.request.urlopen)
+            with opener(request, timeout=self.timeout) as response:
                 decoded = json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="replace")
