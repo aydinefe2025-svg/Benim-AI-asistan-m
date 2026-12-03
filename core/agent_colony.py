@@ -561,6 +561,12 @@ class AgentColony:
                 if (match is None or match.group(1) !=
                         self._approved_context_digest(db, row["agent_id"])):
                     raise ValueError("Memory context changed; repeat candidate evaluation")
+            elif (row["evidence"].startswith("benchmark_sha256=")
+                  and "; holdout_sha256=" in row["evidence"]
+                  and "; review=" in row["evidence"]):
+                # Historical two-suite proposals do not identify their measured
+                # memory context. Keep the record pending, not silently trusted.
+                raise ValueError("Memory context missing; repeat candidate evaluation")
             # Keep this candidate pending; a similarity score is a review hold,
             # not proof of semantic equivalence. Never delete either record.
             signature = _lesson_signature(row["lesson"])
