@@ -132,3 +132,55 @@ def render_measurement_compare(st,*,owner_key=None):
     st.code(json.dumps(trimmed,ensure_ascii=False,indent=2),language="json")
     st.download_button("Karşılaştırma sonucunu indir",data=json.dumps(r,ensure_ascii=False,indent=2),
                        file_name="cano_olcum_karsilastirma.json",mime="application/json",key=key+"_result")
+
+
+MAX_RECEIPT_BYTES=4_000_000
+
+def _unique_json_object(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON key.")
+        result[key]=value
+    return result
+
+def verify_measurement_comparison(left,right,receipt,tolerance):
+    """Recompute the entire receipt with the explicit expected tolerance.
+
+    This checks reproducibility against supplied bytes, not authorship or
+    correctness of the physical reference measurements.
+    """
+    if type(receipt) is not bytes or not 1<=len(receipt)<=MAX_RECEIPT_BYTES:
+        raise ValueError("Invalid receipt size.")
+    try:
+        saved=json.loads(receipt.decode("utf-8"),object_pairs_hook=_unique_json_object)
+        canonical=json.dumps(saved,sort_keys=True,separators=(",",":"),allow_nan=False)
+    except (ValueError,RecursionError) as exc:
+        raise ValueError("Invalid comparison receipt.") from exc
+    expected=compare_measurements(left,right,tolerance)
+    if canonical!=json.dumps(expected,sort_keys=True,separators=(",",":"),allow_nan=False):
+        raise ValueError("Receipt differs from recomputed result.")
+    return {"status":"reproduced","comparison_status":expected["status"],
+            "left_sha256":expected["left_sha256"],"right_sha256":expected["right_sha256"],
+            "tolerance":expected["tolerance"],"provider_calls":0}
+
+def _read_bounded_file(path,limit):
+    with open(path,"rb") as stream:
+        return stream.read(limit+1)
+
+def main():
+    import argparse
+    parser=argparse.ArgumentParser(description="Reproduce a CANO measurement comparison receipt offline.")
+    for name in ("left","right","receipt","tolerance"):
+        parser.add_argument("--"+name,required=True)
+    args=parser.parse_args()
+    try:
+        result=verify_measurement_comparison(_read_bounded_file(args.left,MAX_BYTES),
+            _read_bounded_file(args.right,MAX_BYTES),
+            _read_bounded_file(args.receipt,MAX_RECEIPT_BYTES),args.tolerance)
+    except (ValueError,OSError):
+        parser.exit(2,"Comparison receipt not reproduced.\n")
+    print(json.dumps(result,sort_keys=True))
+
+if __name__=="__main__":
+    main()
