@@ -46,5 +46,5 @@ render_offline_review(st,c,{agent!r},owner_key="synthetic" if st.session_state.g
     def test_offline_hook_precedes_model_unavailable_guard(self):
         path=Path(__file__).resolve().parents[1]/"core"/"colony_panel.py"
         code=path.read_text(encoding="utf8")
-        self.assertLess(code.index("render_offline_review(st, colony, selected, owner_key=owner_key)"),
+        self.assertLess(code.index("render_offline_workspace(st, colony, selected, owner_key=owner_key)"),
                         code.index("        if answer is None:"))
