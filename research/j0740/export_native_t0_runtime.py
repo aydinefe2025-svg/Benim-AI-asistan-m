@@ -34,7 +34,9 @@ loader=loaders[0]
 for name in ('mpiexec','mpiexec.hydra','mpirun','hydra_pmi_proxy','hydra_bstrap_proxy','hydra_nameserver','mpichversion','prterun','prted','orterun','orted'):
     p=shutil.which(name)
     if p:
-        add(p,bin);linked(pathlib.Path(p).resolve())
+        add(p,bin)
+        with open(p,'rb') as f:elf=f.read(4)==b'\x7fELF'
+        if elf:linked(pathlib.Path(p).resolve())
 # Include dynamically loaded MPI/transport backends which are not DT_NEEDED
 # dependencies of the MPI ABI shim.
 for d in map(pathlib.Path,('/usr/local/lib','/usr/local/lib64','/usr/lib/x86_64-linux-gnu')):
