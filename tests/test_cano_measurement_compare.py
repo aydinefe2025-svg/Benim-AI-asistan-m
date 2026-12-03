@@ -40,6 +40,39 @@ class CompareTest(unittest.TestCase):
         self.assertEqual({x["id"]:Fraction(x["delta"]) for x in r["outliers"]},ref)
         self.assertEqual(Fraction(r["max_delta"]),Fraction(6,1000))
 
+    def test_paired_error_metrics_include_only_shared_ids_and_preserve_sign(self):
+        left=csv([("A",1,"mm"),("B",4,"mm"),("left-only",999,"mm")])
+        right=csv([("B",0,"mm"),("A",3,"mm"),("right-only",999,"mm")])
+        with patch.object(socket,"socket",side_effect=AssertionError("network")):
+            r=compare_measurements(left,right,"100")
+        self.assertEqual(r["status"],"different")
+        self.assertEqual(r["matched"],2)
+        self.assertEqual(r.get("mean_signed_delta"),"-1")
+        self.assertEqual(r.get("mean_absolute_delta"),"3")
+        self.assertEqual(r.get("root_mean_square_delta"),"3.162277660168")
+        self.assertEqual(r["error_decimal_places"],12)
+        self.assertEqual(compare_measurements(right,left,"100")["mean_signed_delta"],"1")
+        no_overlap=compare_measurements(csv([("X",0,"mm")]),csv([("Y",0,"mm")]),"0")
+        for key in ("mean_signed_delta","mean_absolute_delta","root_mean_square_delta"):
+            self.assertIn(key,no_overlap)
+            self.assertIsNone(no_overlap[key])
+        exact=compare_measurements(left,left,"0")
+        self.assertEqual([exact[k] for k in ("mean_signed_delta","mean_absolute_delta","root_mean_square_delta")],["0","0","0"])
+
+    def test_error_metrics_independent_fraction_oracle(self):
+        diffs=[Fraction(i%13-6,1000) for i in range(120)]
+        def fmt(n): return ("-" if n<0 else "")+f"{abs(n)//1000}.{abs(n)%1000:03d}"
+        left=csv([(f"I{i:03}",fmt(i*i%1379-680),"mm") for i in range(120)])
+        right=csv([(f"I{i:03}",fmt(i*i%1379-680+i%13-6),"mm") for i in reversed(range(120))])
+        r=compare_measurements(left,right,"0.004")
+        half=Fraction(1,2*10**12)
+        self.assertLessEqual(abs(Fraction(r["mean_signed_delta"])-sum(diffs)/len(diffs)),half)
+        self.assertLessEqual(abs(Fraction(r["mean_absolute_delta"])-sum(map(abs,diffs))/len(diffs)),half)
+        rmse=Fraction(r["root_mean_square_delta"])
+        squared=sum(d*d for d in diffs)/len(diffs)
+        self.assertLessEqual(max(0,rmse-half)**2,squared)
+        self.assertGreaterEqual((rmse+half)**2,squared)
+
     def test_streamlit_explicit_compare(self):
         from importlib.util import find_spec
         if not find_spec("streamlit"): self.skipTest("Streamlit not installed")
