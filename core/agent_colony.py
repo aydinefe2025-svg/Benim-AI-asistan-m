@@ -5,6 +5,7 @@ Spawn creates a configured agent record, never a process or unrestricted replica
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import unicodedata
@@ -350,6 +351,37 @@ class AgentColony:
         with self._db() as db:
             return self._benchmark_rows(db, agent_id=agent_id, limit=limit)
 
+    @staticmethod
+    def _approved_context_digest(db, agent_id):
+        """Fingerprint current approved lineage context within the caller's transaction."""
+        lineage = []
+        current = agent_id
+        digest = hashlib.sha256(b"cano.approved_context.v1\n")
+
+        def add(row):
+            digest.update(json.dumps(tuple(row), ensure_ascii=False,
+                                     separators=(",", ":")).encode("utf-8"))
+            digest.update(b"\n")
+
+        while current is not None:
+            if current in lineage or len(lineage) >= 4:
+                raise ValueError("Invalid bounded agent lineage")
+            row = db.execute(
+                "SELECT id,parent_id,generation,role,instructions,state FROM colony_agents WHERE id=?",
+                (current,)).fetchone()
+            if row is None:
+                raise KeyError(current)
+            lineage.append(current)
+            add(row)
+            current = row["parent_id"]
+        placeholders = ",".join("?" for _ in lineage)
+        for row in db.execute(
+                "SELECT id,agent_id,task,lesson,evidence FROM colony_feedback "
+                f"WHERE accepted=1 AND agent_id IN ({placeholders}) ORDER BY id",
+                lineage):
+            add(row)
+        return digest.hexdigest()
+
     def feedback(self, agent_id, task, lesson, evidence, *, accepted=False, _transaction=None):
         """Store feedback; an internal guarded transaction may bind pending proposal writes."""
         if type(accepted) is not bool:
@@ -360,6 +392,9 @@ class AgentColony:
         if not all(isinstance(v, str) and v.strip() for v in (task, lesson, evidence)):
             raise ValueError("Feedback requires task, lesson and evidence")
         with (self._db() if _transaction is None else _transaction()) as db:
+            if _transaction is not None:
+                context_digest = self._approved_context_digest(db, agent_id)
+                evidence = "cano_memory_context_v1=" + context_digest + "; " + evidence.strip()
             cursor = db.execute(
                 "INSERT INTO colony_feedback(agent_id,task,lesson,evidence,accepted,created_at) "
                 "VALUES (?,?,?,?,?,?)",
@@ -511,7 +546,7 @@ class AgentColony:
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
             row = db.execute(
-                "SELECT id,agent_id,task,lesson,accepted FROM colony_feedback WHERE id=?",
+                "SELECT id,agent_id,task,lesson,evidence,accepted FROM colony_feedback WHERE id=?",
                 (feedback_id,),
             ).fetchone()
             if row is None or (agent_id is not None and row["agent_id"] != agent_id):
@@ -519,6 +554,13 @@ class AgentColony:
             if row["accepted"]:
                 return {"id": row["id"], "agent_id": row["agent_id"],
                         "status": "already_accepted"}
+            # A guarded benchmark proposal must still have its measured memory
+            # context when explicitly approved. Check under the same write lock.
+            if row["evidence"].startswith("cano_memory_context_v1="):
+                match = re.match(r"cano_memory_context_v1=([0-9a-f]{64}); ", row["evidence"])
+                if (match is None or match.group(1) !=
+                        self._approved_context_digest(db, row["agent_id"])):
+                    raise ValueError("Memory context changed; repeat candidate evaluation")
             # Keep this candidate pending; a similarity score is a review hold,
             # not proof of semantic equivalence. Never delete either record.
             signature = _lesson_signature(row["lesson"])
