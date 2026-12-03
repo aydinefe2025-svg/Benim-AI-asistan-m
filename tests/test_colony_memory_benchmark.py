@@ -171,6 +171,32 @@ class ColonyMemoryBenchmarkTests(unittest.TestCase):
                     self.assertEqual(ui.session_state["cano_memory_benchmark"]["measurement_profile"],
                                      "local-cold-load")
 
+    def test_explicit_feedback_withdrawal_preserves_original_record(self):
+        class WithdrawUI(BenchmarkPanelUI):
+            def __init__(self, confirmed):
+                super().__init__()
+                self.confirmed = confirmed
+            def checkbox(self, label, **kwargs):
+                return self.confirmed if kwargs.get("key", "").startswith("cano_feedback_withdraw_confirm_") else False
+            def form_submit_button(self, label, **kwargs):
+                return label == "Dersi yeniden incelemeye al"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "colony.sqlite3"
+            colony = AgentColony(path)
+            agent = colony.create_founder("researcher", "Be precise.")
+            feedback_id = colony.feedback(agent, "*", "Check primary evidence", "fixture:review", accepted=True)
+            provider_calls = []
+            for confirmed in (False, True):
+                ui = WithdrawUI(confirmed)
+                with patch("core.colony_panel._session_database_path", return_value=path):
+                    render_colony_panel(ui, answer=lambda p: provider_calls.append(p) or "answer")
+                self.assertEqual(len(colony.list_accepted_feedback(agent)), int(not confirmed))
+            self.assertEqual(provider_calls, [])
+            with colony._db() as db:
+                saved = dict(db.execute("SELECT * FROM colony_feedback WHERE id=?", (feedback_id,)).fetchone())
+            self.assertEqual(saved["evidence"], "fixture:review")
+            self.assertEqual(saved["accepted"], 0)
+
     def test_ui_case_parser_bounds_and_normalizes_human_labeled_cases(self):
         cases = parse_memory_benchmark_cases(
             '[{"case_id":" case-1 ","prompt":" Question? ","expected":" Answer "}]')
