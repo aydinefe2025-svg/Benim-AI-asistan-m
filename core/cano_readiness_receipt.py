@@ -61,7 +61,8 @@ def render_readiness_audit(st,colony,selected,*,owner_key=None):
         return
     scope=hashlib.sha256(_encode([owner_key,str(Path(colony.path).resolve()),selected])).hexdigest()
     key="cano_readiness_"+scope
-    if st.button("Öğrenme hazırlığını modelsiz ölç",key=key+"_run"):
+    measured=st.button("Öğrenme hazırlığını modelsiz ölç",key=key+"_run")
+    if measured:
         st.session_state.pop(key,None)
         try:
             st.session_state[key]=export_readiness_receipt(colony,selected)
@@ -75,6 +76,17 @@ def render_readiness_audit(st,colony,selected,*,owner_key=None):
     except ValueError:
         st.session_state.pop(key,None)
         return
+    if not measured:
+        try:
+            current=export_readiness_receipt(colony,selected)
+        except (OSError,ValueError,KeyError,RuntimeError,sqlite3.Error):
+            st.session_state.pop(key,None)
+            st.error("Öğrenme hazırlığı yeniden doğrulanamadı. Eski sonuç gösterilmiyor.")
+            return
+        if not compare_digest(payload,current):
+            st.session_state.pop(key,None)
+            st.caption("Önceki ölçüm artık güncel değil. Yeniden ölç.")
+            return
     verdict="Eşik karşılandı" if body["retrieval_ready"] else "Yeterli farklı kanıt yok"
     st.caption(f"{verdict}: {body['distinct_evidence']}/{MIN_EVIDENCE} farklı kabul edilmiş kanıt. "
                "Bu bir bellek hazırlığı ölçümüdür; görev başarısını veya model eğitimini göstermez.")
