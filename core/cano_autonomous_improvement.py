@@ -84,6 +84,7 @@ def evaluate_lesson_candidate(
     client,
     model: str,
     dataset_ref: str,
+    candidate_task: str | None = None,
 ) -> dict:
     """Compare approved memory with approved memory plus one isolated candidate.
 
@@ -105,6 +106,11 @@ def evaluate_lesson_candidate(
         raise ValueError("Invalid benchmark case")
     for case in cases:
         _reject_obvious_sensitive_text(case.case_id + "\n" + case.prompt + "\n" + case.expected)
+    if candidate_task is not None:
+        if (not isinstance(candidate_task, str) or not candidate_task.strip()
+                or len(candidate_task) > 3000):
+            raise ValueError("Candidate lesson scope is invalid")
+        _reject_obvious_sensitive_text(candidate_task)
     reject_deterministic_memory_cases(cases)
     baseline_responder = lambda prompt: colony.run(
         agent_id, prompt, client=client, model=model,
@@ -113,6 +119,7 @@ def evaluate_lesson_candidate(
     candidate_responder = lambda prompt: colony.run(
         agent_id, prompt, client=client, model=model,
         include_lessons=True, additional_lessons=(lesson,),
+        additional_lesson_task=candidate_task,
     )["output"]
     measured = run_paired_benchmark(
         "approved-memory", "candidate-memory", cases,
@@ -198,12 +205,12 @@ def run_bounded_improvement_cycle(
         lesson = generate_lesson_candidate(review, client=client, model=model)
         measured = evaluate_lesson_candidate(
             colony, author_id, lesson, cases, client=client, model=model,
-            dataset_ref=dataset_ref,
+            dataset_ref=dataset_ref, candidate_task=task,
         )
         if measured["eligible"] and holdout is not None:
             held = evaluate_lesson_candidate(
                 colony, author_id, lesson, holdout, client=client, model=model,
-                dataset_ref=holdout_dataset_ref,
+                dataset_ref=holdout_dataset_ref, candidate_task=task,
             )
     except Exception as exc:
         # Keep the completed review durable, but never expose provider exception
