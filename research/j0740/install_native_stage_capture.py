@@ -75,4 +75,5 @@ with schedule.open('a') as f:f.write(addition)
 assert 'J0740 experimental volume preflight: evolution is disabled' in rhs.read_text()
 for p in [rhs,schedule]+[rhs.parent/x for x in files]:
     print(p,hashlib.sha256(p.read_bytes()).hexdigest(),flush=True)
+subprocess.run([sys.executable,str(here/'install_tmunu_sign_gate.py'),str(root)],check=True)
 print('NATIVE_STAGE_CAPTURE_INSTALLED_RHS_GUARD_RETAINED')
