@@ -3,7 +3,6 @@ import hashlib
 import json
 from pathlib import Path
 import sqlite3
-import uuid
 
 from core.cano_offline_motor import OfflineMotor
 
@@ -24,12 +23,14 @@ def render_offline_review(st,colony,selected,*,owner_key=None):
                "Son denetimin iki ayrı okumasıdır; anlık toplam değildir. "
                "Model çağrılmaz ve dersler değiştirilmez.")
     if st.button(label,key=key+"_button"):
-        job=uuid.uuid4().hex if finished or not isinstance(saved.get("job"),str) else saved["job"]
-        st.session_state[key]={"job":job}
+        st.session_state[key]={}
         try:
             motor=OfflineMotor(colony,source.with_name(source.name+".offline-review.sqlite3"),
                                scope=identity,approved_agents=[selected])
-            prior=motor.run(job,[{"action":side,"agent_id":selected,"limit":51} for side in ("pending","accepted")])
+            plan=[{"action":side,"agent_id":selected,"limit":51} for side in ("pending","accepted")]
+            job=motor.resume_or_start(plan)
+            st.session_state[key]={"job":job}
+            prior=motor.run(job,plan)
         except (OSError,RuntimeError,ValueError,KeyError,sqlite3.Error):
             st.error("Denetim tamamlanmadı. Tamamlanan adımlar korundu; aynı düğmeyle devam edin.")
             return
