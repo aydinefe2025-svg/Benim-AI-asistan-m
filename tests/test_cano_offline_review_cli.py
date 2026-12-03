@@ -96,3 +96,42 @@ class OfflineCommandTest(unittest.TestCase):
                 self.assertEqual(r.returncode,2,r.stderr)
                 self.assertFalse(r.stdout)
                 self.assertFalse(self.journal.exists())
+
+    def test_full_capacity_16_agents_32_steps_and_overflow_rejected(self):
+        from contextlib import closing
+        colony=AgentColony(self.source,max_agents=17)
+        agents=[self.agent]
+        for i in range(16):
+            who=colony.spawn(self.agent,f"fixture-{i}","fixture only",approved=True)
+            agents.append(who)
+            for state in (False,True):
+                for k in range(3):
+                    colony.feedback(who,f"task-{state}-{k}",f"lesson-{state}-{k}",
+                                    f"evidence-{i}-{state}-{k}",accepted=state)
+        before=self.source.read_bytes()
+        options=[part for who in agents[1:16] for part in ("--agent",who)]
+        overflow=self.cmd(*options,"--agent",agents[16])
+        self.assertEqual(overflow.returncode,2,overflow.stderr)
+        self.assertFalse(overflow.stdout)
+        self.assertFalse(self.journal.exists())
+        expected=[(who,action,[r["id"] for r in reader(who)]) for who in agents[:16]
+                  for action,reader in (("pending",colony.list_pending_feedback),("accepted",colony.list_accepted_feedback))]
+        receipts=[]
+        for budget in (11,10,11,32):
+            proc=self.cmd(*options,"--max-steps",str(budget))
+            self.assertEqual(proc.returncode,0,proc.stderr)
+            receipts.append(json.loads(proc.stdout))
+        self.assertEqual([(r["status"],r["executed"],len(r["results"])) for r in receipts],
+                         [("paused",11,11),("paused",10,21),("complete",11,32),("complete",0,32)])
+        for receipt in receipts:
+            actual=[(row["agent_id"],row["action"],row["ids"]) for row in receipt["results"]]
+            self.assertEqual(actual,expected[:len(actual)])
+            self.assertEqual(receipt["provider_calls"],0)
+        self.assertEqual(len({i for row in receipts[-1]["results"] for i in row["ids"]}),
+                         sum(len(row[2]) for row in expected))
+        with closing(sqlite3.connect(self.journal)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM offline_jobs").fetchone()[0],1)
+            self.assertEqual(db.execute("SELECT pos FROM offline_steps ORDER BY pos").fetchall(),
+                             [(i,) for i in range(32)])
+            self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0],"ok")
+        self.assertEqual(self.source.read_bytes(),before)
