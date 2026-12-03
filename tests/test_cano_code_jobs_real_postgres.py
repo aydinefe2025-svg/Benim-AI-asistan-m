@@ -320,5 +320,108 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
                         self.assertIs(cur.fetchone()[0], rejected)
 
 
+
+    def test_complete_release_functions_reject_replay_and_expired_approval(self):
+        """Run the actual function bodies, not merely guard text, in disposable PG."""
+        import re
+        import uuid
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1] / "scripts"
+        candidate = (root / "cano_release_gate_candidate.sql").read_text(encoding="utf-8")
+        migration = (root / "cano_autodev_release_gate.sql").read_text(encoding="utf-8")
+        owner = self.owner_key("a")
+        pr = "https://github.com/aydinefe2025-svg/Benim-AI-asistan-m/pull/7"
+        ci = "https://github.com/aydinefe2025-svg/Benim-AI-asistan-m/actions/runs/10"
+        sha = "a" * 40
+        deploy = "dep-abcdefghijkl"
+        reviewer = "cano_release_receipt_reviewer"
+        executor = "cano_release_finalizer_exec"
+        with psycopg.connect(self.admin_url) as conn:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT to_regnamespace('cano_release_gate'), "
+                                "count(*) FROM pg_roles WHERE rolname IN "
+                                "('cano_release_finalizer_owner',"
+                                "'cano_release_receipt_reviewer','cano_release_finalizer_exec')")
+                    self.assertEqual(cur.fetchone(), (None, 0))
+                    for role in ("cano_release_finalizer_owner", reviewer, executor):
+                        cur.execute("CREATE ROLE " + role + " NOLOGIN NOBYPASSRLS")
+                    cur.execute(candidate)
+                    # Install the exact function bodies. This is not an installer
+                    # privilege/migration test; the disposable administrator is superuser.
+                    for name in ("approve_autodev_receipt", "finalize"):
+                        match = re.search(
+                            r"CREATE OR REPLACE FUNCTION cano_release_gate\." + name
+                            + r"\(.*?\$function\$;", migration, re.DOTALL)
+                        self.assertIsNotNone(match)
+                        cur.execute(match.group(0))
+                    cur.execute("REVOKE ALL ON FUNCTION cano_release_gate."
+                                "approve_autodev_receipt(uuid,text,text,text,text,text,text,timestamptz) FROM PUBLIC")
+                    cur.execute("GRANT EXECUTE ON FUNCTION cano_release_gate."
+                                "approve_autodev_receipt(uuid,text,text,text,text,text,text,timestamptz) TO "
+                                + reviewer)
+                    cur.execute("REVOKE INSERT(job_id,owner_key,pr_url,head_sha,ci_url,deploy_id,"
+                                "deploy_finished_at,expires_at) ON cano_release_gate.approved_receipt FROM "
+                                + reviewer)
+                    cur.execute("SELECT clock_timestamp() - interval '1 hour', "
+                                "clock_timestamp() - interval '1 day'")
+                    finished, started = cur.fetchone()
+
+                    def seed(status, missing=False):
+                        job = uuid.uuid4()
+                        branch = "cano-autodev-" + job.hex
+                        cur.execute("INSERT INTO public.cano_code_jobs"
+                                    "(id,owner_key,goal_hash,goal,status,attempts,branch_name,pr_url,commit_sha,started_at)"
+                                    "VALUES(%s,%s,%s,'synthetic release fixture',%s,1,%s,%s,%s,%s)",
+                                    (job, owner, job.hex, status,
+                                     None if status == "running" or missing else branch,
+                                     pr if status == "pr_open" else None,
+                                     sha if status == "pr_open" else None, started))
+                        return job, branch
+
+                    def invoke(role, sql, args):
+                        cur.execute("SET SESSION AUTHORIZATION " + role)
+                        try:
+                            cur.execute(sql, args)
+                            return cur.fetchone()[0]
+                        finally:
+                            cur.execute("RESET SESSION AUTHORIZATION")
+
+                    def approve(job, branch, claimed_owner=owner):
+                        return invoke(reviewer, "SELECT cano_release_gate.approve_autodev_receipt("
+                                      "%s,%s,%s,%s,%s,%s,%s,%s)",
+                                      (job, claimed_owner, branch, pr, sha, ci, deploy, finished))
+
+                    def finalize(job):
+                        return invoke(executor, "SELECT cano_release_gate.finalize(%s)", (job,))
+
+                    job, branch = seed("running")
+                    incomplete, incomplete_branch = seed("pr_open", missing=True)
+                    self.assertFalse(approve(incomplete, incomplete_branch))
+                    self.assertFalse(approve(job, branch, self.owner_key("b")))
+                    self.assertFalse(finalize(job))
+                    self.assertTrue(approve(job, branch))
+                    self.assertFalse(approve(job, branch))  # Fresh approval cannot be renewed.
+                    cur.execute("UPDATE cano_release_gate.approved_receipt "
+                                "SET expires_at=clock_timestamp()-interval '1 second' WHERE job_id=%s", (job,))
+                    self.assertFalse(finalize(job))
+                    self.assertTrue(approve(job, branch))  # Exact expired approval can be renewed.
+                    self.assertTrue(finalize(job))
+                    self.assertFalse(finalize(job))
+                    self.assertFalse(approve(job, branch))
+                    cur.execute("SELECT status,deploy_id FROM public.cano_code_jobs WHERE id=%s", (job,))
+                    self.assertEqual(cur.fetchone(), ("deployed", deploy))
+                    cur.execute("SELECT count(*) FROM cano_release_gate.approved_receipt "
+                                "WHERE consumed_at IS NOT NULL")
+                    self.assertEqual(cur.fetchone()[0], 1)
+                    cur.execute("SELECT status,deploy_id FROM public.cano_code_jobs WHERE id=%s",
+                                (incomplete,))
+                    self.assertEqual(cur.fetchone(), ("pr_open", None))
+            finally:
+                # Roll back all synthetic jobs, functions, roles and grants.
+                conn.rollback()
+
+
 if __name__ == "__main__":
     unittest.main()
