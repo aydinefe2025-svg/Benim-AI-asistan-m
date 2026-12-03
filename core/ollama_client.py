@@ -16,7 +16,16 @@ class OllamaError(RuntimeError):
 class OllamaClient:
     def __init__(self, base_url: str = "http://127.0.0.1:11434", timeout: int = 180,
                  max_output_tokens: int | None = None,
-                 think: bool | None = None) -> None:
+                 think: bool | None = None, *,
+                 repeatable_benchmark: bool = False) -> None:
+        # Opt-in cold-load profile for bounded local measurements only.
+        # This is not a guarantee of determinism on other models/backends.
+        if type(repeatable_benchmark) is not bool:
+            raise ValueError("repeatable_benchmark must be a boolean")
+        if repeatable_benchmark and (
+            think is True or max_output_tokens not in (None, 160)
+        ):
+            raise ValueError("Benchmark mode uses fixed inference options")
         if max_output_tokens is not None and (
             type(max_output_tokens) is not int or max_output_tokens <= 0
         ):
@@ -27,6 +36,7 @@ class OllamaClient:
         self.timeout = timeout
         self.max_output_tokens = max_output_tokens
         self.think = think
+        self.repeatable_benchmark = repeatable_benchmark
 
     def _request(self, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         data = None if payload is None else json.dumps(payload).encode("utf-8")
@@ -80,12 +90,14 @@ class OllamaClient:
                 "model": model,
                 "stream": False,
                 "messages": messages,
-                **({"think": self.think} if self.think is not None else {}),
-                "options": {
+                **({"keep_alive": 0, "think": False} if self.repeatable_benchmark
+                   else {"think": self.think} if self.think is not None else {}),
+                "options": ({"temperature": 0, "seed": 137, "num_ctx": 4096,
+                             "num_predict": 160} if self.repeatable_benchmark else {
                     "temperature": temperature,
                     **({"num_predict": self.max_output_tokens}
                        if self.max_output_tokens is not None else {}),
-                },
+                }),
             },
         )
         message = response.get("message", {})
