@@ -7,14 +7,16 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-import tempfile
-from pathlib import Path
 from core.agent_colony import AgentColony, validate_repeat_metrics
 from core.agent_review_loop import AgentReviewLoop
 from core.collaborative_mission import CollaborativeMission
 
 
 def restore_empty_colony(colony, snapshot):
+    return _restore_empty_colony(colony, snapshot)
+
+
+def _restore_empty_colony(colony, snapshot, *, before_commit=None):
     if not isinstance(snapshot, dict):
         raise ValueError("Invalid snapshot")
     agents, feedback, reviews = (snapshot.get(k) for k in ("agents", "feedback", "reviews"))
@@ -180,6 +182,11 @@ def restore_empty_colony(colony, snapshot):
             canonical = lambda rows: sorted(rows, key=lambda row: str(row["id"]))
             if canonical(saved) != canonical(expected):
                 raise RuntimeError("Colony snapshot readback mismatch")
+        # Keep the SQLite write lock through remote promotion. If that call
+        # fails, the local transaction rolls back. A remote commit followed by
+        # a local commit failure is still not distributed atomicity.
+        if before_commit is not None:
+            before_commit()
     return len(agents)
 
 
@@ -220,18 +227,15 @@ def restore_owner_backup(colony, snapshot_store, owner_key, *, approved=False, r
         # An archived revision is a deliberate rollback. Promote the selected
         # snapshot to the owner's current version while archiving the previous
         # current version, so later checkpoints compare against the restored
-        # state instead of rejecting it as stale. Validate on an isolated DB
-        # before moving the durable pointer.
+        # state instead of rejecting it as stale. Verify the actual target
+        # under its write lock before moving the durable pointer.
         if revision is not None:
             if latest is None:
                 raise RuntimeError("Current owner snapshot is missing")
-            with tempfile.TemporaryDirectory() as directory:
-                probe = AgentColony(
-                    Path(directory) / "restore-validation.sqlite3",
-                    max_agents=colony.max_agents)
-                restore_empty_colony(probe, snapshot)
-            snapshot_store.save_versioned_verified(
-                owner_key, snapshot, expected_prior=latest, archive_prior=True)
+            def promote_revision():
+                snapshot_store.save_versioned_verified(
+                    owner_key, snapshot, expected_prior=latest, archive_prior=True)
+            return _restore_empty_colony(colony, snapshot, before_commit=promote_revision)
         return restore_empty_colony(colony, snapshot)
 
     # Older releases wrote mission rows containing only id/status. They cannot
@@ -246,17 +250,11 @@ def restore_owner_backup(colony, snapshot_store, owner_key, *, approved=False, r
                   if isinstance(row, dict) and all(key in row for key in required)]
     incomplete = len(missions) - len(restorable)
     active_snapshot = {**snapshot, "missions": restorable}
-    if incomplete:
-        # Validate every remaining record before changing the durable backup.
-        # This catches legacy agent rows that are also incomplete.
-        with tempfile.TemporaryDirectory() as directory:
-            probe = AgentColony(
-                Path(directory) / "restore-validation.sqlite3",
-                max_agents=colony.max_agents)
-            restore_empty_colony(probe, active_snapshot)
+    def archive_legacy():
         snapshot_store.save_versioned_verified(
             owner_key, active_snapshot, expected_prior=snapshot, archive_prior=True)
-    count = restore_empty_colony(colony, active_snapshot)
+    count = _restore_empty_colony(colony, active_snapshot,
+                                  before_commit=archive_legacy if incomplete else None)
     return {"agent_count": count, "archived_incomplete_missions": incomplete}
 
 
