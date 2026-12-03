@@ -296,6 +296,39 @@ class BoundedImprovementTests(unittest.TestCase):
                 "SELECT id,accepted FROM colony_feedback")], [(existing,0)])
             self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0],"ok")
 
+    def test_pending_candidate_rejects_changed_memory_after_reopen(self):
+        existing = self.colony.feedback(self.author, "Research evidence",
+            "Use approved fixture procedure.", "fixture evidence", accepted=True)
+        client = FakeClient()
+        result = run_bounded_improvement_cycle(
+            self.colony, self.author, self.reviewer, "Review the evidence.",
+            self.cases_json(), "safe-v1", client=client, model="mock",
+            holdout_cases_json=self.cases_json().replace("Prompt ", "Held question "),
+            holdout_dataset_ref="safe-v2")
+        self.assertEqual(result["status"], "review_pending")
+        self.assertEqual(client.calls,44)
+        candidate = result["feedback_id"]
+        self.colony.withdraw_feedback(self.author, existing, approved=True)
+        reopened = AgentColony(self.colony.path)
+        with self.assertRaisesRegex(ValueError, "Memory context changed"):
+            reopened.approve_feedback(candidate, approved=True, agent_id=self.author)
+        with reopened._db() as db:
+            self.assertEqual([tuple(row) for row in db.execute(
+                "SELECT id,accepted FROM colony_feedback ORDER BY id")],
+                [(existing,0),(candidate,0)])
+
+    def test_pending_candidate_can_be_approved_after_unrelated_pending_insert(self):
+        result = run_bounded_improvement_cycle(
+            self.colony, self.author, self.reviewer, "Review the evidence.",
+            self.cases_json(), "safe-v1", client=FakeClient(), model="mock",
+            holdout_cases_json=self.cases_json().replace("Prompt ", "Held question "),
+            holdout_dataset_ref="safe-v2")
+        self.assertEqual(result["status"], "review_pending")
+        self.colony.feedback(self.author,"unrelated","Unapproved note","fixture pending")
+        reopened = AgentColony(self.colony.path)
+        self.assertEqual(reopened.approve_feedback(result["feedback_id"],approved=True,
+                                                   agent_id=self.author)["status"],"accepted")
+
 
 if __name__ == "__main__":
     unittest.main()
