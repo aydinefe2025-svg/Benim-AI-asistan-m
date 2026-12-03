@@ -350,13 +350,16 @@ class AgentColony:
         with self._db() as db:
             return self._benchmark_rows(db, agent_id=agent_id, limit=limit)
 
-    def feedback(self, agent_id, task, lesson, evidence, *, accepted=False):
+    def feedback(self, agent_id, task, lesson, evidence, *, accepted=False, _transaction=None):
+        """Store feedback; an internal guarded transaction may bind pending proposal writes."""
         if type(accepted) is not bool:
             raise ValueError("Feedback acceptance must be boolean")
+        if _transaction is not None and accepted:
+            raise ValueError("Guarded proposal must remain pending")
         self.get(agent_id)
         if not all(isinstance(v, str) and v.strip() for v in (task, lesson, evidence)):
             raise ValueError("Feedback requires task, lesson and evidence")
-        with self._db() as db:
+        with (self._db() if _transaction is None else _transaction()) as db:
             cursor = db.execute(
                 "INSERT INTO colony_feedback(agent_id,task,lesson,evidence,accepted,created_at) "
                 "VALUES (?,?,?,?,?,?)",
