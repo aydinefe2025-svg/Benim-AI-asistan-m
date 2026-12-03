@@ -381,7 +381,7 @@ class AgentColony:
                 current = row["parent_id"]
         return tuple(lineage)
 
-    def lessons(self, agent_id, *, limit=5, task=None):
+    def lessons(self, agent_id, *, limit=5, task=None, _candidate=None):
         """Return approved relevant lessons from this agent or its ancestors.
 
         Accepted evidence belongs only to this owner's local colony. Parent
@@ -401,6 +401,13 @@ class AgentColony:
                 f"WHERE accepted=1 AND agent_id IN ({placeholders}) "
                 "ORDER BY id DESC LIMIT 500", lineage
             ).fetchall()
+        if _candidate is not None:
+            candidate_task, candidate_lesson = _candidate
+            # Model the newly accepted row at the same recency and within the
+            # same 500-row scan and ranked retrieval limit, without persisting it.
+            rows = [{"agent_id": agent_id, "task": candidate_task,
+                     "lesson": candidate_lesson, "evidence": "unapproved; evaluation only"},
+                    *rows][:500]
         ranked = []
         query_terms = _lesson_terms(task) if task is not None else None
         for recency, row in enumerate(rows):
@@ -480,7 +487,8 @@ class AgentColony:
                     "status": "accepted"}
 
     def run(self, agent_id, task, *, client, model, internal_review=False,
-            include_lessons=True, additional_lessons=(), final_owner_task=None):
+            include_lessons=True, additional_lessons=(), final_owner_task=None,
+            additional_lesson_task=None):
         """Run one bounded draft, optionally without accepted feedback lessons.
 
         The switch exists for controlled paired evaluation. Normal calls keep
@@ -495,6 +503,10 @@ class AgentColony:
             raise ValueError("At most one bounded candidate lesson is allowed")
         if additional_lessons and not include_lessons:
             raise ValueError("Candidate lessons require the baseline memory context")
+        if additional_lesson_task is not None and (
+                not additional_lessons or not isinstance(additional_lesson_task, str)
+                or not additional_lesson_task.strip() or len(additional_lesson_task) > 3000):
+            raise ValueError("Candidate lesson scope is invalid")
         agent = self.get(agent_id)
         if agent["state"] != "active":
             raise RuntimeError("Agent is inactive")
@@ -514,8 +526,11 @@ class AgentColony:
                         "model": model, "execution_mode": "deterministic_arithmetic",
                         "model_called": False}
         memory_task = final_owner_task if final_owner_task is not None else task
-        lessons = self.lessons(agent_id, task=memory_task) if include_lessons else []
-        if additional_lessons:
+        candidate = ((additional_lesson_task.strip(), additional_lessons[0])
+                     if additional_lesson_task is not None else None)
+        lessons = (self.lessons(agent_id, task=memory_task, _candidate=candidate)
+                   if include_lessons else [])
+        if additional_lessons and candidate is None:
             lessons = [*lessons, {
                 "task": "isolated_candidate_evaluation",
                 "lesson": additional_lessons[0],
