@@ -1,0 +1,41 @@
+{
+  "project": "CANO Lab R37 supplemental surface audit",
+  "upstream": "b85f2b265195ac331b52b84ad1e2462023cf591f",
+  "status": "OEM_REFERENCE_GEOMETRY_VERIFIED_PHYSICAL_RELEASE_BLOCKED",
+  "oem": {
+    "repository": "TheRobotStudio/SO-ARM100",
+    "revision": "141aea7bcac2744d92998e30268c413202a56f96",
+    "readme_blob": "ba492daea7e2c0f5e64e89c7e57bab337434d49f",
+    "robot_stl": 11,
+    "gauges": 2,
+    "triangles": 98766,
+    "edge_quantization_mm": 0.00001,
+    "open_edges": 0,
+    "nonmanifold_edges": 0,
+    "winding_mismatch": 0,
+    "duplicate_quantized_vertices_in_faces": 0,
+    "scope": "Binary bytes fetched at pinned commit and parsed in tool runtime; positive total signed volume for each. No self-intersection or mechanical certification."
+  },
+  "standard_fasteners": {
+    "M2x6": 24,
+    "M3x6": 50,
+    "horns": 11,
+    "source": "https://huggingface.co/docs/lerobot/en/so101",
+    "limits": "Standard joint assembly only, excludes additional CANO attachments."
+  },
+  "tests": {
+    "new": 6,
+    "prior": 11,
+    "clean_archive": 17,
+    "new_red_assertion_failures": 4
+  },
+  "archive": {
+    "name": "CANO_Lab_R37_OEM_Production_Verified.zip",
+    "sha256": "9eaa5136d9658f6510e1224fdf0ac622ac115cc8f26a1e29cea39a8cbcd2323a",
+    "bytes": 13386,
+    "manifest": 13,
+    "library_file_id": "libfile_bf9d69020840819190b0362c83696210"
+  },
+  "limits": "Raw OEM STL files not included, source pinned and verifier provided; local download not tested end-to-end. Actual motor capacity, custom jaws, spring attachment, strength, wiring, calibration and full physical build remain open.",
+  "hardware_authorized": false
+}
