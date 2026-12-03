@@ -1,0 +1,70 @@
+from pathlib import Path
+import socket
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from core.agent_colony import AgentColony
+from core.cano_offline_review_panel import render_offline_review
+
+class Panel:
+    def __init__(self):
+        self.session_state={}
+        self.clicked=False
+        self.labels=[]
+        self.successes=[]
+        self.errors=[]
+    def caption(self,x): pass
+    def button(self,label,*,key):
+        self.labels.append(label)
+        return self.clicked
+    def success(self,x): self.successes.append(x)
+    def error(self,x): self.errors.append(x)
+
+class ReviewPanelTest(unittest.TestCase):
+    def setUp(self):
+        d=TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.path=Path(d.name)/"local.fixture.sqlite"
+        self.colony=AgentColony(self.path)
+        self.a=self.colony.create_founder("A","synthetic")
+        self.colony.feedback(self.a,"pending","test lesson","some evidence")
+        self.colony.feedback(self.a,"approved","accepted lesson","some evidence",accepted=True)
+        self.st=Panel()
+
+    def test_explicit_click_fully_offline_and_does_not_modify_source(self):
+        before=self.path.read_bytes()
+        render_offline_review(self.st,self.colony,self.a,owner_key="scope1")
+        self.assertFalse(list(self.path.parent.glob("*.offline-review.sqlite3")))
+        self.st.clicked=True
+        with patch.object(socket,"socket",side_effect=AssertionError("network")), patch.object(
+                self.colony,"run",side_effect=AssertionError("provider")):
+            render_offline_review(self.st,self.colony,self.a,owner_key="scope1")
+        self.assertEqual(self.path.read_bytes(),before)
+        self.assertEqual(len(self.st.successes),1)
+        self.assertIn("1 bekleyen",self.st.successes[0])
+        self.assertIn("1 kabul",self.st.successes[0])
+        self.assertNotIn("test lesson",self.st.successes[0])
+        self.assertIn("0 model",self.st.successes[0])
+        with self.colony._db() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM colony_feedback").fetchone()[0],2)
+
+    def test_results_not_carried_to_other_owner_or_no_owner(self):
+        self.st.clicked=True
+        render_offline_review(self.st,self.colony,self.a,owner_key="scope1")
+        self.st.clicked=False
+        self.st.successes.clear()
+        render_offline_review(self.st,self.colony,self.a,owner_key="scope2")
+        self.assertFalse(self.st.successes)
+        self.st.labels.clear()
+        render_offline_review(self.st,self.colony,self.a,owner_key=None)
+        self.assertFalse(self.st.labels)
+
+    def test_retry_completes_pending_job_without_repeating_first_page(self):
+        self.st.clicked=True
+        with patch.object(self.colony,"list_accepted_feedback",side_effect=RuntimeError("temporary")):
+            render_offline_review(self.st,self.colony,self.a,owner_key="scope1")
+        self.assertEqual(len(self.st.errors),1)
+        with patch.object(self.colony,"list_pending_feedback",side_effect=AssertionError("already stored")):
+            render_offline_review(self.st,self.colony,self.a,owner_key="scope1")
+        self.assertEqual(len(self.st.successes),1)
