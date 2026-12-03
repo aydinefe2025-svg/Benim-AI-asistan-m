@@ -96,6 +96,17 @@ class OllamaClientTests(unittest.TestCase):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 OllamaClient(**options)
 
+    def test_local_benchmark_route_is_explicit_and_never_switches_provider(self):
+        from core.ollama_client import local_benchmark_route
+        for selected, url in (("Groq", "http://127.0.0.1:11434"),
+                              ("Ollama (Yerel): missing", "http://127.0.0.1:11434"),
+                              ("Ollama (Yerel): qwen3:8b", "https://remote.example")):
+            self.assertIsNone(local_benchmark_route(selected, ["qwen3:8b"], url))
+        route = local_benchmark_route("Ollama (Yerel): qwen3:8b", ["qwen3:8b"])
+        self.assertEqual(route[1], "qwen3:8b")
+        self.assertTrue(route[0].repeatable_benchmark)
+        self.assertEqual(route[0].base_url, "http://127.0.0.1:11434")
+
     def test_invalid_output_cap_is_rejected(self):
         for cap in (0, -1, True, 1.5):
             with self.subTest(cap=cap), self.assertRaises(ValueError):
