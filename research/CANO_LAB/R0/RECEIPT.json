@@ -1,0 +1,38 @@
+{
+  "project": "CANO Lab R0",
+  "date": "2026-12-03",
+  "decision": "Use existing robotics hardware and LeRobot rather than re-inventing R1-V2 transmission. Preserve prior work and its NO-GO status.",
+  "prior_mechanical_pr": 1218,
+  "prior_rev": "AK",
+  "platform_candidate": "SO-101",
+  "alternative": "OpenMANIPULATOR-X",
+  "sources": [
+    "https://huggingface.co/docs/lerobot/main/en/so101",
+    "https://huggingface.co/docs/lerobot/main/en/index",
+    "https://emanual.robotis.com/docs/en/platform/openmanipulator_x/overview/"
+  ],
+  "prototype": "Deterministic, synthetic scale measurement workflow, no actual movement or AI learning",
+  "tests": {
+    "unittest": 18,
+    "passed": 18,
+    "manifest": 5,
+    "scenarios": {
+      "normal": "ACCEPTED_SYNTHETIC 42.0 g",
+      "unstable_recovery": "ACCEPTED_SYNTHETIC 42.0 g",
+      "bad_reference": "REJECTED",
+      "drift": "REJECTED",
+      "repeated_instability": "REJECTED"
+    }
+  },
+  "archive": {
+    "library_file_id": "libfile_18d6545c1cb481918c22aa95e86b842c",
+    "path": "/CANO_Lab_R0.zip",
+    "sha256": "a6aaa5c91deebd3000a1b87536b86b2ba7f5c45929afe504d7f4e634177f3c03"
+  },
+  "limitations": [
+    "No robot physics, LeRobot installation, hardware, camera, real measurement, learning or LLM integration",
+    "Thresholds illustrative only",
+    "No purchase or physical operation"
+  ],
+  "hardware_authorized": false
+}
