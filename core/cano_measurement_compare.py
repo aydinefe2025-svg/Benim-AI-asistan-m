@@ -144,8 +144,67 @@ def _unique_json_object(pairs):
         result[key]=value
     return result
 
+def _integer_reference(left,right,tolerance):
+    """Separate exact integer arithmetic; shares only validated CSV parsing."""
+    from fractions import Fraction
+    from math import isqrt
+    scale=10**12
+    def ticks(value):
+        exact=Fraction(value)*scale
+        if exact.denominator!=1:
+            raise ValueError("Invalid measurement precision.")
+        return exact.numerator
+    def render(value):
+        sign="-" if value<0 else ""
+        whole,frac=divmod(abs(value),scale)
+        return sign+str(whole)+(f".{frac:012d}".rstrip("0") if frac else "")
+    def rounded_root(numerator,denominator):
+        lower=isqrt(numerator//denominator)
+        # Compare the exact squared value to (lower+1/2)^2.
+        midpoint=denominator*(2*lower+1)**2
+        actual=4*numerator
+        return lower+int(actual>midpoint or (actual==midpoint and lower%2==1))
+    tol=ticks(_number(tolerance))
+    if tol<0:
+        raise ValueError("Tolerans sıfır veya pozitif olmalı.")
+    a,unit_a=_read(left)
+    b,unit_b=_read(right)
+    if unit_a!=unit_b:
+        raise ValueError("İki dosyanın birimi aynı olmalı.")
+    only_left=[]
+    only_right=[]
+    deltas=[]
+    outliers=[]
+    for key in sorted(set(a)|set(b)):
+        if key not in a:
+            only_right.append(key)
+        elif key not in b:
+            only_left.append(key)
+        else:
+            difference=ticks(b[key])-ticks(a[key])
+            deltas.append(difference)
+            if abs(difference)>tol:
+                outliers.append({"id":key,"delta":render(abs(difference))})
+    n=len(deltas)
+    signed=absolute=rms=maximum=None
+    if n:
+        signed=render(round(Fraction(sum(deltas),n)))
+        absolute=render(round(Fraction(sum(map(abs,deltas)),n)))
+        rms=render(rounded_root(sum(x*x for x in deltas),n))
+        maximum=render(max(map(abs,deltas)))
+    return {"schema":"cano.measurement_compare.v1",
+            "status":"different" if only_left or only_right or outliers else "match",
+            "unit":unit_a,"tolerance":render(tol),"matched":n,
+            "within":n-len(outliers),"outside":len(outliers),"outliers":outliers,
+            "only_left":only_left,"only_right":only_right,"max_delta":maximum,
+            "left_sha256":hashlib.sha256(left).hexdigest(),
+            "right_sha256":hashlib.sha256(right).hexdigest(),
+            "mean_signed_delta":signed,"mean_absolute_delta":absolute,
+            "root_mean_square_delta":rms,"error_decimal_places":12,"provider_calls":0}
+
+
 def verify_measurement_comparison(left,right,receipt,tolerance):
-    """Recompute the entire receipt with the explicit expected tolerance.
+    """Recompute the receipt using independent integer arithmetic and explicit tolerance.
 
     This checks reproducibility against supplied bytes, not authorship or
     correctness of the physical reference measurements.
@@ -157,12 +216,13 @@ def verify_measurement_comparison(left,right,receipt,tolerance):
         canonical=json.dumps(saved,sort_keys=True,separators=(",",":"),allow_nan=False)
     except (ValueError,RecursionError) as exc:
         raise ValueError("Invalid comparison receipt.") from exc
-    expected=compare_measurements(left,right,tolerance)
+    expected=_integer_reference(left,right,tolerance)
     if canonical!=json.dumps(expected,sort_keys=True,separators=(",",":"),allow_nan=False):
         raise ValueError("Receipt differs from recomputed result.")
     return {"status":"reproduced","comparison_status":expected["status"],
             "left_sha256":expected["left_sha256"],"right_sha256":expected["right_sha256"],
-            "tolerance":expected["tolerance"],"provider_calls":0}
+            "tolerance":expected["tolerance"],"provider_calls":0,
+            "verification_method":"integer_exact_v1"}
 
 def _read_bounded_file(path,limit):
     with open(path,"rb") as stream:
