@@ -38,8 +38,8 @@ def _engine_fingerprints():
     runner=source(__file__)
     runtime=[sys.implementation.name, list(sys.version_info[:3]),
              getattr(decimal,"__libmpdec_version__",None)]
-    return {op:_sha(_json([SCHEMA,runner,runtime,source(mod.__file__)]).encode())
-            for op,mod in (("summary",_summary_engine),("compare",_compare_engine))}
+    return {"summary":_sha(_json([SCHEMA,runner,runtime,source(_summary_engine.__file__),source(_compare_engine.__file__)]).encode()),
+            "compare":_sha(_json([SCHEMA,runner,runtime,source(_compare_engine.__file__)]).encode())}
 def _unique(rows):
     out={}
     for k,v in rows:
