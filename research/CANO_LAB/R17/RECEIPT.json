@@ -1,0 +1,50 @@
+{
+  "project": "CANO Lab R17",
+  "upstream": "28cd874a77e594052daddbd6681dc1c1940d5e73",
+  "status": "ACCEPTED_SIMULATION_ONLY",
+  "restore": {
+    "nested_manifest": 131,
+    "stl_sha256_exact_reproduction": 2
+  },
+  "geometry": {
+    "fixed_sha256": "b3908f9033f1946c3291cfb24d728439affaa28c56efc7ca4d8ddb3cce9fe1df",
+    "moving_sha256": "fb5cdf2a3428f75ea82e35e3f0e47c503cc3c6cba90abbc10290ffe5beb43eb5",
+    "watertight": 2,
+    "added_mass_g": 5.304328272746879,
+    "cavity_mm3": 76.53787404487397
+  },
+  "clearance": {
+    "samples": 18,
+    "checks": 72,
+    "range_rad": [
+      0.12,
+      0.8
+    ],
+    "max_added_overlap_mm3": 0,
+    "warning": "zero-volume center-mass division warning; no minimum gap or continuous certification"
+  },
+  "physics": {
+    "cycles": 8,
+    "steps": 158400,
+    "mass_g": {
+      "A": 73.00735924577668,
+      "B": 100.00926837787262,
+      "reference_post": 50.00382514065877
+    },
+    "negative": {
+      "reason": "grasp lost:carry",
+      "steps": 4395
+    }
+  },
+  "archive": {
+    "name": "CANO_Lab_R17_Acceptance.zip",
+    "sha256": "8d6b058faca967bb11ba3074d326decf07c4f245b73e503462517006697c93ee",
+    "bytes": 2262491,
+    "manifest": 6,
+    "sandbox": "cano-lab-r13-physics",
+    "key": "cano-lab/r17/CANO_Lab_R17_Acceptance.zip",
+    "upstream_key": "cano-lab/r16/CANO_Lab_R16_Production_Preflight.zip"
+  },
+  "limits": "Integrated visual mesh and added inertia; original decomposed collision meshes plus pad boxes retained. Physical fit, tolerances, material, structural validation, sensors and hardware safety open.",
+  "hardware_authorized": false
+}
