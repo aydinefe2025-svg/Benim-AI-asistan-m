@@ -1,6 +1,7 @@
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 from core.agent_colony import AgentColony
@@ -29,7 +30,7 @@ class FeedbackIndexTests(unittest.TestCase):
                     agent, limit=limit, offset=offset)
                     for agent, state, limit, offset in queries]
             def raw():
-                with sqlite3.connect(path) as db:
+                with closing(sqlite3.connect(path)) as db:
                     return db.execute("SELECT * FROM colony_feedback ORDER BY id").fetchall()
             expected = pages(colony)
             original_rows = raw()
@@ -40,7 +41,7 @@ class FeedbackIndexTests(unittest.TestCase):
                 reopened.list_pending_feedback("unknown-agent")
             sql = ("SELECT id,agent_id,task,lesson,evidence,created_at FROM colony_feedback "
                    "WHERE agent_id=? AND accepted=? ORDER BY id DESC LIMIT ? OFFSET ?")
-            with sqlite3.connect(path) as db:
+            with closing(sqlite3.connect(path)) as db:
                 for state in (0, 1):
                     plan = " ".join(row[3] for row in db.execute(
                         "EXPLAIN QUERY PLAN " + sql, (a, state, 50, 0)))
