@@ -77,7 +77,8 @@ def mission_failure_message(exc, failure=None):
             "Hassas olabilecek hata metni güvenlik için gösterilmedi.")
 
 
-def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
+def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
+                        local_benchmark_route=None):
     expand_restore = bool(st.session_state.pop("_cano_restore_panel_open_requested", False))
     with st.sidebar.expander("🧬 Öğrenen uzman ajanlar", expanded=expand_restore):
         description = (
@@ -333,6 +334,12 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                     cases_json = st.text_area(
                         "İnsan tarafından etiketlenmiş testler (JSON)", max_chars=12_000,
                         placeholder='[{"case_id":"vaka-1","prompt":"...","expected":"..."}]')
+                    cold_memory = False
+                    if local_benchmark_route is not None:
+                        cold_memory = st.checkbox(
+                            "Yerel Ollama: her ölçüm çağrısında modeli yeniden yükle "
+                            "(daha yavaş, sabit üretim ayarları; otomatik yedek sağlayıcı yok)",
+                            value=False, key="cano_memory_cold_profile")
                     benchmark_run = st.form_submit_button(
                         "Ders açık/kapalı karşılaştırmasını başlat")
                 if benchmark_run:
@@ -345,9 +352,12 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                         # Persist and read back the current accepted lessons before
                         # making the explicitly requested provider calls.
                         _checkpoint(archive_prior=False)
+                        measurement_client, measurement_model = (
+                            local_benchmark_route if cold_memory is True
+                            else (AnswerAdapter(answer), "configured-provider"))
                         measured = run_colony_memory_benchmark(
-                            colony, selected, cases, client=AnswerAdapter(answer),
-                            model="configured-provider",
+                            colony, selected, cases, client=measurement_client,
+                            model=measurement_model,
                             source_refs=(dataset_ref.strip(),), safety_pass=False)
                         saved, receipt = _persist_mutation(
                             lambda: colony.record_benchmark(
@@ -358,6 +368,8 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                             "agent_id": selected,
                             "dataset_ref": dataset_ref.strip(),
                             "receipt_id": receipt["id"],
+                            "measurement_profile": "local-cold-load" if cold_memory is True else "configured-provider",
+                            "measurement_model": measurement_model,
                             "result": measured,
                         }
                     except (ValueError, RuntimeError, PermissionError, OSError,
@@ -407,6 +419,8 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                     safe_report = {
                         "agent_id": selected,
                         "dataset_ref": benchmark["dataset_ref"],
+                        "measurement_profile": benchmark.get("measurement_profile", "unspecified"),
+                        "measurement_model": benchmark.get("measurement_model", "unspecified"),
                         "baseline_passed": baseline.passed,
                         "candidate_passed": candidate.passed,
                         "total_cases": baseline.total,
@@ -491,6 +505,12 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                     "Bir ders adayı üretip iki ayrı beş vakalık test takımında sınamayı onaylıyorum "
                     "(en fazla 44 model çağrısı; sağlayıcı kotası tüketebilir)",
                     value=False, key="cano_bounded_improvement_opt_in")
+                cold_improvement = False
+                if local_benchmark_route is not None:
+                    cold_improvement = st.checkbox(
+                        "Yerel Ollama: gelişim testlerinde modeli her çağrıda yeniden yükle "
+                        "(daha yavaş, sabit ayarlar; başka sağlayıcıya geçmez)",
+                        value=False, key="cano_improvement_cold_profile")
                 dataset_ref = st.text_input(
                     "Beş insan etiketli test için sürüm/etiket", max_chars=120)
                 cases_json = st.text_area(
@@ -504,14 +524,20 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
             if review_run:
                 try:
                     if run_improvement:
+                        measurement_client, measurement_model = (
+                            local_benchmark_route if cold_improvement is True
+                            else (AnswerAdapter(answer), "configured-provider"))
                         saved, result = _persist_mutation(lambda:
                             run_bounded_improvement_cycle(
                                 colony, selected, reviewer, review_goal, cases_json,
-                                dataset_ref, client=AnswerAdapter(answer),
-                                model="configured-provider", holdout_cases_json=holdout_json,
+                                dataset_ref, client=measurement_client,
+                                model=measurement_model, holdout_cases_json=holdout_json,
                                 holdout_dataset_ref=holdout_ref))
                         if not saved:
                             return
+                        result["measurement_profile"] = (
+                            "local-cold-load" if cold_improvement is True else "configured-provider")
+                        result["measurement_model"] = measurement_model
                         st.session_state["cano_improvement_cycle"] = result
                         st.session_state["colony_last_review"] = (
                             AgentReviewLoop(colony).get(result["review_id"])
