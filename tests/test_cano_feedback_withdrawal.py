@@ -39,4 +39,21 @@ class FeedbackWithdrawalTests(unittest.TestCase):
         self.assertEqual(len(self.colony.list_accepted_feedback(self.parent)),1)
         self.assertEqual(len(self.colony.list_accepted_feedback(self.child)),1)
 
+    def test_review_queue_survives_reopen_and_approval_is_agent_scoped(self):
+        self.colony.withdraw_feedback(self.parent,self.item,approved=True)
+        pending=self.colony.feedback(self.parent,"new topic","Check original records","fixture:3",accepted=False)
+        child_pending=self.colony.feedback(self.child,"new topic","Check sensor records","fixture:4",accepted=False)
+        reopened=AgentColony(self.colony.path)
+        self.assertTrue(callable(getattr(reopened,"list_pending_feedback",None)), "Durable pending review queue missing")
+        self.assertEqual([r["id"] for r in reopened.list_pending_feedback(self.parent,limit=1)],[pending])
+        self.assertEqual([r["id"] for r in reopened.list_pending_feedback(self.parent,limit=1,offset=1)],[self.item])
+        self.assertEqual([r["id"] for r in reopened.list_pending_feedback(self.child)],[child_pending])
+        with self.assertRaises(KeyError):
+            reopened.approve_feedback(child_pending,approved=True,agent_id=self.parent)
+        self.assertEqual(reopened.list_pending_feedback(self.parent)[0]["evidence"],"fixture:3")
+        reopened.approve_feedback(self.item,approved=True,agent_id=self.parent)
+        self.assertEqual([r["id"] for r in reopened.list_pending_feedback(self.parent)],[pending])
+        self.assertEqual([r["id"] for r in reopened.list_pending_feedback(self.child)],[child_pending])
+        self.assertIn("Use original calibration evidence",repr(reopened.lessons(self.child,task="spectral calibration")))
+
 if __name__=="__main__":unittest.main()
