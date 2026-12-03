@@ -1,0 +1,49 @@
+{
+  "project": "CANO Lab R22",
+  "upstream": "840e385974d518f0c1ea8bf1a3da5c9456cffbd2",
+  "status": "PARTIAL_VERIFIED",
+  "sim_screen": {
+    "completed_single_cycles": 9,
+    "sample_g": 100,
+    "limit_Nm": 0.85,
+    "baseline": {
+      "steps": 19800,
+      "any_clipped": 4096,
+      "jaw_clipped": 676
+    },
+    "candidate": {
+      "steps": 19800,
+      "kp": 200,
+      "kd": 2.731,
+      "jaw_kp": 150,
+      "any_clipped": 3914,
+      "jaw_clipped": 34
+    },
+    "full_eight_cycles": "unknown; remote startup failed"
+  },
+  "fea_benchmark": {
+    "model": "rectangular 10x10x40 mm cantilever, hypothetical E=2000 MPa nu=.35, transverse 14 N",
+    "elements": [
+      256,
+      864,
+      2048
+    ],
+    "tip_mm": [
+      0.17464128723452715,
+      0.17934610764204723,
+      0.18118183586674227
+    ],
+    "analytical_mm": 0.1792,
+    "finest_difference_percent": 1.105935193494574,
+    "actual_jaw_fea": "not completed"
+  },
+  "archive": {
+    "name": "CANO_Lab_R22_Gain_FEA_Benchmark.zip",
+    "sha256": "53d24e9eb494334e028d1045433c0493c0a88bed2f2c0d78c93e0f5e4a7810cb",
+    "bytes": 6093,
+    "manifest": 7,
+    "library_file_id": "libfile_769a733114ac819198f819a898026719"
+  },
+  "limitations": "Remote screen results transcribed from tool output; raw audits not recovered. Lower gain is a simulation parameter, not a physical servo setting. Full cycle, actual jaw FEA, material verification and hardware safety remain open.",
+  "hardware_authorized": false
+}
