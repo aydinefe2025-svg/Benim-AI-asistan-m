@@ -62,3 +62,37 @@ class OfflineCommandTest(unittest.TestCase):
         r=self.cmd()
         self.assertEqual(r.returncode,2)
         self.assertFalse(self.journal.exists())
+
+    def test_multiple_explicit_agents_share_resumable_plan_without_crossed_records(self):
+        colony=AgentColony(self.source)
+        second=colony.spawn(self.agent,"reviewer","fixture",approved=True)
+        third=colony.spawn(self.agent,"unselected","fixture",approved=True)
+        for who in (second,third):
+            colony.feedback(who,"task","lesson","fixture evidence")
+            colony.feedback(who,"approved","accepted","fixture evidence",accepted=True)
+        expected=[(who,action,[r["id"] for r in reader(who)]) for who in (self.agent,second)
+                  for action,reader in (("pending",colony.list_pending_feedback),("accepted",colony.list_accepted_feedback))]
+        before=self.source.read_bytes()
+        first=self.cmd("--agent",second,"--max-steps","3")
+        self.assertEqual(first.returncode,0,first.stderr)
+        a=json.loads(first.stdout)
+        self.assertEqual((a["status"],a["executed"]),("paused",3))
+        wrong=self.cmd("--agent",third)
+        self.assertEqual(wrong.returncode,2,wrong.stderr)
+        self.assertFalse(wrong.stdout)
+        second_run=self.cmd("--agent",second)
+        self.assertEqual(second_run.returncode,0,second_run.stderr)
+        b=json.loads(second_run.stdout)
+        self.assertEqual((b["status"],b["executed"],b["provider_calls"]),("complete",1,0))
+        self.assertEqual([(r["agent_id"],r["action"],r["ids"]) for r in b["results"]],expected)
+        self.assertEqual(b["results"][:3],a["results"])
+        self.assertEqual(json.loads(self.cmd("--agent",second).stdout)["executed"],0)
+        self.assertEqual(self.source.read_bytes(),before)
+
+    def test_duplicate_or_unknown_agent_in_group_is_rejected_before_journal_creation(self):
+        for ident in (self.agent,"does-not-exist"):
+            with self.subTest(ident=ident):
+                r=self.cmd("--agent",ident)
+                self.assertEqual(r.returncode,2,r.stderr)
+                self.assertFalse(r.stdout)
+                self.assertFalse(self.journal.exists())
