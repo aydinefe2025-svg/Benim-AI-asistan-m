@@ -1,0 +1,86 @@
+import json
+from pathlib import Path
+import sqlite3
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+ROOT=Path(__file__).resolve().parents[1]
+
+class BatchTest(unittest.TestCase):
+    def setUp(self):
+        t=TemporaryDirectory();self.addCleanup(t.cleanup)
+        self.d=Path(t.name)
+        self.manifest=self.d/"plan.json"
+        (self.d/"a.csv").write_bytes(b"value,unit\n2,mm\n4,mm\n")
+        (self.d/"other.csv").write_bytes(b"value,unit\n9,mm\n")
+        (self.d/"left.csv").write_bytes(b"id,value,unit\nA,1,mm\n")
+        (self.d/"right.csv").write_bytes(b"id,value,unit\nA,2,mm\n")
+        self.jobs=[
+            {"id":"summary","op":"summary","input":"a.csv"},
+            {"id":"paired","op":"compare","left":"left.csv","right":"right.csv","tolerance":"0.1","after":["summary"]},
+            {"id":"dependent","op":"summary","input":"a.csv","after":["paired"]},
+            {"id":"independent","op":"summary","input":"other.csv"}]
+        self.save()
+    def save(self):
+        self.manifest.write_text(json.dumps({"schema":"cano.measurement_batch.v1","jobs":self.jobs}),encoding="utf8")
+    def cli(self,*args):
+        return subprocess.run([sys.executable,"-m","scripts.cano_measurement_batch",str(self.d),"plan.json",*args],
+                              cwd=ROOT,capture_output=True,encoding="utf8",timeout=10)
+    def statuses(self,r): return {j["id"]:j["status"] for j in r["jobs"]}
+
+    def test_resume_and_independent_job_survives_comparison_failure(self):
+        first=self.cli("--max-jobs","1")
+        self.assertEqual(first.returncode,4,first.stderr)
+        self.assertEqual(json.loads(first.stdout)["executed"],1)
+        second=self.cli()
+        self.assertEqual(second.returncode,3,second.stderr)
+        receipt=json.loads(second.stdout)
+        self.assertEqual(self.statuses(receipt),{"summary":"ok","paired":"different",
+                            "dependent":"blocked","independent":"ok"})
+        self.assertEqual((receipt["executed"],receipt["reused"],receipt["provider_calls"]),(2,1,0))
+        self.assertEqual(json.loads(self.cli().stdout)["reused"],3)
+
+    def test_changed_input_rechecks_dependency_but_not_other_jobs(self):
+        self.assertEqual(self.cli().returncode,3)
+        (self.d/"right.csv").write_bytes(b"id,value,unit\nA,1,mm\n")
+        reply=self.cli()
+        self.assertEqual(reply.returncode,0,reply.stderr)
+        r=json.loads(reply.stdout)
+        self.assertEqual((r["executed"],r["reused"]),(2,2))
+        self.assertTrue(all(j["status"]=="ok" for j in r["jobs"]))
+
+    def test_path_traversal_forward_dependencies_and_unknown_op(self):
+        for job in ({"id":"summary","op":"summary","input":"../secret.csv"},
+                    {"id":"summary","op":"summary","input":"a.csv","after":["independent"]},
+                    {"id":"summary","op":"shell","input":"a.csv"}):
+            self.jobs[0]=job;self.save()
+            r=self.cli()
+            self.assertEqual(r.returncode,2)
+            self.assertFalse(r.stdout)
+            self.assertFalse((self.d/".cano-measurement-batch.sqlite3").exists())
+
+    def test_corrupted_cache_is_recomputed(self):
+        self.assertEqual(self.cli().returncode,3)
+        with sqlite3.connect(self.d/".cano-measurement-batch.sqlite3") as db:
+            db.execute("UPDATE cached_jobs SET result='{}'")
+        v=json.loads(self.cli().stdout)
+        self.assertEqual((v["executed"],v["reused"]),(3,0))
+
+    def test_invalid_data_stops_dependents_not_independent_job(self):
+        (self.d/"a.csv").write_bytes(b"value,unit\nNaN,mm\n")
+        r=self.cli()
+        self.assertEqual(r.returncode,3)
+        self.assertEqual(self.statuses(json.loads(r.stdout)),{"summary":"invalid","paired":"blocked",
+                        "dependent":"blocked","independent":"ok"})
+
+
+    def test_incorrect_comparison_is_rejected_by_independent_verification(self):
+        from unittest.mock import patch
+        from scripts.cano_measurement_batch import run_batch
+        false={"status":"match","outside":0}
+        with patch("scripts.cano_measurement_batch.compare_measurements",return_value=false):
+            r=run_batch(self.d,"plan.json")
+        self.assertEqual(self.statuses(r),{"summary":"ok","paired":"verification_failed",
+                                        "dependent":"blocked","independent":"ok"})
