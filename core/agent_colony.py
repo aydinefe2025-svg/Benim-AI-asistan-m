@@ -454,6 +454,42 @@ class AgentColony:
         }
 
 
+    def list_accepted_feedback(self, agent_id, *, limit=50, offset=0):
+        """List only this agent's active lessons for explicit owner review."""
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError("Invalid feedback page size")
+        if type(offset) is not int or offset < 0:
+            raise ValueError("Invalid feedback offset")
+        self.get(agent_id)
+        with self._db() as db:
+            return [dict(row) for row in db.execute(
+                "SELECT id,agent_id,task,lesson,evidence,created_at FROM colony_feedback "
+                "WHERE agent_id=? AND accepted=1 ORDER BY id DESC LIMIT ? OFFSET ?",
+                (agent_id, limit, offset)).fetchall()]
+
+    def withdraw_feedback(self, agent_id, feedback_id, *, approved=False):
+        """Return an accepted lesson to review without deleting its evidence.
+
+        Descendants stop retrieving it too. Only explicit later approval can
+        activate it again; no model call or model-weight update occurs.
+        """
+        if approved is not True:
+            raise PermissionError("Explicit lesson withdrawal required")
+        if type(feedback_id) is not int or feedback_id <= 0:
+            raise ValueError("Invalid feedback identifier")
+        with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT id,agent_id,accepted FROM colony_feedback WHERE id=? AND agent_id=?",
+                (feedback_id, agent_id)).fetchone()
+            if row is None:
+                raise KeyError(feedback_id)
+            if not row["accepted"]:
+                return {"id": feedback_id, "agent_id": agent_id, "status": "already_pending"}
+            db.execute("UPDATE colony_feedback SET accepted=0 WHERE id=? AND agent_id=?",
+                       (feedback_id, agent_id))
+            return {"id": feedback_id, "agent_id": agent_id, "status": "returned_to_review"}
+
     def approve_feedback(self, feedback_id, *, approved=False):
         """Activate one previously pending lesson after an explicit owner action."""
         if approved is not True:
