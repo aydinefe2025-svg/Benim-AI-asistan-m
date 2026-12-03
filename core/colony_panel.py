@@ -10,6 +10,7 @@ from pathlib import Path
 from core.agent_colony import AgentColony, PotentialDuplicateLesson
 from core.agent_review_loop import AgentReviewLoop
 from core.cano_offline_workspace import render_offline_workspace
+from core.cano_remaining_count import solve_integer_task
 from core.cano_autonomous_improvement import run_bounded_improvement_cycle
 from core.collaborative_mission import CollaborativeMission
 from core.scientific_sources import scientific_sources
@@ -578,7 +579,26 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
                         st.warning("Güvenilir iyileşme kanıtı değil: kayıt tutarsız denemeler içeriyor.")
                 else:
                     st.caption("Eski kayıt: ikinci deneme ayrıntıları mevcut değil.")
-        if answer is None:
+        if answer is None and isinstance(owner_key, str) and owner_key.strip():
+            st.caption("Model bağlantısı yok: desteklenen kesin adet ve tam sayı işlemleri yerelde çalışır.")
+            with st.form("colony_run_form"):
+                goal = st.text_area("Ajana verilecek görev", max_chars=1200)
+                run = st.form_submit_button("Uzmanı çalıştır")
+            if run:
+                expected = solve_integer_task(goal)
+                if expected is None:
+                    st.warning("Bu görev yerel motor tarafından desteklenmiyor; model çağrısı yapılmadı.")
+                else:
+                    try:
+                        result = colony.run(selected, goal, client=None, model="local-arithmetic")
+                        if (result.get("execution_mode") != "deterministic_arithmetic"
+                                or result.get("model_called") is not False
+                                or result.get("output") != str(expected)):
+                            raise RuntimeError("Local task route mismatch")
+                        st.success(f"Yerel sonuç: {result['output']} · 0 model çağrısı")
+                    except (RuntimeError, ValueError, OSError, KeyError, sqlite3.Error, AttributeError):
+                        st.error("Yerel görev doğrulanamadı; sonuç gösterilmiyor.")
+        elif answer is None:
             st.warning("Görev yürütmek için model sağlayıcısı gerekli.")
         else:
             with st.form("colony_run_form"):
