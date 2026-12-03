@@ -239,7 +239,7 @@ def run_bounded_improvement_cycle(
     failure_stage = "candidate_or_benchmark"
     try:
         lesson = generate_lesson_candidate(review, client=client, model=model)
-        with _unchanged_memory(colony) as check:
+        with _unchanged_memory(colony) as (check, save_transaction):
             measured = evaluate_lesson_candidate(
                 colony, author_id, lesson, cases, client=client, model=model,
                 dataset_ref=dataset_ref, candidate_task=task,
