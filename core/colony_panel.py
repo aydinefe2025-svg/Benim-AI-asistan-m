@@ -308,6 +308,55 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
             except (ValueError, sqlite3.Error, KeyError):
                 st.warning("Ders kaydedilemedi.")
 
+        page_key = "cano_active_feedback_offset_" + selected
+        offset = st.session_state.get(page_key, 0)
+        if type(offset) is not int or offset < 0:
+            offset = 0
+        active_feedback = colony.list_accepted_feedback(selected, limit=51, offset=offset)
+        if not active_feedback and offset:
+            offset = 0
+            st.session_state[page_key] = 0
+            active_feedback = colony.list_accepted_feedback(selected, limit=51)
+        if active_feedback:
+            with st.expander("Kabul edilmiş dersleri gözden geçir", expanded=False):
+                st.caption("Bu uzmanın kendi dersleri. Geri çekilen ders silinmez, "
+                           "ancak bu uzman ve alt uzmanları tarafından kullanılmaz. "
+                           "Üst uzmandan gelen bir dersi geri çekmek için o uzmanı seçin.")
+                choices = {row["id"]: row for row in active_feedback[:50]}
+                if offset and st.button("Önceki ders sayfası", key="cano_feedback_prev_" + selected):
+                    st.session_state[page_key] = max(0, offset - 50)
+                    st.rerun()
+                    return
+                if len(active_feedback) > 50 and st.button(
+                        "Sonraki ders sayfası", key="cano_feedback_next_" + selected):
+                    st.session_state[page_key] = offset + 50
+                    st.rerun()
+                    return
+                with st.form("cano_feedback_withdraw_" + selected, clear_on_submit=True):
+                    feedback_id = st.selectbox(
+                        "Geri çekilecek ders", list(choices),
+                        format_func=lambda value: f"#{value} · {choices[value]['lesson'][:180]}")
+                    confirm = st.checkbox(
+                        "Bu dersi etkin hafızadan çıkarmayı onaylıyorum",
+                        value=False, key="cano_feedback_withdraw_confirm_" + selected)
+                    withdraw = st.form_submit_button("Dersi yeniden incelemeye al")
+                if withdraw:
+                    if confirm is not True:
+                        st.warning("Ders geri çekilmeden önce açık onay gerekli.")
+                    else:
+                        try:
+                            saved, _ = _persist_mutation(lambda:
+                                colony.withdraw_feedback(selected, feedback_id, approved=True))
+                            if not saved:
+                                return
+                            cycle = st.session_state.get("cano_improvement_cycle")
+                            if isinstance(cycle, dict) and cycle.get("feedback_id") == feedback_id:
+                                st.session_state.pop("cano_improvement_cycle", None)
+                            st.success("Ders geri çekildi; özgün kayıt ve kanıt korundu.")
+                            st.rerun()
+                            return
+                        except (KeyError, ValueError, PermissionError, sqlite3.Error):
+                            st.error("Ders geri çekilemedi.")
         learning = colony.evaluate_learning(selected)
         st.caption(
             f"Öğrenme kaydı: {learning['accepted_lessons']} kabul edilmiş ders; "
