@@ -57,3 +57,42 @@ class MeasurementCliTest(unittest.TestCase):
         r=self.cli("summary",self.d/"missing.csv")
         self.assertEqual(r.returncode,2)
         self.assertFalse(r.stdout)
+
+    def test_cli_and_panel_refuse_output_when_independent_check_disagrees(self):
+        from contextlib import redirect_stdout,redirect_stderr,nullcontext
+        from io import StringIO
+        from unittest.mock import patch
+        from core import cano_measurement_compare as engine
+        from scripts import cano_measurements as cli
+        left,right=self.left.read_bytes(),self.right.read_bytes()
+        correct=engine.compare_measurements(left,right,"0.1")
+        faulty=dict(correct,mean_signed_delta="999")
+        class UI:
+            def __init__(self): self.successes=[];self.warnings=[];self.downloads=[];self.codes=[]
+            def form(self,*a,**kw): return nullcontext()
+            def caption(self,*a): pass
+            def file_uploader(self,*a,**kw): return None
+            def text_area(self,label,**kw): return (left if "birinci" in label else right).decode()
+            def text_input(self,*a,**kw): return "0.1"
+            def form_submit_button(self,*a): return True
+            def success(self,x): self.successes.append(x)
+            def warning(self,x): self.warnings.append(x)
+            def code(self,*a,**kw): self.codes.append(a)
+            def download_button(self,*a,**kw): self.downloads.append(a)
+        ui=UI()
+        with patch.object(engine,"compare_measurements",return_value=faulty):
+            engine.render_measurement_compare(ui,owner_key="fixture")
+            self.assertFalse(ui.successes)
+            self.assertFalse(ui.downloads)
+            self.assertFalse(ui.codes)
+            self.assertTrue(ui.warnings)
+            out=StringIO()
+            with redirect_stdout(out),redirect_stderr(StringIO()),self.assertRaises(SystemExit) as ex:
+                cli.main(["compare",str(self.left),str(self.right),"--tolerance","0.1"])
+            self.assertEqual(ex.exception.code,2)
+            self.assertEqual(out.getvalue(),"")
+        ui=UI()
+        engine.render_measurement_compare(ui,owner_key="fixture")
+        self.assertEqual(len(ui.successes),1)
+        self.assertEqual(len(ui.downloads),1)
+        self.assertEqual(len(ui.codes),1)
