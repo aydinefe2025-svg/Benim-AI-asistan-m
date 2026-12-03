@@ -423,5 +423,46 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
                 conn.rollback()
 
 
+
+    def test_full_release_migration_removes_legacy_reviewer_insert(self):
+        """Exercise the entire migration under a non-superuser installer."""
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1] / "scripts"
+        candidate = (root / "cano_release_gate_candidate.sql").read_text(encoding="utf-8")
+        migration = (root / "cano_autodev_release_gate.sql").read_text(encoding="utf-8")
+        with psycopg.connect(self.admin_url) as conn:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT to_regnamespace('cano_release_gate'), "
+                                "count(*) FROM pg_roles WHERE rolname IN "
+                                "('fixture_release_installer','cano_release_finalizer_owner',"
+                                "'cano_release_receipt_reviewer','cano_release_finalizer_exec')")
+                    self.assertEqual(cur.fetchone(), (None, 0))
+                    cur.execute("CREATE ROLE fixture_release_installer NOLOGIN CREATEROLE NOBYPASSRLS")
+                    cur.execute("GRANT CREATE ON DATABASE cano_code_jobs_test TO fixture_release_installer")
+                    cur.execute("GRANT USAGE, CREATE ON SCHEMA public TO fixture_release_installer")
+                    cur.execute("ALTER TABLE public.cano_code_jobs OWNER TO fixture_release_installer")
+                    cur.execute("SET SESSION AUTHORIZATION fixture_release_installer")
+                    for role in ("cano_release_finalizer_owner", "cano_release_receipt_reviewer",
+                                 "cano_release_finalizer_exec"):
+                        cur.execute("CREATE ROLE " + role + " NOLOGIN NOBYPASSRLS")
+                    cur.execute(candidate)
+                    cur.execute("SELECT has_any_column_privilege('cano_release_receipt_reviewer',"
+                                "'cano_release_gate.approved_receipt','INSERT')")
+                    self.assertTrue(cur.fetchone()[0])
+                    cur.execute(migration)
+                    cur.execute("SELECT has_any_column_privilege('cano_release_receipt_reviewer',"
+                                "'cano_release_gate.approved_receipt','INSERT'),"
+                                "pg_has_role(current_user,'cano_release_finalizer_owner','SET'),"
+                                "pg_has_role(current_user,'cano_release_finalizer_owner','USAGE'),"
+                                "has_schema_privilege('cano_release_finalizer_owner',"
+                                "'cano_release_gate','CREATE'),"
+                                "has_function_privilege('cano_release_receipt_reviewer',"
+                                "'cano_release_gate.approve_autodev_receipt(uuid,text,text,text,text,text,text,timestamptz)','EXECUTE')")
+                    self.assertEqual(cur.fetchone(), (False, False, False, False, True))
+            finally:
+                conn.rollback()
+
+
 if __name__ == "__main__":
     unittest.main()
