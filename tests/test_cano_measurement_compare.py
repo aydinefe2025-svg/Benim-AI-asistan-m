@@ -73,6 +73,41 @@ class CompareTest(unittest.TestCase):
         self.assertLessEqual(max(0,rmse-half)**2,squared)
         self.assertGreaterEqual((rmse+half)**2,squared)
 
+    def test_saved_comparison_reproducible_from_original_files(self):
+        import json
+        import subprocess
+        import sys
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        a=csv([("A",1,"mm"),("B",4,"mm")])
+        b=csv([("A",2,"mm"),("B",4,"mm")])
+        result=compare_measurements(a,b,"0")
+        with TemporaryDirectory() as d:
+            left,right,receipt=[Path(d)/n for n in ("left.csv","right.csv","result.json")]
+            left.write_bytes(a)
+            right.write_bytes(b)
+            receipt.write_text(json.dumps(result),encoding="utf8")
+            def run(tol="0"):
+                return subprocess.run([sys.executable,"-m","core.cano_measurement_compare",
+                    "--left",str(left),"--right",str(right),"--receipt",str(receipt),
+                    "--tolerance",tol],capture_output=True,text=True,timeout=10)
+            valid=run()
+            self.assertEqual(valid.returncode,0,valid.stderr)
+            self.assertEqual(json.loads(valid.stdout)["status"],"reproduced")
+            self.assertEqual(json.loads(valid.stdout)["comparison_status"],"different")
+            self.assertNotEqual(run("1").returncode,0)
+            for changed in (dict(result,matched=True),dict(result,status="match"),
+                            dict(result,outliers=[]),dict(result,provider_calls=False)):
+                receipt.write_text(json.dumps(changed),encoding="utf8")
+                self.assertNotEqual(run().returncode,0)
+            receipt.write_text(json.dumps(result)[:-1]+',"matched":2}',encoding="utf8")
+            self.assertNotEqual(run().returncode,0)
+            receipt.write_text(json.dumps(result),encoding="utf8")
+            right.write_bytes(b+b"\n")
+            self.assertNotEqual(run().returncode,0)
+            self.assertEqual(left.read_bytes(),a)
+            self.assertEqual(right.read_bytes(),b+b"\n")
+
     def test_streamlit_explicit_compare(self):
         from importlib.util import find_spec
         if not find_spec("streamlit"): self.skipTest("Streamlit not installed")
