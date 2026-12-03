@@ -67,3 +67,45 @@ render_colony_panel(st, answer=None,
                 self.assertFalse(has_value(fixture.success,"Tüm kayıtlar"))
                 provider.assert_not_called()
             self.assertEqual(before,source.read_bytes())
+
+    def test_normal_task_form_works_without_provider_and_rejects_unsupported_task(self):
+        from streamlit.testing.v1 import AppTest
+        session="c"*32
+        with TemporaryDirectory() as t:
+            source=Path(t)/f"colony.{session}.sqlite3"
+            colony=AgentColony(source)
+            colony.create_founder("Fixture agent","synthetic")
+            before=source.read_bytes()
+            fixture=AppTest.from_string(f"""
+import streamlit as st
+from core.colony_panel import render_colony_panel
+st.session_state['agent_task_session_id']={session!r}
+render_colony_panel(st, answer=None,
+    owner_key='fixture-owner' if st.session_state.get('signed_in',True) else None,
+    database_url=None, local_benchmark_route=None)
+""")
+            def submit(task):
+                fields=[x for x in fixture.text_area if x.label=="Ajana verilecek görev"]
+                self.assertEqual(len(fields),1)
+                fields[0].set_value(task)
+                next(x for x in fixture.button if x.label=="Uzmanı çalıştır").click().run()
+                self.assertFalse(fixture.exception,fixture.exception)
+            def success(text):
+                return any(text in x.value for x in fixture.success)
+            with patch.dict("os.environ",{"AGENT_COLONY_DB_PATH":str(Path(t)/"colony.sqlite3")}):
+                fixture.run()
+                self.assertFalse(fixture.exception,fixture.exception)
+                submit("-48 ÷ 6 işleminin sonucunu yalnızca tam sayı olarak yaz.")
+                self.assertTrue(success("Yerel sonuç: -8"))
+                self.assertTrue(success("0 model çağrısı"))
+                submit("7 / 2 işleminin sonucunu yalnızca tam sayı olarak yaz.")
+                self.assertFalse(success("Yerel sonuç:"))
+                self.assertTrue(any("desteklenmiyor" in x.value for x in fixture.warning))
+                submit("12 × 13 işleminin sonucunu yalnızca tam sayı olarak yaz.")
+                self.assertTrue(success("Yerel sonuç: 156"))
+                fixture.session_state["signed_in"]=False
+                fixture.run()
+                self.assertFalse(fixture.exception,fixture.exception)
+                self.assertFalse(any(x.label=="Uzmanı çalıştır" for x in fixture.button))
+                self.assertFalse(success("Yerel sonuç:"))
+            self.assertEqual(source.read_bytes(),before)
