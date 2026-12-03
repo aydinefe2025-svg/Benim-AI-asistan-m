@@ -1,0 +1,40 @@
+{
+  "project": "CANO Lab R19",
+  "upstream": "c0cd5b92bb92be97b423e88668e6c1ae294a4413",
+  "status": "PARTIAL_VERIFIED",
+  "loads": {
+    "sample_g": 100,
+    "steps": 19800,
+    "peak_actuator_Nm": 3.35,
+    "phase": "return_place",
+    "fixed_force_N": 13.376168470766686,
+    "fixed_moment_Nm": 1.1831255113708088,
+    "moving_force_N": 14.001164265719403,
+    "moving_moment_Nm": 0.9317327706347005
+  },
+  "candidates": [
+    {
+      "lift_rad": 0.015,
+      "completed": true,
+      "peak_Nm": 3.1094063020100293
+    },
+    {
+      "lift_rad": 0.035,
+      "completed": true,
+      "peak_Nm": 2.6683007861333863
+    }
+  ],
+  "full_acceptance": "not dispatched; sandbox stopped",
+  "sensor_gateway": {
+    "tests": 14,
+    "synthetic_only": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R19_Loads_Sensors.zip",
+    "sha256": "e816bb402ed921b213cd1b7051c01e6f98ad03ca1025686b2deb07a10e51b987",
+    "bytes": 5558,
+    "manifest": 6,
+    "library_file_id": "libfile_e4a3d30def608191b715fc6918a4dd3e"
+  },
+  "limitations": "Raw remote load traces not included, summary from observed tool output. Sensor protocol proposed, no real device integration. Physical strength not validated; model torque not continuous servo rating. Hardware authorization false."
+}
