@@ -16,7 +16,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from core.cano_remaining_count import remaining_count
+from core.cano_remaining_count import solve_integer_task
 
 
 def now():
@@ -617,7 +617,7 @@ class AgentColony:
                 or not final_owner_task.strip() or len(final_owner_task) > 3000):
             raise ValueError("Final revision requires a bounded original owner task")
         if not internal_review:
-            calculated = remaining_count(task)
+            calculated = solve_integer_task(task)
             if calculated is not None:
                 return {"agent_id": agent_id, "output": str(calculated),
                         "status": "draft_unverified", "lessons_used": 0,
