@@ -77,4 +77,5 @@ for p in [rhs,schedule]+[rhs.parent/x for x in files]:
     print(p,hashlib.sha256(p.read_bytes()).hexdigest(),flush=True)
 subprocess.run([sys.executable,str(here/'install_tmunu_sign_gate.py'),str(root)],check=True)
 subprocess.run([sys.executable,str(here/'install_full_native_rhs.py'),str(root)],check=True)
+subprocess.run([sys.executable,str(here/'install_dynamic_volume.py'),str(root)],check=True)
 print('NATIVE_STAGE_CAPTURE_INSTALLED_RHS_GUARD_RETAINED')
