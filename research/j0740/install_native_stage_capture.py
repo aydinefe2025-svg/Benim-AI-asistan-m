@@ -15,7 +15,9 @@ files={
  'volume_flux.hpp':'33e14538a0f83e686b99eb1c4d195b589a415d9aed3d1821d5a94f0f138752b9',
  'stage_operator.hpp':'65c45151cdd4eb27b91ec88aa2fd5a1a5427fd56c7cce21ed00442d77607f9bb',
  'live_grid_stage.hpp':'2940cf109916fcfa6f7e71b47a16ba053d433dac53d23974f56f7969ec953c27',
- 'native_stage_capture.hxx':'025349b812147c76af3e7d8accb19c39f2fcf35cd865f75a0e50df76b4319949'}
+ 'native_stage_capture.hxx':'025349b812147c76af3e7d8accb19c39f2fcf35cd865f75a0e50df76b4319949',
+ 'ghost_projection.hpp':'395f9abfe3f801a06d7278cbce851a19177bf36aab205eda79a9ffa3b6f9afad',
+ 'native_ghost_projection.hxx':'3780fe9fb1b74506b37c1c813bebe7605ecefaaf66b4c5f57f6fbe7b3614d39d'}
 for name,sha in files.items():
     b=(here/name).read_bytes()
     assert hashlib.sha256(b).hexdigest()==sha,name
@@ -33,10 +35,22 @@ strict_capture = '''
 #pragma GCC push_options
 #pragma GCC optimize ("no-fast-math", "fp-contract=off")
 #include "native_stage_capture.hxx"
+#include "native_ghost_projection.hxx"
 #pragma GCC pop_options
 '''
 with rhs.open('a') as f:f.write(strict_capture)
 addition='''
+# Guarded outer physical ghost reconstruction, after native primitive BC.
+SCHEDULE AsterX_J0740GhostProjection IN AsterX_Con2PrimGroup AFTER AsterX_ApplyOuterBCOnPrim
+{
+  LANG: C
+  READS: ADMBaseX::metric(everywhere)
+  READS: HydroBaseX::rho(everywhere) HydroBaseX::eps(everywhere)
+  READS: HydroBaseX::entropy(everywhere) HydroBaseX::Ye(everywhere)
+  READS: HydroBaseX::vel(everywhere) HydroBaseX::Bvec(everywhere)
+  READS: cons_vector(everywhere)
+  WRITES: cons_vector(everywhere)
+} "Rebuild pinned t0 physical ghost conserved moments"
 # Guarded CPU diagnostic only: copy the real native grid at iteration zero,
 # then evaluate the validated shared-face seven-component stage operator.
 SCHEDULE AsterX_J0740StageCapture AT analysis
