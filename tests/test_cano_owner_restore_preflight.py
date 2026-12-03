@@ -74,4 +74,41 @@ class RestorePreflightTests(unittest.TestCase):
                 restore_owner_backup(colony,store,"synthetic-owner",approved=True,revision=7)
             with colony._db() as db:
                 self.assertEqual(db.execute("SELECT count(*) FROM colony_agents").fetchone()[0],0)
+    def test_archived_missions_restore_promotes_against_current_revision(self):
+        for incomplete in (False, True):
+            with self.subTest(incomplete=incomplete), tempfile.TemporaryDirectory() as d:
+                colony=AgentColony(Path(d)/"historic.sqlite")
+                class StrictStore(Store):
+                    def save_versioned_verified(self, owner, payload, *, expected_prior, archive_prior):
+                        if expected_prior != self.current or not archive_prior:
+                            raise RuntimeError("remote CAS rejected")
+                        self.archived_current = self.current
+                        super().save_versioned_verified(owner, payload,
+                            expected_prior=expected_prior, archive_prior=archive_prior)
+                store=StrictStore()
+                store.historical=snapshot("historic", incomplete)
+                original=store.current
+                historical=store.historical
+                result=restore_owner_backup(colony,store,"synthetic-owner",
+                    approved=True,revision=7,archive_incomplete_missions=True)
+                self.assertEqual(result, {"agent_count":1,"archived_incomplete_missions":int(incomplete)})
+                self.assertEqual(store.writes,1)
+                self.assertEqual(store.archived_current,original)
+                self.assertEqual(store.historical,historical)
+                self.assertEqual(store.current["agents"],historical["agents"])
+                self.assertEqual(store.current["missions"],[])
+                self.assertEqual(colony.get("historic")["role"],"research")
+
+    def test_historical_recovery_without_current_backup_does_not_write(self):
+        with tempfile.TemporaryDirectory() as d:
+            colony=AgentColony(Path(d)/"missing.sqlite")
+            store=Store()
+            store.current=None
+            with self.assertRaisesRegex(RuntimeError,"Current owner snapshot is missing"):
+                restore_owner_backup(colony,store,"synthetic-owner",approved=True,
+                    revision=7,archive_incomplete_missions=True)
+            self.assertEqual(store.writes,0)
+            with colony._db() as db:
+                self.assertEqual(db.execute("SELECT count(*) FROM colony_agents").fetchone()[0],0)
+
 if __name__=="__main__": unittest.main()
