@@ -10,7 +10,20 @@
 namespace AsterX {
 namespace J0740Dyn {
 using namespace j0740_dyn;
+// Named first mismatch for the existing shared-vertex fatal; no state repair.
+struct VertexOwner { int level,patch,component,local[3]; };
+struct VertexDisagreement { size_t field; double abs_delta, threshold; };
+inline VertexDisagreement first_vertex_disagreement(const G16& old,const G16& now) {
+ for(size_t k=0;k<old.size();++k){
+  const double diff=std::abs(old[k]-now[k]);
+  const double tol=1e-12*std::max({std::abs(old[k]),std::abs(now[k]),1e-12});
+  if(!std::isfinite(old[k])||!std::isfinite(now[k])||diff>tol) return {k,diff,tol};
+ }
+ return {old.size(),0,0};
+}
+inline constexpr const char* vertex_fields[]={"alp","betax","betay","betaz","gxx","gxy","gxz","gyy","gyz","gzz","kxx","kxy","kxz","kyy","kyz","kzz","unknown"};
 struct State {
+ std::vector<VertexOwner> first_vertex_owner;
  Snapshot s;
  std::vector<unsigned char> cell_seen,vertex_seen,restored,mode;
  std::vector<V7> canonical,mixed;
@@ -22,7 +35,7 @@ struct State {
  size_t cells=0,vertices=0,nrestore=0,nrhs=0,sequence=0;
  bool initialized=false;
  double max_native_error=0;
- State():cell_seen(NC),vertex_seen(s.vertex.size()),restored(NC),mode(NC),canonical(NC),mixed(NC){}
+ State():first_vertex_owner((N+1)*(N+1)*(N+1)),cell_seen(NC),vertex_seen(s.vertex.size()),restored(NC),mode(NC),canonical(NC),mixed(NC){}
 };
 inline State& state(){static State s;return s;}
 inline constexpr double C=-.34255539924617057,om=.010722034461550636;
@@ -51,7 +64,22 @@ extern "C" void AsterX_J0740DynCapture(CCTK_ARGUMENTS){
  DECLARE_CCTK_ARGUMENTSX_AsterX_J0740DynCapture;
  using namespace J0740Dyn;
  grid.loop_int<1,1,1>(grid.nghostzones,[=] CCTK_HOST(const Loop::PointDesc&p){auto&a=state();size_t i=cellidx(p.x,p.y,p.z);V7 u{dens(p.I),momx(p.I),momy(p.I),momz(p.I),tau(p.I),DEnt(p.I),DYe(p.I)};if(dBx(p.I)!=0||dBy(p.I)!=0||dBz(p.I)!=0||!J0740Capture::consistent(u,u))CCTK_ERROR("J0740 dynamic magnetic or nonfinite state");std::lock_guard<std::mutex>lock(a.lock);if(a.cell_seen[i])CCTK_ERROR("J0740 duplicate physical cell");a.cell_seen[i]=1;a.s.u[i]=u;++a.cells;});
- grid.loop_int<0,0,0>(grid.nghostzones,[=] CCTK_HOST(const Loop::PointDesc&p){auto&a=state();I3 id;if(!coord(p.x,p.y,p.z,{0,0,0},id))CCTK_ERROR("J0740 dynamic vertex coordinate");size_t i=Snapshot::index(id,N+1);G16 v{alp(p.I),betax(p.I),betay(p.I),betaz(p.I),gxx(p.I),gxy(p.I),gxz(p.I),gyy(p.I),gyz(p.I),gzz(p.I),kxx(p.I),kxy(p.I),kxz(p.I),kyy(p.I),kyz(p.I),kzz(p.I)};std::lock_guard<std::mutex>lock(a.lock);if(!J0740Capture::consistent(v,v))CCTK_ERROR("J0740 dynamic nonfinite geometry");if(a.vertex_seen[i]){if(!J0740Capture::consistent(v,a.s.vertex[i]))CCTK_ERROR("J0740 dynamic inconsistent shared vertex");return;}a.vertex_seen[i]=1;a.s.vertex[i]=v;++a.vertices;});
+ grid.loop_int<0,0,0>(grid.nghostzones,[=] CCTK_HOST(const Loop::PointDesc&p){auto&a=state();I3 id;if(!coord(p.x,p.y,p.z,{0,0,0},id))CCTK_ERROR("J0740 dynamic vertex coordinate");size_t i=Snapshot::index(id,N+1);G16 v{alp(p.I),betax(p.I),betay(p.I),betaz(p.I),gxx(p.I),gxy(p.I),gxz(p.I),gyy(p.I),gyz(p.I),gzz(p.I),kxx(p.I),kxy(p.I),kxz(p.I),kyy(p.I),kyz(p.I),kzz(p.I)};std::lock_guard<std::mutex>lock(a.lock);if(!J0740Capture::consistent(v,v))CCTK_ERROR("J0740 dynamic nonfinite geometry");const VertexOwner current{p.level,p.patch,p.component,{p.I[0],p.I[1],p.I[2]}};
+ if(a.vertex_seen[i]){
+  if(!J0740Capture::consistent(v,a.s.vertex[i])){
+   const auto& first=a.first_vertex_owner[i];
+   const auto& prior=a.s.vertex[i];
+   const auto m=first_vertex_disagreement(prior,v);
+   if(m.field>=v.size()) CCTK_ERROR("J0740 dynamic inconsistent shared vertex (no component identified)");
+   CCTK_VERROR("J0740 dynamic inconsistent shared vertex seq=%zu iteration=%d time=%.17g global=(%d,%d,%d) xyz=(%.17g,%.17g,%.17g) first_level_patch_component=(%d,%d,%d) first_local=(%d,%d,%d) second_level_patch_component=(%d,%d,%d) second_local=(%d,%d,%d) field=%s field_index=%zu old=%.17g new=%.17g abs_delta=%.17g max_allowed=%.17g",
+    a.sequence,int(cctk_iteration),double(cctk_time),id[0],id[1],id[2],double(p.x),double(p.y),double(p.z),
+    first.level,first.patch,first.component,first.local[0],first.local[1],first.local[2],
+    current.level,current.patch,current.component,current.local[0],current.local[1],current.local[2],
+    vertex_fields[m.field],m.field,prior[m.field],v[m.field],m.abs_delta,m.threshold);
+  }
+  return;
+ }
+ a.vertex_seen[i]=1;a.first_vertex_owner[i]=current;a.s.vertex[i]=v;++a.vertices;});
 }
 extern "C" void AsterX_J0740DynRecover(CCTK_ARGUMENTS){
  DECLARE_CCTK_ARGUMENTS_AsterX_J0740DynRecover;
