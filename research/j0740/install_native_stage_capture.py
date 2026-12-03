@@ -23,7 +23,19 @@ for name,sha in files.items():
     assert not dst.exists(),dst
     dst.write_bytes(b)
 assert 'native_stage_capture.hxx' not in rhs.read_text()
-with rhs.open('a') as f:f.write('\n#include "native_stage_capture.hxx"\n')
+# Native GCC fast-math changes the near-cold surface entropy RHS on identical
+# captured data. Use strict FP for the diagnostic only; leave AsterX's original
+# hydrodynamics and the fail-closed evolution guard untouched.
+strict_capture = '''
+#if !defined(__GNUC__) || defined(__clang__)
+#error "J0740 strict diagnostic requires the pinned GCC CPU compiler"
+#endif
+#pragma GCC push_options
+#pragma GCC optimize ("no-fast-math", "fp-contract=off")
+#include "native_stage_capture.hxx"
+#pragma GCC pop_options
+'''
+with rhs.open('a') as f:f.write(strict_capture)
 addition='''
 # Guarded CPU diagnostic only: copy the real native grid at iteration zero,
 # then evaluate the validated shared-face seven-component stage operator.
