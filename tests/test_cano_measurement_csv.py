@@ -25,6 +25,36 @@ class MeasurementTest(unittest.TestCase):
         self.assertLessEqual(abs(Fraction(r["mean"])-sum(refs)/len(refs)),Fraction(1,2*10**12))
         self.assertEqual(Fraction(r["max"]),max(refs))
 
+    def test_sample_spread_and_mean_standard_error_without_model(self):
+        for raw, sd, se in (
+            (b"value,unit\n1,mm\n2,mm\n3,mm\n", "1", "0.57735026919"),
+            (b"value,unit\n7,mm\n7,mm\n", "0", "0"),
+            (b"value,unit\n7,mm\n", None, None),
+            (b"value,unit\n999999999999999999.000000000001,mm\n"
+             b"999999999999999999.000000000002,mm\n"
+             b"999999999999999999.000000000003,mm\n",
+             "0.000000000001", "0.000000000001"),
+        ):
+            with self.subTest(raw=raw), patch.object(socket,"socket",side_effect=AssertionError("network")):
+                r=summarize_measurements(raw)
+                self.assertEqual(r.get("sample_stddev","missing"),sd)
+                self.assertEqual(r.get("mean_standard_error","missing"),se)
+                self.assertEqual(r["spread_decimal_places"],12)
+                self.assertEqual(r["provider_calls"],0)
+
+    def test_spread_against_independent_fraction_oracle(self):
+        nums=[Fraction((i*i%18791-9400),1000) for i in range(240)]
+        raw=("value,unit\n"+"\n".join(str(Decimal(n.numerator)/Decimal(n.denominator))+",mL" for n in nums)).encode()
+        r=summarize_measurements(raw)
+        n=len(nums)
+        mean=sum(nums)/n
+        variance=sum((x-mean)**2 for x in nums)/(n-1)
+        half=Fraction(1,2*10**12)
+        for field, exact_squared in (("sample_stddev",variance),("mean_standard_error",variance/n)):
+            rounded=Fraction(r[field])
+            self.assertLessEqual(max(0,rounded-half)**2,exact_squared)
+            self.assertGreaterEqual((rounded+half)**2,exact_squared)
+
     def test_mixed_units_formula_missing_and_bad_headers_fail_closed(self):
         for raw in (
             b"value,unit\n1,mg\n2,g\n",b"value,unit\n=1+1,mm\n",
