@@ -105,4 +105,81 @@ class OfflineMotorTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.motor().run(job,tasks(self.agent))
 
+
+    def test_process_death_and_concurrent_workers_recover_one_durable_job(self):
+        import json
+        import sqlite3
+        import subprocess
+        import sys
+        import time
+        from contextlib import closing
+        worker=r"""
+import json, os, sys, time
+from pathlib import Path
+from scripts.cano_offline_review import ReviewOnlyColony
+from core.cano_offline_motor import OfflineMotor
+source, journal, agent, mode, marker, release = sys.argv[1:]
+app=ReviewOnlyColony(source)
+motor=OfflineMotor(app,journal,scope="Owner A",approved_agents=[agent])
+plan=[{"action":a,"agent_id":agent} for a in ("pending","accepted")]
+job=motor.resume_or_start(plan)
+if mode=="crash":
+    original=app.list_accepted_feedback
+    def interrupted(*args,**kw):
+        original(*args,**kw)
+        os._exit(73)
+    app.list_accepted_feedback=interrupted
+else:
+    def repeated(*args,**kw):
+        raise AssertionError("committed pending step repeated")
+    app.list_pending_feedback=repeated
+    Path(marker).write_text(job,encoding="utf8")
+    deadline=time.monotonic()+8
+    while not Path(release).exists():
+        if time.monotonic()>deadline: raise RuntimeError("barrier timeout")
+        time.sleep(.02)
+print(json.dumps({"job":job,"receipt":motor.run(job,plan)}))
+"""
+        before=self.app.path.read_bytes() if isinstance(self.app.path,Path) else Path(self.app.path).read_bytes()
+        release=self.root/"release"
+        def command(mode,marker):
+            return [sys.executable,"-c",worker,str(self.app.path),str(self.store),
+                    self.agent,mode,str(marker),str(release)]
+        dead=subprocess.run(command("crash",self.root/"unused"),capture_output=True,text=True,timeout=10)
+        self.assertEqual(dead.returncode,73,dead.stderr)
+        with closing(sqlite3.connect(self.store)) as db:
+            job=db.execute("SELECT job FROM offline_jobs").fetchone()[0]
+            self.assertEqual(db.execute("SELECT pos FROM offline_steps").fetchall(),[(0,)])
+        markers=[self.root/f"ready-{i}" for i in range(2)]
+        procs=[]
+        try:
+            for marker in markers:
+                procs.append(subprocess.Popen(command("resume",marker),stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True))
+            deadline=time.monotonic()+7
+            while not all(m.exists() for m in markers):
+                if any(p.poll() is not None for p in procs) or time.monotonic()>deadline:
+                    self.fail("workers did not reach claim barrier")
+                time.sleep(.02)
+            self.assertEqual([m.read_text(encoding="utf8") for m in markers],[job,job])
+            release.touch()
+            receipts=[]
+            for proc in procs:
+                stdout,stderr=proc.communicate(timeout=10)
+                self.assertEqual(proc.returncode,0,stderr)
+                receipts.append(json.loads(stdout))
+            self.assertEqual([r["job"] for r in receipts],[job,job])
+            self.assertEqual(sorted(r["receipt"]["executed"] for r in receipts),[0,1])
+            self.assertEqual([r["receipt"]["status"] for r in receipts],["complete","complete"])
+            self.assertEqual(receipts[0]["receipt"]["results"],receipts[1]["receipt"]["results"])
+            self.assertEqual([r["receipt"]["provider_calls"] for r in receipts],[0,0])
+        finally:
+            for proc in procs:
+                if proc.poll() is None: proc.kill()
+                proc.communicate(timeout=10)
+        with closing(sqlite3.connect(self.store)) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM offline_jobs").fetchone()[0],1)
+            self.assertEqual(db.execute("SELECT pos FROM offline_steps ORDER BY pos").fetchall(),[(0,),(1,)])
+            self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0],"ok")
+        self.assertEqual(Path(self.app.path).read_bytes(),before)
+
 if __name__ == "__main__": unittest.main()
