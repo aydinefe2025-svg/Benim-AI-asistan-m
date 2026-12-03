@@ -357,6 +357,57 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
                             return
                         except (KeyError, ValueError, PermissionError, sqlite3.Error):
                             st.error("Ders geri çekilemedi.")
+        pending_key = "cano_pending_feedback_offset_" + selected
+        pending_offset = st.session_state.get(pending_key, 0)
+        if type(pending_offset) is not int or pending_offset < 0:
+            pending_offset = 0
+        pending_rows = colony.list_pending_feedback(selected, limit=51, offset=pending_offset)
+        if not pending_rows and pending_offset:
+            pending_offset = 0
+            st.session_state[pending_key] = 0
+            pending_rows = colony.list_pending_feedback(selected, limit=51)
+        if pending_rows:
+            with st.expander("İnceleme bekleyen ve geri çekilmiş dersler", expanded=False):
+                st.caption("Dersin doğruluğunu ve özgün kanıtını inceleyin. "
+                           "Onaylanana kadar hiçbir ajan bu dersi etkin hafızasında kullanmaz.")
+                pending_choices = {row["id"]: row for row in pending_rows[:50]}
+                if pending_offset and st.button("Önceki inceleme sayfası", key="cano_pending_prev_" + selected):
+                    st.session_state[pending_key] = max(0, pending_offset - 50)
+                    st.rerun()
+                    return
+                if len(pending_rows) > 50 and st.button("Sonraki inceleme sayfası", key="cano_pending_next_" + selected):
+                    st.session_state[pending_key] = pending_offset + 50
+                    st.rerun()
+                    return
+                pending_id = st.selectbox(
+                    "İncelenecek ders", list(pending_choices),
+                    format_func=lambda value: f"#{value} · {pending_choices[value]['lesson'][:180]}",
+                    key="cano_pending_choice_" + selected)
+                pending_item = pending_choices[pending_id]
+                st.write("Ders:", pending_item["lesson"])
+                st.write("Görev:", pending_item["task"])
+                st.write("Kanıt:", pending_item["evidence"])
+                with st.form("cano_feedback_review_" + selected + "_" + str(pending_id), clear_on_submit=True):
+                    review_confirm = st.checkbox(
+                        "Dersi ve kanıtını inceledim, etkin hafızaya alınmasını onaylıyorum",
+                        value=False, key="cano_pending_approve_confirm_" + selected + "_" + str(pending_id))
+                    review_submit = st.form_submit_button("İncelenen dersi etkinleştir")
+                if review_submit:
+                    if review_confirm is not True:
+                        st.warning("Ders etkinleştirilmeden önce açık onay gerekli.")
+                    else:
+                        try:
+                            saved, _ = _persist_mutation(lambda:
+                                colony.approve_feedback(pending_id, approved=True, agent_id=selected))
+                            if not saved:
+                                return
+                            st.success("İncelenen ders etkinleştirildi; özgün kayıt korundu.")
+                            st.rerun()
+                            return
+                        except PotentialDuplicateLesson:
+                            st.warning("Benzer bir ders zaten onaylı; aday incelemede kalıyor.")
+                        except (KeyError, ValueError, PermissionError, sqlite3.Error):
+                            st.error("Ders etkinleştirilemedi.")
         learning = colony.evaluate_learning(selected)
         st.caption(
             f"Öğrenme kaydı: {learning['accepted_lessons']} kabul edilmiş ders; "
