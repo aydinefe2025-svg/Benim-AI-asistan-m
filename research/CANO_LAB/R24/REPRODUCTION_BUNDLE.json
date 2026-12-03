@@ -1,0 +1,143 @@
+{
+  "receipt": {
+    "project": "CANO Lab R23-R24",
+    "upstream": "a01c1ebcabf49dad739d829d009bededcd0a3445",
+    "status": "VERIFIED_FEASIBILITY_NOT_STRENGTH_RELEASE",
+    "results": {
+      "status": "VERIFIED_FEASIBILITY_NOT_STRENGTH_RELEASE",
+      "r23": {
+        "benchmark": {
+          "elements": 500,
+          "dofs": 2268,
+          "mean_load_displacement_mm": 0.1776977905937234,
+          "max_displacement_mm": 0.18104992062642808,
+          "max_vm_MPa": 2.976262394323413,
+          "p95_vm_MPa": 2.2338439028500106,
+          "residual_relative": 3.918231020959193e-13,
+          "reaction_balance_relative": 8.38059780302761e-13,
+          "strain_energy_Nmm": 1.2438845341558107,
+          "beam_theory_mm": 0.1792,
+          "relative_difference": 0.008382864990382813
+        },
+        "moving_jaw": [
+          {
+            "elements": 462,
+            "dofs": 2223,
+            "mean_load_displacement_mm": 0.023207345848062912,
+            "max_displacement_mm": 0.04354138601709412,
+            "max_vm_MPa": 0.6720578218482495,
+            "p95_vm_MPa": 0.4683236449418324,
+            "residual_relative": 1.1033663130853574e-13,
+            "reaction_balance_relative": 1.419698580464263e-13,
+            "strain_energy_Nmm": 0.16246493069505533,
+            "pitch_mm": 3,
+            "clamped_nodes": 54,
+            "loaded_nodes": 100,
+            "voxel_volume_mm3": 12474,
+            "components": 1
+          },
+          {
+            "elements": 1478,
+            "dofs": 6126,
+            "mean_load_displacement_mm": 0.03176836341304962,
+            "max_displacement_mm": 0.05703942835937979,
+            "max_vm_MPa": 0.8342314412944513,
+            "p95_vm_MPa": 0.5420880369553032,
+            "residual_relative": 2.2493312354763843e-13,
+            "reaction_balance_relative": 7.397911012231562e-13,
+            "strain_energy_Nmm": 0.22239703729949245,
+            "pitch_mm": 2,
+            "clamped_nodes": 97,
+            "loaded_nodes": 273,
+            "voxel_volume_mm3": 11824,
+            "components": 1
+          },
+          {
+            "elements": 3616,
+            "dofs": 13920,
+            "mean_load_displacement_mm": 0.02521243963006612,
+            "max_displacement_mm": 0.04682461756434863,
+            "max_vm_MPa": 0.7773106061903592,
+            "p95_vm_MPa": 0.46427476967241144,
+            "residual_relative": 2.928556289134418e-13,
+            "reaction_balance_relative": 4.928980326276731e-13,
+            "strain_energy_Nmm": 0.17650175440003257,
+            "pitch_mm": 1.5,
+            "clamped_nodes": 178,
+            "loaded_nodes": 701,
+            "voxel_volume_mm3": 12204,
+            "components": 1
+          }
+        ],
+        "scope": "Linear elastic Hex8 voxel approximation of R17 distal moving jaw, ideal clamp at y=-25mm, distributed 14.001 N transverse load at selected nodes; E=2000 MPa nu=0.35 assumptions. No contact traction, fasteners, full mounting, print anisotropy, fatigue, yield or physical release."
+      },
+      "r24": {
+        "rows": [
+          {
+            "pitch_mm": 3,
+            "elements": 462,
+            "dofs": 2223,
+            "domain_volume_mm3": 12474,
+            "load_area_mm2": 180,
+            "load_centroid_mm": [
+              -12,
+              -62.5,
+              0
+            ],
+            "mean_load_displacement_mm": 0.02642686922809018,
+            "max_displacement_mm": 0.04723558060455919,
+            "max_vm_MPa": 0.70275401324804,
+            "p95_vm_MPa": 0.49545011324615845,
+            "residual_relative": 1.1882503787369944e-13,
+            "reaction_balance_relative": 1.5934903915620302e-13,
+            "strain_energy_Nmm": 0.18500346854558347
+          },
+          {
+            "pitch_mm": 1.5,
+            "elements": 3696,
+            "dofs": 14256,
+            "domain_volume_mm3": 12474,
+            "load_area_mm2": 180,
+            "load_centroid_mm": [
+              -12,
+              -62.5,
+              0
+            ],
+            "mean_load_displacement_mm": 0.0276835834771164,
+            "max_displacement_mm": 0.04942185042519709,
+            "max_vm_MPa": 0.8376233559505072,
+            "p95_vm_MPa": 0.5139022783860713,
+            "residual_relative": 3.3790916496732825e-13,
+            "reaction_balance_relative": 4.576337633790142e-13,
+            "strain_energy_Nmm": 0.19380119986341357
+          }
+        ],
+        "scope": "Same 3mm voxel domain and subdivided mesh, selected negative-x surface facets, equal traction 14.001 N, ideal clamp, isotropic E=2000 MPa nu=0.35; not actual STL conformal geometry or physical strength."
+      },
+      "refinement_change_percent": {
+        "mean_load_displacement_mm": 4.75544128280776,
+        "max_displacement_mm": 4.628438547078817,
+        "max_vm_MPa": 19.19154357854438,
+        "p95_vm_MPa": 3.7243235285618015
+      },
+      "decision": "Same-domain displacement change <5%; peak stress change >10%; not stress-converged. Model excludes mounting/fasteners and measured printed material. Full R22 motion acceptance not recovered. Hardware authorization false."
+    },
+    "archive": {
+      "name": "CANO_Lab_R24_FEA_Refinement.zip",
+      "sha256": "024dc6ce8d9cb114aa5370ca4268ee9b62238692d5696dcdd32ed6ab6006395b",
+      "bytes": 574472,
+      "manifest": 4,
+      "sandbox": "cano-lab-r23-recovery",
+      "key": "cano-lab/r24/CANO_Lab_R24_FEA_Refinement.zip"
+    },
+    "hardware_authorized": false
+  },
+  "files": {
+    "r23_fea.py": "from pathlib import Path\nimport json,numpy as np,trimesh as tm\nfrom scipy.sparse.csgraph import connected_components\nfrom scipy.sparse import coo_matrix\nfrom skfem import MeshHex,Basis,ElementHex1,ElementVector,asm,condense,solve\nfrom skfem.models.elasticity import linear_elasticity,lame_parameters\nfrom skfem.helpers import sym_grad\np=Path('/workspace');E=2000.;nu=.35;lam,mu=lame_parameters(E,nu)\ndef compute(mesh,clamp,load,force):\n    basis=Basis(mesh,ElementVector(ElementHex1()))\n    fixed=basis.nodal_dofs[:,clamp].ravel()\n    f=np.zeros(basis.N);f[basis.nodal_dofs[0,load]]=force/len(load)\n    K=asm(linear_elasticity(lam,mu),basis)\n    u=solve(*condense(K,f,D=fixed))\n    reaction=K@u-f\n    residual=float(np.linalg.norm(np.delete(reaction,fixed))/abs(force))\n    balance=float(abs(reaction[basis.nodal_dofs[0,clamp]].sum()+force)/abs(force))\n    assert residual<1e-6 and balance<1e-6 and np.isfinite(u).all()\n    strain=sym_grad(basis.interpolate(u))\n    eye=np.eye(3)[:,:,None,None]\n    stress=2*mu*strain+lam*eye*np.einsum('ii...->...',strain)[None,None,:,:]\n    dev=stress-eye*np.einsum('ii...->...',stress)[None,None,:,:]/3\n    vm=np.sqrt(1.5*np.sum(dev**2,axis=(0,1)))\n    energy=float(.5*u@(K@u));work=float(.5*u@f)\n    assert abs(energy-work)<1e-7\n    return {'elements':int(mesh.nelements),'dofs':int(basis.N),'mean_load_displacement_mm':float(np.mean(u[basis.nodal_dofs[0,load]])),'max_displacement_mm':float(np.linalg.norm(u[basis.nodal_dofs],axis=0).max()),'max_vm_MPa':float(vm.max()),'p95_vm_MPa':float(np.percentile(vm,95)),'residual_relative':residual,'reaction_balance_relative':balance,'strain_energy_Nmm':energy}\nb=MeshHex.init_tensor(np.linspace(0,10,6),np.linspace(0,40,21),np.linspace(0,10,6))\nbench=compute(b,np.flatnonzero(np.isclose(b.p[1],0)),np.flatnonzero(np.isclose(b.p[1],40)),14.)\ntheory=14*40**3/(3*E*(10*10**3/12));bench['beam_theory_mm']=theory;bench['relative_difference']=abs(bench['mean_load_displacement_mm']-theory)/theory\nassert bench['relative_difference']<.12\nprint('benchmark',bench,flush=True)\nstl=tm.load_mesh(p/'r17/moving_jaw_so101_v1_R17_CANDIDATE_mm.stl')\nrows=[]\nfor pitch in [3.,2.,1.5]:\n    axes=[np.arange(np.floor(stl.bounds[0,i]/pitch)*pitch,np.ceil(stl.bounds[1,i]/pitch)*pitch+pitch*.1,pitch) for i in range(3)]\n    axes[1]=-25.-np.arange(int(np.ceil(58/pitch))+1)[::-1]*pitch\n    mesh=MeshHex.init_tensor(*axes)\n    centers=mesh.p[:,mesh.t].mean(axis=1).T\n    inside=np.concatenate([stl.contains(centers[i:i+128]) for i in range(0,len(centers),128)])\n    mesh=mesh.remove_elements(np.flatnonzero(~inside))\n    # Check connectivity of retained solid by shared nodes before solve.\n    edges=mesh.t[[0,1,2,3,4,5,6,7],:].T\n    I=np.repeat(edges[:,0],7);J=edges[:,1:].ravel()\n    graph=coo_matrix((np.ones(len(I)),(I,J)),shape=(mesh.p.shape[1],)*2)\n    n,labels=connected_components(graph,directed=False)\n    assert n==1,(pitch,n)\n    clamp=np.flatnonzero(np.isclose(mesh.p[1],-25.))\n    load=np.flatnonzero((mesh.p[1]<-54)&(mesh.p[1]>-70)&(abs(mesh.p[2])<8)&(mesh.p[0]<-2))\n    assert len(clamp)>10 and len(load)>10\n    r=compute(mesh,clamp,load,14.001164265719403);r.update(pitch_mm=pitch,clamped_nodes=len(clamp),loaded_nodes=len(load),voxel_volume_mm3=float(mesh.nelements*pitch**3),components=int(n))\n    rows.append(r);print(r,flush=True)\n    out={'benchmark':bench,'moving_jaw':rows,'scope':'Linear elastic Hex8 voxel approximation of R17 distal moving jaw, ideal clamp at y=-25mm, distributed 14.001 N transverse load at selected nodes; E=2000 MPa nu=0.35 assumptions. No contact traction, fasteners, full mounting, print anisotropy, fatigue, yield or physical release.'}\n    (p/'R23_FEA.json').write_text(json.dumps(out,indent=2))\n",
+    "R23_FEA.json": "{\n  \"benchmark\": {\n    \"elements\": 500,\n    \"dofs\": 2268,\n    \"mean_load_displacement_mm\": 0.1776977905937234,\n    \"max_displacement_mm\": 0.18104992062642808,\n    \"max_vm_MPa\": 2.976262394323413,\n    \"p95_vm_MPa\": 2.2338439028500106,\n    \"residual_relative\": 3.918231020959193e-13,\n    \"reaction_balance_relative\": 8.38059780302761e-13,\n    \"strain_energy_Nmm\": 1.2438845341558107,\n    \"beam_theory_mm\": 0.1792,\n    \"relative_difference\": 0.008382864990382813\n  },\n  \"moving_jaw\": [\n    {\n      \"elements\": 462,\n      \"dofs\": 2223,\n      \"mean_load_displacement_mm\": 0.023207345848062912,\n      \"max_displacement_mm\": 0.04354138601709412,\n      \"max_vm_MPa\": 0.6720578218482495,\n      \"p95_vm_MPa\": 0.4683236449418324,\n      \"residual_relative\": 1.1033663130853574e-13,\n      \"reaction_balance_relative\": 1.419698580464263e-13,\n      \"strain_energy_Nmm\": 0.16246493069505533,\n      \"pitch_mm\": 3.0,\n      \"clamped_nodes\": 54,\n      \"loaded_nodes\": 100,\n      \"voxel_volume_mm3\": 12474.0,\n      \"components\": 1\n    },\n    {\n      \"elements\": 1478,\n      \"dofs\": 6126,\n      \"mean_load_displacement_mm\": 0.03176836341304962,\n      \"max_displacement_mm\": 0.05703942835937979,\n      \"max_vm_MPa\": 0.8342314412944513,\n      \"p95_vm_MPa\": 0.5420880369553032,\n      \"residual_relative\": 2.2493312354763843e-13,\n      \"reaction_balance_relative\": 7.397911012231562e-13,\n      \"strain_energy_Nmm\": 0.22239703729949245,\n      \"pitch_mm\": 2.0,\n      \"clamped_nodes\": 97,\n      \"loaded_nodes\": 273,\n      \"voxel_volume_mm3\": 11824.0,\n      \"components\": 1\n    },\n    {\n      \"elements\": 3616,\n      \"dofs\": 13920,\n      \"mean_load_displacement_mm\": 0.02521243963006612,\n      \"max_displacement_mm\": 0.04682461756434863,\n      \"max_vm_MPa\": 0.7773106061903592,\n      \"p95_vm_MPa\": 0.46427476967241144,\n      \"residual_relative\": 2.928556289134418e-13,\n      \"reaction_balance_relative\": 4.928980326276731e-13,\n      \"strain_energy_Nmm\": 0.17650175440003257,\n      \"pitch_mm\": 1.5,\n      \"clamped_nodes\": 178,\n      \"loaded_nodes\": 701,\n      \"voxel_volume_mm3\": 12204.0,\n      \"components\": 1\n    }\n  ],\n  \"scope\": \"Linear elastic Hex8 voxel approximation of R17 distal moving jaw, ideal clamp at y=-25mm, distributed 14.001 N transverse load at selected nodes; E=2000 MPa nu=0.35 assumptions. No contact traction, fasteners, full mounting, print anisotropy, fatigue, yield or physical release.\"\n}",
+    "r24_fixed_domain.py": "from pathlib import Path\nimport json,numpy as np,trimesh as tm\nfrom skfem import MeshHex,Basis,ElementHex1,ElementVector,asm,condense,solve\nfrom skfem.models.elasticity import linear_elasticity,lame_parameters\nfrom skfem.helpers import sym_grad\np=Path('/workspace')\nstl=tm.load_mesh(p/'r17/moving_jaw_so101_v1_R17_CANDIDATE_mm.stl')\npitch=3.\naxes=[np.arange(np.floor(stl.bounds[0,i]/pitch)*pitch,np.ceil(stl.bounds[1,i]/pitch)*pitch+pitch*.1,pitch) for i in range(3)]\naxes[1]=-25.-np.arange(int(np.ceil(58/pitch))+1)[::-1]*pitch\nmesh=MeshHex.init_tensor(*axes)\ncenters=mesh.p[:,mesh.t].mean(axis=1).T\ninside=np.concatenate([stl.contains(centers[i:i+128]) for i in range(0,len(centers),128)])\nmesh=mesh.remove_elements(np.flatnonzero(~inside))\nassert mesh.nelements==462\nlam,mu=lame_parameters(2000.,.35)\ndef solve_case(mesh,dx):\n    facets=mesh.boundary_facets()\n    nodes=mesh.facets[:,facets]\n    loc=mesh.p[:,nodes]\n    centers=loc.mean(axis=1)\n    cells=mesh.f2t[0,facets]\n    cellcenters=mesh.p[:,mesh.t[:,cells]].mean(axis=1)\n    take=(np.ptp(loc[0],axis=0)<1e-8)&(centers[0]<-2)&(centers[0]<cellcenters[0]-1e-6)&(centers[1]>-70)&(centers[1]<-55)&(abs(centers[2])<6)\n    faces=nodes[:,take];n=faces.shape[1];assert n>0\n    area=n*dx**2\n    force=14.001164265719403\n    basis=Basis(mesh,ElementVector(ElementHex1()))\n    f=np.zeros(basis.N)\n    np.add.at(f,basis.nodal_dofs[0,faces.ravel()],force/(4*n))\n    clamp=np.flatnonzero(np.isclose(mesh.p[1],-25.))\n    fixed=basis.nodal_dofs[:,clamp].ravel()\n    K=asm(linear_elasticity(lam,mu),basis)\n    u=solve(*condense(K,f,D=fixed))\n    r=K@u-f\n    res=float(np.linalg.norm(np.delete(r,fixed))/force)\n    balance=float(np.linalg.norm([r[basis.nodal_dofs[i,clamp]].sum()+(force if i==0 else 0) for i in range(3)])/force)\n    energy=float(.5*u@(K@u));work=float(.5*u@f)\n    assert res<1e-6 and balance<1e-6 and abs(energy-work)<1e-7\n    strain=sym_grad(basis.interpolate(u))\n    eye=np.eye(3)[:,:,None,None]\n    stress=2*mu*strain+lam*eye*np.einsum('ii...->...',strain)[None,None,:,:]\n    dev=stress-eye*np.einsum('ii...->...',stress)[None,None,:,:]/3\n    vm=np.sqrt(1.5*np.sum(dev**2,axis=(0,1)))\n    return {'pitch_mm':dx,'elements':int(mesh.nelements),'dofs':int(basis.N),'domain_volume_mm3':float(mesh.nelements*dx**3),'load_area_mm2':area,'load_centroid_mm':centers[:,take].mean(axis=1).tolist(),'mean_load_displacement_mm':float(u@f/force),'max_displacement_mm':float(np.linalg.norm(u[basis.nodal_dofs],axis=0).max()),'max_vm_MPa':float(vm.max()),'p95_vm_MPa':float(np.percentile(vm,95)),'residual_relative':res,'reaction_balance_relative':balance,'strain_energy_Nmm':energy}\nrows=[]\nfor step in range(2):\n    r=solve_case(mesh,pitch/(2**step))\n    rows.append(r);print(r,flush=True)\n    (p/'R24_FIXED_DOMAIN.json').write_text(json.dumps({'rows':rows,'scope':'Same 3mm voxel domain and subdivided mesh, selected negative-x surface facets, equal traction 14.001 N, ideal clamp, isotropic E=2000 MPa nu=0.35; not actual STL conformal geometry or physical strength.'},indent=2))\n    if step==0:mesh=mesh.refined()\nassert abs(rows[0]['domain_volume_mm3']-rows[1]['domain_volume_mm3'])<1e-6\nassert abs(rows[0]['load_area_mm2']-rows[1]['load_area_mm2'])<1e-6\nassert np.allclose(rows[0]['load_centroid_mm'],rows[1]['load_centroid_mm'])\nprint('same domain, same surface area and centroid verified',flush=True)\n",
+    "R24_FIXED_DOMAIN.json": "{\n  \"rows\": [\n    {\n      \"pitch_mm\": 3.0,\n      \"elements\": 462,\n      \"dofs\": 2223,\n      \"domain_volume_mm3\": 12474.0,\n      \"load_area_mm2\": 180.0,\n      \"load_centroid_mm\": [\n        -12.0,\n        -62.5,\n        0.0\n      ],\n      \"mean_load_displacement_mm\": 0.02642686922809018,\n      \"max_displacement_mm\": 0.04723558060455919,\n      \"max_vm_MPa\": 0.70275401324804,\n      \"p95_vm_MPa\": 0.49545011324615845,\n      \"residual_relative\": 1.1882503787369944e-13,\n      \"reaction_balance_relative\": 1.5934903915620302e-13,\n      \"strain_energy_Nmm\": 0.18500346854558347\n    },\n    {\n      \"pitch_mm\": 1.5,\n      \"elements\": 3696,\n      \"dofs\": 14256,\n      \"domain_volume_mm3\": 12474.0,\n      \"load_area_mm2\": 180.0,\n      \"load_centroid_mm\": [\n        -12.0,\n        -62.5,\n        0.0\n      ],\n      \"mean_load_displacement_mm\": 0.0276835834771164,\n      \"max_displacement_mm\": 0.04942185042519709,\n      \"max_vm_MPa\": 0.8376233559505072,\n      \"p95_vm_MPa\": 0.5139022783860713,\n      \"residual_relative\": 3.3790916496732825e-13,\n      \"reaction_balance_relative\": 4.576337633790142e-13,\n      \"strain_energy_Nmm\": 0.19380119986341357\n    }\n  ],\n  \"scope\": \"Same 3mm voxel domain and subdivided mesh, selected negative-x surface facets, equal traction 14.001 N, ideal clamp, isotropic E=2000 MPa nu=0.35; not actual STL conformal geometry or physical strength.\"\n}",
+    "R24_SUMMARY.json": "{\n  \"status\": \"VERIFIED_FEASIBILITY_NOT_STRENGTH_RELEASE\",\n  \"r23\": {\n    \"benchmark\": {\n      \"elements\": 500,\n      \"dofs\": 2268,\n      \"mean_load_displacement_mm\": 0.1776977905937234,\n      \"max_displacement_mm\": 0.18104992062642808,\n      \"max_vm_MPa\": 2.976262394323413,\n      \"p95_vm_MPa\": 2.2338439028500106,\n      \"residual_relative\": 3.918231020959193e-13,\n      \"reaction_balance_relative\": 8.38059780302761e-13,\n      \"strain_energy_Nmm\": 1.2438845341558107,\n      \"beam_theory_mm\": 0.1792,\n      \"relative_difference\": 0.008382864990382813\n    },\n    \"moving_jaw\": [\n      {\n        \"elements\": 462,\n        \"dofs\": 2223,\n        \"mean_load_displacement_mm\": 0.023207345848062912,\n        \"max_displacement_mm\": 0.04354138601709412,\n        \"max_vm_MPa\": 0.6720578218482495,\n        \"p95_vm_MPa\": 0.4683236449418324,\n        \"residual_relative\": 1.1033663130853574e-13,\n        \"reaction_balance_relative\": 1.419698580464263e-13,\n        \"strain_energy_Nmm\": 0.16246493069505533,\n        \"pitch_mm\": 3.0,\n        \"clamped_nodes\": 54,\n        \"loaded_nodes\": 100,\n        \"voxel_volume_mm3\": 12474.0,\n        \"components\": 1\n      },\n      {\n        \"elements\": 1478,\n        \"dofs\": 6126,\n        \"mean_load_displacement_mm\": 0.03176836341304962,\n        \"max_displacement_mm\": 0.05703942835937979,\n        \"max_vm_MPa\": 0.8342314412944513,\n        \"p95_vm_MPa\": 0.5420880369553032,\n        \"residual_relative\": 2.2493312354763843e-13,\n        \"reaction_balance_relative\": 7.397911012231562e-13,\n        \"strain_energy_Nmm\": 0.22239703729949245,\n        \"pitch_mm\": 2.0,\n        \"clamped_nodes\": 97,\n        \"loaded_nodes\": 273,\n        \"voxel_volume_mm3\": 11824.0,\n        \"components\": 1\n      },\n      {\n        \"elements\": 3616,\n        \"dofs\": 13920,\n        \"mean_load_displacement_mm\": 0.02521243963006612,\n        \"max_displacement_mm\": 0.04682461756434863,\n        \"max_vm_MPa\": 0.7773106061903592,\n        \"p95_vm_MPa\": 0.46427476967241144,\n        \"residual_relative\": 2.928556289134418e-13,\n        \"reaction_balance_relative\": 4.928980326276731e-13,\n        \"strain_energy_Nmm\": 0.17650175440003257,\n        \"pitch_mm\": 1.5,\n        \"clamped_nodes\": 178,\n        \"loaded_nodes\": 701,\n        \"voxel_volume_mm3\": 12204.0,\n        \"components\": 1\n      }\n    ],\n    \"scope\": \"Linear elastic Hex8 voxel approximation of R17 distal moving jaw, ideal clamp at y=-25mm, distributed 14.001 N transverse load at selected nodes; E=2000 MPa nu=0.35 assumptions. No contact traction, fasteners, full mounting, print anisotropy, fatigue, yield or physical release.\"\n  },\n  \"r24\": {\n    \"rows\": [\n      {\n        \"pitch_mm\": 3.0,\n        \"elements\": 462,\n        \"dofs\": 2223,\n        \"domain_volume_mm3\": 12474.0,\n        \"load_area_mm2\": 180.0,\n        \"load_centroid_mm\": [\n          -12.0,\n          -62.5,\n          0.0\n        ],\n        \"mean_load_displacement_mm\": 0.02642686922809018,\n        \"max_displacement_mm\": 0.04723558060455919,\n        \"max_vm_MPa\": 0.70275401324804,\n        \"p95_vm_MPa\": 0.49545011324615845,\n        \"residual_relative\": 1.1882503787369944e-13,\n        \"reaction_balance_relative\": 1.5934903915620302e-13,\n        \"strain_energy_Nmm\": 0.18500346854558347\n      },\n      {\n        \"pitch_mm\": 1.5,\n        \"elements\": 3696,\n        \"dofs\": 14256,\n        \"domain_volume_mm3\": 12474.0,\n        \"load_area_mm2\": 180.0,\n        \"load_centroid_mm\": [\n          -12.0,\n          -62.5,\n          0.0\n        ],\n        \"mean_load_displacement_mm\": 0.0276835834771164,\n        \"max_displacement_mm\": 0.04942185042519709,\n        \"max_vm_MPa\": 0.8376233559505072,\n        \"p95_vm_MPa\": 0.5139022783860713,\n        \"residual_relative\": 3.3790916496732825e-13,\n        \"reaction_balance_relative\": 4.576337633790142e-13,\n        \"strain_energy_Nmm\": 0.19380119986341357\n      }\n    ],\n    \"scope\": \"Same 3mm voxel domain and subdivided mesh, selected negative-x surface facets, equal traction 14.001 N, ideal clamp, isotropic E=2000 MPa nu=0.35; not actual STL conformal geometry or physical strength.\"\n  },\n  \"refinement_change_percent\": {\n    \"mean_load_displacement_mm\": 4.75544128280776,\n    \"max_displacement_mm\": 4.628438547078817,\n    \"max_vm_MPa\": 19.19154357854438,\n    \"p95_vm_MPa\": 3.7243235285618015\n  },\n  \"decision\": \"Same-domain displacement change <5%; peak stress change >10%; not stress-converged. Model excludes mounting/fasteners and measured printed material. Full R22 motion acceptance not recovered. Hardware authorization false.\"\n}",
+    "SHA256SUMS_R24.txt": "d3aa4a0cf0bf017b784c8d29c2a76dcbd0a73d3c5d047369955ca4c10caf2555  CANO_Lab_R23_FEA.zip\n37c71609b0bdcb81b4c964a295982b201deaa2adcb277f265e7d1ed1ee1972ff  r24_fixed_domain.py\n5eb899ece9e3852f571a0dbf5f01853d9cdf92c0152c7404565a1e8eece46c5c  R24_FIXED_DOMAIN.json\na574898e14b4ed195eca90d4ff630a42e32aed41290759e85bdf8b309b2b8f53  R24_SUMMARY.json\n"
+  }
+}
