@@ -25,16 +25,20 @@ class ReviewOnlyColony(AgentColony):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    for name in ("source-db","journal","scope","agent","job"):
+    for name in ("source-db","journal","scope","job"):
         p.add_argument("--"+name,required=True)
-    p.add_argument("--max-steps",type=int,choices=(1,2),default=2)
+    p.add_argument("--agent",required=True,action="append",help="Explicitly authorized agent; repeat up to 16 times.")
+    p.add_argument("--max-steps",type=int,choices=range(1,33))
     a=p.parse_args()
     try:
+        if not 1<=len(a.agent)<=16 or len(set(a.agent))!=len(a.agent):
+            raise ValueError("Select distinct agents within the plan limit.")
         source=ReviewOnlyColony(a.source_db)
-        source.get(a.agent)
-        work=OfflineMotor(source,a.journal,scope=a.scope,approved_agents=[a.agent])
-        plan=[{"action":status,"agent_id":a.agent} for status in ("pending","accepted")]
-        receipt=work.run(a.job,plan,max_steps=a.max_steps)
+        for agent in a.agent:
+            source.get(agent)
+        work=OfflineMotor(source,a.journal,scope=a.scope,approved_agents=a.agent)
+        plan=[{"action":status,"agent_id":agent} for agent in a.agent for status in ("pending","accepted")]
+        receipt=work.run(a.job,plan,max_steps=a.max_steps if a.max_steps is not None else len(plan))
     except (OSError,ValueError,KeyError,sqlite3.Error):
         p.exit(2,"CANO audit stopped: verify the explicit local source, scope, agent, job and separate journal.\n")
     print(json.dumps(receipt,ensure_ascii=False))
