@@ -6,7 +6,7 @@ import stat
 
 from core.cano_measurement_compare import (
     MAX_BYTES as COMPARE_BYTES, MAX_RECEIPT_BYTES,
-    compare_measurements, verify_measurement_comparison,
+    checked_measurement_comparison, verify_measurement_comparison,
 )
 from core.cano_measurement_csv import MAX_BYTES as SUMMARY_BYTES, summarize_measurements
 
@@ -42,7 +42,7 @@ def main(argv=None):
                 report=verify_measurement_comparison(left,right,_read(a.receipt,MAX_RECEIPT_BYTES),a.tolerance)
                 code=0 if report["comparison_status"]=="match" else 3
             else:
-                report=compare_measurements(left,right,a.tolerance)
+                report=checked_measurement_comparison(left,right,a.tolerance)
                 code=0 if report["status"]=="match" else 3
     except OSError:
         parser.exit(2,"CANO measurement: input file could not be read.\n")
