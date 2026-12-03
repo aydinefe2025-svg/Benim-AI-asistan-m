@@ -105,3 +105,24 @@ class OllamaClient:
         if not isinstance(content, str) or not content.strip():
             raise OllamaError("Ollama returned an empty message")
         return content.strip()
+
+
+def local_benchmark_route(selected, available_models, base_url="http://127.0.0.1:11434"):
+    """Offer the cold-load profile only for a selected, installed loopback model."""
+    from urllib.parse import urlsplit
+    prefix = "Ollama (Yerel): "
+    if not isinstance(selected, str) or not selected.startswith(prefix):
+        return None
+    model = selected[len(prefix):]
+    if not model or model not in available_models:
+        return None
+    try:
+        parsed = urlsplit(base_url)
+        if (parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost", "::1")
+                or parsed.username is not None or parsed.password is not None
+                or parsed.path not in ("", "/") or parsed.query or parsed.fragment):
+            return None
+        parsed.port  # Reject invalid ports before constructing the client.
+    except (TypeError, ValueError, AttributeError):
+        return None
+    return OllamaClient(base_url, repeatable_benchmark=True), model
