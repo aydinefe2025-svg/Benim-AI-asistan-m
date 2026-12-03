@@ -73,6 +73,29 @@ class OllamaClientTests(unittest.TestCase):
         self.assertEqual(payload["options"]["num_predict"], 128)
         self.assertIs(payload["think"], False)
 
+    def test_repeatable_benchmark_mode_is_request_scoped(self):
+        response = FakeResponse(json.dumps({"message": {"content": "UNKNOWN"}}).encode())
+        with patch("urllib.request.urlopen", return_value=response) as mocked:
+            client = OllamaClient(repeatable_benchmark=True)
+            self.assertEqual(client.chat("qwen3:8b", "system", "question"), "UNKNOWN")
+            payload = json.loads(mocked.call_args.args[0].data.decode())
+            self.assertEqual(payload["keep_alive"], 0)
+            self.assertIs(payload["think"], False)
+            self.assertEqual(payload["options"], {
+                "temperature": 0, "seed": 137, "num_ctx": 4096, "num_predict": 160})
+            OllamaClient().chat("qwen3:8b", "system", "question")
+            normal = json.loads(mocked.call_args.args[0].data.decode())
+            self.assertNotIn("keep_alive", normal)
+            self.assertNotIn("seed", normal["options"])
+            self.assertEqual(normal["options"]["temperature"], 0.2)
+
+    def test_repeatable_benchmark_requires_explicit_boolean_and_fixed_options(self):
+        for options in ({"repeatable_benchmark": "true"}, {"repeatable_benchmark": 1},
+                        {"repeatable_benchmark": True, "think": True},
+                        {"repeatable_benchmark": True, "max_output_tokens": 128}):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                OllamaClient(**options)
+
     def test_invalid_output_cap_is_rejected(self):
         for cap in (0, -1, True, 1.5):
             with self.subTest(cap=cap), self.assertRaises(ValueError):
