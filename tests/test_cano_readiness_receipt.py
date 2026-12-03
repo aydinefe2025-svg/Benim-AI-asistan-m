@@ -103,3 +103,35 @@ render_readiness_audit(st,c,{self.agent!r},owner_key="fixture" if st.session_sta
         self.assertFalse(app.exception)
         self.assertFalse(app.button)
         self.assertFalse(app.get("download_button"))
+
+    def test_streamlit_inherited_withdrawal_invalidates_download(self):
+        from importlib.util import find_spec
+        if not find_spec("streamlit"):
+            self.skipTest("Streamlit not installed")
+        from streamlit.testing.v1 import AppTest
+        child=self.colony.spawn(self.agent,"reviewer","fixture only",approved=True)
+        added=self.colony.feedback(self.agent,"second","fixture lesson three","second evidence",accepted=True)
+        app=AppTest.from_string(f"""
+import streamlit as st
+from core.agent_colony import AgentColony
+from core.cano_readiness_receipt import render_readiness_audit
+c=AgentColony({self.colony.path!r})
+render_readiness_audit(st,c,{child!r},owner_key="fixture")
+""").run()
+        self.assertFalse(app.exception)
+        with patch.object(AgentColony,"run",side_effect=AssertionError("model called")):
+            app.button[0].click().run()
+            self.assertFalse(app.exception)
+            self.assertTrue(app.get("download_button"))
+            self.assertTrue(any("2/2" in c.value for c in app.caption))
+            self.colony.withdraw_feedback(self.agent,added,approved=True)
+            before=Path(self.colony.path).read_bytes()
+            app.run()
+            self.assertFalse(app.exception)
+            self.assertFalse(app.get("download_button"))
+            self.assertTrue(any("güncel değil" in c.value for c in app.caption))
+            app.button[0].click().run()
+            self.assertFalse(app.exception)
+            self.assertTrue(app.get("download_button"))
+            self.assertTrue(any("1/2" in c.value for c in app.caption))
+            self.assertEqual(Path(self.colony.path).read_bytes(),before)
