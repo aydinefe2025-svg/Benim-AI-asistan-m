@@ -70,3 +70,32 @@ def remaining_count(task):
     if total is None or missing is None or missing > total:
         return None
     return total - missing
+
+_INTEGER_OPERATION = re.compile(
+    r"(?P<a>[+-]?[0-9]{1,9}) (?P<op>[+−*×/÷-]) (?P<b>[+-]?[0-9]{1,9}) "
+    r"işleminin sonucunu (?:yalnız|yalnızca|sadece) tam sayı olarak yaz\.?"
+)
+
+
+def solve_integer_task(task):
+    """Route complete supported count or binary integer tasks without a model."""
+    count = remaining_count(task)
+    if count is not None:
+        return count
+    normalized = " ".join(task.strip().translate(str.maketrans({"İ": "i", "I": "ı"})).lower().split())
+    match = _INTEGER_OPERATION.fullmatch(normalized)
+    if match is None:
+        return None
+    a, b = int(match["a"]), int(match["b"])
+    op = match["op"]
+    if op == "+":
+        return a + b
+    if op in ("-", "−"):
+        return a - b
+    if op in ("*", "×"):
+        return a * b
+    if b != 0:
+        quotient, remainder = divmod(a, b)
+        if remainder == 0:
+            return quotient
+    return None
