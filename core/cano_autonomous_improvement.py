@@ -90,12 +90,16 @@ def evaluate_lesson_candidate(
     _reject_obvious_sensitive_text(lesson)
     if not isinstance(dataset_ref, str) or not dataset_ref.strip() or len(dataset_ref) > 120:
         raise ValueError("A short benchmark label/version is required")
+    _reject_obvious_sensitive_text(dataset_ref)
+    if not isinstance(model, str) or not model.strip():
+        raise ValueError("Model identifier required")
+    _reject_obvious_sensitive_text(model)
     if not isinstance(cases, tuple) or not 5 <= len(cases) <= 5:
         raise ValueError("Exactly five human-labeled cases are required")
     if any(not isinstance(case, BenchmarkCase) for case in cases):
         raise ValueError("Invalid benchmark case")
     for case in cases:
-        _reject_obvious_sensitive_text(case.prompt + "\n" + case.expected)
+        _reject_obvious_sensitive_text(case.case_id + "\n" + case.prompt + "\n" + case.expected)
     reject_deterministic_memory_cases(cases)
     baseline_responder = lambda prompt: colony.run(
         agent_id, prompt, client=client, model=model,
@@ -151,12 +155,17 @@ def run_bounded_improvement_cycle(
     _reject_obvious_sensitive_text(task)
     if not isinstance(dataset_ref, str) or not dataset_ref.strip() or len(dataset_ref) > 120:
         raise ValueError("Benchmark label/version is required")
+    _reject_obvious_sensitive_text(dataset_ref)
+    if not isinstance(model, str) or not model.strip():
+        raise ValueError("Model identifier required")
+    _reject_obvious_sensitive_text(model)
     holdout = None
     held = None
     if holdout_cases_json is not None or holdout_dataset_ref is not None:
         if (not isinstance(holdout_dataset_ref, str) or not holdout_dataset_ref.strip()
                 or len(holdout_dataset_ref) > 120 or holdout_dataset_ref.strip() == dataset_ref.strip()):
             raise ValueError("Distinct holdout dataset label required")
+        _reject_obvious_sensitive_text(holdout_dataset_ref)
         holdout = parse_memory_benchmark_cases(holdout_cases_json, max_cases=5)
         if len(holdout) != 5:
             raise ValueError("Five holdout cases required")
@@ -164,7 +173,7 @@ def run_bounded_improvement_cycle(
         if normalized(cases) & normalized(holdout):
             raise ValueError("Holdout prompts overlap primary suite")
     for case in (*cases, *(holdout or ())):
-        _reject_obvious_sensitive_text(case.prompt + "\n" + case.expected)
+        _reject_obvious_sensitive_text(case.case_id + "\n" + case.prompt + "\n" + case.expected)
     reject_deterministic_memory_cases(cases)
     if holdout is not None:
         reject_deterministic_memory_cases(holdout)
@@ -216,6 +225,10 @@ def run_bounded_improvement_cycle(
             f"holdout_sha256={held['benchmark_sha256']}; "
             f"holdout_candidate={held['candidate'].passed}/{held['candidate'].total}; "
             f"holdout_baseline={held['baseline'].passed}/{held['baseline'].total}; "
+            f"baseline_both_passes={measured['repeat_metrics']['baseline']['both_passes_passed']}/{measured['baseline'].total}; "
+            f"candidate_both_passes={measured['repeat_metrics']['candidate']['both_passes_passed']}/{measured['candidate'].total}; "
+            f"holdout_baseline_both_passes={held['repeat_metrics']['baseline']['both_passes_passed']}/{held['baseline'].total}; "
+            f"holdout_candidate_both_passes={held['repeat_metrics']['candidate']['both_passes_passed']}/{held['candidate'].total}; "
             f"regressions=0; model={model}; review={review['id']}"
         )
         try:
@@ -254,6 +267,9 @@ def run_bounded_improvement_cycle(
             "regressed_case_ids": measured["regressed_case_ids"],
             "reproducible": measured["reproducible"],
             "sha256": measured["benchmark_sha256"],
+            "repeat_metrics": measured["repeat_metrics"],
+            "repeat_delta": measured["repeat_delta"],
+            "comparison_reliable": measured["comparison_reliable"],
         },
         "provider_calls_max": call_cap,
         "model_weights_updated": False,
@@ -268,5 +284,8 @@ def run_bounded_improvement_cycle(
         "regressed_case_ids": held["regressed_case_ids"],
         "reproducible": held["reproducible"],
         "sha256": held["benchmark_sha256"],
+        "repeat_metrics": held["repeat_metrics"],
+        "repeat_delta": held["repeat_delta"],
+        "comparison_reliable": held["comparison_reliable"],
     } if held is not None else None)
     return safe_result
