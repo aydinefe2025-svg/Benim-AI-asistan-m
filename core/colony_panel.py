@@ -12,6 +12,7 @@ from core.agent_review_loop import AgentReviewLoop
 from core.cano_offline_review_panel import render_offline_review
 from core.cano_offline_lesson import render_offline_lesson
 from core.cano_measurement_csv import render_measurement_audit
+from core.cano_measurement_compare import render_measurement_compare
 from core.cano_readiness_receipt import render_readiness_audit
 from core.cano_autonomous_improvement import run_bounded_improvement_cycle
 from core.collaborative_mission import CollaborativeMission
@@ -371,6 +372,7 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
         render_readiness_audit(st, colony, selected, owner_key=owner_key)
         render_offline_lesson(st, colony, selected, owner_key=owner_key)
         render_measurement_audit(st, owner_key=owner_key)
+        render_measurement_compare(st, owner_key=owner_key)
         pending_key = "cano_pending_feedback_offset_" + selected
         pending_offset = st.session_state.get(pending_key, 0)
         if type(pending_offset) is not int or pending_offset < 0:

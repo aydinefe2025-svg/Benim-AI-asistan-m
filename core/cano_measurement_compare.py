@@ -1,0 +1,114 @@
+"""Compare two explicit keyed measurement CSVs with exact decimal arithmetic."""
+import csv
+from decimal import Decimal,localcontext
+import hashlib
+from io import StringIO
+import json
+import re
+
+MAX_BYTES=512_000
+MAX_ROWS=10_000
+KEY=re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,79}")
+NUM=re.compile(r"[-+]?[0-9]{1,18}(?:[.,][0-9]{1,12})?")
+HEADER={"id,value,unit":",","id;value;unit":";",
+        "kimlik,deger,birim":",","kimlik;deger;birim":";"}
+
+def _number(v,*,comma=True):
+    if type(v) is not str or not NUM.fullmatch(v.strip()) or not comma and "," in v:
+        raise ValueError("Geçerli ondalık değer gerekli.")
+    return Decimal(v.strip().replace(",","."))
+
+def _text(v):
+    s=format(v,"f") if v else "0"
+    return s.rstrip("0").rstrip(".") if "." in s else s
+
+def _read(raw):
+    if type(raw) is not bytes or not 1<=len(raw)<=MAX_BYTES:
+        raise ValueError("CSV boş veya boyut sınırını aşıyor.")
+    try: s=raw.decode("utf-8-sig")
+    except UnicodeError as e: raise ValueError("CSV UTF-8 olmalı.") from e
+    first=s.splitlines()[0] if s else ""
+    sep=HEADER.get(first)
+    if not sep: raise ValueError("CSV başlığı id,value,unit veya kimlik;deger;birim olmalı.")
+    by_id={}
+    unit=None
+    try:
+        rows=csv.reader(StringIO(s,newline=""),delimiter=sep,strict=True)
+        next(rows)
+        for row in rows:
+            if len(by_id)>=MAX_ROWS or len(row)!=3:
+                raise ValueError(f"Satır {rows.line_num}: üç sütun ve en çok 10.000 kayıt gerekli.")
+            ident,value,here=(v.strip() for v in row)
+            if not KEY.fullmatch(ident) or ident in by_id:
+                raise ValueError(f"Satır {rows.line_num}: benzersiz kayıt kimliği gerekli.")
+            if not 1<=len(here)<=32 or not all(c.isalnum() or c in "%°µμ²³/·^-._*() " for c in here):
+                raise ValueError(f"Satır {rows.line_num}: geçerli birim gerekli.")
+            if unit is None: unit=here
+            if unit!=here:
+                raise ValueError(f"Satır {rows.line_num}: birimler karışık.")
+            by_id[ident]=_number(value,comma=sep==";")
+    except csv.Error as e:
+        raise ValueError("CSV satırı okunamadı.") from e
+    if not by_id: raise ValueError("CSV'de ölçüm satırı yok.")
+    return by_id,unit
+
+def compare_measurements(left,right,tolerance):
+    tol=_number(tolerance)
+    if tol<0: raise ValueError("Tolerans sıfır veya pozitif olmalı.")
+    a,unit_a=_read(left); b,unit_b=_read(right)
+    if unit_a!=unit_b: raise ValueError("İki dosyanın birimi aynı olmalı.")
+    only_a=sorted(a.keys()-b.keys())
+    only_b=sorted(b.keys()-a.keys())
+    shared=sorted(a.keys()&b.keys())
+    out=[]
+    max_delta=None
+    with localcontext() as ctx:
+        ctx.prec=64
+        for key in shared:
+            delta=abs(a[key]-b[key])
+            max_delta=delta if max_delta is None else max(max_delta,delta)
+            if delta>tol:
+                out.append({"id":key,"delta":_text(delta)})
+    return {"schema":"cano.measurement_compare.v1","status":"different" if only_a or only_b or out else "match",
+            "unit":unit_a,"tolerance":_text(tol),"matched":len(shared),"within":len(shared)-len(out),
+            "outside":len(out),"outliers":out,"only_left":only_a,"only_right":only_b,
+            "max_delta":None if max_delta is None else _text(max_delta),
+            "left_sha256":hashlib.sha256(left).hexdigest(),"right_sha256":hashlib.sha256(right).hexdigest(),
+            "provider_calls":0}
+
+def _input(upload, pasted):
+    if upload is None:
+        return pasted.encode("utf-8")
+    if pasted.strip():
+        raise ValueError("Her taraf için yalnız dosya yükle veya metin yapıştır.")
+    if upload.size>MAX_BYTES:
+        raise ValueError("CSV dosyası boyut sınırını aşıyor.")
+    return upload.getvalue()
+
+def render_measurement_compare(st,*,owner_key=None):
+    if not isinstance(owner_key,str) or not owner_key.strip():
+        return
+    key="cano_compare_csv_"+hashlib.sha256(owner_key.encode()).hexdigest()
+    with st.form(key,clear_on_submit=False):
+        st.caption("Modelsiz karşılaştırma: aynı birim, benzersiz kayıt kimliği ve mutlak tolerans.")
+        left=st.file_uploader("Birinci CSV dosyası",type=["csv"])
+        ltxt=st.text_area("Veya birinci CSV'yi yapıştır",max_chars=30000)
+        right=st.file_uploader("İkinci CSV dosyası",type=["csv"])
+        rtxt=st.text_area("Veya ikinci CSV'yi yapıştır",max_chars=30000)
+        tol=st.text_input("Mutlak tolerans (ölçümlerle aynı birimde)",value="0",max_chars=32)
+        submit=st.form_submit_button("Ölçümleri modelsiz karşılaştır")
+    if not submit: return
+    try:
+        r=compare_measurements(_input(left,ltxt),_input(right,rtxt),tol)
+    except ValueError as e:
+        st.warning(str(e));return
+    if r["status"]=="match":
+        st.success(f"Tüm kayıtlar tolerans içinde: {r['matched']} eşleşme.")
+    else:
+        st.warning(f"{r['outside']} fark tolerans dışında; 1. dosyada {len(r['only_right'])}, "
+                   f"2. dosyada {len(r['only_left'])} kayıt eksik.")
+    trimmed=dict(r,outliers=r["outliers"][:20],only_left=r["only_left"][:20],only_right=r["only_right"][:20])
+    st.caption("Önizleme her fark listesinde ilk 20 kaydı gösterir.")
+    st.code(json.dumps(trimmed,ensure_ascii=False,indent=2),language="json")
+    st.download_button("Karşılaştırma sonucunu indir",data=json.dumps(r,ensure_ascii=False,indent=2),
+                       file_name="cano_olcum_karsilastirma.json",mime="application/json",key=key+"_result")
