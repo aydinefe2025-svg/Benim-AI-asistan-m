@@ -62,6 +62,31 @@ class OfflineMotor:
             normalized.append((a,who,limit,offset))
         return normalized
 
+    @staticmethod
+    def _saved_results(db,job,steps):
+        """Reject invalid checkpoint shapes before resuming or returning a receipt."""
+        results=[]
+        for expected_pos,(pos,raw) in enumerate(db.execute(
+                "SELECT pos,value FROM offline_steps WHERE job=? ORDER BY pos",(job,))):
+            if pos!=expected_pos or expected_pos>=len(steps):
+                raise ValueError("invalid saved step sequence")
+            action,agent,limit,_=steps[expected_pos]
+            try:
+                value=json.loads(raw)
+            except (ValueError,TypeError) as exc:
+                raise ValueError("invalid saved step JSON") from exc
+            if (type(value) is not dict or set(value)!={"action","agent_id","ids","site"}
+                    or value["action"]!=action or value["agent_id"]!=agent
+                    or value["site"]!="local"):
+                raise ValueError("saved step does not match authorized plan")
+            ids=value["ids"]
+            if (type(ids) is not list or len(ids)>limit
+                    or any(type(item) is not int or item<=0 for item in ids)
+                    or len(set(ids))!=len(ids)):
+                raise ValueError("invalid saved step identifiers")
+            results.append(value)
+        return results
+
     def run(self,job,plan,*,max_steps=32):
         if type(job) is not str or not ID.fullmatch(job):
             raise ValueError("invalid job ID")
@@ -81,6 +106,7 @@ class OfflineMotor:
                     raise PermissionError("job belongs to another scope")
                 elif k[1]!=digest:
                     raise ValueError("job ID already bound to another plan")
+                self._saved_results(db,job,steps)
             for pos,(action,agent,limit,offset) in enumerate(steps):
                 with db:
                     db.execute("BEGIN IMMEDIATE")
@@ -94,6 +120,6 @@ class OfflineMotor:
                     value={"action":action,"agent_id":agent,"ids":[r["id"] for r in rows],"site":"local"}
                     db.execute("INSERT INTO offline_steps VALUES(?,?,?)",(job,pos,json.dumps(value)))
                     executed+=1
-            rows=db.execute("SELECT value FROM offline_steps WHERE job=? ORDER BY pos",(job,)).fetchall()
-        return {"status":"complete" if len(rows)==len(steps) else "paused",
-                "executed":executed,"results":[json.loads(row[0]) for row in rows],"provider_calls":0}
+            results=self._saved_results(db,job,steps)
+        return {"status":"complete" if len(results)==len(steps) else "paused",
+                "executed":executed,"results":results,"provider_calls":0}
