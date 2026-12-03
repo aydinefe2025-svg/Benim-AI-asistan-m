@@ -225,6 +225,8 @@ def restore_owner_backup(colony, snapshot_store, owner_key, *, approved=False, r
         raise LookupError("No backup for authenticated owner")
     if type(archive_incomplete_missions) is not bool:
         raise ValueError("archive_incomplete_missions must be a boolean")
+    if revision is not None and latest is None:
+        raise RuntimeError("Current owner snapshot is missing")
     if not archive_incomplete_missions:
         # An archived revision is a deliberate rollback. Promote the selected
         # snapshot to the owner's current version while archiving the previous
@@ -232,8 +234,6 @@ def restore_owner_backup(colony, snapshot_store, owner_key, *, approved=False, r
         # state instead of rejecting it as stale. Verify the actual target
         # under its write lock before moving the durable pointer.
         if revision is not None:
-            if latest is None:
-                raise RuntimeError("Current owner snapshot is missing")
             def promote_revision():
                 snapshot_store.save_versioned_verified(
                     owner_key, snapshot, expected_prior=latest, archive_prior=True)
@@ -254,9 +254,9 @@ def restore_owner_backup(colony, snapshot_store, owner_key, *, approved=False, r
     active_snapshot = {**snapshot, "missions": restorable}
     def archive_legacy():
         snapshot_store.save_versioned_verified(
-            owner_key, active_snapshot, expected_prior=snapshot, archive_prior=True)
+            owner_key, active_snapshot, expected_prior=latest, archive_prior=True)
     count = _restore_empty_colony(colony, active_snapshot,
-                                  before_commit=archive_legacy if incomplete else None)
+                                  before_commit=archive_legacy if incomplete or revision is not None else None)
     return {"agent_count": count, "archived_incomplete_missions": incomplete}
 
 
