@@ -85,3 +85,34 @@ class ReviewPanelTest(unittest.TestCase):
         self.assertIn("50+ bekleyen, 50 kabul",self.st.successes[0])
         self.assertIn("0 model",self.st.successes[0])
         self.assertNotIn("fixture:",self.st.successes[0])
+
+    def test_interrupted_job_resumes_after_session_loss_only_for_same_owner(self):
+        import sqlite3
+        from contextlib import closing
+        self.st.clicked=True
+        source_before=self.path.read_bytes()
+        with patch.object(self.colony,"list_accepted_feedback",side_effect=RuntimeError("temporary")):
+            render_offline_review(self.st,self.colony,self.a,owner_key="scope1")
+        self.assertEqual(len(self.st.errors),1)
+        journal=self.path.with_name(self.path.name+".offline-review.sqlite3")
+        def counts():
+            with closing(sqlite3.connect(journal)) as db:
+                return tuple(db.execute("SELECT COUNT(*) FROM "+table).fetchone()[0]
+                             for table in ("offline_jobs","offline_steps"))
+        self.assertEqual(counts(),(1,1))
+        other=Panel()
+        other.clicked=True
+        render_offline_review(other,self.colony,self.a,owner_key="scope2")
+        self.assertEqual(len(other.successes),1)
+        self.assertEqual(counts(),(2,3))
+        fresh=Panel()
+        render_offline_review(fresh,self.colony,self.a,owner_key="scope1")
+        self.assertFalse(fresh.successes)
+        fresh.clicked=True
+        with patch.object(self.colony,"list_pending_feedback",side_effect=AssertionError("completed step repeated")):
+            render_offline_review(fresh,self.colony,self.a,owner_key="scope1")
+        self.assertEqual(len(fresh.successes),1)
+        self.assertEqual(counts(),(2,4))
+        render_offline_review(fresh,self.colony,self.a,owner_key="scope1")
+        self.assertEqual(counts(),(3,6))
+        self.assertEqual(self.path.read_bytes(),source_before)
