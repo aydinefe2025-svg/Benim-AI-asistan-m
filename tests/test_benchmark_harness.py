@@ -304,5 +304,20 @@ class BenchmarkHarnessTests(unittest.TestCase):
             self.assertEqual(source.list_benchmarks(founder), [new, old])
 
 
+
+    def test_blank_responses_are_failed_calls_not_reproducible_evidence(self):
+        cases = (self.cases[0],)
+        for blank in ("", " \t\n"):
+            with self.subTest(blank=repr(blank)):
+                one = run_benchmark("blank", cases, lambda _: blank,
+                                    source_refs=("fixture:blank",), safety_pass=True)
+                self.assertFalse(one.reproducible)
+                pair = run_paired_benchmark(
+                    "baseline", "candidate", cases, lambda _: blank, lambda _: "4",
+                    source_refs=("fixture:blank",), safety_pass=True)
+                self.assertEqual(pair["repeat_metrics"]["baseline"]["failed_calls"], 2)
+                self.assertFalse(pair["comparison_reliable"])
+
+
 if __name__ == "__main__":
     unittest.main()
