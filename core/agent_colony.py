@@ -95,6 +95,8 @@ class AgentColony:
                     task TEXT NOT NULL, lesson TEXT NOT NULL,
                     evidence TEXT NOT NULL, accepted INTEGER NOT NULL,
                     created_at TEXT NOT NULL);
+                CREATE INDEX IF NOT EXISTS colony_feedback_agent_state_id
+                    ON colony_feedback(agent_id, accepted, id DESC);
                 CREATE TABLE IF NOT EXISTS colony_benchmarks (
                     id TEXT PRIMARY KEY,
                     agent_id TEXT NOT NULL REFERENCES colony_agents(id),
