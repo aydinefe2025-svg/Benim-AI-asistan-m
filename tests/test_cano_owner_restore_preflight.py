@@ -33,4 +33,45 @@ class RestorePreflightTests(unittest.TestCase):
                 self.assertEqual(store.writes,0)
                 self.assertEqual(store.current,original)
                 self.assertEqual(colony.get(agent)["role"],"existing")
+    def test_late_local_writer_never_promotes_remote_backup(self):
+        for options in ({"revision":7},{"archive_incomplete_missions":True}):
+            with self.subTest(options=options), tempfile.TemporaryDirectory() as d:
+                colony=AgentColony(Path(d)/"race.sqlite")
+                class RacingStore(Store):
+                    def load(self, owner):
+                        AgentColony(colony.path).create_founder("concurrent","Preserve me.")
+                        return self.current
+                store=RacingStore(incomplete=bool(options.get("archive_incomplete_missions")))
+                original=store.current
+                with self.assertRaisesRegex(RuntimeError,"Restore requires empty colony"):
+                    restore_owner_backup(colony,store,"synthetic-owner",approved=True,**options)
+                self.assertEqual(store.writes,0)
+                self.assertEqual(store.current,original)
+
+    def test_failed_actual_target_readback_never_promotes_remote_backup(self):
+        for options in ({"revision":7},{"archive_incomplete_missions":True}):
+            with self.subTest(options=options), tempfile.TemporaryDirectory() as d:
+                colony=AgentColony(Path(d)/"trigger.sqlite")
+                with colony._db() as db:
+                    db.execute("CREATE TRIGGER corrupt AFTER INSERT ON colony_agents BEGIN UPDATE colony_agents SET role='bad' WHERE id=NEW.id; END")
+                store=Store(incomplete=bool(options.get("archive_incomplete_missions")))
+                original=store.current
+                with self.assertRaisesRegex(RuntimeError,"readback mismatch"):
+                    restore_owner_backup(colony,store,"synthetic-owner",approved=True,**options)
+                self.assertEqual(store.writes,0)
+                self.assertEqual(store.current,original)
+                with colony._db() as db:
+                    self.assertEqual(db.execute("SELECT count(*) FROM colony_agents").fetchone()[0],0)
+
+    def test_remote_write_failure_rolls_back_local_restore(self):
+        with tempfile.TemporaryDirectory() as d:
+            colony=AgentColony(Path(d)/"remote_failure.sqlite")
+            class FailingStore(Store):
+                def save_versioned_verified(self,*args,**kwargs):
+                    raise RuntimeError("remote CAS rejected")
+            store=FailingStore()
+            with self.assertRaisesRegex(RuntimeError,"remote CAS rejected"):
+                restore_owner_backup(colony,store,"synthetic-owner",approved=True,revision=7)
+            with colony._db() as db:
+                self.assertEqual(db.execute("SELECT count(*) FROM colony_agents").fetchone()[0],0)
 if __name__=="__main__": unittest.main()
