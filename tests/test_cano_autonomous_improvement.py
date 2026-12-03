@@ -329,6 +329,24 @@ class BoundedImprovementTests(unittest.TestCase):
         self.assertEqual(reopened.approve_feedback(result["feedback_id"],approved=True,
                                                    agent_id=self.author)["status"],"accepted")
 
+    def test_legacy_benchmark_candidate_requires_new_evaluation(self):
+        evidence = ("benchmark_sha256=" + "a"*64 +
+                    "; candidate=5/5; baseline=0/5; holdout_sha256=" + "b"*64 +
+                    "; holdout_candidate=5/5; holdout_baseline=0/5; regressions=0; model=fixture; review=legacy")
+        pending = self.colony.feedback(self.author,"legacy task",LESSON,evidence)
+        accepted = self.colony.feedback(self.author,"already approved","Previously approved fixture",evidence,accepted=True)
+        manual = self.colony.feedback(self.author,"manual task","Manual fixture lesson","Reviewed source reference")
+        reopened = AgentColony(self.colony.path)
+        before = reopened.lessons(self.author)
+        with self.assertRaisesRegex(ValueError,"Memory context missing"):
+            reopened.approve_feedback(pending,approved=True,agent_id=self.author)
+        self.assertEqual(reopened.lessons(self.author),before)
+        self.assertEqual(reopened.approve_feedback(accepted,approved=True,agent_id=self.author)["status"],"already_accepted")
+        self.assertEqual(reopened.approve_feedback(manual,approved=True,agent_id=self.author)["status"],"accepted")
+        with reopened._db() as db:
+            row=db.execute("SELECT accepted,evidence FROM colony_feedback WHERE id=?",(pending,)).fetchone()
+            self.assertEqual((row["accepted"],row["evidence"]),(0,evidence))
+
 
 if __name__ == "__main__":
     unittest.main()
