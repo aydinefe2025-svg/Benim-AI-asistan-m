@@ -281,5 +281,44 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
         self.assertEqual(len(self.store(owner_b).recent()), 1)
 
 
+
+    def test_release_receipt_requires_all_existing_stage_fields(self):
+        """Execute the exact deployed-stage guard expressions on real PostgreSQL."""
+        import re
+        from pathlib import Path
+        source = (Path(__file__).resolve().parents[1] /
+                  "scripts" / "cano_autodev_release_gate.sql").read_text()
+        names = ("branch_name", "pr_url", "commit_sha", "ci_run_url")
+        expected = ("branch", "pr", "head", "ci")
+        with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+            for status, required in (("pr_open", 3), ("ci_verified", 4)):
+                match = re.search(
+                    rf"ELSIF j\.status = '{status}' THEN\s*(?:--[^\n]*\n\s*)*IF (.*?) THEN",
+                    source, re.DOTALL)
+                self.assertIsNotNone(match)
+                guard = match.group(1)
+                valid = list(expected)
+                if required == 3:
+                    valid[3] = None
+                cases = [(valid, False)]
+                for index in range(required):
+                    for invalid in (None, "different"):
+                        values = valid.copy()
+                        values[index] = invalid
+                        cases.append((values, True))
+                if required == 3:
+                    cases.append((list(expected), True))
+                for values, rejected in cases:
+                    with self.subTest(status=status, values=values):
+                        cur.execute(
+                            "WITH j(branch_name,pr_url,commit_sha,ci_run_url) AS "
+                            "(VALUES (%s::text,%s::text,%s::text,%s::text)), "
+                            "p(p_branch_name,p_pr_url,p_head_sha,p_ci_url) AS "
+                            "(VALUES (%s::text,%s::text,%s::text,%s::text)) "
+                            "SELECT CASE WHEN (" + guard + ") THEN true ELSE false END "
+                            "FROM j CROSS JOIN p", tuple(values) + expected)
+                        self.assertIs(cur.fetchone()[0], rejected)
+
+
 if __name__ == "__main__":
     unittest.main()
