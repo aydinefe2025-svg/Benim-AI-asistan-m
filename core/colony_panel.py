@@ -10,6 +10,7 @@ from pathlib import Path
 from core.agent_colony import AgentColony, PotentialDuplicateLesson
 from core.agent_review_loop import AgentReviewLoop
 from core.cano_offline_review_panel import render_offline_review
+from core.cano_offline_lesson import render_offline_lesson
 from core.cano_readiness_receipt import render_readiness_audit
 from core.cano_autonomous_improvement import run_bounded_improvement_cycle
 from core.collaborative_mission import CollaborativeMission
@@ -367,6 +368,7 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
                             st.error("Ders geri çekilemedi.")
         render_offline_review(st, colony, selected, owner_key=owner_key)
         render_readiness_audit(st, colony, selected, owner_key=owner_key)
+        render_offline_lesson(st, colony, selected, owner_key=owner_key)
         pending_key = "cano_pending_feedback_offset_" + selected
         pending_offset = st.session_state.get(pending_key, 0)
         if type(pending_offset) is not int or pending_offset < 0:
