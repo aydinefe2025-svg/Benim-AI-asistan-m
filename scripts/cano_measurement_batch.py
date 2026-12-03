@@ -93,6 +93,27 @@ def _plan(raw):
         seen.add(key)
     return data["jobs"]
 
+def _verified_cache(raw,checksum,job,sources):
+    """Recheck saved results against source bytes, not just an unkeyed checksum."""
+    if _sha(raw.encode())!=checksum:
+        return None
+    try:
+        saved=json.loads(raw,object_pairs_hook=_unique)
+        if type(saved) is not dict or type(saved.get("report")) is not dict:
+            return None
+        report=saved["report"]
+        if job["op"]=="summary":
+            expected={"status":"ok","report":_summary_engine._reference_summary(sources[0])}
+        else:
+            verification=verify_measurement_comparison(*sources,_json(report).encode(),job["tolerance"])
+            expected={"status":"different" if verification["comparison_status"]=="different" else "ok",
+                      "report":report,"verification":verification}
+        if _json(saved)==_json(expected):
+            return saved
+    except (ValueError,TypeError,KeyError,RecursionError):
+        pass
+    return None
+
 def run_batch(workspace,manifest,max_jobs=MAX_JOBS):
     if type(max_jobs) is not int or not 1<=max_jobs<=MAX_JOBS: raise ValueError("Invalid job limit.")
     root=Path(workspace).resolve(strict=True)
@@ -128,15 +149,7 @@ def run_batch(workspace,manifest,max_jobs=MAX_JOBS):
                     with db:
                         db.execute("BEGIN IMMEDIATE")
                         row=db.execute("SELECT result,sha FROM cached_jobs WHERE fingerprint=?",(fingerprint,)).fetchone()
-                        memo=None
-                        if row and _sha(row[0].encode())==row[1]:
-                            try:
-                                saved=json.loads(row[0])
-                                if type(saved) is dict and set(saved)==({"status","report","verification"} if op=="compare" else {"status","report"}) and (
-                                   saved["status"] in ("ok","different") and type(saved["report"]) is dict):
-                                    memo=saved
-                            except (ValueError,RecursionError):
-                                pass
+                        memo=_verified_cache(row[0],row[1],j,sources) if row else None
                         if memo is not None:
                             item=memo; reused+=1
                         elif executed>=max_jobs:
