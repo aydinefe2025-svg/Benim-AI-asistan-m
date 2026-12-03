@@ -18,16 +18,19 @@ def find_offline_lesson(colony,selected,query):
         # Two different approved lesson texts for the *same* task are not resolved
         # based on recency; explicitly abstain. Agreement keeps a stable record ID.
         rows=db.execute(
-            "SELECT MIN(id) AS id, lesson FROM colony_feedback "
+            "SELECT f.id,f.lesson,f.evidence FROM colony_feedback AS f JOIN ("
+            "SELECT MIN(id) AS id FROM colony_feedback "
             "WHERE agent_id=? AND accepted=1 AND task COLLATE BINARY=? "
-            "AND TRIM(evidence)<>'' GROUP BY lesson COLLATE BINARY ORDER BY id LIMIT 2",
+            "AND TRIM(evidence)<>'' GROUP BY lesson COLLATE BINARY ORDER BY id LIMIT 2"
+            ") AS matches ON f.id=matches.id ORDER BY f.id",
             (selected,query.strip())).fetchall()
     if len(rows)>1:
         outcome["status"]="ambiguous"
     elif rows:
         lesson=rows[0]["lesson"]
         outcome.update(status="found",feedback_id=rows[0]["id"],lesson=lesson[:MAX_SHOWN],
-                       excerpt=len(lesson)>MAX_SHOWN)
+                       excerpt=len(lesson)>MAX_SHOWN, evidence=rows[0]["evidence"][:MAX_SHOWN],
+                       evidence_excerpt=len(rows[0]["evidence"])>MAX_SHOWN)
     return outcome
 
 def render_offline_lesson(st,colony,selected,*,owner_key=None):
@@ -51,5 +54,8 @@ def render_offline_lesson(st,colony,selected,*,owner_key=None):
         suffix=" · metin kısaltıldı" if result["excerpt"] else ""
         st.caption(f"Onaylı ders #{result['feedback_id']} · 0 model çağrısı{suffix}")
         st.text(result["lesson"])
+        st.caption("Özgün kayıttaki kanıt referansı (bağımsız doğrulama değildir)"
+                   + (" · kısaltıldı" if result["evidence_excerpt"] else ""))
+        st.text(result["evidence"])
     else:
         st.caption("Bu görev için seçili uzmanda tam eşleşen onaylı ders yok. Model çağrılmadı.")
