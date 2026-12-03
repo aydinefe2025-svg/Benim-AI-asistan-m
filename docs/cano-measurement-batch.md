@@ -25,3 +25,5 @@ Bağımlılıklar listedeki daha önceki işlere işaret eder. Ölçümde fark, 
 Girdiler sadece çalışma dizininden okunur. Ağ, model, genel amaçlı komut çalıştırma ve canlı sistem erişimi yoktur. Çıktıda kayıt kimlikleri ve ölçüm özetleri olabileceğinden çalışmayı ve günlük dosyasını özel dizinde tutun. Aynı dizinde önceki girdi sürümlerine ait çalışma kayıtları kalabilir. Gereksinim, Python standart kütüphanesidir.
 
 Her yeni karşılaştırma sonucu, önbelleğe yazılmadan önce bağımsız tam sayı hesabıyla doğrulanır.
+
+Kaldığı yerden devam anahtarı dosya baytları ve iş tanımının yanı sıra, kullanılan hesap kodunun ve Python/ondalık hesaplama sürümünün özetini içerir. Bir hesap motoru değişirse yalnız o motoru kullanan işler ve bağımlıları yeniden hesaplanır; diğer motorla bitmiş işler korunur. Windows ile Linux arasındaki satır sonu biçimi bu özeti tek başına değiştirmez.

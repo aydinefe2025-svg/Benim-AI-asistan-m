@@ -2,11 +2,16 @@
 import argparse
 from contextlib import closing
 import hashlib
+import decimal
 import json
 from pathlib import Path, PurePosixPath
 import re
 import sqlite3
 import stat
+import sys
+
+from core import cano_measurement_compare as _compare_engine
+from core import cano_measurement_csv as _summary_engine
 
 from core.cano_measurement_compare import compare_measurements, verify_measurement_comparison
 from core.cano_measurement_csv import summarize_measurements
@@ -25,6 +30,16 @@ PART=re.compile(r"[\w.-][\w .-]{0,99}",re.UNICODE)
 
 def _json(x): return json.dumps(x,sort_keys=True,separators=(",",":"),ensure_ascii=True,allow_nan=False)
 def _sha(b): return hashlib.sha256(b).hexdigest()
+
+def _engine_fingerprints():
+    def source(path):
+        content=Path(path).read_bytes().replace(b"\r\n",b"\n")
+        return _sha(content)
+    runner=source(__file__)
+    runtime=[sys.implementation.name, list(sys.version_info[:3]),
+             getattr(decimal,"__libmpdec_version__",None)]
+    return {op:_sha(_json([SCHEMA,runner,runtime,source(mod.__file__)]).encode())
+            for op,mod in (("summary",_summary_engine),("compare",_compare_engine))}
 def _unique(rows):
     out={}
     for k,v in rows:
@@ -82,6 +97,7 @@ def run_batch(workspace,manifest,max_jobs=MAX_JOBS):
     if type(max_jobs) is not int or not 1<=max_jobs<=MAX_JOBS: raise ValueError("Invalid job limit.")
     root=Path(workspace).resolve(strict=True)
     jobs=_plan(_read(root,_relative(manifest,".json"),64_000))
+    engines=_engine_fingerprints()
     state=root/STATE
     for p in (state,root/(STATE+"-journal"),root/(STATE+"-wal"),root/(STATE+"-shm")):
         if p.is_symlink() or p.exists() and (not p.is_file() or p.stat().st_nlink!=1):
@@ -107,7 +123,7 @@ def run_batch(workspace,manifest,max_jobs=MAX_JOBS):
                 try:
                     paths=("input",) if op=="summary" else ("left","right")
                     sources=[_read(root,j[p],MAX_CSV) for p in paths]
-                    fingerprint=_sha(_json([SCHEMA,j,[_sha(b) for b in sources],[fingerprints[d] for d in deps]]).encode())
+                    fingerprint=_sha(_json([SCHEMA,engines[op],j,[_sha(b) for b in sources],[fingerprints[d] for d in deps]]).encode())
                     fingerprints[ident]=fingerprint
                     with db:
                         db.execute("BEGIN IMMEDIATE")
@@ -145,7 +161,8 @@ def run_batch(workspace,manifest,max_jobs=MAX_JOBS):
             statuses[ident]=item["status"]
             results.append({"id":ident,**item})
     status="paused" if "pending" in statuses.values() else "complete" if all(s=="ok" for s in statuses.values()) else "attention"
-    return {"schema":SCHEMA,"status":status,"jobs":results,"executed":executed,"reused":reused,"provider_calls":0}
+    return {"schema":SCHEMA,"status":status,"jobs":results,"executed":executed,"reused":reused,
+            "provider_calls":0,"engine_fingerprints":engines}
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)

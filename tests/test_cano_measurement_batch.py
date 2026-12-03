@@ -84,3 +84,33 @@ class BatchTest(unittest.TestCase):
             r=run_batch(self.d,"plan.json")
         self.assertEqual(self.statuses(r),{"summary":"ok","paired":"verification_failed",
                                         "dependent":"blocked","independent":"ok"})
+
+    def test_engine_upgrade_rechecks_only_steps_using_changed_implementation(self):
+        import shutil
+        tool_root=self.d/"toolchain"
+        files=["scripts/cano_measurement_batch.py","core/cano_measurement_csv.py","core/cano_measurement_compare.py"]
+        for rel in files:
+            out=tool_root/rel
+            out.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(ROOT/rel,out)
+        self.jobs=[self.jobs[0],dict(self.jobs[1],after=[])]
+        (self.d/"right.csv").write_bytes((self.d/"left.csv").read_bytes())
+        self.save()
+        def isolated():
+            out=subprocess.run([sys.executable,"-S","-m","scripts.cano_measurement_batch",str(self.d),"plan.json"],
+                               cwd=tool_root,capture_output=True,encoding="utf8",timeout=10)
+            self.assertEqual(out.returncode,0,out.stderr)
+            return json.loads(out.stdout)
+        first=isolated()
+        self.assertEqual((first["executed"],first["reused"]),(2,0))
+        quiet=isolated()
+        self.assertEqual((quiet["executed"],quiet["reused"]),(0,2))
+        before=quiet.get("engine_fingerprints")
+        engine=tool_root/"core/cano_measurement_csv.py"
+        engine.write_bytes(engine.read_bytes()+b"\n# fixture engine revision\n")
+        later=isolated()
+        self.assertEqual((later["executed"],later["reused"]),(1,1))
+        self.assertEqual(before["compare"],later["engine_fingerprints"]["compare"])
+        self.assertNotEqual(before["summary"],later["engine_fingerprints"]["summary"])
+        engine.write_bytes(engine.read_bytes().replace(b"\r\n",b"\n").replace(b"\n",b"\r\n"))
+        self.assertEqual((isolated()["executed"],isolated()["reused"]),(0,2))
