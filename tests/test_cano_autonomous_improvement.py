@@ -53,7 +53,7 @@ class BoundedImprovementTests(unittest.TestCase):
     def cases_json(self):
         import json
         return json.dumps([
-            {"case_id": f"case-{i}", "prompt": f"Prompt {i}", "expected": "improved"}
+            {"case_id": f"case-{i}", "prompt": f"Research evidence Prompt {i}", "expected": "improved"}
             for i in range(5)
         ])
 
@@ -157,7 +157,7 @@ class BoundedImprovementTests(unittest.TestCase):
                 import json
                 held = [{"case_id": f"held-{i}", "prompt": f"New held-out question {i}",
                          "expected": "improved"} for i in range(5)]
-                held[0]["prompt"] = alias
+                held[0]["prompt"] = "Research evidence " + alias
                 client = FakeClient()
                 with self.assertRaisesRegex(ValueError, "Holdout prompts overlap"):
                     run_bounded_improvement_cycle(
