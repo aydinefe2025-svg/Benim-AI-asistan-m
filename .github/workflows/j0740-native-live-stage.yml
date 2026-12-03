@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/j0740-native-live-stage.yml'
+      - 'research/j0740/install_z4c_owner_sync.py'
       - 'research/j0740/install_native_stage_capture.py'
       - 'research/j0740/native_stage/**'
   workflow_dispatch:
@@ -105,6 +106,14 @@ jobs:
           grep -Fx 'NATIVE_STAGE_CAPTURE_INSTALLED_RHS_GUARD_RETAINED' evidence/volume-patch.log
           git -C AsterX diff --check
           git -C AsterX diff > evidence/volume-source.patch
+          carpetx="$GITHUB_WORKSPACE/workspace/Cactus/repos/CarpetX"
+          python3 research/j0740/install_z4c_owner_sync.py "$carpetx" | tee evidence/owner-sync-install.log
+          git -C "$carpetx" add -N CarpetX/src/comm/z4c_node_owner_sync.hxx
+          git -C "$carpetx" diff --check
+          git -C "$carpetx" diff > evidence/owner-sync.patch
+          fixture=research/j0740/native_stage/dynamic_volume/test_z4c_node_owner_sync.cpp
+          g++ -std=c++20 -fopenmp -DAMREX_SPACEDIM=3 -O2 -I/usr/local/include "$fixture" -L/usr/local/lib -lamrex_3d -lmpi_abi -Wl,-rpath,/usr/local/lib -o "$RUNNER_TEMP/j0740-owner-sync-test"
+          LD_LIBRARY_PATH="/usr/local/lib:/usr/local/lib64" MPI_ABI_WRAPPER_LIB=/usr/local/lib/libmpiwrapper.so OMP_NUM_THREADS=1 "$RUNNER_TEMP/j0740-owner-sync-test" | tee evidence/owner-sync-test.log
       - name: Compile patched native CPU engine
         shell: bash
         run: |
@@ -126,6 +135,8 @@ jobs:
             evidence/energy-closure-patch.log
             evidence/volume-patch.log
             evidence/volume-source.patch
+            evidence/owner-sync.patch
+            evidence/owner-sync-test.log
           if-no-files-found: error
           retention-days: 30
       - name: Verify actual native executable links in the pinned runtime
