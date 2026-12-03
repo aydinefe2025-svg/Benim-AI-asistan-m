@@ -197,6 +197,65 @@ class ColonyMemoryBenchmarkTests(unittest.TestCase):
             self.assertEqual(saved["evidence"], "fixture:review")
             self.assertEqual(saved["accepted"], 0)
 
+    def test_withdrawal_selection_shows_evidence_before_record_bound_confirmation(self):
+        from contextlib import contextmanager
+
+        class WithdrawSelectionUI(BenchmarkPanelUI):
+            def __init__(self, record):
+                super().__init__()
+                self.record = record
+                self.events = []
+                self.in_form = False
+
+            @contextmanager
+            def form(self, key, **kwargs):
+                self.events.append(("form", key))
+                self.in_form = True
+                try:
+                    yield
+                finally:
+                    self.in_form = False
+
+            def selectbox(self, label, options, **kwargs):
+                if label == "Geri çekilecek ders":
+                    self.events.append(("select", self.in_form))
+                    return self.record
+                return super().selectbox(label, options, **kwargs)
+
+            def write(self, *args, **kwargs):
+                self.events.append(("write", args))
+
+            def checkbox(self, label, **kwargs):
+                if label == "Bu dersi etkin hafızadan çıkarmayı onaylıyorum":
+                    self.events.append(("confirm", kwargs["key"]))
+                return False
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "colony.sqlite3"
+            colony = AgentColony(path)
+            agent = colony.create_founder("researcher", "Verify evidence.")
+            first = colony.feedback(agent, "weather", "Check weather instruments",
+                                    "fixture:one", accepted=True)
+            second = colony.feedback(agent, "calibration", "Verify calibration logs",
+                                     "fixture:two", accepted=True)
+            keys = []
+            provider_calls = []
+            for record, evidence in ((first, "fixture:one"), (second, "fixture:two")):
+                ui = WithdrawSelectionUI(record)
+                with patch("core.colony_panel._session_database_path", return_value=path):
+                    render_colony_panel(ui, answer=lambda p: provider_calls.append(p) or "answer")
+                event = ("write", ("Kanıt:", evidence))
+                self.assertIn(event, ui.events)
+                self.assertIn(("select", False), ui.events)
+                keys.append(next(value for kind, value in ui.events if kind == "confirm"))
+                form_index = next(i for i, (kind, value) in enumerate(ui.events)
+                                  if kind == "form" and value.startswith("cano_feedback_withdraw_"))
+                self.assertLess(ui.events.index(event), form_index)
+            self.assertNotEqual(keys[0], keys[1])
+            self.assertEqual({r["id"] for r in colony.list_accepted_feedback(agent)},
+                             {first, second})
+            self.assertEqual(provider_calls, [])
+
     def test_durable_review_panel_requires_confirmation_and_preserves_evidence(self):
         class ReviewUI(BenchmarkPanelUI):
             def __init__(self, confirmed):
