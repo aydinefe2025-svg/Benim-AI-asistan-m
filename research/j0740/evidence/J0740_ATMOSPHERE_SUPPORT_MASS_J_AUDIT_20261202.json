@@ -1,0 +1,62 @@
+{
+  "schema": "j0740.atmosphere-support-mass-j-audit.v1",
+  "date_utc": "2026-12-02",
+  "status": "AUDIT_COMPLETE_PHYSICAL_CANDIDATE_REJECTED",
+  "workflow_run_id": 46879195783,
+  "workflow_run_url": "https://github.com/aydinefe2025-svg/Benim-AI-asistan-m/actions/runs/46879195783",
+  "workflow_artifact_id": 15602199288,
+  "workflow_artifact_sha256": "770d897fb68c5429fcd1e26705d8eff1b919a3beb7031a507adeebca3593f3e1",
+  "source_commit": "5ee00fbe7aafe082400e1c517d685897b15d5648",
+  "audit_source_blob_sha": "ea68056a1580d4ada4cc539af11117117966f77b",
+  "input_grid_sha256": "0d74b8bfbe62b26a1fa2fe6fc5cdefb9698f00489e9ab2f09681159f3ba75587",
+  "conformal_factor_sha256": "e2d52755c0fe180e5e02a2c1ca1b7026caf06cae9ee7caedda8f18141f24b0d2",
+  "method": {
+    "grid": "64^3 cell centers, dx=0.75 km, same immutable native RNSID sample before and after conformal factor",
+    "rest_mass_integral": "M0 = sum(rho * W * sqrt(det(gamma)) * d^3x)",
+    "angular_momentum_integral": "Jz = sum(rho*h*W^2*(x*v_y_lower-y*v_x_lower)*sqrt(det(gamma))*d^3x), h=1+eps+p/rho",
+    "support_sweep": "repeat both integrals for rho>0 and fixed density support cuts relative to max(rho); diagnostic only; no data or acceptance threshold changed",
+    "cross_check": "full-support sweep exactly reproduces the independent moments routine for M0 and Jz within 1e-12 relative"
+  },
+  "density_support": {
+    "rho_floor": 1e-12,
+    "rho_floor_cells": 259848,
+    "rho_max": 0.0014335353081468142,
+    "rho_gt_1e_minus_5_rho_max_cells": 2296
+  },
+  "full_support": {
+    "M0_before": 2.4100687536389045,
+    "M0_after": 2.390240873724721,
+    "M0_relative_change": 0.008227101357272892,
+    "Jz_before": 0.6872385859682141,
+    "Jz_after": 0.6784761581008756,
+    "Jz_relative_change": 0.012750197742453118
+  },
+  "rho_gt_1e_minus_5_rho_max": {
+    "cells": 2296,
+    "M0_before": 2.410068606223314,
+    "M0_after": 2.3902407264022,
+    "M0_relative_change": 0.008227101821879357,
+    "Jz_before": 0.6872385859682141,
+    "Jz_after": 0.6784761581008756,
+    "Jz_relative_change": 0.012750197742453007
+  },
+  "rho_gt_1e_minus_3_rho_max": {
+    "cells": 2208,
+    "M0_before": 2.4100496402445457,
+    "M0_after": 2.3902218757448965,
+    "M0_relative_change": 0.008227118715130377,
+    "Jz_before": 0.6872342305776242,
+    "Jz_after": 0.6784718455576895,
+    "Jz_relative_change": 0.012750216200042797
+  },
+  "acceptance": {
+    "conservation_limit": 0.002,
+    "passed": false,
+    "native_time_evolution": "NOT_RUN",
+    "physical_balance": "NOT_ESTABLISHED",
+    "canonical_76_of_76": "NOT_ESTABLISHED"
+  },
+  "causal_finding": "Atmosphere support is not the cause of the conservation failure: excluding the 1e-12 density floor and tightening support to 1e-3 of peak density leaves the M0 and Jz drifts unchanged at about 0.823% and 1.275%. The geometry-only conformal correction changes sqrt(det(gamma)) and the momentum-density integral while rho, eps, p, lapse, shift, and velocity remain frozen. A coupled geometry-EOS-Euler/momentum-constraint equilibrium is still required.",
+  "failed_prototype_discarded": "An earlier support-sweep draft used eps/rho in the specific-enthalpy term; its J values were invalid. It was corrected and the full-support result is now asserted against the independent integral routine. No invalid J values are used in this evidence."
+}
+
