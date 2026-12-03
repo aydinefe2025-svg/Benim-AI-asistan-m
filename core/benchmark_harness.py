@@ -62,9 +62,9 @@ def benchmark_sha256(cases: Sequence[BenchmarkCase]) -> str:
 
 def reject_deterministic_memory_cases(cases: Sequence[BenchmarkCase]) -> None:
     """Memory scores must be measured on cases that actually reach the model."""
-    from core.cano_remaining_count import remaining_count
+    from core.cano_remaining_count import solve_integer_task
 
-    if any(remaining_count(case.prompt) is not None for case in cases):
+    if any(solve_integer_task(case.prompt) is not None for case in cases):
         raise ValueError("Memory benchmark contains a deterministic arithmetic case; use model-dependent questions")
 
 
