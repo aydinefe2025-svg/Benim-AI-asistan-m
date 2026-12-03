@@ -1,6 +1,6 @@
 """Compare two explicit keyed measurement CSVs with exact decimal arithmetic."""
 import csv
-from decimal import Decimal,localcontext
+from decimal import Decimal,ROUND_HALF_EVEN,localcontext
 import hashlib
 from io import StringIO
 import json
@@ -62,18 +62,32 @@ def compare_measurements(left,right,tolerance):
     shared=sorted(a.keys()&b.keys())
     out=[]
     max_delta=None
+    mean_signed=mean_absolute=rmse=None
     with localcontext() as ctx:
-        ctx.prec=64
+        ctx.prec=80
+        signed_sum=absolute_sum=squared_sum=Decimal(0)
         for key in shared:
-            delta=abs(a[key]-b[key])
+            signed=b[key]-a[key]
+            delta=abs(signed)
+            signed_sum+=signed
+            absolute_sum+=delta
+            squared_sum+=signed*signed
             max_delta=delta if max_delta is None else max(max_delta,delta)
             if delta>tol:
                 out.append({"id":key,"delta":_text(delta)})
+        if shared:
+            quantum=Decimal("0.000000000001")
+            n=len(shared)
+            mean_signed=_text((signed_sum/n).quantize(quantum,rounding=ROUND_HALF_EVEN))
+            mean_absolute=_text((absolute_sum/n).quantize(quantum,rounding=ROUND_HALF_EVEN))
+            rmse=_text((squared_sum/n).sqrt().quantize(quantum,rounding=ROUND_HALF_EVEN))
     return {"schema":"cano.measurement_compare.v1","status":"different" if only_a or only_b or out else "match",
             "unit":unit_a,"tolerance":_text(tol),"matched":len(shared),"within":len(shared)-len(out),
             "outside":len(out),"outliers":out,"only_left":only_a,"only_right":only_b,
             "max_delta":None if max_delta is None else _text(max_delta),
             "left_sha256":hashlib.sha256(left).hexdigest(),"right_sha256":hashlib.sha256(right).hexdigest(),
+            "mean_signed_delta":mean_signed,"mean_absolute_delta":mean_absolute,
+            "root_mean_square_delta":rmse,"error_decimal_places":12,
             "provider_calls":0}
 
 def _input(upload, pasted):
@@ -107,6 +121,12 @@ def render_measurement_compare(st,*,owner_key=None):
     else:
         st.warning(f"{r['outside']} fark tolerans dışında; 1. dosyada {len(r['only_right'])}, "
                    f"2. dosyada {len(r['only_left'])} kayıt eksik.")
+    if r["matched"]:
+        st.caption(f"Eşleşen kayıtlar için ortalama işaretli fark (2. − 1.): {r['mean_signed_delta']} {r['unit']} · "
+                   f"MAE: {r['mean_absolute_delta']} {r['unit']} · RMSE: {r['root_mean_square_delta']} {r['unit']}. "
+                   "En çok 12 ondalık basamak; eksik kayıtlar bu hesaplara dahil değildir.")
+    else:
+        st.caption("Ortak kayıt olmadığından fark istatistikleri hesaplanmadı.")
     trimmed=dict(r,outliers=r["outliers"][:20],only_left=r["only_left"][:20],only_right=r["only_right"][:20])
     st.caption("Önizleme her fark listesinde ilk 20 kaydı gösterir.")
     st.code(json.dumps(trimmed,ensure_ascii=False,indent=2),language="json")
