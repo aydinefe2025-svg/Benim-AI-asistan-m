@@ -1,0 +1,74 @@
+name: J0740 continuous reconstructed full trajectory
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-continuous-tracer.yml','research/j0740/continuous_tracer.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  extract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - stage: 1
+            artifact: 15234689271
+            sha: eaab19afe8a125cac60ad28bf6ad64c2d69865467dffac5519267d9436029ba4
+          - stage: 2
+            artifact: 15246181990
+            sha: 1b0136e89699621afd6194fb7c961fc925b98bd51e210f595d6ec3214d226ef5
+          - stage: 3
+            artifact: 15253734139
+            sha: 3c09e03c95f641a1bc3d5b843eb7376e7d2395490e5cc3ea336cb44ac22e666e
+          - stage: 4
+            artifact: 15262477685
+            sha: 1f0a3cbf6ed1694489b5f1c59140cd7005725d432104b7fca4e63bf0ce83c766
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Preflight rotation and atmosphere negative control
+        run: |
+          python3 -m pip install numpy scipy h5py
+          python3 research/j0740/continuous_tracer.py --preflight
+      - name: Verify immutable stage and extract finest gauge and hydro samples
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGE: ${{ matrix.stage }}
+          ARTIFACT: ${{ matrix.artifact }}
+          DIGEST: ${{ matrix.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$ARTIFACT"/zip > source.zip
+          printf '%s  source.zip\n' "$DIGEST" > "evidence/stage-$STAGE.sha256"
+          sha256sum -c "evidence/stage-$STAGE.sha256"
+          python3 research/j0740/continuous_tracer.py extract "$STAGE"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tracer-stage-${{ matrix.stage }}
+          path: evidence/
+          if-no-files-found: error
+  continuous:
+    needs: extract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: tracer-stage-*
+          path: evidence
+          merge-multiple: true
+      - name: Integrate trajectories without segment reset
+        run: |
+          python3 -m pip install numpy scipy h5py
+          python3 research/j0740/continuous_tracer.py analyze
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: continuous-tracer-result
+          path: evidence/continuous_tracer.json
+          if-no-files-found: warn
