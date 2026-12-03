@@ -136,6 +136,15 @@ GRANT EXECUTE ON FUNCTION cano_release_gate.approve_autodev_receipt(
     uuid, text, text, text, text, text, text, timestamptz
 ) TO cano_release_receipt_reviewer;
 
+-- The previous candidate allowed direct receipt insertion. Once the
+-- checked approval function exists, remove both table and legacy column
+-- INSERT grants so the reviewer cannot bypass that function.
+REVOKE INSERT ON cano_release_gate.approved_receipt
+FROM cano_release_receipt_reviewer;
+REVOKE INSERT(job_id,owner_key,pr_url,head_sha,ci_url,deploy_id,
+              deploy_finished_at,expires_at)
+ON cano_release_gate.approved_receipt FROM cano_release_receipt_reviewer;
+
 -- Replace the existing finalizer only inside the same transaction as
 -- this entire migration. Restore its owner's SET/CREATE privileges temporarily.
 DO $ownership_begin$
