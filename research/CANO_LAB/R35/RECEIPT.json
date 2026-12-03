@@ -1,0 +1,30 @@
+{
+  "project": "CANO Lab R35",
+  "upstream": "54a60156e5414509b0c9390be405b54f2b3f2690",
+  "status": "OFFLINE_JOURNAL_VERIFIED",
+  "tests": {
+    "new": 18,
+    "regression": 20,
+    "clean_archive": 38,
+    "red": {
+      "assertion_failures": 13,
+      "errors": 5
+    }
+  },
+  "journal": {
+    "example_sha256": "44f8c9e860300b3cb8f5ae94b5466ee08efc8a20329c1b813838a0357427ac3e",
+    "capture_replay_equal": true,
+    "max_records": 10000,
+    "max_raw_bytes": 33554432,
+    "max_line_bytes": 65536
+  },
+  "archive": {
+    "name": "CANO_Lab_R35_Telemetry_Journal.zip",
+    "sha256": "af780b927db5eb3790c244a30f26672801fc76b9b432ebd50e7338991817e7f5",
+    "bytes": 22181,
+    "manifest": 14,
+    "library_file_id": "libfile_ff06f33f75bc81919a88e97b64f77f7b"
+  },
+  "scope": "Bounded NDJSON capture, exact raw bytes of ordinary-sized rejected lines, file fsync, policy binding and externally trusted digest replay, R34 regression unchanged. No authentic device provenance, live serial acquisition, motor commands or physical measurements.",
+  "hardware_authorized": false
+}
