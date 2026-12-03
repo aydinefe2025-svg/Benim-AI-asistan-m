@@ -2,6 +2,7 @@
 #pragma once
 #include "j0740_dynamic/dynamic_storage.hpp"
 #include "j0740_dynamic/full_stage.hpp"
+#include "j0740_dynamic/entropy_budget.hpp"
 #include <mutex>
 #include <memory>
 #include <cstdlib>
@@ -34,6 +35,8 @@ struct State {
  std::mutex lock;
  size_t cells=0,vertices=0,nrestore=0,nrhs=0,sequence=0;
  bool initialized=false;
+ RKEntropyBudget entropy_budget;
+ double rk_start_time=0;
  double max_native_error=0;
  State():first_vertex_owner((N+1)*(N+1)*(N+1)),cell_seen(NC),vertex_seen(s.vertex.size()),restored(NC),mode(NC),canonical(NC),mixed(NC){}
 };
@@ -44,6 +47,8 @@ inline size_t cellidx(double x,double y,double z){I3 i;if(!coord(x,y,z,{1,1,1},i
 inline const V7& face(int d,double x,double y,double z){I3 i,cc{1,1,1};cc[d]=0;if(!coord(x,y,z,cc,i))CCTK_ERROR("J0740 dynamic face outside pinned grid");return state().full->flux[d][faceidx(i,d)];}
 inline void complete_capture(){auto&a=state();require(a.cells==NC&&a.vertices==a.s.vertex.size(),"dynamic snapshot incomplete");}
 inline void save_ledger(const char*kind,const std::vector<V7>&u,const std::vector<V7>*second=nullptr,const std::vector<V7>*third=nullptr){auto&a=state();const char* dir=std::getenv("J0740_DYNAMIC_LEDGER_DIR");require(dir&&std::filesystem::is_directory(dir),"dynamic ledger directory required");auto p=std::filesystem::path(dir)/(std::to_string(a.sequence)+"_"+kind+".bin");require(!std::filesystem::exists(p),"refuse overwrite dynamic ledger");std::ofstream f(p,std::ios::binary);for(auto*v:{&u,second,third})if(v)f.write(reinterpret_cast<const char*>(v->data()),v->size()*sizeof(V7));f.close();require(bool(f),"dynamic ledger write failed");}
+inline void save_failed_snapshot(){auto&a=state();const char*dir=std::getenv("J0740_DYNAMIC_LEDGER_DIR");require(dir&&std::filesystem::is_directory(dir),"dynamic ledger directory required");auto p=std::filesystem::path(dir)/(std::to_string(a.sequence)+"_failed.snapshot");require(!std::filesystem::exists(p),"refuse overwrite failed snapshot");std::ofstream f(p,std::ios::binary);f.write(reinterpret_cast<const char*>(a.s.u.data()),a.s.u.size()*sizeof(V7));f.write(reinterpret_cast<const char*>(a.s.vertex.data()),a.s.vertex.size()*sizeof(G16));f.write(reinterpret_cast<const char*>(a.s.refine.data()),a.s.refine.size());f.close();require(bool(f),"failed snapshot write failed");}
+inline void save_entropy_faces(const std::vector<double>&raw,const FullStage&f){auto&a=state();const char*dir=std::getenv("J0740_DYNAMIC_LEDGER_DIR");require(dir&&std::filesystem::is_directory(dir),"dynamic ledger directory required");auto p=std::filesystem::path(dir)/(std::to_string(a.sequence)+"_entropy_faces.bin");require(!std::filesystem::exists(p),"refuse overwrite entropy faces");std::ofstream out(p,std::ios::binary);out.write(reinterpret_cast<const char*>(raw.data()),raw.size()*sizeof(double));for(const auto&v:f.flux)for(const auto&z:v)out.write(reinterpret_cast<const char*>(&z[5]),sizeof(double));out.close();require(bool(out),"entropy face ledger write failed");}
 }
 extern "C" void AsterX_J0740DynReset(CCTK_ARGUMENTS){
  DECLARE_CCTK_ARGUMENTS_AsterX_J0740DynReset;
@@ -84,7 +89,7 @@ extern "C" void AsterX_J0740DynCapture(CCTK_ARGUMENTS){
 extern "C" void AsterX_J0740DynRecover(CCTK_ARGUMENTS){
  DECLARE_CCTK_ARGUMENTS_AsterX_J0740DynRecover;
  using namespace J0740Dyn;auto&a=state();try{complete_capture();if(!a.initialized){require(cctk_iteration==0&&cctk_time==0,"dynamic initial state must start at t0");a.mu=stage_measures(a.s);a.mixed=a.s.u;}else{a.recovery=std::make_unique<RecoveredStage>(recover_stage(*a.eos,a.s,C,om));a.mu=a.recovery->mu;a.mixed=a.recovery->u;for(int i=0;i<NC;++i)if(!volume_selected(idof(i))){double f=point_measure(a.s,idof(i))/a.mu[i];for(double&v:a.mixed[i])v*=f;}save_ledger("recovery",a.s.u,&a.recovery->u,&a.recovery->correction);}
- }catch(const std::exception&e){CCTK_VERROR("J0740 dynamic recovery: %s",e.what());}
+ }catch(const std::exception&e){try{if(a.cells==NC&&a.vertices==a.s.vertex.size())save_failed_snapshot();}catch(const std::exception&x){CCTK_VWARN(1,"J0740 failed snapshot save: %s",x.what());}CCTK_VERROR("J0740 dynamic recovery: %s",e.what());}
 }
 extern "C" void AsterX_J0740DynMixedWrite(CCTK_ARGUMENTS){
  DECLARE_CCTK_ARGUMENTSX_AsterX_J0740DynMixedWrite;
@@ -109,7 +114,7 @@ extern "C" void AsterX_J0740DynRestoreVerify(CCTK_ARGUMENTS){
 }
 extern "C" void AsterX_J0740DynRHSFinalize(CCTK_ARGUMENTS){
  DECLARE_CCTK_ARGUMENTS_AsterX_J0740DynRHSFinalize;
- using namespace J0740Dyn;auto&a=state();try{complete_capture();require(a.initialized&&a.s.u==a.canonical,"live RHS state differs from recovered volume state");a.full=std::make_unique<FullStage>(full_stage(*a.eos,a.s,C,om,&a.mode));save_ledger("rhs",a.full->rhs,&a.full->source);CCTK_VINFO("J0740_DYNAMIC_RHS seq=%zu cells=%zu faces=%d t=%.17g",a.sequence,a.full->rhs.size(),3*NF,double(cctk_time));}catch(const std::exception&e){CCTK_VERROR("J0740 dynamic RHS: %s",e.what());}
+ using namespace J0740Dyn;auto&a=state();try{complete_capture();require(a.initialized&&a.s.u==a.canonical,"live RHS state differs from recovered volume state");a.full=std::make_unique<FullStage>(full_stage(*a.eos,a.s,C,om,&a.mode));const double dt=.1875;if(a.entropy_budget.base.empty()||a.entropy_budget.stage==4){a.rk_start_time=double(cctk_time);a.entropy_budget.begin(a.s.u,dt);}const double offsets[]={0.,.5,.5,1.};require(a.entropy_budget.stage>=0&&a.entropy_budget.stage<4&&std::abs(double(cctk_time)-a.rk_start_time-dt*offsets[a.entropy_budget.stage])<1e-12&&std::abs(double(cctk_delta_time)-dt)<1e-12,"unexpected RK4 stage time or step");std::vector<double> raw;raw.reserve(3*NF);for(const auto&v:a.full->flux)for(const auto&z:v)raw.push_back(z[5]);size_t limited=a.entropy_budget.apply(*a.full);if(limited)save_entropy_faces(raw,*a.full);CCTK_VINFO("J0740_RK_ENTROPY_BUDGET stage=%d limited_faces=%zu budget=%.17g",a.entropy_budget.stage,limited,a.full->budget[5]);save_ledger("rhs",a.full->rhs,&a.full->source);CCTK_VINFO("J0740_DYNAMIC_RHS seq=%zu cells=%zu faces=%d t=%.17g",a.sequence,a.full->rhs.size(),3*NF,double(cctk_time));}catch(const std::exception&e){CCTK_VERROR("J0740 dynamic RHS: %s",e.what());}
 }
 extern "C" void AsterX_J0740DynRHSWrite(CCTK_ARGUMENTS){
  DECLARE_CCTK_ARGUMENTSX_AsterX_J0740DynRHSWrite;

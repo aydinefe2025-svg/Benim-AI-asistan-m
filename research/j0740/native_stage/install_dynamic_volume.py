@@ -5,7 +5,7 @@ def replace(s,a,b):
  assert s.count(a)==1,(a,s.count(a));return s.replace(a,b)
 # Keep old headers and strict t0 diagnostic intact. Use a distinct namespace.
 d=src/'j0740_dynamic';d.mkdir();h=here/'dynamic_volume'
-for n in ('live_grid_stage.hpp','cold_base.hpp','volume_profile.hpp','volume_flux.hpp','stage_operator.hpp','entropy_recovery.hpp','entropy_profile.hpp','full_stage.hpp','dynamic_storage.hpp'):
+for n in ('live_grid_stage.hpp','cold_base.hpp','volume_profile.hpp','volume_flux.hpp','stage_operator.hpp','entropy_recovery.hpp','entropy_profile.hpp','full_stage.hpp','dynamic_storage.hpp','entropy_budget.hpp'):
  s=(h/n).read_text();assert 'namespace j0740' in s;(d/n).write_text(s.replace('namespace j0740','namespace j0740_dyn'))
 (src/'native_dynamic.hxx').write_bytes((h/'native_dynamic.hxx').read_bytes())
 s=(src/'rhs.cxx').read_text();assert 'J0740 experimental volume preflight: evolution is disabled' in s
