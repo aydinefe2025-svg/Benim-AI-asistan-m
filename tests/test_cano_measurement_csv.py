@@ -55,6 +55,34 @@ class MeasurementTest(unittest.TestCase):
             self.assertLessEqual(max(0,rounded-half)**2,exact_squared)
             self.assertGreaterEqual((rounded+half)**2,exact_squared)
 
+    def test_robust_statistics_do_not_discard_extreme_measurements(self):
+        for values, expected_median, expected_mad in (
+            ("1,mm\n2,mm\n3,mm\n1000,mm", "2.5", "1"),
+            ("-4,mm\n-2,mm\n-2,mm\n0,mm\n9,mm", "-2", "2"),
+            ("7,mm", "7", "0"),
+            ("0,mm\n0.000000000001,mm", "0.0000000000005", "0.0000000000005"),
+        ):
+            with self.subTest(values=values), patch.object(socket,"socket",side_effect=AssertionError("network")):
+                raw=("value,unit\n"+values+"\n").encode()
+                r=summarize_measurements(raw)
+                self.assertEqual(r.get("median"),expected_median)
+                self.assertEqual(r.get("median_absolute_deviation"),expected_mad)
+                self.assertEqual(r["count"],len(values.splitlines()))
+                self.assertEqual(r["input_sha256"],hashlib.sha256(raw).hexdigest())
+                self.assertEqual(r["provider_calls"],0)
+        self.assertEqual(summarize_measurements(b"value,unit\n1,mm\n2,mm\n3,mm\n1000,mm\n")["sum"],"1006")
+
+    def test_robust_statistics_independent_exact_oracle_and_order_invariance(self):
+        from statistics import median
+        nums=[Fraction((i*i%18791-9400),1000) for i in range(240)]
+        ref=median(nums)
+        mad=median([abs(x-ref) for x in nums])
+        for series in (nums,list(reversed(nums))):
+            raw=("value,unit\n"+"\n".join(str(Decimal(x.numerator)/Decimal(x.denominator))+",mL" for x in series)).encode()
+            r=summarize_measurements(raw)
+            self.assertEqual(Fraction(r["median"]),ref)
+            self.assertEqual(Fraction(r["median_absolute_deviation"]),mad)
+
     def test_mixed_units_formula_missing_and_bad_headers_fail_closed(self):
         for raw in (
             b"value,unit\n1,mg\n2,g\n",b"value,unit\n=1+1,mm\n",
