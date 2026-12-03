@@ -197,6 +197,35 @@ class ColonyMemoryBenchmarkTests(unittest.TestCase):
             self.assertEqual(saved["evidence"], "fixture:review")
             self.assertEqual(saved["accepted"], 0)
 
+    def test_durable_review_panel_requires_confirmation_and_preserves_evidence(self):
+        class ReviewUI(BenchmarkPanelUI):
+            def __init__(self, confirmed):
+                super().__init__()
+                self.confirmed = confirmed
+                self.displayed = []
+            def checkbox(self, label, **kwargs):
+                return self.confirmed if kwargs.get("key", "").startswith("cano_pending_approve_confirm_") else False
+            def form_submit_button(self, label, **kwargs):
+                return label == "İncelenen dersi etkinleştir"
+            def write(self, *args, **kwargs):
+                self.displayed.append(args)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "colony.sqlite3"
+            colony = AgentColony(path)
+            agent = colony.create_founder("researcher", "Be precise.")
+            item = colony.feedback(agent, "*", "Check primary evidence", "fixture:review", accepted=True)
+            colony.withdraw_feedback(agent, item, approved=True)
+            provider_calls = []
+            for confirmed in (False, True):
+                ui = ReviewUI(confirmed)
+                with patch("core.colony_panel._session_database_path", return_value=path):
+                    render_colony_panel(ui, answer=lambda p: provider_calls.append(p) or "answer")
+                self.assertIn(("Kanıt:", "fixture:review"), ui.displayed)
+                self.assertEqual(len(colony.list_accepted_feedback(agent)), int(confirmed))
+            self.assertEqual(provider_calls, [])
+            self.assertEqual(colony.list_pending_feedback(agent), [])
+            self.assertEqual(colony.list_accepted_feedback(agent)[0]["id"], item)
+
     def test_ui_case_parser_bounds_and_normalizes_human_labeled_cases(self):
         cases = parse_memory_benchmark_cases(
             '[{"case_id":" case-1 ","prompt":" Question? ","expected":" Answer "}]')
