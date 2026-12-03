@@ -46,9 +46,9 @@ def normalize_source_leads(candidates):
         url, title = candidate.get("url"), candidate.get("title")
         if not isinstance(url, str) or not DOI_LEAD_URL.fullmatch(url):
             continue
-        if not isinstance(title, str) or not title.strip() or url in seen:
+        if not isinstance(title, str) or not title.strip() or url.casefold() in seen:
             continue
-        seen.add(url)
+        seen.add(url.casefold())
         clean_title = " ".join(title.split())[:180]
         leads.append({"title": clean_title, "url": url, "verified": False,
                       "stage": "source_lead", "retrieval": "publisher_metadata"})
@@ -583,11 +583,17 @@ class CollaborativeMission:
             if isinstance(item, dict) and isinstance(item.get("doi"), str)
         }
         documents = []
-        for lead in leads[:2]:
+        seen_dois = set()
+        for lead in leads:
             url = lead.get("url") if isinstance(lead, dict) else None
             if not isinstance(url, str) or not DOI_LEAD_URL.fullmatch(url):
                 continue
             doi = url[len("https://doi.org/"):].lower()
+            if doi in seen_dois:
+                continue
+            if len(seen_dois) >= 2:
+                break
+            seen_dois.add(doi)
             existing = existing_by_doi.get(doi.casefold())
             if (isinstance(existing, dict) and not refresh_missing
                     and existing.get("status") in (
