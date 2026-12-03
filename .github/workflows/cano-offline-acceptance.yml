@@ -35,7 +35,7 @@ jobs:
           import unittest
           from streamlit.testing.v1 import AppTest
           suite = unittest.TestSuite()
-          for pattern in ("test_cano_offline*.py", "test_cano_measurement*.py", "test_cano_readiness*.py"):
+          for pattern in ("test_cano_offline*.py", "test_cano_measurement*.py", "test_cano_readiness*.py", "test_cano_autonomous_improvement.py", "test_cano_two_suite_learning_gate.py"):
               group = unittest.TestLoader().discover("tests", pattern=pattern)
               count = group.countTestCases()
               if not count:
