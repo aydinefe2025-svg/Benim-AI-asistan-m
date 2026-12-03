@@ -134,3 +134,19 @@ render_measurement_audit(__import__('streamlit'),owner_key='fixture')
         self.assertFalse(ui.output)
         render_measurement_audit(ui,owner_key="fixture")
         self.assertIn("Ortalama: 3 mm",ui.output[0])
+
+    def test_summary_refuses_primary_calculation_fault(self):
+        from core import cano_measurement_csv as engine
+        raw=b"value,unit\n1,mm\n2,mm\n3,mm\n1000,mm\n"
+        correct=engine.summarize_measurements(raw)
+        with patch.object(engine,"_median",return_value=Decimal(999)):
+            with self.assertRaises(ValueError):
+                engine.summarize_measurements(raw)
+        self.assertEqual(engine.summarize_measurements(raw),correct)
+
+    def test_checked_summary_accepts_exact_fractional_mad_and_quoted_source(self):
+        raw=b'\xef\xbb\xbfdeger;birim\r\n"0,000000000001";"mm"\r\n"0,000000000002";mm\r\n'
+        report=summarize_measurements(raw)
+        self.assertEqual(report["median"],"0.0000000000015")
+        self.assertEqual(report["median_absolute_deviation"],"0.0000000000005")
+        self.assertEqual(report["mean"],"0.000000000002")
