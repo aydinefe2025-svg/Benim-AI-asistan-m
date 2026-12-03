@@ -125,7 +125,7 @@ def run_benchmark(
         for case in canonical:
             try:
                 answer = responder(case["prompt"])
-                single_pass.append(answer if isinstance(answer, str) else None)
+                single_pass.append(answer if isinstance(answer, str) and answer.strip() else None)
             except Exception:
                 single_pass.append(None)
         outputs.append(single_pass)
@@ -193,7 +193,7 @@ def run_paired_benchmark(
                 try:
                     output = responder(case["prompt"])
                     observed[label][pass_index].append(
-                        output if isinstance(output, str) else None
+                        output if isinstance(output, str) and output.strip() else None
                     )
                 except Exception:
                     # No error content is returned; provider exceptions may contain secrets.
