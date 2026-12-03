@@ -196,6 +196,15 @@ def restore_owner_backup(colony, snapshot_store, owner_key, *, approved=False, r
     if (not isinstance(owner_key, str) or not owner_key.strip()
             or len(owner_key) > 128):
         raise ValueError("Authenticated owner key required")
+    # Reject an already occupied local target before any remote promotion or
+    # legacy archive write. The transactional restore also checks emptiness.
+    CollaborativeMission(colony)
+    AgentReviewLoop(colony)
+    with colony._db() as db:
+        for table in ("colony_agents", "colony_feedback", "colony_reviews",
+                      "colony_missions", "colony_benchmarks", "colony_benchmark_repeats"):
+            if db.execute("SELECT COUNT(*) FROM " + table).fetchone()[0]:
+                raise RuntimeError("Restore requires empty colony")
     latest = snapshot_store.load(owner_key)
     if revision is None:
         snapshot = latest
