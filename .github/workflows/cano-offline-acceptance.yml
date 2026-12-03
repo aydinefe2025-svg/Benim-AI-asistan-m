@@ -1,0 +1,49 @@
+name: CANO offline acceptance
+
+on:
+  pull_request:
+    paths:
+      - 'core/cano_*.py'
+      - 'core/agent_colony.py'
+      - 'core/colony_panel.py'
+      - 'scripts/cano_*.py'
+      - 'tests/test_cano_*.py'
+      - 'requirements.txt'
+      - '.github/workflows/cano-offline-acceptance.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install test dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run offline motor, measurement and readiness acceptance
+        shell: bash
+        run: |
+          python - <<'PY'
+          import unittest
+          from streamlit.testing.v1 import AppTest
+          suite = unittest.TestSuite()
+          for pattern in ("test_cano_offline*.py", "test_cano_measurement*.py", "test_cano_readiness*.py"):
+              group = unittest.TestLoader().discover("tests", pattern=pattern)
+              count = group.countTestCases()
+              if not count:
+                  raise SystemExit("Empty acceptance group: " + pattern)
+              print(f"{pattern}: {count} tests", flush=True)
+              suite.addTests(group)
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          if not result.wasSuccessful() or result.skipped or result.expectedFailures:
+              raise SystemExit("Acceptance failed, skipped or expected-failure tests present")
+          print(f"CANO offline acceptance: {result.testsRun} tests, zero skipped")
+          PY
