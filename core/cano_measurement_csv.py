@@ -18,7 +18,7 @@ def _display(number):
     return v.rstrip("0").rstrip(".") if "." in v else v
 
 def summarize_measurements(raw):
-    """Compute exact min/max/sum and half-even rounded mean, rejecting invalid rows."""
+    """Compute exact min/max/sum and rounded mean and sample spread."""
     if type(raw) is not bytes or not 1 <= len(raw) <= MAX_BYTES:
         raise ValueError("Dosya boş veya boyut sınırını aşıyor.")
     try:
@@ -31,10 +31,13 @@ def summarize_measurements(raw):
     delimiter=HEADER[first]
     count=0
     total=Decimal(0)
+    sum_squares=Decimal(0)
     high=low=None
     unit=None
     with localcontext() as ctx:
-        ctx.prec=64
+        # At most 30 significant input digits and 10,000 measurements;
+        # 80 digits preserve the squared sums and cancellation in n*sum(x²)-sum(x)².
+        ctx.prec=80
         try:
             reader=csv.reader(StringIO(text,newline=""),delimiter=delimiter,strict=True)
             next(reader)
@@ -55,15 +58,24 @@ def summarize_measurements(raw):
                     raise ValueError(f"Satır {reader.line_num}: farklı birimler; hesap durduruldu.")
                 number=Decimal(value.replace(",","."))
                 total+=number
+                sum_squares+=number*number
                 low=number if low is None else min(low,number)
                 high=number if high is None else max(high,number)
         except csv.Error as e:
             raise ValueError("CSV satırı okunamadı.") from e
         if not count:
             raise ValueError("Ölçüm satırı bulunamadı.")
-        mean=(total/count).quantize(Decimal("0.000000000001"),rounding=ROUND_HALF_EVEN)
+        quantum=Decimal("0.000000000001")
+        mean=(total/count).quantize(quantum,rounding=ROUND_HALF_EVEN)
+        sample_stddev=mean_standard_error=None
+        if count>1:
+            variance=(count*sum_squares-total*total)/(count*(count-1))
+            sample_stddev=_display(variance.sqrt().quantize(quantum,rounding=ROUND_HALF_EVEN))
+            mean_standard_error=_display((variance/count).sqrt().quantize(quantum,rounding=ROUND_HALF_EVEN))
     return {"schema":"cano.measurement.v1","unit":unit,"count":count,"sum":_display(total),
             "mean":_display(mean),"mean_decimal_places":12,"min":_display(low),"max":_display(high),
+            "sample_stddev":sample_stddev,"mean_standard_error":mean_standard_error,
+            "spread_decimal_places":12,
             "provider_calls":0,"input_sha256":hashlib.sha256(raw).hexdigest()}
 
 def render_measurement_audit(st,*,owner_key=None):
@@ -94,4 +106,10 @@ def render_measurement_audit(st,*,owner_key=None):
         return
     st.success(f"{r['count']} ölçüm · Toplam: {r['sum']} {r['unit']} · Ortalama: {r['mean']} {r['unit']}.")
     st.caption(f"En düşük: {r['min']} {r['unit']} · En yüksek: {r['max']} {r['unit']} · 0 model çağrısı. Ortalama en çok 12 ondalık basamağa yuvarlanır.")
+    if r["sample_stddev"] is None:
+        st.caption("Standart sapma ve ortalamanın standart hatası için en az iki ölçüm gerekli.")
+    else:
+        st.caption(f"Örneklem standart sapması: {r['sample_stddev']} {r['unit']} · "
+                   f"Ortalamanın standart hatası: {r['mean_standard_error']} {r['unit']}. "
+                   "Standart hata bağımsız ölçümler varsayar; cihaz belirsizliği veya güven aralığı değildir.")
     st.code(json.dumps(r,ensure_ascii=False,indent=2),language="json")
