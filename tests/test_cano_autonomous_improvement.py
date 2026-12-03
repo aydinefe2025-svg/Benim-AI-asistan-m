@@ -169,5 +169,62 @@ class BoundedImprovementTests(unittest.TestCase):
                 self.assertEqual(self.colony.lessons(self.author), [])
 
 
+    def test_sensitive_evidence_labels_never_reach_provider_or_pending_memory(self):
+        import json
+        token = "gsk_" + "a" * 24
+        for field in ("dataset", "holdout", "case_id", "model"):
+            with self.subTest(field=field):
+                primary = json.loads(self.cases_json())
+                held = json.loads(self.cases_json().replace("Prompt ", "Held question "))
+                primary_ref, held_ref, model = "safe-v1", "safe-v2", "mock"
+                if field == "dataset":
+                    primary_ref = token
+                elif field == "holdout":
+                    held_ref = token
+                elif field == "case_id":
+                    primary[0]["case_id"] = token
+                else:
+                    model = token
+                client = FakeClient()
+                with self.assertRaises(ValueError):
+                    run_bounded_improvement_cycle(
+                        self.colony, self.author, self.reviewer, "Review the evidence.",
+                        json.dumps(primary), primary_ref, client=client, model=model,
+                        holdout_cases_json=json.dumps(held), holdout_dataset_ref=held_ref)
+                self.assertEqual(client.calls, 0)
+                with self.colony._db() as db:
+                    self.assertEqual(db.execute("SELECT count(*) FROM colony_feedback").fetchone()[0], 0)
+
+    def test_candidate_evaluation_rejects_sensitive_dataset_metadata(self):
+        client = FakeClient()
+        with self.assertRaises(ValueError):
+            evaluate_lesson_candidate(
+                self.colony, self.author, LESSON,
+                tuple(BenchmarkCase(f"case-{i}", f"Prompt {i}", "improved")
+                      for i in range(5)), client=client, model="mock",
+                dataset_ref="gsk_" + "a" * 24)
+        self.assertEqual(client.calls, 0)
+
+    def test_cycle_reports_both_pass_evidence_for_primary_and_holdout(self):
+        client = FakeClient()
+        result = run_bounded_improvement_cycle(
+            self.colony, self.author, self.reviewer, "Review the evidence.",
+            self.cases_json(), "safe-v1", client=client, model="mock",
+            holdout_cases_json=self.cases_json().replace("Prompt ", "Held question "),
+            holdout_dataset_ref="safe-v2")
+        self.assertEqual(result["status"], "review_pending")
+        self.assertEqual(client.calls, 44)
+        for report in (result["benchmark"], result["holdout_benchmark"]):
+            self.assertIs(report.get("comparison_reliable"), True)
+            self.assertEqual(report.get("repeat_delta"), 1.0)
+            self.assertEqual(report.get("repeat_metrics", {}).get("candidate", {}).get("both_passes_passed"), 5)
+        with self.colony._db() as db:
+            row = db.execute("SELECT evidence,accepted FROM colony_feedback WHERE id=?",
+                             (result["feedback_id"],)).fetchone()
+        self.assertIn("candidate_both_passes=5/5", row["evidence"])
+        self.assertIn("holdout_candidate_both_passes=5/5", row["evidence"])
+        self.assertEqual(row["accepted"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
