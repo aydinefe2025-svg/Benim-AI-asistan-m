@@ -113,9 +113,10 @@ def render_measurement_compare(st,*,owner_key=None):
         submit=st.form_submit_button("Ölçümleri modelsiz karşılaştır")
     if not submit: return
     try:
-        r=compare_measurements(_input(left,ltxt),_input(right,rtxt),tol)
+        r=checked_measurement_comparison(_input(left,ltxt),_input(right,rtxt),tol)
     except ValueError as e:
         st.warning(str(e));return
+    st.caption("İki bağımsız veri okuma ve hesaplama yöntemi aynı sonucu üretti.")
     if r["status"]=="match":
         st.success(f"Tüm kayıtlar tolerans içinde: {r['matched']} eşleşme.")
     else:
@@ -311,6 +312,16 @@ def verify_measurement_comparison(left,right,receipt,tolerance):
             "left_sha256":expected["left_sha256"],"right_sha256":expected["right_sha256"],
             "tolerance":expected["tolerance"],"provider_calls":0,
             "verification_method":"integer_exact_v1"}
+
+def checked_measurement_comparison(left,right,tolerance):
+    """Publish a comparison only after the independent reference agrees."""
+    result=compare_measurements(left,right,tolerance)
+    try:
+        verify_measurement_comparison(left,right,json.dumps(result,allow_nan=False).encode("utf-8"),tolerance)
+    except (ValueError,TypeError,RecursionError) as exc:
+        raise ValueError("Bağımsız hesap denetimi başarısız; sonuç yayınlanmadı.") from exc
+    return result
+
 
 def _read_bounded_file(path,limit):
     with open(path,"rb") as stream:
