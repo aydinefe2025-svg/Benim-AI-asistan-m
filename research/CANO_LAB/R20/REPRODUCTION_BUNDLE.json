@@ -1,0 +1,92 @@
+{
+  "receipt": {
+    "project": "CANO Lab R20",
+    "upstream": "82fbbeaaa71dea94363e941ed038a9626a76f32e",
+    "geometry_baseline": "5a41d6e4e63e467567a94cb470a40f93d9ad4c73",
+    "status": "ACCEPTED_SIMULATION_ONLY",
+    "results": {
+      "status": "ACCEPTED_SIMULATION_ONLY",
+      "steps": 158400,
+      "cycles": 8,
+      "peak_Nm": [
+        1.170184101888779,
+        1.9348487598788324,
+        2.7962634590248854,
+        1.3681641985107404,
+        0.07682567323854528,
+        0.9922807022772417
+      ],
+      "saturated_steps_at_3p35": 0,
+      "rated_screen": [
+        {
+          "case": "7p4V_rated_screen",
+          "limit_Nm": 0.4903325,
+          "motion_time_factor": 1,
+          "cycle_completed": false,
+          "reason": "no dual grasp:hold",
+          "steps": 2800,
+          "peak_effort": [
+            0.4903325,
+            0.4903325,
+            0.4903325,
+            0.4903325,
+            0.22265414434423292,
+            0.4903325
+          ],
+          "saturation_steps_at_test_limit": null
+        },
+        {
+          "case": "12V_rated_screen",
+          "limit_Nm": 0.980665,
+          "motion_time_factor": 1,
+          "cycle_completed": true,
+          "reason": null,
+          "steps": 19800,
+          "peak_effort": [
+            0.980665,
+            0.9594578401613489,
+            0.980665,
+            0.6830176686925284,
+            0.0381230893888187,
+            0.980665
+          ],
+          "saturation_steps_at_test_limit": null
+        },
+        {
+          "case": "12V_rated_slow_screen",
+          "limit_Nm": 0.980665,
+          "motion_time_factor": 2,
+          "cycle_completed": false,
+          "reason": "vision outside work zone:sample_B",
+          "steps": 18750,
+          "peak_effort": [
+            0.980665,
+            0.8357618513762191,
+            0.980665,
+            0.724401512719453,
+            0.1108876344262626,
+            0.8727481571349358
+          ],
+          "saturation_steps_at_test_limit": null
+        }
+      ],
+      "decision": "Neither motor approved for purchasing or physical operation. 12V candidate nominal one cycle with clipping, slower failure. Model limit is not torque-speed/thermal hardware model. R17 geometry unchanged. No mechanical strength or real hardware validated."
+    },
+    "archive": {
+      "name": "CANO_Lab_R20_Motor_Gate.zip",
+      "sha256": "da6a1be4a9e34e25a37abc0a7a6d7f74c1193d92138acf7dad5d8fefdf375849",
+      "bytes": 30419,
+      "manifest": 6,
+      "sandbox": "cano-lab-r13-physics",
+      "key": "cano-lab/r20/CANO_Lab_R20_Motor_Gate.zip"
+    },
+    "hardware_authorized": false
+  },
+  "files": {
+    "r20_acceptance.py": "from pathlib import Path\nimport json,numpy as np\nfrom r17_physics import Backend as Original,Controller\nimport mujoco as m\nclass Backend(Original):\n    def __init__(self,*args,**kw):\n        super().__init__(*args,**kw);self.phase_name='';self.loads={}\n    def phase(self,name,target,*args,**kw):\n        self.phase_name=name\n        target=np.array(target,copy=True)\n        if name=='return_place':\n            target[2]-=.035;target[3]+=.035\n        return super().phase(name,target,*args,**kw)\n    def contacts(self,active):\n        partners,force=super().contacts(active)\n        a=self.loads.setdefault(self.phase_name,{'steps':0,'peak_Nm':[0.]*6,'saturated_steps':0})\n        effort=np.abs(self.D.actuator_force)\n        a['steps']+=1;a['peak_Nm']=np.maximum(a['peak_Nm'],effort).tolist()\n        a['saturated_steps']+=int(np.any(effort>=3.35-1e-8))\n        return partners,force\n# Match R19 candidate exactly, including release target computed from adjusted back.\nimport inspect,types\nsrc=inspect.getsource(Original.cycle)\nsrc=src.replace(\"phase('return_place',back,1.5)\",\"back[2]-=.035;back[3]+=.035;phase('return_place',back,1.5)\")\nimport textwrap\nenv=vars(__import__('r17_physics')).copy()\nexec(textwrap.dedent(src),env)\n# avoid double applying correction\ndef phase(self,name,target,*args,**kw):\n self.phase_name=name\n return Original.phase(self,name,target,*args,**kw)\nBackend.phase=phase\nBackend.cycle=env['cycle']\nif __name__=='__main__':\n b=Backend();r=Controller(b).run()\n peak=np.max([a['peak_Nm'] for a in b.loads.values()],axis=0).tolist()\n out={'result':r,'steps':b.tick,'peak_Nm':peak,'loads':b.loads,'audit':b.audit,'saturated_steps':sum(a['saturated_steps'] for a in b.loads.values())}\n Path('/workspace/R20_FULL.json').write_text(json.dumps(out,indent=2))\n print(json.dumps({k:v for k,v in out.items() if k not in ('audit','loads')},indent=2))\n assert r['status']=='ACCEPTED' and len(r['cycles'])==8 and max(peak)<3.0 and out['saturated_steps']==0\n",
+    "r20_rated_screen.py": "from pathlib import Path\nimport json,numpy as np\nfrom r20_acceptance import Backend\nclass Limited(Backend):\n def __init__(self,limit,slow):\n  super().__init__();self.limit=limit;self.slow=slow\n def start(self):\n  r=super().start()\n  self.M.actuator_forcerange[:]=[-self.limit,self.limit]\n  return r\n def phase(self,name,target,seconds,*args,**kw):\n  if name not in ('empty_before','empty_after','measure','hold','return_grip','lift_hold','carry_hold','return_hold'):seconds*=self.slow\n  return super().phase(name,target,seconds,*args,**kw)\nrows=[]\nfor name,limit,slow in [('7p4V_rated_screen',.4903325,1),('12V_rated_screen',.980665,1),('12V_rated_slow_screen',.980665,2)]:\n b=Limited(limit,slow);scene=b.start()\n try:r=b.cycle(scene,'sample_B','rated-screen');ok=True;reason=None\n except Exception as e:ok=False;reason=str(e)\n peak=np.max([a['peak_Nm'] for a in b.loads.values()],axis=0).tolist() if b.loads else []\n rows.append({'case':name,'limit_Nm':limit,'motion_time_factor':slow,'cycle_completed':ok,'reason':reason,'steps':b.tick,'peak_effort':peak,'loads':b.loads,'audit':b.audit})\n print({k:v for k,v in rows[-1].items() if k not in ('loads','audit')},flush=True)\n Path('/workspace/R20_RATED_SCREEN.json').write_text(json.dumps(rows,indent=2))\n",
+    "R20_SUMMARY.json": "{\n  \"status\": \"ACCEPTED_SIMULATION_ONLY\",\n  \"steps\": 158400,\n  \"cycles\": 8,\n  \"peak_Nm\": [\n    1.170184101888779,\n    1.9348487598788324,\n    2.7962634590248854,\n    1.3681641985107404,\n    0.07682567323854528,\n    0.9922807022772417\n  ],\n  \"saturated_steps_at_3p35\": 0,\n  \"rated_screen\": [\n    {\n      \"case\": \"7p4V_rated_screen\",\n      \"limit_Nm\": 0.4903325,\n      \"motion_time_factor\": 1,\n      \"cycle_completed\": false,\n      \"reason\": \"no dual grasp:hold\",\n      \"steps\": 2800,\n      \"peak_effort\": [\n        0.4903325,\n        0.4903325,\n        0.4903325,\n        0.4903325,\n        0.22265414434423292,\n        0.4903325\n      ],\n      \"saturation_steps_at_test_limit\": null\n    },\n    {\n      \"case\": \"12V_rated_screen\",\n      \"limit_Nm\": 0.980665,\n      \"motion_time_factor\": 1,\n      \"cycle_completed\": true,\n      \"reason\": null,\n      \"steps\": 19800,\n      \"peak_effort\": [\n        0.980665,\n        0.9594578401613489,\n        0.980665,\n        0.6830176686925284,\n        0.0381230893888187,\n        0.980665\n      ],\n      \"saturation_steps_at_test_limit\": null\n    },\n    {\n      \"case\": \"12V_rated_slow_screen\",\n      \"limit_Nm\": 0.980665,\n      \"motion_time_factor\": 2,\n      \"cycle_completed\": false,\n      \"reason\": \"vision outside work zone:sample_B\",\n      \"steps\": 18750,\n      \"peak_effort\": [\n        0.980665,\n        0.8357618513762191,\n        0.980665,\n        0.724401512719453,\n        0.1108876344262626,\n        0.8727481571349358\n      ],\n      \"saturation_steps_at_test_limit\": null\n    }\n  ],\n  \"decision\": \"Neither motor approved for purchasing or physical operation. 12V candidate nominal one cycle with clipping, slower failure. Model limit is not torque-speed/thermal hardware model. R17 geometry unchanged. No mechanical strength or real hardware validated.\"\n}",
+    "README_R20.txt": "R20 restores R16 and R17 acceptance + delta archives; source unchanged except 0.035 rad placement approach. MuJoCo 3.3.7, numpy 2.5.5, scipy 1.18.1. Run r20_acceptance.py and r20_rated_screen.py. Upstream R17 acceptance sha256 8d6b058faca967bb11ba3074d326decf07c4f245b73e503462517006697c93ee. Torque data are model actuator efforts, not physical motor rating. Nominal rated cap approximations: 0.4903325 and 0.980665 Nm from 5 and 10 kgf cm. Source https://docs.waveshare.com/ST3215_Servo and https://ftservo.github.io/ftservo-wiki/en/products/models/st-3215-c018/main/. No physical authorization.",
+    "SHA256SUMS_R20.txt": "c4da0be7ca035902a6dc86bebebde7c19bfd02c00444251c7983cf47160a91ff  r20_acceptance.py\nfb9f5bb2dd991b75aa10e87b809357aa995d7ce018ef6bd03a178cc8641ae46e  r20_rated_screen.py\n4770418e157ebd35633d0c87e5e7303e530b9169c5580ab10e0fa972fe054324  R20_FULL.json\n4a401f272b4a88f99e50ef21765ca519e815ef8d53a5fe4fee8a3e274b253867  R20_RATED_SCREEN.json\n7dd06228d0c9b545376ac3a6290113384dbbf9e288d3e5176fc402a91d198878  R20_SUMMARY.json\naf099a1acbf476bae37634546786952ed2eb1ce468d846c843c1595862bc6a1c  README_R20.txt\n"
+  }
+}
