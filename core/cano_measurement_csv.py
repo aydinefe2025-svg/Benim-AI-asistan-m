@@ -22,7 +22,7 @@ def _median(values):
     n=len(ordered)
     return ordered[n//2] if n%2 else (ordered[n//2-1]+ordered[n//2])/2
 
-def summarize_measurements(raw):
+def _primary_summary(raw):
     """Compute exact min/max/sum and rounded mean and sample spread."""
     if type(raw) is not bytes or not 1 <= len(raw) <= MAX_BYTES:
         raise ValueError("Dosya boş veya boyut sınırını aşıyor.")
@@ -87,6 +87,77 @@ def summarize_measurements(raw):
             "spread_decimal_places":12,
             "median":_display(median),"median_absolute_deviation":_display(mad),
             "provider_calls":0,"input_sha256":hashlib.sha256(raw).hexdigest()}
+
+
+def _reference_summary(raw):
+    """Reconstruct every statistic with rational/integer arithmetic, independently of Decimal."""
+    from fractions import Fraction
+    from math import isqrt
+    from statistics import median
+    from core.cano_measurement_compare import _reference_records, _reference_ticks
+    if type(raw) is not bytes or not 1<=len(raw)<=MAX_BYTES:
+        raise ValueError("Invalid reference CSV size.")
+    text=raw.decode("utf-8-sig")
+    header=text.splitlines()[0] if text else ""
+    sep=HEADER.get(header)
+    if not sep:
+        raise ValueError("Invalid reference header.")
+    rows=iter(_reference_records(text,sep))
+    next(rows)
+    values=[]
+    unit=None
+    for row in rows:
+        if len(row)!=2 or len(values)>=MAX_ROWS:
+            raise ValueError("Invalid reference row.")
+        value,label=(item.strip() for item in row)
+        if not 1<=len(label)<=32 or any(not(c.isalnum() or c in "%°µμ²³/·^-._*() ") for c in label):
+            raise ValueError("Invalid reference unit.")
+        if unit is None:
+            unit=label
+        if unit!=label:
+            raise ValueError("Mixed reference units.")
+        values.append(Fraction(_reference_ticks(value,decimal_comma=sep==";"),1))
+    n=len(values)
+    if not n:
+        raise ValueError("Empty reference measurements.")
+    total=sum(values)
+    center=total/n
+    mid=median(values)
+    mad=median([abs(v-mid) for v in values])
+    def render(ticks):
+        # The exact median/MAD may need up to two extra decimal places.
+        digits=Fraction(ticks)*100
+        if digits.denominator!=1:
+            raise ValueError("Unexpected reference precision.")
+        k=digits.numerator
+        whole,tail=divmod(abs(k),10**14)
+        return ("-" if k<0 else "")+str(whole)+(f".{tail:014d}".rstrip("0") if tail else "")
+    def sqrt_round(q):
+        lower=isqrt(q.numerator//q.denominator)
+        threshold=Fraction((2*lower+1)**2,4)
+        return lower+int(q>threshold or (q==threshold and lower%2==1))
+    sd=se=None
+    if n>1:
+        variance=sum((v-center)**2 for v in values)/(n-1)
+        sd=render(sqrt_round(variance))
+        se=render(sqrt_round(variance/n))
+    return {"schema":"cano.measurement.v1","unit":unit,"count":n,
+            "sum":render(total),"mean":render(round(center)),"mean_decimal_places":12,
+            "min":render(min(values)),"max":render(max(values)),
+            "sample_stddev":sd,"mean_standard_error":se,"spread_decimal_places":12,
+            "median":render(mid),"median_absolute_deviation":render(mad),
+            "provider_calls":0,"input_sha256":hashlib.sha256(raw).hexdigest()}
+
+def summarize_measurements(raw):
+    """Return a summary only when both calculation paths agree."""
+    result=_primary_summary(raw)
+    try:
+        expected=_reference_summary(raw)
+        if json.dumps(result,sort_keys=True,allow_nan=False)!=json.dumps(expected,sort_keys=True,allow_nan=False):
+            raise ValueError("Summary disagreement.")
+    except (ValueError,TypeError,RecursionError) as exc:
+        raise ValueError("Bağımsız ölçüm özeti denetimi başarısız; sonuç yayınlanmadı.") from exc
+    return result
 
 def render_measurement_audit(st,*,owner_key=None):
     if not isinstance(owner_key,str) or not owner_key.strip():
