@@ -456,6 +456,13 @@ class AgentColony:
 
     def list_accepted_feedback(self, agent_id, *, limit=50, offset=0):
         """List only this agent's active lessons for explicit owner review."""
+        return self._list_feedback(agent_id, accepted=1, limit=limit, offset=offset)
+
+    def list_pending_feedback(self, agent_id, *, limit=50, offset=0):
+        """List durable pending and withdrawn lessons, scoped to this agent."""
+        return self._list_feedback(agent_id, accepted=0, limit=limit, offset=offset)
+
+    def _list_feedback(self, agent_id, *, accepted, limit, offset):
         if type(limit) is not int or not 1 <= limit <= 100:
             raise ValueError("Invalid feedback page size")
         if type(offset) is not int or offset < 0:
@@ -464,8 +471,8 @@ class AgentColony:
         with self._db() as db:
             return [dict(row) for row in db.execute(
                 "SELECT id,agent_id,task,lesson,evidence,created_at FROM colony_feedback "
-                "WHERE agent_id=? AND accepted=1 ORDER BY id DESC LIMIT ? OFFSET ?",
-                (agent_id, limit, offset)).fetchall()]
+                "WHERE agent_id=? AND accepted=? ORDER BY id DESC LIMIT ? OFFSET ?",
+                (agent_id, accepted, limit, offset)).fetchall()]
 
     def withdraw_feedback(self, agent_id, feedback_id, *, approved=False):
         """Return an accepted lesson to review without deleting its evidence.
@@ -490,7 +497,7 @@ class AgentColony:
                        (feedback_id, agent_id))
             return {"id": feedback_id, "agent_id": agent_id, "status": "returned_to_review"}
 
-    def approve_feedback(self, feedback_id, *, approved=False):
+    def approve_feedback(self, feedback_id, *, approved=False, agent_id=None):
         """Activate one previously pending lesson after an explicit owner action."""
         if approved is not True:
             raise PermissionError("Explicit lesson approval required")
@@ -502,7 +509,7 @@ class AgentColony:
                 "SELECT id,agent_id,task,lesson,accepted FROM colony_feedback WHERE id=?",
                 (feedback_id,),
             ).fetchone()
-            if row is None:
+            if row is None or (agent_id is not None and row["agent_id"] != agent_id):
                 raise KeyError(feedback_id)
             if row["accepted"]:
                 return {"id": row["id"], "agent_id": row["agent_id"],
