@@ -108,6 +108,41 @@ class CompareTest(unittest.TestCase):
             self.assertEqual(left.read_bytes(),a)
             self.assertEqual(right.read_bytes(),b+b"\n")
 
+    def test_independent_reproduction_rejects_fault_in_primary_engine(self):
+        import json
+        from core import cano_measurement_compare as engine
+        left=csv([("A",1,"mm"),("B",4,"mm")])
+        right=csv([("A",3,"mm"),("B",0,"mm")])
+        correct=engine.compare_measurements(left,right,"0")
+        for key,value in (("root_mean_square_delta","3"),("mean_signed_delta","1"),
+                          ("mean_absolute_delta","4"),("max_delta","2"),
+                          ("outliers",[]),("status","match")):
+            with self.subTest(key=key):
+                faulty=dict(correct,**{key:value})
+                with patch.object(engine,"compare_measurements",return_value=faulty):
+                    with self.assertRaises(ValueError):
+                        engine.verify_measurement_comparison(left,right,json.dumps(faulty).encode(),"0")
+        with patch.object(engine,"compare_measurements",side_effect=AssertionError("primary called")):
+            verified=engine.verify_measurement_comparison(left,right,json.dumps(correct).encode(),"0")
+        self.assertEqual(verified["status"],"reproduced")
+        self.assertEqual(verified["verification_method"],"integer_exact_v1")
+
+    def test_independent_reproduction_extreme_and_half_even_boundaries(self):
+        import json
+        from core.cano_measurement_compare import verify_measurement_comparison
+        cases=[
+            (csv([("A",0,"mm"),("B",0,"mm")]),csv([("A","0.000000000001","mm"),("B",0,"mm")]),"0"),
+            (csv([("A",0,"mm"),("B",0,"mm")]),csv([("A","-0.000000000003","mm"),("B",0,"mm")]),"0"),
+            (csv([("A","999999999999999999.999999999999","mm")]),
+             csv([("A","-999999999999999999.999999999999","mm")]),"0"),
+            (csv([("A",1,"mm")]),csv([("B",2,"mm")]),"0"),
+            (csv([("A",1,"mm")]),csv([("A",1,"mm")]),"0"),
+        ]
+        for a,b,tol in cases:
+            receipt=json.dumps(compare_measurements(a,b,tol)).encode()
+            with self.subTest(a=a,b=b):
+                self.assertEqual(verify_measurement_comparison(a,b,receipt,tol)["status"],"reproduced")
+
     def test_streamlit_explicit_compare(self):
         from importlib.util import find_spec
         if not find_spec("streamlit"): self.skipTest("Streamlit not installed")
