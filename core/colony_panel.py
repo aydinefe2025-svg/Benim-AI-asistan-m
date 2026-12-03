@@ -332,13 +332,19 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
                     st.session_state[page_key] = offset + 50
                     st.rerun()
                     return
-                with st.form("cano_feedback_withdraw_" + selected, clear_on_submit=True):
-                    feedback_id = st.selectbox(
-                        "Geri çekilecek ders", list(choices),
-                        format_func=lambda value: f"#{value} · {choices[value]['lesson'][:180]}")
+                feedback_id = st.selectbox(
+                    "Geri çekilecek ders", list(choices),
+                    format_func=lambda value: f"#{value} · {choices[value]['lesson'][:180]}",
+                    key="cano_active_feedback_choice_" + selected)
+                feedback_item = choices[feedback_id]
+                st.write("Ders:", feedback_item["lesson"])
+                st.write("Görev:", feedback_item["task"])
+                st.write("Kanıt:", feedback_item["evidence"])
+                with st.form("cano_feedback_withdraw_" + selected + "_" + str(feedback_id),
+                             clear_on_submit=True):
                     confirm = st.checkbox(
                         "Bu dersi etkin hafızadan çıkarmayı onaylıyorum",
-                        value=False, key="cano_feedback_withdraw_confirm_" + selected)
+                        value=False, key="cano_feedback_withdraw_confirm_" + selected + "_" + str(feedback_id))
                     withdraw = st.form_submit_button("Dersi yeniden incelemeye al")
                 if withdraw:
                     if confirm is not True:
