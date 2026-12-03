@@ -30,6 +30,8 @@ class OfflineLessonTest(unittest.TestCase):
         self.assertEqual(hit["feedback_id"],self.item)
         self.assertEqual(hit["lesson"],"Kalibre edilmiş teraziyi kullan.")
         self.assertEqual(hit["provider_calls"],0)
+        self.assertEqual(hit["evidence"],"evidence")
+        self.assertFalse(hit["evidence_excerpt"])
         self.assertEqual(before,self.path.read_bytes())
 
     def test_near_match_abstains_and_withdrawal_applies_immediately(self):
@@ -51,6 +53,9 @@ class OfflineLessonTest(unittest.TestCase):
             self.c.feedback(self.a,f"other task {i}","different fixture text","evidence",accepted=True)
         r=find_offline_lesson(self.c,self.a,TASK)
         self.assertEqual((r["status"],r["feedback_id"]),("found",self.item))
+        self.assertEqual(r["evidence"],"evidence")
+        self.c.withdraw_feedback(self.a,self.item,approved=True)
+        self.assertEqual(find_offline_lesson(self.c,self.a,TASK)["evidence"],"independent evidence")
 
     def test_streamlit_exact_lookup_and_signout(self):
         from importlib.util import find_spec
@@ -70,6 +75,8 @@ render_offline_lesson(st,c,{self.a!r},owner_key="fixture" if st.session_state.ge
         app.text_input[0].set_value(TASK);app.button[0].click().run()
         self.assertFalse(app.exception)
         self.assertEqual(app.text[0].value,"Kalibre edilmiş teraziyi kullan.")
+        self.assertEqual(app.text[1].value,"evidence")
+        self.assertEqual(len(app.text),2)
         app.session_state["signed_in"]=False
         app.run()
         self.assertFalse(app.exception)
