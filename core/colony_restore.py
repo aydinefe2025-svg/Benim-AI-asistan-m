@@ -96,6 +96,8 @@ def _restore_empty_colony(colony, snapshot, *, before_commit=None):
                 or not 0 <= row["candidate_passed"] <= total
                 or row["baseline_reproducible"] not in (0, 1)
                 or row["candidate_reproducible"] not in (0, 1)
+                or not 0 <= row["improved_cases"] <= min(total - row["baseline_passed"], row["candidate_passed"])
+                or not 0 <= row["regressed_cases"] <= min(row["baseline_passed"], total - row["candidate_passed"])
                 or not 0 <= row["improved_cases"] + row["regressed_cases"] <= total
                 or (row["candidate_passed"] - row["baseline_passed"]
                     != row["improved_cases"] - row["regressed_cases"])):
