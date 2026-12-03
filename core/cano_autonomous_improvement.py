@@ -8,6 +8,7 @@ the candidate automatically.
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
 
 from core.agent_review_loop import AgentReviewLoop
 from core.provider_failure import failure_category
@@ -75,6 +76,26 @@ def generate_lesson_candidate(review, *, client, model):
     return candidate
 
 
+
+@contextmanager
+def _unchanged_memory(colony):
+    """Detect commits by other connections without holding a read transaction.
+
+    SQLite data_version is connection-local: keep this observer open through
+    the comparison. Even withdrawal followed by reapproval invalidates it.
+    Conservatively reject unrelated commits to the same local database too.
+    """
+    with colony._db() as observer:
+        version = observer.execute("PRAGMA data_version").fetchone()[0]
+
+        def check():
+            if observer.execute("PRAGMA data_version").fetchone()[0] != version:
+                raise RuntimeError("Memory changed during candidate comparison")
+
+        yield check
+        check()
+
+
 def evaluate_lesson_candidate(
     colony,
     agent_id: str,
@@ -112,20 +133,21 @@ def evaluate_lesson_candidate(
             raise ValueError("Candidate lesson scope is invalid")
         _reject_obvious_sensitive_text(candidate_task)
     reject_deterministic_memory_cases(cases)
-    baseline_responder = lambda prompt: colony.run(
-        agent_id, prompt, client=client, model=model,
-        include_lessons=True,
-    )["output"]
-    candidate_responder = lambda prompt: colony.run(
-        agent_id, prompt, client=client, model=model,
-        include_lessons=True, additional_lessons=(lesson,),
-        additional_lesson_task=candidate_task,
-    )["output"]
-    measured = run_paired_benchmark(
-        "approved-memory", "candidate-memory", cases,
-        baseline_responder, candidate_responder,
-        source_refs=(dataset_ref.strip(),), safety_pass=False,
-    )
+    with _unchanged_memory(colony) as check:
+        def respond(prompt, *, candidate=False):
+            check()
+            options = ({"additional_lessons": (lesson,),
+                        "additional_lesson_task": candidate_task} if candidate else {})
+            result = colony.run(agent_id, prompt, client=client, model=model,
+                                include_lessons=True, **options)
+            check()
+            return result["output"]
+
+        measured = run_paired_benchmark(
+            "approved-memory", "candidate-memory", cases,
+            respond, lambda prompt: respond(prompt, candidate=True),
+            source_refs=(dataset_ref.strip(),), safety_pass=False,
+        )
     # An exact-match score is deliberately only a proposal gate. A human must
     # inspect the lesson and benchmark before it enters future task context.
     eligible = (
@@ -203,15 +225,17 @@ def run_bounded_improvement_cycle(
         }
     try:
         lesson = generate_lesson_candidate(review, client=client, model=model)
-        measured = evaluate_lesson_candidate(
-            colony, author_id, lesson, cases, client=client, model=model,
-            dataset_ref=dataset_ref, candidate_task=task,
-        )
-        if measured["eligible"] and holdout is not None:
-            held = evaluate_lesson_candidate(
-                colony, author_id, lesson, holdout, client=client, model=model,
-                dataset_ref=holdout_dataset_ref, candidate_task=task,
+        with _unchanged_memory(colony) as check:
+            measured = evaluate_lesson_candidate(
+                colony, author_id, lesson, cases, client=client, model=model,
+                dataset_ref=dataset_ref, candidate_task=task,
             )
+            check()
+            if measured["eligible"] and holdout is not None:
+                held = evaluate_lesson_candidate(
+                    colony, author_id, lesson, holdout, client=client, model=model,
+                    dataset_ref=holdout_dataset_ref, candidate_task=task,
+                )
     except Exception as exc:
         # Keep the completed review durable, but never expose provider exception
         # text or save an untested candidate lesson.
