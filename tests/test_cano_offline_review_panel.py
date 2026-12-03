@@ -68,3 +68,20 @@ class ReviewPanelTest(unittest.TestCase):
         with patch.object(self.colony,"list_pending_feedback",side_effect=AssertionError("already stored")):
             render_offline_review(self.st,self.colony,self.a,owner_key="scope1")
         self.assertEqual(len(self.st.successes),1)
+
+    def test_reports_overflow_without_claiming_sample_is_entire_queue(self):
+        with self.colony._db() as db:
+            db.executemany(
+                "INSERT INTO colony_feedback(agent_id,task,lesson,evidence,accepted,created_at) VALUES(?,?,?,?,?,?)",
+                [(self.a,"task",f"extra {i}",f"fixture:{i}",state,"2026-12-03")
+                 for state, count in ((0,50),(1,49)) for i in range(count)])
+        before=self.path.read_bytes()
+        self.st.clicked=True
+        with patch.object(socket,"socket",side_effect=AssertionError("network")), patch.object(
+                self.colony,"run",side_effect=AssertionError("provider")):
+            render_offline_review(self.st,self.colony,self.a,owner_key="scope1")
+        self.assertEqual(self.path.read_bytes(),before)
+        self.assertEqual(len(self.st.successes),1)
+        self.assertIn("50+ bekleyen, 50 kabul",self.st.successes[0])
+        self.assertIn("0 model",self.st.successes[0])
+        self.assertNotIn("fixture:",self.st.successes[0])
