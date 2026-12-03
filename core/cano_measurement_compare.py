@@ -144,16 +144,104 @@ def _unique_json_object(pairs):
         result[key]=value
     return result
 
+def _reference_ticks(text,decimal_comma=True):
+    """Parse bounded decimal text directly into integer picounits."""
+    if type(text) is not str:
+        raise ValueError("Invalid reference number.")
+    text=text.strip()
+    sign=-1 if text.startswith("-") else 1
+    if text.startswith(("+","-")):
+        text=text[1:]
+    if decimal_comma:
+        text=text.replace(",",".")
+    parts=text.split(".")
+    if (len(parts)>2 or not 1<=len(parts[0])<=18
+            or (len(parts)==2 and not 1<=len(parts[1])<=12)
+            or any(not part.isascii() or not part.isdigit() for part in parts)):
+        raise ValueError("Invalid reference number.")
+    fraction=parts[1] if len(parts)==2 else ""
+    return sign*(int(parts[0])*10**12+int(fraction.ljust(12,"0")))
+
+def _reference_records(text,separator):
+    """Independent CSV state machine with strict closing-quote handling."""
+    fields=[]
+    field=[]
+    state="start"
+    i=0
+    while i<len(text):
+        char=text[i]
+        i+=1
+        if state=="quoted":
+            if char=='"':
+                state="closed"
+            else:
+                field.append(char)
+            continue
+        if state=="closed" and char=='"':
+            field.append(char)
+            state="quoted"
+            continue
+        if char==separator or char in "\r\n":
+            fields.append("".join(field))
+            field=[]
+            state="start"
+            if char!=separator:
+                if char=="\r" and i<len(text) and text[i]=="\n":
+                    i+=1
+                yield fields
+                fields=[]
+            continue
+        if state=="closed":
+            raise ValueError("Invalid character after CSV quote.")
+        if state=="start" and char=='"':
+            state="quoted"
+        else:
+            field.append(char)
+            state="plain"
+    if state=="quoted":
+        raise ValueError("Unterminated CSV quote.")
+    if fields or field or state!="start":
+        yield fields+["".join(field)]
+
+def _reference_read(raw):
+    """Validate original bytes without the production CSV or Decimal parser."""
+    if type(raw) is not bytes or not 1<=len(raw)<=MAX_BYTES:
+        raise ValueError("Invalid reference CSV size.")
+    text=raw.decode("utf-8-sig")
+    header=text.splitlines()[0] if text else ""
+    sep=HEADER.get(header)
+    if not sep:
+        raise ValueError("Invalid reference CSV header.")
+    records=iter(_reference_records(text,sep))
+    next(records)
+    result={}
+    unit=None
+    for row in records:
+        if len(row)!=3 or len(result)>=MAX_ROWS:
+            raise ValueError("Invalid reference CSV row.")
+        ident,number,label=(item.strip() for item in row)
+        if (not 1<=len(ident)<=80 or not ident[0].isascii()
+                or not ident[0].isalnum() or any(not c.isascii() or
+                    not (c.isalnum() or c in "_.:-") for c in ident)
+                or ident in result):
+            raise ValueError("Invalid reference CSV identifier.")
+        if not 1<=len(label)<=32 or any(not(c.isalnum() or c in "%°µμ²³/·^-._*() ") for c in label):
+            raise ValueError("Invalid reference unit.")
+        if unit is None:
+            unit=label
+        if label!=unit:
+            raise ValueError("Mixed reference units.")
+        result[ident]=_reference_ticks(number,decimal_comma=sep==";")
+    if not result:
+        raise ValueError("Empty reference measurements.")
+    return result,unit
+
+
 def _integer_reference(left,right,tolerance):
-    """Separate exact integer arithmetic; shares only validated CSV parsing."""
+    """Separate exact integer arithmetic and independent CSV parsing."""
     from fractions import Fraction
     from math import isqrt
     scale=10**12
-    def ticks(value):
-        exact=Fraction(value)*scale
-        if exact.denominator!=1:
-            raise ValueError("Invalid measurement precision.")
-        return exact.numerator
     def render(value):
         sign="-" if value<0 else ""
         whole,frac=divmod(abs(value),scale)
@@ -164,11 +252,11 @@ def _integer_reference(left,right,tolerance):
         midpoint=denominator*(2*lower+1)**2
         actual=4*numerator
         return lower+int(actual>midpoint or (actual==midpoint and lower%2==1))
-    tol=ticks(_number(tolerance))
+    tol=_reference_ticks(tolerance)
     if tol<0:
         raise ValueError("Tolerans sıfır veya pozitif olmalı.")
-    a,unit_a=_read(left)
-    b,unit_b=_read(right)
+    a,unit_a=_reference_read(left)
+    b,unit_b=_reference_read(right)
     if unit_a!=unit_b:
         raise ValueError("İki dosyanın birimi aynı olmalı.")
     only_left=[]
@@ -181,7 +269,7 @@ def _integer_reference(left,right,tolerance):
         elif key not in b:
             only_left.append(key)
         else:
-            difference=ticks(b[key])-ticks(a[key])
+            difference=b[key]-a[key]
             deltas.append(difference)
             if abs(difference)>tol:
                 outliers.append({"id":key,"delta":render(abs(difference))})
