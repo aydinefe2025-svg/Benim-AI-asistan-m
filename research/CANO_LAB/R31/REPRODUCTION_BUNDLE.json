@@ -1,0 +1,81 @@
+{
+  "receipt": {
+    "project": "CANO Lab R31",
+    "upstream": "01dd7f55d943cf127b20759234f8fd1b1b96732e",
+    "status": "ACCEPTED_SIMULATION_ONLY",
+    "results": {
+      "status": "ACCEPTED_SIMULATION_ONLY",
+      "steps": 172400,
+      "cycles": 8,
+      "clipped": 2715,
+      "clipped_percent": 1.5748259860788862,
+      "joint_clip": [
+        0,
+        0,
+        2674,
+        0,
+        0,
+        41
+      ],
+      "rms_Nm": [
+        0.2375616549404001,
+        0.17158552690957293,
+        0.27498069528844526,
+        0.2279048919483839,
+        0.006363356384000271,
+        0.3198345862508303
+      ],
+      "mass_g": {
+        "sample_A": 73.0100757320091,
+        "sample_B": 100.01319106397393
+      },
+      "reference_post_g": 50.007030379858655,
+      "spring_peak_Nm": 0.4505092518398161,
+      "elbow_rad": [
+        0.6299562828569283,
+        1.3020370073592644
+      ],
+      "same_initial_conditions_comparison": {
+        "no_spring_clipped": 23265,
+        "spring_original_clipped": 6078,
+        "spring_timing_clipped": 2715,
+        "reduction_vs_no_spring_percent": 88.33010960670535,
+        "reduction_vs_spring_original_percent": 55.330700888450146,
+        "duration_increase_percent": 8.838383838383844
+      },
+      "scope": "Ideal spring and fixed motor torque cap. Different durations in R31. No real motor thermal, spring mount, fatigue, full strength, electronics or physical hardware authorization."
+    },
+    "joint_envelope_screen": {
+      "method": "Conservative triangle bounding box selection in 50 mm square around elbow axis at 0.63,0.96,1.294 rad; original visual meshes only",
+      "axial_mm": {
+        "servo": [
+          -1.5,
+          38.1
+        ],
+        "upper_arm": [
+          -6.8,
+          43.2
+        ],
+        "lower_arm": [
+          -12,
+          52.4
+        ]
+      },
+      "limits": "Not collision-free mount or continuous sweep; no spring assembly designed."
+    },
+    "archive": {
+      "name": "CANO_Lab_R31_Timing_Acceptance.zip",
+      "sha256": "27252a93c42b03ea7eb0f7f33081fb7897de675fa71143ec6dc4ec4607257d96",
+      "bytes": 22857,
+      "manifest": 6,
+      "sandbox": "cano-lab-r23-recovery",
+      "key": "cano-lab/r31/CANO_Lab_R31_Timing_Acceptance.zip"
+    },
+    "hardware_authorized": false
+  },
+  "files": {
+    "r31_full.py": "from pathlib import Path\nimport json,numpy as np\nfrom r30_pan import Candidate\nfrom r17_physics import Controller\np=Path('/workspace')\nclass Full(Candidate):\n def cycle(self,*args):\n  x=super().cycle(*args)\n  row={'sample':x['sample'],'steps':self.tick,'clipped':self.clipped,'joint_clip':self.joint_clip.tolist()}\n  with (p/'R31_PROGRESS.jsonl').open('a') as f:f.write(json.dumps(row)+'\\n')\n  print(row,flush=True)\n  return x\nb=Full(1.5);r=Controller(b).run()\nout={'result':r,'steps':b.tick,'clipped':b.clipped,'joint_clip':b.joint_clip.tolist(),'rms_Nm':np.sqrt(b.torque2/max(1,b.total)).tolist(),'by_phase':b.by_phase,'elbow_rad':[b.elbow_lo,b.elbow_hi],'spring_peak_Nm':b.spring_peak,'audit':b.audit}\n(p/'R31_FULL.json').write_text(json.dumps(out,indent=2))\nprint(r['status'],len(r['cycles']),b.tick,b.clipped,flush=True)\n",
+    "R31_SUMMARY.json": "{\n  \"status\": \"ACCEPTED_SIMULATION_ONLY\",\n  \"steps\": 172400,\n  \"cycles\": 8,\n  \"clipped\": 2715,\n  \"clipped_percent\": 1.5748259860788862,\n  \"joint_clip\": [\n    0,\n    0,\n    2674,\n    0,\n    0,\n    41\n  ],\n  \"rms_Nm\": [\n    0.2375616549404001,\n    0.17158552690957293,\n    0.27498069528844526,\n    0.2279048919483839,\n    0.006363356384000271,\n    0.3198345862508303\n  ],\n  \"mass_g\": {\n    \"sample_A\": 73.0100757320091,\n    \"sample_B\": 100.01319106397393\n  },\n  \"reference_post_g\": 50.007030379858655,\n  \"spring_peak_Nm\": 0.4505092518398161,\n  \"elbow_rad\": [\n    0.6299562828569283,\n    1.3020370073592644\n  ],\n  \"same_initial_conditions_comparison\": {\n    \"no_spring_clipped\": 23265,\n    \"spring_original_clipped\": 6078,\n    \"spring_timing_clipped\": 2715,\n    \"reduction_vs_no_spring_percent\": 88.33010960670535,\n    \"reduction_vs_spring_original_percent\": 55.330700888450146,\n    \"duration_increase_percent\": 8.838383838383844\n  },\n  \"scope\": \"Ideal spring and fixed motor torque cap. Different durations in R31. No real motor thermal, spring mount, fatigue, full strength, electronics or physical hardware authorization.\"\n}",
+    "SHA256SUMS_R31.txt": "9015a1afc2221b131b1f6489c3fce2c6e902ff45921c30374079719cdbead16a  r31_full.py\n33a3eed166e810d84d0b460189446c0a00505c4e229dcfb0be606e900420c1ba  r30_pan.py\n550d3be31d274deeb62cbdebeffe9923d3bffd7dbd09272fbf26d28356141bae  r27_verify.py\nbd98aac32f4c5495582bb3c2426413b2fa90e0a36aab9b4af0c008c38494d24b  R31_FULL.json\n47b9470be4e3027b6d84a849838a93f7b4762df10a89d04e5fa2d78f842dea31  R31_PROGRESS.jsonl\naf30630fd594220298344032f3b145e37c4d89252f7c371e247a5e8ab75fa720  R31_SUMMARY.json\n"
+  }
+}
