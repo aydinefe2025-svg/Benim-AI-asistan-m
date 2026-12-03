@@ -1,0 +1,27 @@
+{
+  "project": "CANO Lab R34",
+  "upstream": "f0a12dab61fb106007dd3848d197353693b5c092",
+  "status": "OFFLINE_SYNTHETIC_TESTS_ACCEPTED",
+  "tests": {
+    "red": 20,
+    "green": 20,
+    "command": "python -m unittest -v test_telemetry"
+  },
+  "scope": "Offline six-axis telemetry evidence screening; run/sequence/time/serial/coverage checks, explicit per-axis current and temperature bounds including uncertainty, bus voltage bounds, sampled current-square and net bus energy estimates. Physical provenance cannot be established by input label. No hardware control.",
+  "sample": {
+    "origin": "synthetic",
+    "duration_s": 2,
+    "frames": 3,
+    "bus_net_energy_estimate_J": 24,
+    "current_squared_integral_per_axis_A2s": 0.08
+  },
+  "limits": "Example limits are synthetic; real motor model, verified calibration, bus current limit, ambient temperature, cooling, speed/load series and physical tests remain open. No new physics or actual hardware data. Supporting test-writing reference unavailable.",
+  "archive": {
+    "name": "CANO_Lab_R34_Telemetry.zip",
+    "sha256": "1722908e6c9fceaa6276bfb14d61e57c037e4606b56864563b789cf5ae5ed982",
+    "bytes": 8278,
+    "manifest": 8,
+    "library_file_id": "libfile_66033d06d54c8191a9baf31d69245986"
+  },
+  "hardware_authorized": false
+}
