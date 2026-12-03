@@ -1,0 +1,9 @@
+# J0740 coupled equilibrium/kinematic experiments, 2026-12-03
+
+Three actual guarded native #1224 t=0 runs exit 0. First-integral rigid rotation reference fit on 21,235,392 quadrature points; 15,192 volume cells, 3,032 active cells. Native first refit mass and J relative differences -3.33e-16 and 8.88e-16; five conservative moments L2 relative 3.435675804e-16. Native H/M 0.009944271995 / 0.0005904215672. Previous constraint-only best is not preserved.
+
+Shift-only kinematic LSMR 50 iteration cap: 0.01318505657 -> 0.003890014955; native refit H/M 0.01007033421 / 0.0007305759382. Rejected as joint solution.
+
+Joint tracefree curvature + shift candidate from copied same-project joint4 data: adjoint relative error 1.628368528e-14, 40-iteration cap. Frozen-source M 9.782241816e-5 -> 2.301820358e-5, kinematic 0.01165589169 -> 0.006736919611. Refit cold reference, real native H/M 0.0002718219491548517 / 0.00012949723280948782, mass/J relative -1.1102230246251565e-15 / -4.440892098500626e-16, positive energy all 274625 vertices, five-component volume moment relative 3.183920164e-16. No new full block gate or time evolution. Matter feedback worsens momentum vs frozen prediction; axisymmetry and stationary Einstein-Euler equations remain open. Do not authorize evolution or merge. Original model and thresholds unchanged.
+
+Source, raw candidate, actual compact native output arrays, logs and parameters: https://chatgpt.com/library?file_id=libfile_b95029d2b74c8191a77993dceabe0186 ; 77/77 SHA verification, archive 217508246 bytes SHA256 26fbc3205c955f8cc8661e751a5236d18c1565ba44ab1b165b3e8f9b8fbcb79e, byte-identical Library readback. No private raw data published on GitHub.
