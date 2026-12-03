@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import uuid
 
 ACTIONS={"pending":"list_pending_feedback","accepted":"list_accepted_feedback"}
 ID=re.compile(r"[a-zA-Z0-9_.:-]{1,128}")
@@ -86,6 +87,24 @@ class OfflineMotor:
                 raise ValueError("invalid saved step identifiers")
             results.append(value)
         return results
+
+    def resume_or_start(self,plan):
+        """Atomically recover unfinished work for this trusted scope and exact plan."""
+        steps=self._plan(plan)
+        digest=_fingerprint(["v1",steps])
+        with closing(sqlite3.connect(self._journal,timeout=8)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row=db.execute(
+                "SELECT j.job FROM offline_jobs AS j WHERE j.scope=? AND j.plan=? "
+                "AND (SELECT COUNT(*) FROM offline_steps AS s WHERE s.job=j.job)<? "
+                "ORDER BY j.rowid DESC LIMIT 1",
+                (self._scope_id,digest,len(steps))).fetchone()
+            if row is not None:
+                self._saved_results(db,row[0],steps)
+                return row[0]
+            job=uuid.uuid4().hex
+            db.execute("INSERT INTO offline_jobs VALUES(?,?,?)",(job,self._scope_id,digest))
+            return job
 
     def run(self,job,plan,*,max_steps=32):
         if type(job) is not str or not ID.fullmatch(job):
