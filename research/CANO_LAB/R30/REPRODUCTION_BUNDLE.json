@@ -1,0 +1,245 @@
+{
+  "receipt": {
+    "project": "CANO Lab R30",
+    "upstream": "f32b6420506aed1a6673aa808b919940cf70cdc1",
+    "status": "MATCHED_CONTROL_ACCEPTED_SIMULATION_ONLY",
+    "results": {
+      "matched_full": {
+        "steps": 158400,
+        "cycles_each": 8,
+        "no_spring_clip": 23265,
+        "spring_clip": 6078,
+        "total_reduction_percent": 73.8749194068343,
+        "elbow_clip_before": 19361,
+        "elbow_clip_after": 2155,
+        "elbow_reduction_percent": 88.86937658178813,
+        "rms_before_Nm": [
+          0.2719773740374955,
+          0.1789080715160103,
+          0.5379854332371306,
+          0.23261052207257066,
+          0.006197432859995596,
+          0.3197479355973384
+        ],
+        "rms_after_Nm": [
+          0.27218440899876956,
+          0.16905453692795305,
+          0.2673802962487354,
+          0.22925190858798938,
+          0.006203343638163337,
+          0.3195749007364567
+        ]
+      },
+      "pan_screen": [
+        {
+          "factor": 1,
+          "ok": true,
+          "reason": null,
+          "steps": 19800,
+          "clipped": 1144,
+          "joint_clip": [
+            824,
+            0,
+            276,
+            0,
+            0,
+            44
+          ],
+          "rms_Nm": [
+            0.3244389207575362,
+            0.18061048620303893,
+            0.286944866618188,
+            0.23923860763724747,
+            0.006680741640783055,
+            0.3843671380765576
+          ],
+          "by_phase": {
+            "empty_before": 0,
+            "approach_high": 783,
+            "approach_lower": 41,
+            "close": 0,
+            "hold": 0,
+            "lift": 0,
+            "lift_hold": 0,
+            "carry": 0,
+            "carry_hold": 0,
+            "lower": 152,
+            "release": 124,
+            "retract": 0,
+            "measure": 0,
+            "scan_return": 0,
+            "return_high": 0,
+            "return_lower": 0,
+            "return_close": 41,
+            "return_grip": 3,
+            "return_lift": 0,
+            "return_hold": 0,
+            "return_carry": 0,
+            "return_place": 0,
+            "return_release": 0,
+            "return_retract": 0,
+            "empty_after": 0
+          },
+          "elbow_rad": [
+            0.6299562828575043,
+            1.2940780702469146
+          ],
+          "spring_peak_Nm": 0.44851951756172864
+        },
+        {
+          "factor": 1.5,
+          "ok": true,
+          "reason": null,
+          "steps": 21550,
+          "clipped": 421,
+          "joint_clip": [
+            0,
+            0,
+            380,
+            0,
+            0,
+            41
+          ],
+          "rms_Nm": [
+            0.28236054723650733,
+            0.18471979819847803,
+            0.29529243520607373,
+            0.23970227131257002,
+            0.006946107839313992,
+            0.39456984413892693
+          ],
+          "by_phase": {
+            "empty_before": 0,
+            "approach_high": 0,
+            "approach_lower": 0,
+            "close": 0,
+            "hold": 0,
+            "lift": 0,
+            "lift_hold": 0,
+            "carry": 0,
+            "carry_hold": 0,
+            "lower": 171,
+            "release": 141,
+            "retract": 0,
+            "measure": 0,
+            "scan_return": 0,
+            "return_high": 0,
+            "return_lower": 0,
+            "return_close": 40,
+            "return_grip": 1,
+            "return_lift": 0,
+            "return_hold": 0,
+            "return_carry": 0,
+            "return_place": 62,
+            "return_release": 6,
+            "return_retract": 0,
+            "empty_after": 0
+          },
+          "elbow_rad": [
+            0.6299562828569283,
+            1.2940780703008359
+          ],
+          "spring_peak_Nm": 0.44851951757520897
+        },
+        {
+          "factor": 2,
+          "ok": true,
+          "reason": null,
+          "steps": 23300,
+          "clipped": 732,
+          "joint_clip": [
+            0,
+            0,
+            691,
+            0,
+            0,
+            41
+          ],
+          "rms_Nm": [
+            0.2546644011675928,
+            0.19243139718504407,
+            0.3111811688123073,
+            0.23927664391785516,
+            0.007283753382886145,
+            0.40188228503721984
+          ],
+          "by_phase": {
+            "empty_before": 0,
+            "approach_high": 0,
+            "approach_lower": 0,
+            "close": 0,
+            "hold": 0,
+            "lift": 0,
+            "lift_hold": 0,
+            "carry": 0,
+            "carry_hold": 0,
+            "lower": 188,
+            "release": 151,
+            "retract": 0,
+            "measure": 0,
+            "scan_return": 0,
+            "return_high": 0,
+            "return_lower": 0,
+            "return_close": 40,
+            "return_grip": 1,
+            "return_lift": 0,
+            "return_hold": 0,
+            "return_carry": 0,
+            "return_place": 216,
+            "return_release": 136,
+            "return_retract": 0,
+            "empty_after": 0
+          },
+          "elbow_rad": [
+            0.6299562828338136,
+            1.2940780703426116
+          ],
+          "spring_peak_Nm": 0.4485195175856529
+        }
+      ],
+      "chosen_single_cycle_factor": 1.5,
+      "single_cycle_clip_reduction_percent": 63.1993006993007,
+      "single_cycle_duration_increase_percent": 8.83838383838384,
+      "spring_requirements": {
+        "k_Nm_per_rad": 0.25,
+        "k_Nmm_per_degree": 4.363323129985823,
+        "neutral_rad": -0.5,
+        "observed_angle_rad": [
+          0.6299562828569283,
+          1.2940780703008359
+        ],
+        "observed_moment_magnitude_Nm": [
+          0.28248907071423207,
+          0.44851951757520897
+        ],
+        "observed_energy_J": [
+          0.1596001501459808,
+          0.4023395152917964
+        ],
+        "full_model_joint_range_rad": [
+          -1.69,
+          1.69
+        ],
+        "full_range_max_abs_moment_Nm": 0.5475,
+        "full_range_max_energy_J": 0.5995125,
+        "scope": "Ideal torsional spring requirement only; no spring design, preload installation, fatigue, mount, or physical validation."
+      },
+      "limits": "Matched simulation control and three single-cycle candidates only; no full candidate acceptance, real motor model or physical production permission."
+    },
+    "archive": {
+      "name": "CANO_Lab_R30_Matched_Control.zip",
+      "sha256": "e3710a408d1415a7d106509ad42b20f54ab0123486ff44420d024ee1d65af709",
+      "bytes": 30275,
+      "manifest": 6,
+      "sandbox": "cano-lab-r23-recovery",
+      "key": "cano-lab/r30/CANO_Lab_R30_Matched_Control.zip"
+    },
+    "hardware_authorized": false
+  },
+  "files": {
+    "r30_control.py": "from pathlib import Path\nimport json,numpy as np\nfrom r27_verify import Backend\nfrom r17_physics import Controller\np=Path('/workspace')\nclass Matched(Backend):\n def cycle(self,*args):\n  x=super().cycle(*args)\n  row={'sample':x['sample'],'steps':self.tick,'clipped':self.clipped,'joint_clip':self.joint_clip.tolist()}\n  with (p/'R30_CONTROL_PROGRESS.jsonl').open('a') as f:f.write(json.dumps(row)+'\\n')\n  print(row,flush=True)\n  return x\nb=Matched(seed=2743,offsets={'reference':[.0005,-.0005],'sample_A':[-.0008,.0006],'sample_B':[.0007,.0008]})\nr=Controller(b).run()\nout={'result':r,'steps':b.tick,'clipped':b.clipped,'joint_clip':b.joint_clip.tolist(),'rms_Nm':np.sqrt(b.torque2/max(1,b.total)).tolist(),'audit':b.audit,'scope':'Same R29 seed/initial position, no spring.'}\n(p/'R30_CONTROL.json').write_text(json.dumps(out,indent=2))\nprint(r['status'],len(r['cycles']),b.tick,b.clipped,flush=True)\n",
+    "r30_pan.py": "from pathlib import Path\nimport json,numpy as np\nfrom r27_verify import Backend\np=Path('/workspace')\nclass Candidate(Backend):\n def __init__(self,factor):\n  super().__init__(seed=2743,offsets={'reference':[.0005,-.0005],'sample_A':[-.0008,.0006],'sample_B':[.0007,.0008]});self.factor=factor;self.elbow_lo=1e9;self.elbow_hi=-1e9;self.spring_peak=0.\n def start(self):\n  scene=super().start();self.M.jnt_stiffness[2]=.25;self.M.qpos_spring[2]=-.5;return scene\n def phase(self,name,target,seconds,*a,**kw):\n  if name in ('approach_high','return_carry','carry'):seconds*=self.factor\n  return super().phase(name,target,seconds,*a,**kw)\n def contacts(self,n):\n  q=float(self.D.qpos[2]);self.elbow_lo=min(q,self.elbow_lo);self.elbow_hi=max(q,self.elbow_hi);self.spring_peak=max(self.spring_peak,abs(.25*(q+.5)))\n  return super().contacts(n)\nif __name__=='__main__':\n rows=[]\n for factor in [1.,1.5,2.]:\n  b=Candidate(factor);scene=b.start()\n  try:r=b.cycle(scene,'sample_B','pan-screen');ok=bool(r['task_ok']);reason=None\n  except Exception as e:ok=False;reason=str(e)\n  row={'factor':factor,'ok':ok,'reason':reason,'steps':b.tick,'clipped':b.clipped,'joint_clip':b.joint_clip.tolist(),'rms_Nm':np.sqrt(b.torque2/max(1,b.total)).tolist(),'by_phase':b.by_phase,'elbow_rad':[b.elbow_lo,b.elbow_hi],'spring_peak_Nm':b.spring_peak,'audit':b.audit}\n  rows.append(row);(p/'R30_PAN_SCREEN.json').write_text(json.dumps(rows,indent=2));print({k:v for k,v in row.items() if k!='audit'},flush=True)\n",
+    "R30_SUMMARY.json": "{\n  \"matched_full\": {\n    \"steps\": 158400,\n    \"cycles_each\": 8,\n    \"no_spring_clip\": 23265,\n    \"spring_clip\": 6078,\n    \"total_reduction_percent\": 73.8749194068343,\n    \"elbow_clip_before\": 19361,\n    \"elbow_clip_after\": 2155,\n    \"elbow_reduction_percent\": 88.86937658178813,\n    \"rms_before_Nm\": [\n      0.2719773740374955,\n      0.1789080715160103,\n      0.5379854332371306,\n      0.23261052207257066,\n      0.006197432859995596,\n      0.3197479355973384\n    ],\n    \"rms_after_Nm\": [\n      0.27218440899876956,\n      0.16905453692795305,\n      0.2673802962487354,\n      0.22925190858798938,\n      0.006203343638163337,\n      0.3195749007364567\n    ]\n  },\n  \"pan_screen\": [\n    {\n      \"factor\": 1.0,\n      \"ok\": true,\n      \"reason\": null,\n      \"steps\": 19800,\n      \"clipped\": 1144,\n      \"joint_clip\": [\n        824,\n        0,\n        276,\n        0,\n        0,\n        44\n      ],\n      \"rms_Nm\": [\n        0.3244389207575362,\n        0.18061048620303893,\n        0.286944866618188,\n        0.23923860763724747,\n        0.006680741640783055,\n        0.3843671380765576\n      ],\n      \"by_phase\": {\n        \"empty_before\": 0,\n        \"approach_high\": 783,\n        \"approach_lower\": 41,\n        \"close\": 0,\n        \"hold\": 0,\n        \"lift\": 0,\n        \"lift_hold\": 0,\n        \"carry\": 0,\n        \"carry_hold\": 0,\n        \"lower\": 152,\n        \"release\": 124,\n        \"retract\": 0,\n        \"measure\": 0,\n        \"scan_return\": 0,\n        \"return_high\": 0,\n        \"return_lower\": 0,\n        \"return_close\": 41,\n        \"return_grip\": 3,\n        \"return_lift\": 0,\n        \"return_hold\": 0,\n        \"return_carry\": 0,\n        \"return_place\": 0,\n        \"return_release\": 0,\n        \"return_retract\": 0,\n        \"empty_after\": 0\n      },\n      \"elbow_rad\": [\n        0.6299562828575043,\n        1.2940780702469146\n      ],\n      \"spring_peak_Nm\": 0.44851951756172864\n    },\n    {\n      \"factor\": 1.5,\n      \"ok\": true,\n      \"reason\": null,\n      \"steps\": 21550,\n      \"clipped\": 421,\n      \"joint_clip\": [\n        0,\n        0,\n        380,\n        0,\n        0,\n        41\n      ],\n      \"rms_Nm\": [\n        0.28236054723650733,\n        0.18471979819847803,\n        0.29529243520607373,\n        0.23970227131257002,\n        0.006946107839313992,\n        0.39456984413892693\n      ],\n      \"by_phase\": {\n        \"empty_before\": 0,\n        \"approach_high\": 0,\n        \"approach_lower\": 0,\n        \"close\": 0,\n        \"hold\": 0,\n        \"lift\": 0,\n        \"lift_hold\": 0,\n        \"carry\": 0,\n        \"carry_hold\": 0,\n        \"lower\": 171,\n        \"release\": 141,\n        \"retract\": 0,\n        \"measure\": 0,\n        \"scan_return\": 0,\n        \"return_high\": 0,\n        \"return_lower\": 0,\n        \"return_close\": 40,\n        \"return_grip\": 1,\n        \"return_lift\": 0,\n        \"return_hold\": 0,\n        \"return_carry\": 0,\n        \"return_place\": 62,\n        \"return_release\": 6,\n        \"return_retract\": 0,\n        \"empty_after\": 0\n      },\n      \"elbow_rad\": [\n        0.6299562828569283,\n        1.2940780703008359\n      ],\n      \"spring_peak_Nm\": 0.44851951757520897\n    },\n    {\n      \"factor\": 2.0,\n      \"ok\": true,\n      \"reason\": null,\n      \"steps\": 23300,\n      \"clipped\": 732,\n      \"joint_clip\": [\n        0,\n        0,\n        691,\n        0,\n        0,\n        41\n      ],\n      \"rms_Nm\": [\n        0.2546644011675928,\n        0.19243139718504407,\n        0.3111811688123073,\n        0.23927664391785516,\n        0.007283753382886145,\n        0.40188228503721984\n      ],\n      \"by_phase\": {\n        \"empty_before\": 0,\n        \"approach_high\": 0,\n        \"approach_lower\": 0,\n        \"close\": 0,\n        \"hold\": 0,\n        \"lift\": 0,\n        \"lift_hold\": 0,\n        \"carry\": 0,\n        \"carry_hold\": 0,\n        \"lower\": 188,\n        \"release\": 151,\n        \"retract\": 0,\n        \"measure\": 0,\n        \"scan_return\": 0,\n        \"return_high\": 0,\n        \"return_lower\": 0,\n        \"return_close\": 40,\n        \"return_grip\": 1,\n        \"return_lift\": 0,\n        \"return_hold\": 0,\n        \"return_carry\": 0,\n        \"return_place\": 216,\n        \"return_release\": 136,\n        \"return_retract\": 0,\n        \"empty_after\": 0\n      },\n      \"elbow_rad\": [\n        0.6299562828338136,\n        1.2940780703426116\n      ],\n      \"spring_peak_Nm\": 0.4485195175856529\n    }\n  ],\n  \"chosen_single_cycle_factor\": 1.5,\n  \"single_cycle_clip_reduction_percent\": 63.1993006993007,\n  \"single_cycle_duration_increase_percent\": 8.83838383838384,\n  \"spring_requirements\": {\n    \"k_Nm_per_rad\": 0.25,\n    \"k_Nmm_per_degree\": 4.363323129985823,\n    \"neutral_rad\": -0.5,\n    \"observed_angle_rad\": [\n      0.6299562828569283,\n      1.2940780703008359\n    ],\n    \"observed_moment_magnitude_Nm\": [\n      0.28248907071423207,\n      0.44851951757520897\n    ],\n    \"observed_energy_J\": [\n      0.1596001501459808,\n      0.4023395152917964\n    ],\n    \"full_model_joint_range_rad\": [\n      -1.69,\n      1.69\n    ],\n    \"full_range_max_abs_moment_Nm\": 0.5475,\n    \"full_range_max_energy_J\": 0.5995125,\n    \"scope\": \"Ideal torsional spring requirement only; no spring design, preload installation, fatigue, mount, or physical validation.\"\n  },\n  \"limits\": \"Matched simulation control and three single-cycle candidates only; no full candidate acceptance, real motor model or physical production permission.\"\n}",
+    "SHA256SUMS_R30.txt": "067b0e33608c50c2c790a14eb7d2ffd667076eb89282272b7009dea8f298f6e2  r30_control.py\n232005becb9436a4cef1663377d9afacf77ee08b42c3741410f50cde40e9c0cd  R30_CONTROL.json\n7325dfe068395937ce9f58d6631a604d226ac1b62158e849626293a81bbea6df  R30_CONTROL_PROGRESS.jsonl\n33a3eed166e810d84d0b460189446c0a00505c4e229dcfb0be606e900420c1ba  r30_pan.py\n3628b5e3b7b05921d146e3f6279b3b324b069a49bdd7a3fc34a56d39be9bb17c  R30_PAN_SCREEN.json\nf906960aba20c6e89c97be3464c37676c1cd8c844b3a2f993f9e82895b3cf0e2  R30_SUMMARY.json\n"
+  }
+}
