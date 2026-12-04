@@ -152,6 +152,18 @@ jobs:
           git -C "$sx" diff > evidence/rk-split-source.patch
           g++ -std=c++20 -O3 -ffast-math -pthread -Wall -Wextra -Werror "$st/test_j0740_ko_equilibrium.cpp" -o "$RUNNER_TEMP/j0740-ko-test"
           "$RUNNER_TEMP/j0740-ko-test"
+      - name: Install and test equilibrium-referenced chi radiation
+        shell: bash
+        run: |
+          set -euo pipefail
+          st=research/j0740/stage_phys_trace
+          sx="$GITHUB_WORKSPACE/workspace/Cactus/repos/SpacetimeX"
+          python3 "$st/install_boundary_background.py" "$sx"
+          git -C "$sx" add -N NewRadX/src/j0740_ko_equilibrium.hxx
+          git -C "$sx" diff --check
+          git -C "$sx" diff > evidence/rk-split-source.patch
+          g++ -std=c++20 -O3 -ffast-math -Wall -Wextra -Werror "$st/test_boundary_transfer.cpp" -o "$RUNNER_TEMP/j0740-boundary-test"
+          "$RUNNER_TEMP/j0740-boundary-test"
       - name: Compile patched native CPU engine
         shell: bash
         run: |
