@@ -50,5 +50,34 @@ class DistinctSourceBudgetTests(unittest.TestCase):
         self.assertEqual(self.calls, ["10.1234/alpha","10.1234/beta"])
         self.assertEqual([d["doi"] for d in refreshed], self.calls)
 
+    def test_mismatched_reader_identity_and_empty_excerpt_are_not_evidence(self):
+        record = self.mission.execute("Inspect DOI 10.1234/alpha",client=Client(),model="fixture",
+            source_lookup=lambda *a,**k:[{"title":"Second","url":"https://doi.org/10.1234/beta"}])
+        def reader(doi):
+            if doi.endswith("alpha"):
+                return {"doi":"10.1234/wrong","status":"full_text_excerpt","excerpt":"Wrong paper"}
+            return {"doi":doi,"status":"abstract_excerpt","excerpt":"   "}
+        docs=self.mission.inspect_source_documents(record["id"],reader=reader)
+        self.assertEqual([d["status"] for d in docs],["unavailable","unavailable"])
+        self.assertEqual([d["excerpt"] for d in docs],["",""])
+        self.assertTrue(all(d["claim_verified"] is False for d in docs))
+        self.assertEqual(self.mission.get(record["id"])["stages"][0]["source_documents"],docs)
+
+    def test_full_text_with_conflicting_doi_falls_back_to_matching_abstract(self):
+        import json
+        from core.europepmc_evidence import read_publication_evidence
+        def fetch(url):
+            if "/search?" in url:
+                return json.dumps({"resultList":{"result":[{
+                    "doi":"10.1234/alpha","pmcid":"PMC1234567","isOpenAccess":"Y",
+                    "inEPMC":"Y","abstractText":"Matching abstract."
+                }]}}).encode()
+            return b'<article><front><article-meta><article-id pub-id-type="doi">10.1234/wrong</article-id></article-meta></front><body><p>Wrong paper results.</p></body></article>'
+        result=read_publication_evidence("10.1234/alpha",fetch=fetch)
+        self.assertEqual(result["status"],"abstract_excerpt")
+        self.assertEqual(result["excerpt"],"Matching abstract.")
+        self.assertFalse(result["claim_verified"])
+        self.assertEqual(result["url"],"https://doi.org/10.1234/alpha")
+
 if __name__ == "__main__":
     unittest.main()
