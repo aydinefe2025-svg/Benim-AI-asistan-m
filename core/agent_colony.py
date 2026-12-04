@@ -247,6 +247,8 @@ class AgentColony:
             improved = candidate.passed
             base_repeated = baseline.reproducible
             trial_repeated = candidate.reproducible
+            baseline_digest = baseline.benchmark_sha256
+            candidate_digest = candidate.benchmark_sha256
             improvements = len(measured["improved_case_ids"])
             regressions = len(measured["regressed_case_ids"])
         except (AttributeError, KeyError, TypeError) as exc:
@@ -255,6 +257,7 @@ class AgentColony:
                 (total, initial, improved, improvements, regressions))
                 or not 1 <= total <= 10
                 or candidate.total != total
+                or baseline_digest != digest or candidate_digest != digest
                 or not 0 <= initial <= total or not 0 <= improved <= total
                 or not 0 <= improvements <= min(total - initial, improved)
                 or not 0 <= regressions <= min(initial, total - improved)
