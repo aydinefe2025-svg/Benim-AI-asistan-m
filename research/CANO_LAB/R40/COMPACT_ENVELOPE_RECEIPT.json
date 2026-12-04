@@ -1,0 +1,51 @@
+{
+  "project": "CANO Lab R40",
+  "upstream": "158bbd2ca174d050f2f470d8d1bb8487bb9593c2",
+  "status": "CONCEPT_ENVELOPE_ONLY",
+  "result": {
+    "candidate_count": 63,
+    "selected": {
+      "r_mm": 12,
+      "d_mm": 1.8,
+      "D_mm": 16,
+      "active_turns": 14.5,
+      "stroke_bound_mm": 27.5945,
+      "force_bound_N": 52.69874476987448,
+      "stress_upper_MPa": 439.37737027506176,
+      "k_interval_Nm_rad": [
+        0.23373660228672855,
+        0.2722186653247025
+      ],
+      "case_envelope_d_mm": 20.91,
+      "case_length_mm": 65.6405
+    },
+    "old_span_mm": 127.92367787768585,
+    "new_span_mm": 90.23003267109189,
+    "span_reduction_percent": 29.465729747572386,
+    "ideal_checks": 4004,
+    "max_torque_error_Nm": 2.220446049250313e-16,
+    "STEP_solids": 3,
+    "pair_intersection_mm3": [
+      0,
+      0,
+      0
+    ],
+    "conditional_local_axial_gap_mm": 2
+  },
+  "tests": {
+    "local": 12,
+    "clean_repeat": 12,
+    "manifest": 10,
+    "result_byte_equal": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R40_Compact_Envelope.zip",
+    "bytes": 14704,
+    "sha256": "c1e5fa0d98fc0506f89faeb7d8ddd4c4fe83fb847ad30bf661330ccb0d6e4e0b",
+    "library_file_id": "libfile_c5bbd5bbd7988191a02dad556ef49865"
+  },
+  "source_formula": "https://www.roymech.co.uk/Useful_Tables/Springs/Springs_helical.html",
+  "assumptions": "Ideal constant-radius opposed cable drive and compression springs; assumed manufacturing tolerance G ±2%, wire ±0.01mm, mean diameter ±0.1mm, turns ±0.1, effective radius ±0.05mm. 450 MPa screening cutoff not certified material allowable. Closed ground ends.",
+  "limits": "STEP exclusion volumes only; no physical mounting parts or validated cable path, guide, anchor, backlash, buckling, fatigue, full assembly, motor heat/load or physical hardware tests. R39 local bounds reused, no new source mesh scan. No new physics run. Prior R17/R31/R38/R39 unchanged. R37 single binary ZIP still open.",
+  "hardware_authorized": false
+}
