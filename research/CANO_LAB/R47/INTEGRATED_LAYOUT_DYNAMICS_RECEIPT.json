@@ -1,0 +1,61 @@
+{
+  "project": "CANO Lab R47",
+  "upstream": "cb8233be6a36b71e4e6ca43c1fe579014ca22fe8",
+  "status": "CANDIDATE_EXCLUSION_LAYOUT_AND_ASSUMED_MASS_DYNAMICS_ONLY",
+  "results": {
+    "source_r46_manifest": 14,
+    "coarse_candidates": 192,
+    "inverse_dynamics_target_samples_per_candidate": 300,
+    "selected_angle_deg": 15,
+    "selected_side": -1,
+    "additional_axial_offset_mm": 2,
+    "case_lengths_mm": [
+      112.08130405936996,
+      112.5645772514914
+    ],
+    "candidate_mass_g": 85.8745415014468,
+    "final_steps": 24000,
+    "total_new_steps": 75000,
+    "final_cycles": 8,
+    "limit_violations": 0,
+    "torque_saturations": 0,
+    "max_tracking_error_rad": 0.013210636176541474,
+    "old_mass_matched_shoulder_peak_Nm": 0.8262472474831573,
+    "new_shoulder_peak_Nm": 0.7310147196418216,
+    "new_elbow_peak_Nm": 0.747407555397487,
+    "model_torque_cap_Nm": 0.85,
+    "custom_oem_pairs": 51,
+    "final_segment_checks": 1223949,
+    "segment_candidates": 0,
+    "lower_gap_mm": 2.99799999999998,
+    "step_valid_solids": 3,
+    "step_pair_intersection_mm3": [
+      0,
+      0,
+      0
+    ],
+    "estimated_shoulder_loss_reduction_percent": 11.923148914279768,
+    "estimated_peak_current_A": 2.6873227697620528,
+    "estimated_peak_power_W": 32.24787323714463,
+    "spring_peak_screen_MPa": [
+      310.74636986385553,
+      160.7899299130228
+    ]
+  },
+  "tests": {
+    "new_passed": 12,
+    "independent_fixed_axis_midpoint_cases": 1224,
+    "manifest_files": 55,
+    "zip_crc": true,
+    "initial_test_failure_preserved": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R47_Integrated_Layout_Dynamics.zip",
+    "bytes": 19531693,
+    "sha256": "953a1aae5e0577899623909e58dc6557e092a8e3d924b26fa0d57fb2c98991f9",
+    "library_file_id": "libfile_c16efb8373f08191b89852b646b737fa"
+  },
+  "limits": "Assumed enclosure and spring masses, frozen spring COM, exclusion volumes only; shaft, anchors, guides, cables, brackets, custom R17 jaws and actual contact, material and calibrated motor thermal data excluded. Recorded piecewise-linear interpolation of joint positions. ATL R17/R31 archives found but compute credit unavailable and local transfer blocked; no new MuJoCo task replay. Physical production and energization not authorized.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
