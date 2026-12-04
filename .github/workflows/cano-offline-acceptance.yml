@@ -6,8 +6,19 @@ on:
       - 'core/cano_*.py'
       - 'core/agent_colony.py'
       - 'core/colony_panel.py'
+      - 'core/agent_review_loop.py'
+      - 'core/benchmark_harness.py'
+      - 'core/collaborative_mission.py'
+      - 'core/colony_restore.py'
+      - 'core/ollama_client.py'
+      - 'core/research_*.py'
       - 'scripts/cano_*.py'
       - 'tests/test_cano_*.py'
+      - 'tests/test_agent_*.py'
+      - 'tests/test_benchmark_*.py'
+      - 'tests/test_colony_memory_benchmark.py'
+      - 'tests/test_ollama_client.py'
+      - 'tests/test_research_*.py'
       - 'requirements.txt'
       - '.github/workflows/cano-offline-acceptance.yml'
   workflow_dispatch:
@@ -35,7 +46,7 @@ jobs:
           import unittest
           from streamlit.testing.v1 import AppTest
           suite = unittest.TestSuite()
-          for pattern in ("test_cano_offline*.py", "test_cano_measurement*.py", "test_cano_readiness*.py", "test_cano_autonomous_improvement.py", "test_cano_two_suite_learning_gate.py"):
+          for pattern in ("test_cano_offline*.py", "test_cano_measurement*.py", "test_cano_readiness*.py", "test_cano_autonomous_improvement.py", "test_cano_two_suite_learning_gate.py", "test_agent_colony.py", "test_agent_review_loop.py", "test_benchmark_distinct_cases.py", "test_benchmark_harness.py", "test_cano_candidate_scope_parity.py", "test_cano_distinct_source_budget.py", "test_cano_feedback_index.py", "test_cano_feedback_withdrawal.py", "test_cano_improvement_owner_context.py", "test_cano_lesson_format_priority.py", "test_cano_mission_attempt_fence.py", "test_cano_owner_restore_preflight.py", "test_cano_receipt_feasibility.py", "test_colony_memory_benchmark.py", "test_ollama_client.py", "test_research_evidence.py", "test_research_orchestrator.py"):
               group = unittest.TestLoader().discover("tests", pattern=pattern)
               count = group.countTestCases()
               if not count:
