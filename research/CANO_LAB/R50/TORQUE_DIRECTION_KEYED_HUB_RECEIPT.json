@@ -1,0 +1,76 @@
+{
+  "project": "CANO Lab R50",
+  "upstream": "b9d223b513d1d83a21120ea7a1b00335e084406b",
+  "status": "GEOMETRIC_SIGN_CORRECTION_AND_BENCH_KEYED_HUB_CANDIDATE",
+  "source_r49_sha256": "e485a8a52d4c4b28f43352be7ee05beda30fc46ac16d29160050d58845701dee",
+  "source_manifest": 39,
+  "sign": {
+    "old_arms_mm": [
+      12,
+      -12
+    ],
+    "new_arms_mm": [
+      -12,
+      12
+    ],
+    "cases": 6464,
+    "old_mismatch_Nm": 1.258892891181255,
+    "new_mismatch_Nm": 2.220446049250313e-16,
+    "virtual_work_error_Nm": 4.0151104663266324e-11,
+    "negative_run_steps": 38,
+    "negative_joint_limit_violation": true,
+    "wrap_ideal_rad": [
+      1.4515926535897932,
+      4.831592653589793
+    ]
+  },
+  "corrected": {
+    "steps": 24000,
+    "cycles": 8,
+    "peak_shoulder_Nm": 0.7406443351111947,
+    "peak_elbow_Nm": 0.7092155901012234,
+    "clip": 0,
+    "limit_violations": 0,
+    "segment_checks": 2039915,
+    "candidates": 0,
+    "min_gap_mm": 3.2079845694947955
+  },
+  "hub": {
+    "solids": 4,
+    "nominal_pairs": 6,
+    "positive_penetrations": 0,
+    "radial_ligament_mm": 3.509361204426277,
+    "threefold_screen_Nm": 3.34514839547744,
+    "key_shear_screen_MPa": 52.267943679335005,
+    "key_bearing_screen_MPa": 110.03777616702106,
+    "combined_solids": 36,
+    "combined_pairs": 630,
+    "combined_penetrations": 0,
+    "added_mass_g": 114.40041487999109,
+    "steps": 24000,
+    "cycles": 8,
+    "peak_shoulder_Nm": 0.7472021161550942,
+    "peak_elbow_Nm": 0.741601887595721,
+    "clip": 0,
+    "limit_violations": 0,
+    "segment_checks": 2039915,
+    "shaft_segment_checks": 407983,
+    "candidates": 0,
+    "min_gap_mm": 3.207984569494789,
+    "min_shaft_gap_mm": 4.558499240980917
+  },
+  "tests": {
+    "passed": 12,
+    "manifest": 68,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R50_Torque_Direction_Keyed_Hub.zip",
+    "bytes": 14795277,
+    "sha256": "2ea0b050daa68b47f106f4dd8bc9f0320bce17821cc86b75affca2b93d3e7e88",
+    "library_file_id": "libfile_f7bd0c3957308191aa41386e86809c2a"
+  },
+  "limits": "Ideal model of winding; no actual wrap/anchor, brackets, OEM shaft coupling, bearing, axial retention, material allowable, fatigue, calibrated thermal or full grasp/contact. Local MuJoCo absent. Nominal solid CAD and piecewise linear motion envelopes only; fixed internal moving mass scenarios.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
