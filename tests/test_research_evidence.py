@@ -241,5 +241,23 @@ class ResearchEvidenceTests(unittest.TestCase):
                 ], fetch=lambda _: {"query": {"pages": pages}})
                 self.assertEqual(result, [])
 
+    def test_redirect_aliases_do_not_count_as_distinct_excerpts(self):
+        calls = []
+        def fetch(url):
+            title = parse_qs(urlsplit(url).query)["titles"][0]
+            calls.append(title)
+            canonical = "Neutron star" if title in ("Neutron star", "Collapsed star alias") else title
+            return {"query":{"pages":{"42" if canonical == "Neutron star" else "43":
+                {"title":canonical,"extract":"Fixture evidence for " + canonical}}}}
+        results = retrieve_research_excerpts([
+            {"url":"https://en.wikipedia.org/wiki/Neutron_star"},
+            {"url":"https://en.wikipedia.org/wiki/Collapsed_star_alias"},
+            {"url":"https://en.wikipedia.org/wiki/Pulsar"},
+        ],fetch=fetch,limit=2)
+        self.assertEqual(calls,["Neutron star","Collapsed star alias","Pulsar"])
+        self.assertEqual([(x["id"],x["title"]) for x in results],
+                         [("W1","Neutron star"),("W2","Pulsar")])
+        self.assertTrue(all(not x["verified"] for x in results))
+
 if __name__ == "__main__":
     unittest.main()
