@@ -1,0 +1,54 @@
+{
+  "project": "CANO Lab R44",
+  "upstream": "a36d49919a1c9f51bcd2b20d3114a076338bc9a4",
+  "status": "OEM_RIGID_BODY_SWEEP_AND_SAMPLED_OBSERVER_ACCEPTED_ONLY",
+  "source": {
+    "repository": "TheRobotStudio/SO-ARM100",
+    "commit": "141aea7bcac2744d92998e30268c413202a56f96",
+    "urdf_blob": "9552a231d8b23bed68ec15779eba620c5d875ec4"
+  },
+  "results": {
+    "reported_completed_steps": 240000,
+    "baseline_steps": 120000,
+    "initial_uncertainty_steps": 48000,
+    "observer_uncertainty_steps": 48000,
+    "worst_repeat_steps": 24000,
+    "baseline_cycles": 32,
+    "uncertainty_cases": 16,
+    "worst_repeat_cycles": 8,
+    "no_spring_elbow_rms_Nm": 0.61044034928485,
+    "R43_elbow_rms_Nm": 0.3032886323668053,
+    "rms_reduction_percent": 50.31641785767972,
+    "peak_reduction_percent": 37.881742002578854,
+    "absolute_motor_mechanical_work_reduction_percent": 21.255896571821232,
+    "old_max_error_rad": 0.7658145156823135,
+    "new_max_error_rad": 0.05436134830001586,
+    "error_reduction_percent": 92.901499359596,
+    "min_observer_cable_N": 7.667861351709286,
+    "worst_repeat_joint_violations": 0,
+    "worst_repeat_torque_clip_counts": 0,
+    "worst_repeat_peak_Nm": [
+      0.017913528714568822,
+      0.6521995635345478,
+      0.4053998864468674,
+      0.28351871447193144,
+      0.0035231318286998827,
+      0.0050442653910508905
+    ],
+    "nominal_half_step_elbow_rms_Nm": 0.30328790076759055
+  },
+  "tests": {
+    "passed": 11,
+    "mass_matrix_random_states": 32,
+    "manifest": 15,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R44_Dynamic_Simulation.zip",
+    "bytes": 23492,
+    "sha256": "88348095816afcd2efbe57023e2c5487c6c98d93eff53a79c0d6bf0bb72595ef",
+    "library_file_id": "libfile_5d07876a0dbc8191a9e22fddb236e9d8"
+  },
+  "limits": "Independent numerical forward dynamics, actual OEM inertia and kinematics, artificial joint sweep, point payload 0.1 kg, ideal R43 spring, assumed viscous damping and 0.85 Nm torque cap. Uncertainty includes 5.304328g added point mass and 20% damping change, paired rate extrema, two radius and neutral corners, opposite preload errors. Not all continuous parameter space. Observer assumes perfect sampled joint velocity and applied torque; no encoder noise, cable elasticity, friction, CAD collision, grasp contact, full R17 model, power/thermal or real motor validation. Both initial and corrected long combined scripts timed out after 16 single cycles; corrected worst-case eight-cycle run completed separately. Initial 48k steps did not meet tracking criterion. No MuJoCo availability; Windows offline. 0.06 rad screening criterion analyst chosen, not final task precision. No hardware authorization.",
+  "hardware_authorized": false
+}
