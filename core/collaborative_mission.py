@@ -651,9 +651,16 @@ class CollaborativeMission:
                 if status not in ("full_text_excerpt", "abstract_excerpt",
                                   "metadata_only", "not_found", "unavailable"):
                     raise ValueError("Invalid evidence status")
+                returned_doi = item.get("doi")
+                if ("doi" in item and
+                        (not isinstance(returned_doi, str) or returned_doi.casefold() != doi)):
+                    raise ValueError("Evidence DOI differs from requested publication")
                 text = item.get("excerpt", "")
-                if not isinstance(text, str):
+                if (not isinstance(text, str) or
+                        (status in ("full_text_excerpt", "abstract_excerpt") and not text.strip())):
                     raise ValueError("Invalid evidence excerpt")
+                if status not in ("full_text_excerpt", "abstract_excerpt"):
+                    text = ""
                 source_url = item.get("url")
                 if (not isinstance(source_url, str) or not re.fullmatch(
                         r"https://europepmc\.org/articles/PMC[0-9]{1,14}",
