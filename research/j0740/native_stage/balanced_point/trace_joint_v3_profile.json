@@ -1,0 +1,78 @@
+{
+  "volume": {
+    "cells": 262144,
+    "volume_cells": 15192,
+    "points": 21235392,
+    "parameters": [
+      {
+        "C": -0.34124006974314547,
+        "omega": 0.010727153351604384,
+        "M0": 2.410328797187248,
+        "Jz": 0.6874771141787218
+      }
+    ]
+  },
+  "pack": {
+    "packed_sha256": "4f2595d10014675f0bb9a06c4004f4ce41f08968e6db293fe82e03925fea61c5",
+    "metric_sha256": "46bdafaf1abbba272901d5aaffa36e983e8974f572a65c6e5b7f981217e5de9c",
+    "volume_sha256": "5e18315317fc5985ae77eabcef54796386f933ac011d8c66497ff59b0e32ede5",
+    "geometry_binary_identical": true,
+    "volume_cells": 15192,
+    "active": 3032,
+    "atmosphere": 259112,
+    "relative_D_S_E_recovery_L2": [
+      9.224573007007838e-17,
+      1.9689979675744406e-16,
+      1.5209356692012077e-16
+    ],
+    "min_thermal_active": 4.675928735203045e-05,
+    "scope": "TOV loader physical geometry and effective volume primitives; NOT point stress and NOT native run"
+  },
+  "euler": {
+    "physical_nodes": 2349,
+    "EulerFirstIntegral_max": 9.43689570931383e-16,
+    "rigid_coordinate_rotation_max": 2.0816681711721685e-17,
+    "cold_energy_max": 1.942890293094024e-16,
+    "scope": "pointwise cold-Euler source on trial geometry; independent solver-free verification; no fluid RHS"
+  },
+  "point_tensor": {
+    "active_cells": 3032,
+    "vertices": 274625,
+    "hot_without_active_corner": 0,
+    "max_profile_mismatch": 1.0318278979761585e-14
+  },
+  "qualification": {
+    "initial": {
+      "H": 6.050582055877826e-07,
+      "M": 7.228696897422967e-07,
+      "ADM_trace_RHS": 0.00018853588881218643,
+      "metric_RHS_core": 0.005027517326529296,
+      "central_rho": 0.0014493004544525905,
+      "max_abs_alpha_update": 0.0005405601729737697
+    },
+    "trial": {
+      "H": 4.870139593754511e-07,
+      "M": 4.298463155968121e-07,
+      "ADM_trace_RHS": 0.00018839069619980042,
+      "metric_RHS_core": 0.004992535992144113,
+      "central_rho": 0.0014493004371681029,
+      "max_abs_alpha_update": 0.0005405601729737697
+    },
+    "scope": "Compare initial trace/metric stationarity and actual cold-fluid source in a joint trial."
+  },
+  "shift_per_stage": {
+    "3": {
+      "increment_norm": 0.2612283416802084,
+      "p99": 0.0013836900491726656,
+      "max_abs": 0.0033082203877158687,
+      "mean_derivative_norm": 2.78643564458889
+    },
+    "9": {
+      "increment_norm": 0.4361653085161672,
+      "p99": 0.0023010084869416426,
+      "max_abs": 0.005508802598965114,
+      "mean_derivative_norm": 2.326214978752892
+    }
+  },
+  "independent_tensor_file_sha256": "96ee21741d666161025d13e66d6b2b8770db3745f28ff4cf5a88d7029e8f7335"
+}

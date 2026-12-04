@@ -44,6 +44,34 @@ void apply_j0740_chi_ko(const cGH *restrict const cctkGH,
     rhs.store(mask,p.I,rhs(mask,p.I)+deriv_upwind(mask,field,p.I,beta(mask,p.I),dx)+epsdiss*perturb);
   });
 }
+
+template<int Component,class T> CCTK_ATTRIBUTE_NOINLINE
+void apply_j0740_stationary_shift_gauge(const cGH *restrict const cctkGH,
+                                        const GF3D2<T> &rhs) {
+  DECLARE_CCTK_ARGUMENTS;
+  static_assert(Component>=0 && Component<3);
+  static j0740ko::Reference reference;
+  const bool initial=cctk_iteration==1 && cctk_time==0.;
+  using V=simd<CCTK_REAL>;
+  using B=simdl<CCTK_REAL>;
+  constexpr size_t W=tuple_size_v<V>;
+  const Loop::GridDescBaseDevice grid(cctkGH);
+  grid.loop_int_device<0,0,0,W>(grid.nghostzones,[=](const PointDesc &p) {
+    auto mask=mask_for_loop_tail<B>(p.i,p.imax);
+    const V native=rhs(mask,p.I);
+    std::array<CCTK_REAL,W> out{};
+    for (size_t lane=0;lane<W;++lane) {
+      if (!mask[lane]) continue;
+      try {
+        out[lane]=reference.perturbation(
+          j0740ko::index(p.x+lane*.75,p.y,p.z),native[lane],initial);
+      } catch(const std::exception &e) {
+        CCTK_VERROR("J0740 stationary shift gauge: %s",e.what());
+      }
+    }
+    rhs.store(mask,p.I,maskz_loadu(mask,out.data()));
+  });
+}
 #endif
 
 '''
@@ -53,7 +81,7 @@ branch=r'''#if !defined(__CUDACC__) && !defined(__HIPCC__)
   const char *ref_ko=std::getenv("J0740_WELL_BALANCED_CHI_KO");
   if (ref_ko) {
     const char *profile=std::getenv("J0740_BALANCED_EQ_MODE");
-    if (std::strcmp(ref_ko,"1")!=0 || !profile || std::strcmp(profile,"trace-joint-v2")!=0)
+    if (std::strcmp(ref_ko,"1")!=0 || !profile || (std::strcmp(profile,"trace-joint-v2")!=0 && std::strcmp(profile,"trace-joint-v3")!=0))
       CCTK_ERROR("Invalid J0740 opt-in well-balanced chi KO mode");
     apply_j0740_chi_ko<0>(cctkGH,gf_chi1,gf_betaG1,gf_chi_rhs1);
   } else
@@ -79,6 +107,22 @@ new_at=r'''#if !defined(__CUDACC__) && !defined(__HIPCC__)
       } else
 #endif
         apply_upwind_diss(cctkGH, gf_At1(a, b), gf_betaG1, gf_At_rhs1(a, b));'''
-t="#include <cstdlib>\n#include <cstring>\n"+t.replace(b,branch).replace(old_at,new_at)
+old_beta='    apply_upwind_diss(cctkGH, gf_betaG1(a), gf_betaG1, gf_betaG_rhs1(a));'
+assert t.count(old_beta)==1
+new_beta=old_beta+r'''
+#if !defined(__CUDACC__) && !defined(__HIPCC__)
+  // Add a fixed coordinate-gauge source, not an Einstein or matter source.
+  if (const char *gauge_mode=std::getenv("J0740_STATIONARY_SHIFT_GAUGE")) {
+    const char *at_mode=std::getenv("J0740_WELL_BALANCED_AT_KO");
+    if (std::strcmp(gauge_mode,"1")!=0 || !ref_ko || std::strcmp(ref_ko,"1")!=0 ||
+        !at_mode || std::strcmp(at_mode,"1")!=0)
+      CCTK_ERROR("Invalid J0740 stationary shift gauge mode");
+    apply_j0740_stationary_shift_gauge<0>(cctkGH,gf_betaG_rhs1(0));
+    apply_j0740_stationary_shift_gauge<1>(cctkGH,gf_betaG_rhs1(1));
+    apply_j0740_stationary_shift_gauge<2>(cctkGH,gf_betaG_rhs1(2));
+  }
+#endif
+'''
+t="#include <cstdlib>\n#include <cstring>\n"+t.replace(b,branch).replace(old_at,new_at).replace(old_beta,new_beta)
 (root/"j0740_ko_equilibrium.hxx").write_text(Path(__file__).with_name("j0740_ko_equilibrium.hxx").read_text())
 deriv.write_text(s);rhs.write_text(t)
