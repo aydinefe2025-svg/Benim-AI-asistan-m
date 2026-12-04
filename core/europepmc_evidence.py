@@ -113,7 +113,7 @@ def _abstract_excerpt(raw):
     return _complete_excerpt(" ".join(selected))
 
 
-def _xml_excerpt(raw, query=""):
+def _xml_excerpt(raw, query="", *, expected_doi=None):
     if not isinstance(raw, (bytes, bytearray)) or len(raw) > MAX_BYTES:
         raise ValueError("Invalid source document")
     # Reject DTD/entity directives rather than risking XML entity expansion.
@@ -121,6 +121,19 @@ def _xml_excerpt(raw, query=""):
     if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
         raise ValueError("Unsupported XML entity declaration")
     document = ET.fromstring(raw)
+    if expected_doi is not None:
+        # Examine the article's own metadata, not DOIs in citations,
+        # related articles, or references. An explicit conflict invalidates
+        # the downloaded full text even when search metadata matched.
+        article_ids = {
+            "".join(node.itertext()).strip().casefold()
+            for front in document if _localname(front.tag) == "front"
+            for meta in front if _localname(meta.tag) == "article-meta"
+            for node in meta if _localname(node.tag) == "article-id"
+            and node.get("pub-id-type", "").casefold() == "doi"
+        }
+        if article_ids and article_ids != {expected_doi.casefold()}:
+            raise ValueError("Full-text DOI conflicts with requested publication")
     budget = 900
     selected = []
 
@@ -250,7 +263,7 @@ def read_publication_evidence(doi, *, fetch=None, query=""):
             and isinstance(pmcid, str) and PMC_ID.fullmatch(pmcid)):
         url = BASE + pmcid + "/fullTextXML"
         try:
-            excerpt = _xml_excerpt(get(url), query=query)
+            excerpt = _xml_excerpt(get(url), query=query, expected_doi=doi)
         except (OSError, ValueError, ET.ParseError):
             # The abstract is a separate, weaker form of evidence.
             pass
