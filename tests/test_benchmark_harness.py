@@ -319,5 +319,35 @@ class BenchmarkHarnessTests(unittest.TestCase):
                 self.assertFalse(pair["comparison_reliable"])
 
 
+    def test_receipt_rejects_mixed_benchmark_dataset_digests(self):
+        import tempfile
+        from pathlib import Path
+        from core.agent_colony import AgentColony
+
+        with tempfile.TemporaryDirectory() as directory:
+            colony = AgentColony(Path(directory) / "benchmark.sqlite3")
+            founder = colony.create_founder("research", "Check evidence")
+
+            def measure(prompt):
+                result = run_paired_benchmark(
+                    "baseline", "candidate", (BenchmarkCase("A", prompt, "yes"),),
+                    lambda _: "no", lambda _: "yes",
+                    source_refs=("fixture:binding",), safety_pass=False)
+                result.update(comparison="accepted_feedback_retrieval_only",
+                              model_weights_updated=False)
+                return result
+
+            original = measure("Check source A")
+            other = measure("Check source B")
+            self.assertNotEqual(original["benchmark_sha256"], other["benchmark_sha256"])
+            saved = colony.record_benchmark(founder, "valid", original)
+            for field in ("baseline", "candidate", "benchmark_sha256"):
+                with self.subTest(field=field):
+                    altered = dict(original, **{field: other[field]})
+                    with self.assertRaises(ValueError):
+                        colony.record_benchmark(founder, "mixed", altered)
+                    self.assertEqual(colony.list_benchmarks(founder), [saved])
+
+
 if __name__ == "__main__":
     unittest.main()
