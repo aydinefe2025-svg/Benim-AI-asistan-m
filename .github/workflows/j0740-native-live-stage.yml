@@ -28,6 +28,15 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Verify fail-closed fixed-step refinement clock
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=research/j0740/native_stage/dynamic_volume/test_rk_timestep_contract.cpp
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror "$src" -o "$RUNNER_TEMP/j0740-rk-clock"
+          "$RUNNER_TEMP/j0740-rk-clock"
+          g++ -std=c++17 -O3 -ffast-math -Wall -Wextra -Werror "$src" -o "$RUNNER_TEMP/j0740-rk-clock-fast"
+          "$RUNNER_TEMP/j0740-rk-clock-fast"
       - name: Retrieve original EOS and tested dependency lock
         env:
           GH_TOKEN: ${{ github.token }}

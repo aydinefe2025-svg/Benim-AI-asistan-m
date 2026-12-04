@@ -7,6 +7,7 @@ def replace(s,a,b):
 d=src/'j0740_dynamic';d.mkdir();h=here/'dynamic_volume'
 for n in ('live_grid_stage.hpp','cold_base.hpp','volume_profile.hpp','volume_flux.hpp','stage_operator.hpp','entropy_recovery.hpp','entropy_profile.hpp','full_stage.hpp','dynamic_storage.hpp','entropy_budget.hpp'):
  s=(h/n).read_text();assert 'namespace j0740' in s;(d/n).write_text(s.replace('namespace j0740','namespace j0740_dyn'))
+(d/'rk_timestep_contract.hpp').write_bytes((h/'rk_timestep_contract.hpp').read_bytes())
 (src/'native_dynamic.hxx').write_bytes((h/'native_dynamic.hxx').read_bytes())
 s=(src/'rhs.cxx').read_text();assert 'J0740 experimental volume preflight: evolution is disabled' in s
 s=replace(s,'#include "native_ghost_projection.hxx"','#include "native_ghost_projection.hxx"\n#include "native_dynamic.hxx"');(src/'rhs.cxx').write_text(s)
