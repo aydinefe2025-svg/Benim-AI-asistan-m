@@ -137,6 +137,7 @@ jobs:
           python3 -m py_compile "$bp/install_balanced_point.py"
           python3 "$bp/install_balanced_point.py" AsterX | tee evidence/balanced-point-install.log
           python3 "$bp/install_live_stencil.py" AsterX | tee -a evidence/balanced-point-install.log
+          python3 "$bp/install_material_reference.py" AsterX | tee -a evidence/balanced-point-install.log
           git -C AsterX diff --check
       - name: Compile patched native CPU engine
         shell: bash
