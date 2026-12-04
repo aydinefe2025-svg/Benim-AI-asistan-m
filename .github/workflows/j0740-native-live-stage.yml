@@ -127,6 +127,14 @@ jobs:
           git -C "$sx" diff > evidence/rk-split-source.patch
           g++ -std=c++20 -O2 -ffast-math -Wall -Wextra -Werror "$st/check.cpp" -o "$RUNNER_TEMP/j0740-rk-split-test"
           "$RUNNER_TEMP/j0740-rk-split-test"
+      - name: Install opt-in balanced live point source
+        shell: bash
+        run: |
+          set -euo pipefail
+          bp=research/j0740/native_stage/balanced_point
+          python3 -m py_compile "$bp/install_balanced_point.py"
+          python3 "$bp/install_balanced_point.py" AsterX | tee evidence/balanced-point-install.log
+          git -C AsterX diff --check
       - name: Compile patched native CPU engine
         shell: bash
         run: |
@@ -151,6 +159,7 @@ jobs:
             evidence/owner-sync.patch
             evidence/owner-sync-test.log
             evidence/rk-split-install.log
+            evidence/balanced-point-install.log
             evidence/rk-split-source.patch
           if-no-files-found: error
           retention-days: 30
