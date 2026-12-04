@@ -1,0 +1,82 @@
+name: EU-Flex V10 full product and CSV replay
+on:
+  pull_request:
+    paths:
+      - 'research/euflex/v8/**'
+      - 'research/euflex/v10/**'
+      - '.github/workflows/euflex-v8-full-replay.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify pinned V9 base plus exact V10 overlay and replay both frozen sources
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,base64,zipfile,io,subprocess,sys,json,tempfile,csv
+          from pathlib import Path
+          from decimal import Decimal as D
+          root=Path('research/euflex/v8').resolve()
+          raw=base64.b64decode((root/'engine.zip.b64').read_text(),validate=True)
+          assert hashlib.sha256(raw).hexdigest()=='e3610d32115e703d4409ffdd07586ff1d2d13ef91a0dec8da0cb7e92fecc283b'
+          expected={'V6_receipt.json':'2ed75af99ff5237329a575c7163efb425cc6c4e56e0334b9c80d7c09cc1a320e','fetch_neso.py':'65940a50dc1a25871a0f04e535b923914f191bb44b4dcb2a75bc0b43eb3dd2de','offline_replay.py':'b29ceb9646f4cba0ba5694d32ce6a3fa27abc71a51bb3fd0a960623706d320cd','raw_ingest.py':'f34374c29e7cc99b7f75460db9a49b7692881082baeb669cc5d015b8e0fe8a77','settlement_gate_v1.py':'c627691df21864d517c7b442b1e117d2ba3d4a92aaca5a86ab7df708072649da','settlement_gate_v2.py':'d39abc5740662c4cdbaaa6096c561463ff2e5bf0e90bba7d91a45cc81ddfb809'}
+          with tempfile.TemporaryDirectory() as temp:
+              with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                  assert set(z.namelist())==set(expected) and len(z.namelist())==len(expected)
+                  for name,digest in expected.items():
+                      b=z.read(name);assert hashlib.sha256(b).hexdigest()==digest,name
+                      (Path(temp)/name).write_bytes(b)
+              overlay=(root.parent/'v10'/'settlement_gate_v2.py').read_bytes()
+              assert hashlib.sha256(overlay).hexdigest()=='803c8e22b5373f326df0f27a4b4487973cf6b70244f06049787f9dc0d22ab086'
+              (Path(temp)/'settlement_gate_v2.py').write_bytes(overlay)
+              sys.path.insert(0,temp)
+              from offline_replay import read_extracted
+              from raw_ingest import normalize
+              from settlement_gate_v2 import audit
+              from settlement_gate_v1 import read
+              meta=json.loads((Path(temp)/'V6_receipt.json').read_text())
+              normalized=[]
+              for label in ('archive','current'):
+                  normalized.extend(normalize(row,label) for row in read_extracted(root/(label+'_extracted.json'),label,meta[label]))
+              assert len(normalized)==3274
+              csv_path=Path(temp)/'normalized.csv'
+              with csv_path.open('w',encoding='utf-8',newline='') as file:
+                  writer=csv.DictWriter(file,fieldnames=list(normalized[0]))
+                  writer.writeheader()
+                  writer.writerows(normalized)
+              csv_rows=read(csv_path)
+              assert len(csv_rows)==3274
+              assert audit(csv_rows,'Europe/London')==audit(normalized,'Europe/London')
+              assert audit(list(reversed(csv_rows)),'Europe/London')==audit(csv_rows,'Europe/London')
+              r=next(row for row in csv_rows if row['resource']=='current')
+              negatives=[
+                  [r,dict(r,row_id='9999999',event_id='00'+r['event_id'])],
+                  [r,dict(r,row_id='9999999',event_tag='System' if r['event_tag']=='Energy' else 'Energy')],
+                  [dict(r,requirement_type='LIVE')],
+                  [dict(r,event_id='not-an-id')],
+                  [dict(r,event_tag='')],
+                  [dict(r,date='2026-6-1')],
+              ]
+              for invalid in negatives:
+                  try:
+                      audit(invalid,'Europe/London')
+                  except ValueError:
+                      pass
+                  else:
+                      raise AssertionError('invalid normalized input accepted')
+              print('V10_REAL_CSV_ROUNDTRIP_PASS rows=3274 negative=6 reverse=PASS')
+              out=subprocess.check_output([sys.executable,str(Path(temp)/'offline_replay.py'),str(root/'archive_extracted.json'),str(root/'current_extracted.json')],text=True)
+          j=json.loads(out)
+          a=j['results']['archive']['groups']['archive'];c=j['results']['current']['groups']['current']
+          assert a['rows']==1130 and c['rows']==2144 and a['matched_rows']==1128 and c['matched_rows']==1176
+          assert D(a['reported_settlement_gbp'])==D('1588177.24') and D(c['reported_settlement_gbp'])==D('1111765.19')
+          assert c['negative_settled_amount_rows']==47 and c['negative_settled_volume_rows']==44 and c['negative_amount_nonnegative_volume_rows']==3 and D(c['negative_settled_amount_gbp'])==D('-14012.61')
+          assert c['missing_settled_amount_rows']==968 and c['zero_settled_amount_rows']==488 and c['positive_settled_amount_rows']==641
+          assert j['results']['current']['post_regime']['rows']==914 and j['results']['current']['post_regime']['matched']==0
+          assert j['production_approved'] is False and all(x['commercial_acceptance'] is False and x['cash_payment_verified'] is False for x in j['results'].values())
+          print(json.dumps({'result':'PASS','code_hashes':7,'real_csv_roundtrip_rows':3274,'negative_controls':6,'source_hashes':2,'total_rows':a['rows']+c['rows'],'archive':a,'current':c,'post_regime':j['results']['current']['post_regime'],'commercial_acceptance':False},indent=2))
+          PY
