@@ -1,0 +1,43 @@
+{
+  "project": "CANO Lab R49",
+  "upstream": "53c3dc810709f22b72c5c0ae0f294fc34e2d2b3f",
+  "status": "NOMINAL_CABLE_TANGENT_RETENTION_CAD_AND_FROZEN_MASS_DYNAMICS_ONLY",
+  "results": {
+    "old_angle_deg": 7.116447738501718,
+    "new_nominal_angle_deg": 0,
+    "assumed_tolerance_bound_deg": 1.150865904596441,
+    "pilot_radial_remaining_mm": 0.34732179780784683,
+    "retention_remaining_stroke_mm": 1.9040906982979862,
+    "cartridge_STEP_solids": 90,
+    "cartridge_pairs": 630,
+    "combined_STEP_solids": 33,
+    "combined_pairs": 528,
+    "positive_penetrations": 0,
+    "mass_added_g": 100.98845961342717,
+    "steps": 24000,
+    "cycles": 8,
+    "clip": 0,
+    "limit_violations": 0,
+    "peak_shoulder_Nm": 0.7367432401498056,
+    "peak_elbow_Nm": 0.7744210923991616,
+    "max_tracking_rad": 0.013155205649965071,
+    "segment_checks": 2039915,
+    "candidates": 0,
+    "min_gap_mm": 3.3579845694947927
+  },
+  "tests": {
+    "new_passed": 10,
+    "initial_import_error_preserved": true,
+    "archive_manifest": 39,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R49_Cable_Retention_Dynamics.zip",
+    "bytes": 9864848,
+    "sha256": "e485a8a52d4c4b28f43352be7ee05beda30fc46ac16d29160050d58845701dee",
+    "library_file_id": "libfile_59ad7a4b7df08191974cc32a50c3f170"
+  },
+  "limits": "Nominal simplified threads, stop and straight tangent cable only, no crimp, cable wrap, hub/shaft, brackets, calibrated thermal/fatigue or grasp/contact; frozen middle moving mass. Recorded piecewise-linear joint interpolation with padded OEM boxes. No physical or full virtual acceptance.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
