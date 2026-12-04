@@ -54,6 +54,7 @@ def retrieve_research_excerpts(sources, *, fetch=None, limit=MAX_PAGES):
     limit = max(0, min(int(limit), MAX_PAGES))
     results = []
     seen = set()
+    seen_canonical = set()
     attempts = 0
     for item in sources:
         if len(results) >= limit or attempts >= min(MAX_FETCH_ATTEMPTS, 2 * limit):
@@ -86,6 +87,16 @@ def retrieve_research_excerpts(sources, *, fetch=None, limit=MAX_PAGES):
             continue
         if not isinstance(extract, str) or not extract.strip():
             continue
+        canonical = page.get("title")
+        if not isinstance(canonical, str) or not canonical.strip():
+            continue
+        # Multiple requested titles may redirect to the same returned page.
+        # Deduplicate the full returned title within the source host, without
+        # claiming distinct hosts constitute independent evidence.
+        canonical_key = (host, " ".join(canonical.replace("_", " ").split()).casefold())
+        if canonical_key in seen_canonical:
+            continue
+        seen_canonical.add(canonical_key)
         results.append({
             "id": "W" + str(len(results) + 1),
             "title": str(page.get("title") or item.get("title") or title)[:200],
