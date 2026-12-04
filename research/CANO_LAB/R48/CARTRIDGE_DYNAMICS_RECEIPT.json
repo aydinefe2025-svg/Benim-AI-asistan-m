@@ -1,0 +1,52 @@
+{
+  "project": "CANO Lab R48",
+  "upstream": "f7c00a7a6a84cbd48f2db3e13389a097b184eb33",
+  "status": "INTERNAL_CARTRIDGE_CANDIDATE_AND_FROZEN_MASS_DYNAMICS_ONLY",
+  "source_r47_sha256": "953a1aae5e0577899623909e58dc6557e092a8e3d924b26fa0d57fb2c98991f9",
+  "results": {
+    "wall_mm": 1,
+    "old_nominal_radial_gap_mm": 0,
+    "new_min_radial_gap_mm": 0.35,
+    "min_guide_spring_gap_mm": 1.92,
+    "min_guide_piston_gap_mm": 0.125,
+    "min_piston_shell_gap_mm": 0.05,
+    "min_coil_bind_gap_mm": 0.7,
+    "min_distal_reserve_mm": 4.004090698297986,
+    "step_assemblies": 6,
+    "step_solids": 36,
+    "nominal_pair_checks": 90,
+    "positive_penetrations": 0,
+    "added_mass_g": 98.76548994845957,
+    "steps": 30000,
+    "cycles": 10,
+    "mid_cycles": 8,
+    "near_cycles": 1,
+    "far_cycles": 1,
+    "max_tracking_rad": 0.01329611040832182,
+    "peak_shoulder_Nm": 0.7519596740227006,
+    "peak_elbow_Nm": 0.7825581388100087,
+    "model_cap_Nm": 0.85,
+    "clip_counts": 0,
+    "limit_violations": 0,
+    "custom_OEM_segment_checks": 1529847,
+    "overlap_candidates": 0,
+    "min_custom_gap_mm": 2.998,
+    "ideal_cable_tangent_length_mm": 19.03286631067428,
+    "unshifted_cable_angle_deg": 7.116447738501718,
+    "groove_nominal_radial_gap_mm": 0.0375
+  },
+  "tests": {
+    "new_passed": 13,
+    "manifest": 38,
+    "zip_crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R48_Cartridge_Dynamics.zip",
+    "bytes": 6025478,
+    "sha256": "fa5cd55ca553e77497816c2959ed21fd3c03584fd40bc754980cf80110c0f5a8",
+    "library_file_id": "libfile_c76ab05e9d2881918aa79577971e1351"
+  },
+  "limits": "Nominal STEP excludes spring/cable solids, actual anchor, cap retention, mounting, cable fairlead and OEM shaft. Assumed tolerance intervals, no spring radial expansion. Frozen piston/spring COM per sensitivity scenario, no true sliding mass coupling or grasp/contact. R47 external envelope only, same synthetic sweep. No calibrated thermal or fatigue model. Local MuJoCo absent; no new contact run.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
