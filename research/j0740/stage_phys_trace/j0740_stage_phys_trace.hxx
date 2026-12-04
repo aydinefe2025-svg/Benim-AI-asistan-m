@@ -1,5 +1,8 @@
 #pragma once
 #include <array>
+#include <atomic>
+#include <cstdlib>
+#include <cstring>
 #include <bit>
 #include <cstdint>
 #include <cmath>
@@ -22,6 +25,8 @@ struct Sample {
 struct Rx {
   static constexpr int n=65, lo=3, hi=61;
   std::vector<Sample> points;
+  std::atomic<int> duplicates{0};
+  void begin(){ points.assign(n*n*n,Sample{}); duplicates.store(0); }
   explicit Rx(bool on):points(on ? n*n*n : 0) {}
   static int index(int x,int y,int z) {return (z*n+y)*n+x;}
   static int lattice(double x) {
@@ -30,11 +35,19 @@ struct Rx {
     const int i=static_cast<int>(std::lround(q));
     return (i>=0&&i<n&&std::abs(q-i)<1e-10)?i:-1;
   }
-  static void put(Sample *dest, double x,double y,double z,Sample s) {
+  static void put(Sample *dest, double x,double y,double z,Sample s,std::atomic<int> *duplicates = nullptr) {
     if (!dest) return;
     const int i=lattice(x),j=lattice(y),k=lattice(z);
     if (i<lo||i>hi||j<lo||j>hi||k<lo||k>hi) return;
-    dest[index(i,j,k)]=s;
+    auto &slot=dest[index(i,j,k)];
+    if (duplicates && std::atomic_ref<unsigned char>(slot.seen).exchange(1, std::memory_order_relaxed)) {
+      ++*duplicates;
+      return;
+    }
+    // Do not copy the ownership flag with a non-atomic access.
+    slot.h=s.h; slot.mx=s.mx; slot.my=s.my; slot.mz=s.mz;
+    slot.e=s.e; slot.sx=s.sx; slot.sy=s.sy; slot.sz=s.sz;
+    if (!duplicates) slot.seen=s.seen;
   }
   struct Stats {
     long double hs=0.,ms=0.,es=0.,ss=0.,core_ms=0.,ext_ms=0.;
@@ -90,4 +103,9 @@ struct Rx {
     return out;
   }
 };
+inline Rx& stage(){static Rx s(false); return s;}
+inline bool enabled(){
+ const auto one=[](const char *n){const auto *p=std::getenv(n);return p&&std::strcmp(p,"1")==0;};
+ return one("J0740_PHYS_STAGE_AUDIT") && one("J0740_ENABLE_DYNAMIC_CANDIDATE");
+}
 }

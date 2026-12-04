@@ -13,16 +13,8 @@ s=once(s,'#include <cmath>\n','#include <cmath>\n#include <cstdlib>\n#include <c
 s=once(s,'#if 1\n\n#ifdef __CUDACC__\n  const nvtxRangeId_t range = nvtxRangeStartA("Z4c_RHS::rhs");','''#if 1
 
 #if !defined(__CUDACC__) && !defined(__HIPCC__)
-  const auto flag_one = [](const char *name) {
-    const char *v = std::getenv(name);
-    return v && std::strcmp(v, "1") == 0;
-  };
-  const bool trace_physics = flag_one("J0740_PHYS_STAGE_AUDIT") &&
-                             flag_one("J0740_ENABLE_DYNAMIC_CANDIDATE");
-  if (trace_physics && CCTK_nProcs(cctkGH) != 1)
-    CCTK_ERROR("J0740_PHYS_STAGE_AUDIT requires one MPI rank and one box");
-  j0740stage::Rx trace(trace_physics);
-  auto *const trace_data = trace_physics ? trace.points.data() : nullptr;
+  auto *const trace_data = j0740stage::stage().points.empty() ? nullptr : j0740stage::stage().points.data();
+  auto *const trace_owner = &j0740stage::stage();
 #endif
 
 #ifdef __CUDACC__
@@ -43,42 +35,69 @@ piece=once(s[a:b],anchor,'''#if !defined(__CUDACC__) && !defined(__HIPCC__)
                 j0740stage::Rx::put(trace_data, p.x + lane * 0.75, p.y, p.z,
                                     {vars.HC[lane], vars.MtC(0)[lane],
                                      vars.MtC(1)[lane], vars.MtC(2)[lane],
-                                     vars.rho[lane], sx[lane], sy[lane], sz[lane], 1});
+                                     vars.rho[lane], sx[lane], sy[lane], sz[lane], 1}, &trace_owner->duplicates);
           }
 #endif
 
 '''+anchor)
-marker='#ifdef __CUDACC__\n  nvtxRangeEnd(range);\n#endif'
-part=once(piece,marker,marker+'''
-
+s=s[:a]+piece+s[b:]
+anchor='extern "C" void Z4c_Sync(CCTK_ARGUMENTS) {'
+s=once(s,anchor,'''extern "C" void Z4c_J0740TraceBegin(CCTK_ARGUMENTS) {
 #if !defined(__CUDACC__) && !defined(__HIPCC__)
-  if (trace_physics) {
-    const auto m = trace.sum();
-    if (m.missing || m.bad || m.cells != 59 * 59 * 59)
-      CCTK_VERROR("J0740 stage audit incomplete: cells=%d missing=%d bad=%d",
-                  m.cells, m.missing, m.bad);
-    static unsigned long long ordinal = 0;
-    CCTK_VINFO("J0740_PHYS_RK ordinal=%llu it=%d t=%.17g n=%d H=%.17g M=%.17g "
-               "M_core=%.17g M_exterior=%.17g E=%.17g S=%.17g",
-               ++ordinal, int(cctk_iteration), double(cctk_time), m.cells,
-               double(std::sqrt(m.hs)), double(std::sqrt(m.ms)),
-               double(std::sqrt(m.core_ms)), double(std::sqrt(m.ext_ms)),
-               double(std::sqrt(m.es)), double(std::sqrt(m.ss)));
-    // The first native RK step is the target.
-    static std::vector<j0740stage::Sample> start;
-    if (ordinal == 1) start = trace.points;
-    if (ordinal <= 4) {
-      const auto d = trace.split(start);
-      CCTK_VINFO("J0740_PHYS_SPLIT ordinal=%llu Hdelta2=%.17g Hsrc=%.17g Hgeom=%.17g "
-                 "Mdelta2=%.17g Msrc=%.17g Mgeom=%.17g",
-                 ordinal, double(d.dh2), double(d.h_src), double(d.h_geom),
-                 double(d.dm2), double(d.m_src), double(d.m_geom));
-      if (ordinal == 4) start.clear();
-    }
-  }
+  DECLARE_CCTK_ARGUMENTS_Z4c_J0740TraceBegin;
+  auto &stage = j0740stage::stage();
+  if (!j0740stage::enabled()) return;
+  if (CCTK_nProcs(cctkGH) != 1)
+    CCTK_ERROR("J0740 physical stage tracing requires one MPI rank");
+  stage.begin();
 #endif
-''')
-s=s[:a]+part+s[b:]
+}
+extern "C" void Z4c_J0740TraceEnd(CCTK_ARGUMENTS) {
+#if !defined(__CUDACC__) && !defined(__HIPCC__)
+  DECLARE_CCTK_ARGUMENTS_Z4c_J0740TraceEnd;
+  auto &trace=j0740stage::stage();
+  if (trace.points.empty()) return;
+  const auto m = trace.sum();
+  if (trace.duplicates.load() || m.missing || m.bad || m.cells != 59 * 59 * 59)
+    CCTK_VERROR("J0740 stage audit incomplete: cells=%d missing=%d bad=%d duplicates=%d",
+                m.cells, m.missing, m.bad, int(trace.duplicates.load()));
+  static unsigned long long ordinal = 0;
+  CCTK_VINFO("J0740_PHYS_RK ordinal=%llu it=%d t=%.17g n=%d H=%.17g M=%.17g "
+             "M_core=%.17g M_exterior=%.17g E=%.17g S=%.17g",
+             ++ordinal, int(cctk_iteration), double(cctk_time), m.cells,
+             double(std::sqrt(m.hs)), double(std::sqrt(m.ms)),
+             double(std::sqrt(m.core_ms)), double(std::sqrt(m.ext_ms)),
+             double(std::sqrt(m.es)), double(std::sqrt(m.ss)));
+  // The first native RK step is the target.
+  static std::vector<j0740stage::Sample> start;
+  if (ordinal == 1) start = trace.points;
+  if (ordinal <= 4) {
+    const auto d = trace.split(start);
+    CCTK_VINFO("J0740_PHYS_SPLIT ordinal=%llu Hdelta2=%.17g Hsrc=%.17g Hgeom=%.17g "
+               "Mdelta2=%.17g Msrc=%.17g Mgeom=%.17g",
+               ordinal, double(d.dh2), double(d.h_src), double(d.h_geom),
+               double(d.dm2), double(d.m_src), double(d.m_geom));
+    if (ordinal == 4) start.clear();
+  }
+  trace.points.clear();
+#endif
+}
+''' + anchor)
+sp=root/'Z4c/schedule.ccl'
+q=sp.read_text()
+sp.write_text(once(q,'SCHEDULE Z4c_RHS IN Z4c_RHSGroup', '''SCHEDULE Z4c_J0740TraceBegin IN Z4c_RHSGroup BEFORE Z4c_RHS
+{
+  LANG: C
+  OPTIONS: global
+} "Initialize J0740 rank-local stage trace"
+
+SCHEDULE Z4c_J0740TraceEnd IN Z4c_RHSGroup AFTER Z4c_RHS
+{
+  LANG: C
+  OPTIONS: global
+} "Reduce J0740 stage trace after all local tiles"
+
+SCHEDULE Z4c_RHS IN Z4c_RHSGroup'''))
 dest=p.with_name("j0740_stage_phys_trace.hxx")
 if dest.exists(): raise ValueError("already installed")
 dest.write_bytes(Path(__file__).with_name(dest.name).read_bytes())
