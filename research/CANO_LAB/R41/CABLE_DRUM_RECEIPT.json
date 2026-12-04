@@ -1,0 +1,50 @@
+{
+  "project": "CANO Lab R41",
+  "upstream": "0df8aefa180df19eaef1dc5fc802d802d3716d9b",
+  "status": "BENCH_SUBASSEMBLY_CANDIDATE_ONLY",
+  "results": {
+    "matched_ideal_cases": 8008,
+    "torque_error_Nm": 2.220446049250313e-16,
+    "min_tension_N": 5,
+    "max_tension_N": 57.69874476987449,
+    "max_sum_tension_N": 62.698744769874494,
+    "stored_energy_J": 1.744472954545455,
+    "initial_120mm_grid_candidates": 0,
+    "expanded_160mm_grid_candidates": 22,
+    "shortest_case_mm": 143.50074565817494,
+    "wire_mm": 1.9,
+    "mean_d_mm": 16.5,
+    "active_turns": 32.5,
+    "cable_nominal_d_mm": 0.7,
+    "groove_root_d_mm": 23.3,
+    "tread_ratio": 32.13793103448276,
+    "shaft_conditional_von_mises_MPa": 21.62860588456126,
+    "cad": {
+      "valid_solids": 1,
+      "grooves": 2,
+      "probes": 96,
+      "diameter_mm": 28,
+      "width_mm": 8,
+      "bore_mm": 8.1,
+      "volume_error_mm3": 2.1827872842550278e-11
+    }
+  },
+  "tests": {
+    "local": 13,
+    "clean_repeat": 13,
+    "manifest": 9,
+    "results_byte_equal": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R41_Cable_Drum.zip",
+    "bytes": 14407,
+    "sha256": "8e651f2c8f1f3610ce6f49fe3bce419aef680a85d531d0065a50dd1500b06fc6",
+    "library_file_id": "libfile_96b4ed940a208191bf6e1994ba27d26d"
+  },
+  "sources": [
+    "https://bergencable.com/putting-it-together/",
+    "https://www.maruho-htj.co.jp/en/mnet/design/compression/"
+  ],
+  "limits": "Matched ideal springs with calibrated preload; no cable slack in ideal law only. Long cartridge and increased energy mean R41 is not accepted as R40 replacement. Drum blank has no OEM coupling, termination, bearing or retention. Shaft smooth section screen only. No actual cable, fatigue, physical assembly, new simulation or hardware authorization.",
+  "hardware_authorized": false
+}
