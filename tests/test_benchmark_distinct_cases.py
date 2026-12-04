@@ -44,3 +44,24 @@ class BenchmarkDistinctCaseTests(unittest.TestCase):
                         lambda _: calls.append("new") or "yes",
                         source_refs=("fixture",), safety_pass=False)
                 self.assertEqual(calls, [])
+
+    def test_conflicting_expected_rejected(self):
+        with self.assertRaises(ValueError):
+            parse_memory_benchmark_cases('[{"case_id":"x","prompt":"verify source","expected":"yes","expected":"no"}]')
+
+    def test_duplicate_id_even_same_value_rejected(self):
+        with self.assertRaises(ValueError):
+            parse_memory_benchmark_cases('[{"case_id":"x","case_id":"x","prompt":"verify source","expected":"yes"}]')
+
+    def test_duplicate_prompt_rejected(self):
+        with self.assertRaises(ValueError):
+            parse_memory_benchmark_cases('[{"case_id":"x","prompt":"verify source","prompt":"skip source","expected":"yes"}]')
+
+    def test_escaped_duplicate_key_rejected(self):
+        with self.assertRaises(ValueError):
+            parse_memory_benchmark_cases(r'[{"case_id":"x","prompt":"verify source","expected":"yes","\u0065xpected":"no"}]')
+
+    def test_valid_suite_preserved(self):
+        result = parse_memory_benchmark_cases('[{"case_id":"x","prompt":"verify source","expected":"yes"}]')
+        self.assertEqual((result[0].case_id, result[0].prompt, result[0].expected),
+                         ("x", "verify source", "yes"))
