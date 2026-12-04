@@ -140,6 +140,18 @@ jobs:
           python3 "$bp/install_material_reference.py" AsterX | tee -a evidence/balanced-point-install.log
           python3 "$bp/install_trace_profile.py" AsterX | tee -a evidence/balanced-point-install.log
           git -C AsterX diff --check
+      - name: Install and test opt-in equilibrium-referenced chi dissipation
+        shell: bash
+        run: |
+          set -euo pipefail
+          st=research/j0740/stage_phys_trace
+          sx="$GITHUB_WORKSPACE/workspace/Cactus/repos/SpacetimeX"
+          python3 "$st/install_j0740_ko_reference.py" "$sx"
+          git -C "$sx" add -N Z4c/src/j0740_ko_equilibrium.hxx
+          git -C "$sx" diff --check
+          git -C "$sx" diff > evidence/rk-split-source.patch
+          g++ -std=c++20 -O3 -ffast-math -pthread -Wall -Wextra -Werror "$st/test_j0740_ko_equilibrium.cpp" -o "$RUNNER_TEMP/j0740-ko-test"
+          "$RUNNER_TEMP/j0740-ko-test"
       - name: Compile patched native CPU engine
         shell: bash
         run: |
