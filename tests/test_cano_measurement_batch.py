@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -63,7 +64,7 @@ class BatchTest(unittest.TestCase):
 
     def test_corrupted_cache_is_recomputed(self):
         self.assertEqual(self.cli().returncode,3)
-        with sqlite3.connect(self.d/".cano-measurement-batch.sqlite3") as db:
+        with closing(sqlite3.connect(self.d/".cano-measurement-batch.sqlite3")) as db, db:
             db.execute("UPDATE cached_jobs SET result='{}'")
         v=json.loads(self.cli().stdout)
         self.assertEqual((v["executed"],v["reused"]),(3,0))
