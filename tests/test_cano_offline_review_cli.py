@@ -2,6 +2,7 @@ from pathlib import Path
 import hashlib
 import json
 import sqlite3
+from contextlib import closing
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -56,7 +57,7 @@ class OfflineCommandTest(unittest.TestCase):
         self.assertEqual(self.source.read_bytes(),original)
 
     def test_unknown_agent_creates_no_job(self):
-        with sqlite3.connect(self.source) as db:
+        with closing(sqlite3.connect(self.source)) as db, db:
             db.execute("PRAGMA foreign_keys=OFF")
             db.execute("DELETE FROM colony_agents")
         r=self.cmd()
