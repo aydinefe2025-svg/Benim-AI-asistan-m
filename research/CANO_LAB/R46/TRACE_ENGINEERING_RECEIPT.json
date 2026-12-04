@@ -1,0 +1,41 @@
+{
+  "project": "CANO Lab R46",
+  "upstream": "b81a51e1c2948ec75566d1cfecfa4c7cf2321989",
+  "status": "TRACE_BASED_NUMERICAL_DELTA_ONLY",
+  "source_r45_archive_sha256": "fdd140fa048b8837ab2781c22a3f7170556aab367f1af1487232750d28a578b4",
+  "source_trace_sha256": "f02b9caab2d2e07d368c58cd7c4a1e4b593923ee302e8688ece52cefa66aacab",
+  "results": {
+    "poses": 24000,
+    "segment_checks": 2039915,
+    "nonadjacent_pairs": 85,
+    "segment_candidates": 0,
+    "old_min_segment_mm": 1.3583354949624797,
+    "new_min_segment_mm": 3.588703976839819,
+    "extra_padding_1mm_lower_mm": 0.11553816302584252,
+    "extra_padding_1_25mm_certified": false,
+    "spring_force_samples": 48000,
+    "spring_A_peak_screen_MPa": 310.7353271801878,
+    "spring_B_peak_screen_MPa": 160.79679876026893,
+    "electrical_axis_samples": 144000,
+    "assumed_peak_bus_A": 2.7535113123366983,
+    "assumed_peak_bus_W": 33.04213574804038,
+    "assumed_shoulder_average_loss_W": 7.463170187217554
+  },
+  "tests": {
+    "r45_repeated": 11,
+    "r46_new": 12,
+    "r45_manifest": 24,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R46_Trace_Engineering.zip",
+    "sha256": "6d401e99955f721fb75e6854a6688dcdd3339d48db2fb50f01b5bc2998df0643",
+    "library_file_id": "libfile_5037ef38e5a481919a19a363c4e432c9"
+  },
+  "motor_source": "https://ftservo.github.io/ftservo-wiki/en/products/models/st-3215-c018/main/",
+  "limits": "Same R45 trace; no new dynamic integration. OEM nonadjacent padded OBB and linear joint interpolation only; R17 custom jaws, R43 mechanism geometry, adjacent parts, cables, real contact excluded. R43 Wahl screening threshold not material allowable or fatigue life. Electrical estimates use assumed linear catalog current interpolation; thermal scenarios hypothetical only.",
+  "hardware_authorized": false,
+  "custom_geometry_and_contact_authorized": false,
+  "thermal_authorized": false,
+  "fatigue_life_authorized": false
+}
