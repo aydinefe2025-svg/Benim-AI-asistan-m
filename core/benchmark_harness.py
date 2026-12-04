@@ -68,6 +68,15 @@ def reject_deterministic_memory_cases(cases: Sequence[BenchmarkCase]) -> None:
         raise ValueError("Memory benchmark contains a deterministic arithmetic case; use model-dependent questions")
 
 
+def _unique_benchmark_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate benchmark JSON field")
+        result[key] = value
+    return result
+
+
 def parse_memory_benchmark_cases(raw: str, *, max_cases: int = 5) -> tuple[BenchmarkCase, ...]:
     """Parse a small user-labeled JSON suite before any provider call.
 
@@ -80,7 +89,7 @@ def parse_memory_benchmark_cases(raw: str, *, max_cases: int = 5) -> tuple[Bench
     if type(max_cases) is not int or not 1 <= max_cases <= 10:
         raise ValueError("max_cases 1 ile 10 arasında olmalı")
     try:
-        payload = json.loads(raw)
+        payload = json.loads(raw, object_pairs_hook=_unique_benchmark_json_object)
     except (TypeError, ValueError) as exc:
         raise ValueError("Test takımı geçerli JSON değil") from exc
     if not isinstance(payload, list) or not 1 <= len(payload) <= max_cases:
