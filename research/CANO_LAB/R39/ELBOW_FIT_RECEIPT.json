@@ -1,0 +1,55 @@
+{
+  "project": "CANO Lab R39",
+  "upstream": "78979176dc9671ed3ea87a7b349baa2e32aa869f",
+  "status": "BODY_ONLY_AXIAL_SEPARATION_CANDIDATE",
+  "source": {
+    "repository": "TheRobotStudio/SO-ARM100",
+    "commit": "141aea7bcac2744d92998e30268c413202a56f96",
+    "urdf": "Simulation/SO101/so101_new_calib.urdf",
+    "mesh_blobs": [
+      "fe05403dbfac7a26822b8c8cd0fc3d5288a69fc8",
+      "9c0f9b275a51f720476e529c92193f4f69d4784c",
+      "480e0583c8bb27ff9affefbebee72b784fb054c8",
+      "d0aa18b15a9cd63f41fa4d48e82df7a3b618c75d"
+    ],
+    "placed_triangles": 124786,
+    "axial_bounds_mm": [
+      -13.509986898832729,
+      53.810045772259166
+    ]
+  },
+  "result": {
+    "body_length_mm": 28.301822603296973,
+    "body_diameter_mm": 26.2,
+    "left_body_z_mm": [
+      -43.811809502129705,
+      -15.509986898832729
+    ],
+    "right_body_z_mm": [
+      55.810045772259166,
+      84.11186837555614
+    ],
+    "min_axial_clearance_mm": 2,
+    "original_span_mm": 67.3200326710919,
+    "new_pair_span_mm": 127.92367787768585,
+    "increase_mm": 60.60364520659395,
+    "joint_range_rad": [
+      -1.69,
+      1.69
+    ]
+  },
+  "tests": {
+    "local": 12,
+    "clean_repeat": 12,
+    "manifest": 7,
+    "result_byte_equal": true
+  },
+  "archive": {
+    "library_file_id": "libfile_190ed90659508191a6fdffe265868663",
+    "name": "CANO_Lab_R39_Elbow_Fit.zip",
+    "bytes": 7141,
+    "sha256": "c4b2fa33c7d2f2caf2f1f62683d520d56fee935948a8253f6a35e6634c01d0a4"
+  },
+  "limits": "Source mesh read performed via connector, local Python uses recorded axial bounds and R38 result. Separation only for five local mesh instances vs ideal coil body throughout pure elbow motion; no actual mount, spring leg, shaft, other links, housing, real fit, material, fatigue or motor test. No new MuJoCo run. Hardware authorization false.",
+  "hardware_authorized": false
+}
