@@ -1,0 +1,58 @@
+{
+  "project": "CANO Lab R43",
+  "upstream": "162dbcf260d948598bc5c574b198fae5cc12122c",
+  "status": "FROZEN_CONDITIONAL_ANALYTICAL_CANDIDATE_ONLY",
+  "results": {
+    "grid_individual": 9733,
+    "eligible_pairs": 484,
+    "case_limit_mm": 120,
+    "stress_screen_MPa": 425,
+    "failed_combination": {
+      "stress_screen_MPa": 400,
+      "case_limit_mm": 120,
+      "preload_error_N": 1,
+      "no_candidate": true
+    },
+    "case_length_mm": 112.5645772514914,
+    "max_stress_MPa": 423.92814676088403,
+    "previous_R42_max_stress_MPa": 448.695562069087,
+    "nominal_min_tension_N": 6,
+    "independent_preload_error_N": 1,
+    "min_ideal_tension_N": 5,
+    "preload_torque_error_bound_Nm": 0.0241,
+    "corner_energy_with_preload_error_J": 1.4160688228406688,
+    "ideal_checks": 16016,
+    "preload_error_checks": 6464,
+    "springs": [
+      {
+        "wire_mm": 1.9,
+        "mean_d_mm": 16.5,
+        "turns": 25.75,
+        "force_corner_max_N": 57.236219551089405,
+        "stress_screen_MPa": 419.46918235748365
+      },
+      {
+        "wire_mm": 1.6,
+        "mean_d_mm": 16.5,
+        "turns": 24.5,
+        "force_corner_max_N": 35.299005773321106,
+        "stress_screen_MPa": 423.92814676088403
+      }
+    ]
+  },
+  "tests": {
+    "local": 18,
+    "clean_repeat": 18,
+    "manifest": 11,
+    "result_byte_equal": true,
+    "zip_crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R43_Preload_Margin.zip",
+    "bytes": 15088,
+    "sha256": "84642e02b26ccfcf66e8ac260dc0814cccd750a43345cb20bd65e204556c1359",
+    "library_file_id": "libfile_38556122145081918d719c1f689d6995"
+  },
+  "limits": "120mm and 425MPa are analyst-chosen screening targets, not certified physical limits. R41 ideal 5N reference not same preload as R43. No new mechanical CAD, motor selection, simulation or physical validation. Candidate frozen to avoid repeated analytic optimization absent new engineering evidence. OEM ZIP retry failed DNS; tree unchanged. Final anchors, material/fatigue, cable termination, fit, electrical/thermal limits and physical safety still open.",
+  "hardware_authorized": false
+}
