@@ -1,0 +1,59 @@
+{
+  "project": "CANO Lab R45",
+  "upstream": "3c07f5d83b8f8895eca23fc28d433a7de32ff3ce",
+  "status": "SAMPLED_ENCODER_CONTROL_AND_OEM_NONADJACENT_CLEARANCE_ACCEPTED_ONLY",
+  "source": {
+    "repository": "TheRobotStudio/SO-ARM100",
+    "commit": "141aea7bcac2744d92998e30268c413202a56f96",
+    "urdf_blob": "9552a231d8b23bed68ec15779eba620c5d875ec4",
+    "unique_meshes": 13,
+    "placed_meshes": 17
+  },
+  "results": {
+    "target_pose_checks": 255000,
+    "target_overlap_candidates": 0,
+    "raw_encoder_steps": 621,
+    "raw_encoder_joint_violation": true,
+    "raw_encoder_torque_clips": 227,
+    "raw_encoder_max_error_rad": 0.9848808300251186,
+    "tuning_cases": 15,
+    "selected_beta": 0.25,
+    "selected_observer_tau_s": 0.01,
+    "selected_case_error_rad": 0.026943565433906747,
+    "selected_case_clip": 0,
+    "holdout_cases": 16,
+    "holdout_steps": 48000,
+    "worst_repeat_steps": 24000,
+    "worst_repeat_cycles": 8,
+    "worst_repeat_max_error_rad": 0.013067258815765759,
+    "worst_repeat_limit_violations": 0,
+    "worst_repeat_clip": 0,
+    "worst_repeat_min_tension_N": 8.370190469013174,
+    "sample_checks": 2040000,
+    "linear_segment_checks": 2039915,
+    "nonadjacent_pairs": 85,
+    "sample_candidates": 0,
+    "segment_candidates": 0,
+    "min_sample_gap_mm": 3.7267640006095477,
+    "min_linear_segment_gap_mm": 1.3583354949624797,
+    "motor_reference_axis_samples": 144000,
+    "motor_reference_violations": 0,
+    "motor_reference_min_margin_Nm": 0.1915670327864788,
+    "motor_reference_peak_ratio": 0.8046559907955533
+  },
+  "tests": {
+    "passed": 11,
+    "independent_box_projection_cases": 50,
+    "manifest": 24,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R45_Encoder_Clearance.zip",
+    "bytes": 4869356,
+    "sha256": "fdd140fa048b8837ab2781c22a3f7170556aab367f1af1487232750d28a578b4",
+    "library_file_id": "libfile_0222cacbcee8819185495bdf5530d9f6"
+  },
+  "motor_source": "https://ftservo.github.io/ftservo-wiki/en/products/models/st-3215-c018/main/",
+  "limits": "Actual independent numerical dynamics with sampled 4096-count encoder and assumed sinusoidal noise, exact initial state and applied commanded torque. Tuning case is not independent; holdout uses mixed rate extrema and same-sign preload corners only. Bound applies to piecewise linear interpolation of recorded q (last integrated state excluded), padded OEM boxes for nonadjacent links only; not full contact simulation, adjacent parts, R17 custom jaws, R43 mechanism geometry, cables or obstacles. Motor screen uses assumed linear torque-speed relation clipped to rated torque, no thermal/current certification. No physical authorization; previous R44 preserved.",
+  "hardware_authorized": false
+}
