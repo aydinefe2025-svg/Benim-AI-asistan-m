@@ -1,0 +1,52 @@
+{
+  "project": "CANO Lab R42",
+  "upstream": "a0fec0ef2851359de6c38769dd5ebf7f894fb1c2",
+  "status": "ANALYTICAL_ASYMMETRIC_PAIR_SCREEN_ONLY",
+  "results": {
+    "individual_candidates": 9733,
+    "feasible_ordered_pairs": 154558,
+    "same_method_baseline_mm": 138.95283785728043,
+    "new_max_case_mm": 106.01181532663742,
+    "reduction_percent": 23.706620921608668,
+    "old_corner_energy_J": 1.7620355791530118,
+    "new_corner_energy_J": 1.2996982230855179,
+    "ideal_checks": 16016,
+    "max_error_Nm": 2.220446049250313e-16,
+    "min_tension_N": 5,
+    "springs": [
+      {
+        "wire_mm": 1.8,
+        "mean_d_mm": 15.5,
+        "turns": 25,
+        "stress_screen_MPa": 448.695562069087
+      },
+      {
+        "wire_mm": 1.6,
+        "mean_d_mm": 17,
+        "turns": 22.5,
+        "stress_screen_MPa": 410.5507698818913
+      }
+    ]
+  },
+  "tests": {
+    "local": 12,
+    "clean_repeat": 12,
+    "manifest": 6,
+    "result_byte_equal": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R42_Asymmetric_Spring.zip",
+    "sha256": "d206041bc0a70746e3521e5fb732021b7486e1af5d5845bee9eafee2006b3d79",
+    "bytes": 6982,
+    "library_file_id": "libfile_e06b39674ca48191a098f532c789ed24"
+  },
+  "oem_archive": {
+    "commit": "6a5b17668a7fb2f22cf38a75c83b5ba1e000f377",
+    "tree": "440fda647ab1126e13dc254b7e6b012c238f08e6",
+    "files": 16,
+    "identity_matches": 15,
+    "zip_download_verified": false
+  },
+  "limits": "Analytical corner screen; individual rate measurement and preload calibration required. 450 MPa assumed screening threshold not material allowable, first spring close to cutoff. No new CAD, full assembly, real motor, physical tests or physics run. Earlier R17/R31/R40/R41 unchanged. Archive-only branch isolated; GitHub-generated ZIP not downloaded locally.",
+  "hardware_authorized": false
+}
