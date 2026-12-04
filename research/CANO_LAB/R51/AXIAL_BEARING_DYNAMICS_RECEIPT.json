@@ -1,0 +1,48 @@
+{
+  "project": "CANO Lab R51",
+  "upstream": "69308bd858a3013dccc82884c12a2bf7d429dfbb",
+  "source_sha256": "2ea0b050daa68b47f106f4dd8bc9f0320bce17821cc86b75affca2b93d3e7e88",
+  "status": "AXIAL_CAPTURE_BENCH_GEOMETRY_AND_ASSUMED_MASS_DYNAMICS_ONLY",
+  "results": {
+    "source_manifest": 68,
+    "bench_solids": 17,
+    "bench_pairs": 136,
+    "combined_solids": 49,
+    "combined_pairs": 1176,
+    "nominal_penetrations": 0,
+    "pin_washer_gap_mm": 0.2,
+    "coarse_offsets": 11,
+    "selected_offset_mm": 4,
+    "added_mass_g": 168.51683359061897,
+    "steps": 24000,
+    "cycles": 8,
+    "clips": 0,
+    "joint_violations": 0,
+    "shoulder_peak_Nm": 0.7475538507145595,
+    "elbow_peak_Nm": 0.74261947943307,
+    "max_tracking_rad": 0.013185841483333141,
+    "new_trace_segment_checks": 8567643,
+    "overlap_candidates": 0,
+    "min_gap_mm": 2.7630561892999923,
+    "bearing_reaction_screen_N": [
+      24.142441671509395,
+      26.538139858830775
+    ],
+    "independent_reaction_difference_N": 1.0658141036401503e-14,
+    "unnotched_stress_screen_MPa": 8.4026001250248
+  },
+  "tests": {
+    "passed": 12,
+    "archive_manifest": 106,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R51_Axial_Bearing_Dynamics.zip",
+    "bytes": 15128889,
+    "sha256": "8cb421a3b89e48fb07b33a7542c4c23d492d4883f4021a522d89a803dc46e067",
+    "library_file_id": "libfile_53c658ec4bc88191bfc17a0449e0e852"
+  },
+  "limits": "Bench geometry with bearing ring proxies, no rolling elements, actual bearing ratings, radial pin retention, retainer fasteners, servo interface or chassis attachment. Fixed internal mass and ideal synthetic movement; padded special/OEM boxes along linear recorded joint segments only, no complete contacts. Shaft reactions from ideal transverse cable forces; no dynamic bearing inertia, axial force or notched fatigue certification. No MuJoCo grasp rerun.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
