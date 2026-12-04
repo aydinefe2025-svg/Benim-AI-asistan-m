@@ -1,0 +1,57 @@
+{
+  "project": "CANO Lab R38",
+  "status": "ANALYTICAL_CANDIDATES_ONLY",
+  "upstream_r31": "133967aa6b5a48c4e146d6b51ad6649b9e0a268d",
+  "upstream_r32": "b7f86fd2e5135179ad2d62b2b5dc7772b01141f9",
+  "results": {
+    "full_joint_range_rad": [
+      -1.69,
+      1.69
+    ],
+    "single_winding_reverses": true,
+    "worst_net_torque_Nm": 0.62975,
+    "unilateral_pair": {
+      "candidates": 72,
+      "worst_energy_J": 0.72106375,
+      "compact_body_candidate": {
+        "wire_d_mm": 2.2,
+        "mean_D_mm": 24,
+        "body_turns": 12.5,
+        "rate_Nm_rad": 0.2513371666666667,
+        "free_OD_mm": 26.2,
+        "approx_loaded_ID_mm": 21.120052890272675,
+        "approx_loaded_body_length_mm": 28.301822603296973,
+        "worst_required_stress_MPa": 648.0052293022662
+      }
+    },
+    "preloaded_pair": {
+      "candidates": 1,
+      "worst_energy_J": 1.5064775,
+      "worst_individual_torque_Nm": 0.6435
+    },
+    "anchor_force_N_at_assumed_20mm": 31.4875
+  },
+  "assumptions": {
+    "E_MPa": 206000,
+    "screening_stress_MPa": 650,
+    "nominal_rate_tolerance": 0.02
+  },
+  "tests": {
+    "passed": 11,
+    "clean_archive_repeat": 11,
+    "manifest": 5,
+    "deterministic_result": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R38_Spring_Screen.zip",
+    "sha256": "d3316b66c834def37c37a314c79a744eb11ff0852cfcb0d8e8cec4eee6fef914",
+    "bytes": 7122,
+    "library_file_id": "libfile_0e2e69f9db50819189a970b0a78b8596"
+  },
+  "sources": [
+    "https://mechanics.ju.se/MachineElements/springs.html",
+    "https://www.maruho-htj.co.jp/en/mnet/design/torsion/"
+  ],
+  "limits": "No new MuJoCo run, actual spring, mounting CAD, fatigue or physical fit verification. 650 MPa is an assumed screening threshold, not certified allowable. 13 OEM binary STLs remain committed; new 16-member ZIP validated in memory but GitHub upload failed at transport; no durable full ZIP claim.",
+  "hardware_authorized": false
+}
