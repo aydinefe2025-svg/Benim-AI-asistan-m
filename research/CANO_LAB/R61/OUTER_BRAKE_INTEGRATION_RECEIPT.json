@@ -1,0 +1,85 @@
+{
+  "project": "CANO Lab R61",
+  "upstream": "91ff9deba9c35a92fe9b6ccad0ce46ac518098ea",
+  "status": "OUTER_BRAKE_CAD_AND_CONDITIONAL_DYNAMIC_INTEGRATION",
+  "sources": {
+    "r60": {
+      "sha256": "9ef3c11c6a1de682fbf95b34afd60a1daefd25bb18aaab6d3ecc283af0ffa2fc",
+      "manifest": 52
+    },
+    "r59": {
+      "sha256": "6dd8296922e75efa0a84c632a7390457227bb51c2a4c8d1d258ca141de064907",
+      "manifest": 49
+    },
+    "r52": {
+      "sha256": "c87a687b2d2204ddccd794189152608faf03caeb39ca9733cd0c40a109ee463b",
+      "manifest": 176
+    },
+    "r53": {
+      "sha256": "fd40cc60eecb97d2d339ff324cf434406b872be18c77bf3cbcb3f1dec6468c40",
+      "manifest": 52
+    }
+  },
+  "results": {
+    "bench_solids": 88,
+    "bench_poses": 3,
+    "bench_pairs": 11484,
+    "bench_penetrations": 0,
+    "retention_probes": 12,
+    "integrated_solids": 133,
+    "integrated_poses": 10,
+    "integrated_changed_pairs": 57750,
+    "integrated_unchanged_pairs_from_R53": 30030,
+    "integrated_penetrations": 0,
+    "integrated_step_roundtrip": 2,
+    "brake_mass_added_g": 82.29469428941772,
+    "increment_vs_r60_g": 42.44291902497756,
+    "forward_runs": 5,
+    "forward_steps": 18250,
+    "forward_max_error_rad": 0.052481494382734334,
+    "peak_shoulder_Nm": 0.6562894660395039,
+    "peak_elbow_Nm": 0.5550897769096247,
+    "forward_saturations": 0,
+    "forward_limit_violations": 0,
+    "stop_runs": 280,
+    "stop_steps": 112000,
+    "stop_pass": 280,
+    "nominal_backup_max_drift_rad": 0.03231811235365881,
+    "friction_corner_backup_max_drift_rad": 0.03253439431883162,
+    "friction_corner_peak_elbow_reaction_Nm": 2.17368437,
+    "clamp_force_N": [
+      256.5,
+      283.5
+    ],
+    "assumed_mu": [
+      0.15,
+      0.35
+    ],
+    "capacity_per_channel_Nm": [
+      0.731025,
+      2.679075
+    ],
+    "theoretical_dual_capacity_Nm": 5.35815,
+    "constant_preload_exact_068_feasible": false,
+    "positive_candidate_proxy_overlap_blocks": 370006,
+    "positive_candidate_min_bound_mm": -21.897307754059856,
+    "final_proxy_overlap_blocks": 0,
+    "final_min_bound_mm": 2.763042054360544,
+    "final_covered_segment_pairs": 28535180,
+    "numba_disk_cache_disabled": true
+  },
+  "tests": {
+    "passed": 10,
+    "manifest": 121,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R61_Outer_Brake_Integration.zip",
+    "bytes": 33477432,
+    "sha256": "e31a32f029e4e592d478f850d5e19947109ec1fe463245992d0cdbd96776aa5f",
+    "library_file_id": "libfile_12a492bd52048191a231ae9805afa16a"
+  },
+  "limits": "Inward candidate proxy results used a stale-cache trace and are retained as a rejected candidate, not an identical-load comparison. Final cache-disabled runs use revised mass properties. Bench nominal CAD and 10 sampled integrated poses, not continuous internal contact. Existing OEM proxy boxes along 5 recorded paths only. Brake impulse torque not derived from CAD contact; assumed preload, friction and spring envelopes, no actual actuator, calibrated spring curve, qualified clip, chassis reaction path or OEM attachment. Higher friction raises structural reaction beyond prior 1.36 Nm; design strength, common shaft failure, physical brake, actual grasp, cable pullout, thermal and fatigue remain open. No production or integrated virtual acceptance.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
