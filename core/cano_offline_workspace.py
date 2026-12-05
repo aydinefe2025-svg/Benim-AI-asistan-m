@@ -19,6 +19,7 @@ def render_offline_workspace(st,colony,selected,*,owner_key=None):
         "Onaylı ders bul":(render_offline_lesson,True),
         "Ölçüm hesabı":(render_measurement_audit,False),
         "İki CSV'yi karşılaştır":(render_measurement_compare,False),
+        "Gelişmiş motorlar":(render_advanced_workspace,True),
     }
     st.caption("Bu çalışma alanı, seçtiğin işlemi model bağlantısı olmadan yürütür.")
     label=st.selectbox("Modelsiz çalışma alanı",list(tools),key="cano_offline_tool_"+scope)
@@ -29,3 +30,71 @@ def render_offline_workspace(st,colony,selected,*,owner_key=None):
         render(st,colony,selected,owner_key=owner_key)
     else:
         render(st,owner_key=owner_key)
+
+from core import cano_advanced_toolkit as advanced
+
+_ADVANCED_TOOLS = {
+    "solve_linear": (advanced.solve_linear, [3, 2, 7],
+        "Doğrusal denklem: [a, b, c], a*x+b=c. Kesin kesir."),
+    "synthesize": (advanced.synthesize, [[["basinc","kaynak-a","10"],["basinc","kaynak-b","11"]]],
+        "İddia, kaynak ve değer üçlüleri. Kaynak uyuşması doğruluk kanıtı değildir."),
+    "select_model": (advanced.select_model, [[["model-a",9,10,50,1]],1,80],
+        "Ölçüm satırları: [model, doğru, toplam, gecikme ms, maliyet]; bütçe ve asgari başarı yüzdesi. Gerçek model çağrısı yapılmaz."),
+    "simulate_cooling": (advanced.simulate_cooling, [100,20,50,3],
+        "Başlangıç, ortam sıcaklığı, adım başına yüzde, adım sayısı. Basit ayrık ısıl model; CFD değildir."),
+    "diagnose": (advanced.diagnose, [{"storage":True,"network":False}],
+        "Bileşen: doğru/yanlış kontrol sonuçları. Teşhis listesi; otomatik onarım yapmaz."),
+    "optimize_integer": (advanced.optimize_integer, [12,-5,10],
+        "Hedef, alt ve üst tamsayı sınırları. Kare hata en aza indirilir."),
+    "knowledge_path": (advanced.knowledge_path, [[["a","b"],["b","c"]],"a","c"],
+        "Yönlü kenarlar, başlangıç ve hedef. En kısa bağlantı; nedensellik kanıtı değildir."),
+    "plan_resources": (advanced.plan_resources, [[["a",2,3],["b",2,3]],3,4],
+        "Görev: ad, CPU, RAM; toplam CPU ve RAM bütçeleri. Plan üretir, görev başlatmaz."),
+    "rank_inventions": (advanced.rank_inventions, [[["a",3,4,5],["b",5,4,4]]],
+        "Aday: ad, uygulanabilirlik, değer, güvenlik (0–5). Puanlar kullanıcı girdisidir."),
+    "record_failure": (advanced.record_failure, [{"motor:timeout":1},"motor","timeout"],
+        "Önceki sayımlar, bileşen, hata türü. Yeni harita döner; kalıcı kayıt oluşturmaz."),
+}
+
+
+def _unique_keys(pairs):
+    result = {}
+    for k,v in pairs:
+        if k in result:
+            raise ValueError("Duplicate JSON key")
+        result[k] = v
+    return result
+
+
+def _reject_constant(value):
+    raise ValueError("Invalid JSON constant")
+
+
+def render_advanced_workspace(st,colony,selected,*,owner_key=None):
+    if not isinstance(owner_key,str) or not owner_key.strip():
+        return
+    scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
+    prefix="cano_advanced_"+scope
+    action=st.selectbox("Gelişmiş motor",list(_ADVANCED_TOOLS),key=prefix+"_action")
+    if action not in _ADVANCED_TOOLS:
+        return
+    fn,example,description=_ADVANCED_TOOLS[action]
+    st.caption(description)
+    st.caption("Bu araçlar modelsiz, sınırlı ve deterministiktir. Örnek girdiyi düzenleyebilirsin.")
+    with st.form(prefix+"_"+action):
+        raw=st.text_area("JSON argümanları",value=json.dumps(example,ensure_ascii=False),
+                         max_chars=16000,key=prefix+"_input_"+action)
+        run=st.form_submit_button("Motoru modelsiz çalıştır")
+    if not run:
+        return
+    try:
+        if type(raw) is not str or not raw.strip() or len(raw)>16000:
+            raise ValueError("Invalid input size")
+        args=json.loads(raw,object_pairs_hook=_unique_keys,parse_constant=_reject_constant)
+        if type(args) is not list or len(args)!=len(example):
+            raise ValueError("Invalid argument list")
+        result=fn(*args)
+    except (ValueError,TypeError,RecursionError,OverflowError):
+        st.error("Geçersiz girdi. Örnek JSON biçimini ve motor sınırlarını kontrol et.")
+        return
+    st.json({"action":action,"result":result,"provider_calls":0})
