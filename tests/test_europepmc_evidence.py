@@ -71,6 +71,36 @@ class SourceReadingTests(unittest.TestCase):
                 self.assertEqual(opener.open.call_count, expected_calls)
                 self.assertTrue(all(c.kwargs["timeout"] == timeout for c in opener.open.call_args_list))
 
+    def test_external_jats_doctype_is_read_without_resolving_dtd(self):
+        xml = (b'<?xml version="1.0" encoding="UTF-8"?>'
+               b'<!DOCTYPE article PUBLIC "-//NLM//DTD JATS Journal Publishing DTD v1.3//EN" '
+               b'"https://example.invalid/jats.dtd">'
+               b'<article><front><article-meta><article-id pub-id-type="doi">'
+               b'10.1234/solar</article-id></article-meta></front>'
+               b'<body><p>Measured solar efficiency &amp; uncertainty.</p></body></article>')
+        def fetch(url):
+            if "/search?" in url:
+                return json.dumps({"resultList":{"result":[{
+                    "doi":"10.1234/solar","title":"Solar","pmcid":"PMC1234567",
+                    "isOpenAccess":"Y","inEPMC":"Y","abstractText":"Fallback only."
+                }]}}).encode()
+            return xml
+        result = read_publication_evidence("10.1234/solar", fetch=fetch)
+        self.assertEqual(result["status"], "full_text_excerpt")
+        self.assertIn("Measured solar efficiency & uncertainty", result["excerpt"])
+        self.assertFalse(result["claim_verified"])
+
+    def test_internal_dtd_entities_remain_forbidden_in_utf8_and_utf16(self):
+        for encoding in ("utf-8", "utf-16"):
+            for raw in (
+                '<!DOCTYPE article [<!ENTITY x "unsafe">]><article><body><p>&x;</p></body></article>',
+                '<!DOCTYPE article [<!ENTITY x SYSTEM "file:///nonexistent-secret">]><article><body><p>&x;</p></body></article>',
+                '<!DOCTYPE article []><article><body><p>Text</p></body></article>',
+            ):
+                with self.subTest(encoding=encoding, raw=raw):
+                    with self.assertRaises(ValueError):
+                        _xml_excerpt(raw.encode(encoding))
+
     def test_abstract_only_document_is_not_claim_verified(self):
         calls = []
 
