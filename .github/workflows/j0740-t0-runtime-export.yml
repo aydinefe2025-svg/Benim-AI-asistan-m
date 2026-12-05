@@ -1,0 +1,81 @@
+name: J0740 guarded native runtime export
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/j0740-t0-runtime-export.yml'
+      - 'research/j0740/export_native_t0_runtime.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    container: lwji/carpetx@sha256:8ad8994a62e619ed7f7805958c59da1b3ae7c9cf331bbd9021295c0489e67028
+    env:
+      LD_LIBRARY_PATH: /usr/local/lib:/usr/local/lib64
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Restore exact successful guarded engine, no rebuild
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/15701363785/zip" -o /tmp/engine.zip
+          echo '701011c39bee371538dfc175bb91f32dcdc84467dc20b82bd57fef8edcec5b4a  /tmp/engine.zip' | sha256sum -c -
+          python3 - <<'PY'
+          import zipfile,pathlib,shutil,hashlib
+          with zipfile.ZipFile('/tmp/engine.zip') as z:
+              names=[n for n in z.namelist() if n.endswith('/cactus_sim')]
+              assert len(names)==1,names
+              p=pathlib.Path('cactus_sim')
+              with z.open(names[0]) as f,p.open('wb') as dst:shutil.copyfileobj(f,dst)
+              p.chmod(0o755)
+              names=[n for n in z.namelist() if n.endswith('native-executable.sha256')]
+              assert len(names)==1,names
+              expect=z.read(names[0]).decode().split()[0]
+              with p.open('rb') as f:assert hashlib.file_digest(f,'sha256').hexdigest()==expect
+              pathlib.Path('engine.sha256').write_text(expect+'  cactus_sim\n')
+              print('RESTORED_ENGINE',expect,flush=True)
+          PY
+          rm /tmp/engine.zip
+          strings cactus_sim | grep -F 'J0740 experimental volume preflight: evolution is disabled' > evolution-guard.txt
+          test -s evolution-guard.txt
+      - name: Export exact dynamic dependency closure
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile research/j0740/export_native_t0_runtime.py
+          python3 research/j0740/export_native_t0_runtime.py runtime cactus_sim | tee runtime-export.log
+          (cd runtime && sha256sum -c SHA256SUMS > ../runtime-readback.log)
+          tar -C runtime -cf runtime.tar .
+          sha256sum runtime.tar > runtime.tar.sha256
+          grep -Fx PINNED_RUNTIME_LIBRARY_CLOSURE_PASS runtime-export.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: j0740-guarded-runtime-libraries
+          path: |
+            runtime.tar
+            runtime.tar.sha256
+            engine.sha256
+            evolution-guard.txt
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-guarded-runtime-diagnostics
+          path: |
+            runtime/*.json
+            runtime/*.txt
+            runtime/SHA256SUMS
+            runtime-export.log
+            runtime-readback.log
+            engine.sha256
+          if-no-files-found: warn
+          retention-days: 30
