@@ -234,6 +234,10 @@ class FailureJournal:
     """
     _APP_ID = 0x43414E46
     _MAX_EVENTS = 10000
+    _SCHEMA_SQL = """CREATE TABLE failure_events(
+                scope TEXT NOT NULL, event_id TEXT NOT NULL,
+                component TEXT NOT NULL, reason TEXT NOT NULL,
+                PRIMARY KEY(scope,event_id))"""
 
     def __init__(self, path, *, scope):
         import hashlib
@@ -256,14 +260,16 @@ class FailureJournal:
         version = db.execute("PRAGMA user_version").fetchone()[0]
         objects = self._objects(db)
         if initialize and (app_id,version,objects)==(0,0,set()):
-            db.execute("""CREATE TABLE failure_events(
-                scope TEXT NOT NULL, event_id TEXT NOT NULL,
-                component TEXT NOT NULL, reason TEXT NOT NULL,
-                PRIMARY KEY(scope,event_id))""")
+            db.execute(self._SCHEMA_SQL)
             db.execute("PRAGMA application_id=1128353350")
             db.execute("PRAGMA user_version=1")
         elif (app_id,version,objects)!=(self._APP_ID,1,{("table","failure_events")}):
             raise ValueError("Not a CANO failure journal")
+        stored = db.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='failure_events'"
+        ).fetchone()
+        if stored != (self._SCHEMA_SQL,):
+            raise ValueError("Unexpected failure journal schema")
 
     def _transaction(self, *, write, initialize=False):
         from contextlib import contextmanager, closing
