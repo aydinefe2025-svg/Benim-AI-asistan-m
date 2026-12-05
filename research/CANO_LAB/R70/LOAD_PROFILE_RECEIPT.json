@@ -1,0 +1,45 @@
+{
+  "project": "CANO Lab R70",
+  "upstream": "51de2710ff952e2d704d5183f7ffd187c0edadf1",
+  "status": "PRESCRIBED_LOAD_PROFILE_SENSITIVITY_NOT_CONTACT_ACCEPTANCE",
+  "source": {
+    "r69_sha256": "e91bf0a2cebed679ed45b5e03a5f0ab64bc58da3ffef6f5a2fb75641024e8771",
+    "manifest": 19
+  },
+  "results": {
+    "models": 5,
+    "base_solves": 10,
+    "combined_fields": 10,
+    "fresh_replay_models": 1,
+    "finest_mesh_mm": 0.2,
+    "finest_tetrahedra": 328320,
+    "torque_Nm": 16.07445,
+    "flank_equivalent_Nm": 2.073382053238214,
+    "old_peak_MPa": 933.6693557735207,
+    "axial_peak_MPa": 785.1919894722787,
+    "both_peak_MPa": 782.5438094194358,
+    "both_coarser_peak_MPa": 746.1105142471885,
+    "both_p99_MPa": 398.0360057891005,
+    "prescribed_pressure_peaks_MPa": [
+      127.69096555739571,
+      255.38193111479143,
+      510.76386222958286
+    ],
+    "finer_016_attempt": "timeout_no_result"
+  },
+  "tests": {
+    "passed": 12,
+    "total": 12,
+    "manifest": 19,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R70_Load_Profile_Validation.zip",
+    "bytes": 168186,
+    "sha256": "7403ce34a1d00a054623ac30e0b2b9dd376ec23d7139020162c2a455d4820b68",
+    "library_file_id": "libfile_1f4e9b931db0819198545ccf365172f7"
+  },
+  "limitations": "Same R69 constant-section linear elastic coupon, hypothetical imposed traction profiles, not solved physical contact. No new CAD or full robot motion. Local peak not fully converged; actual load path, material strength, real actuator/chassis, shared shaft, cable pullout, grasp, thermal/fatigue and integrated acceptance open.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
