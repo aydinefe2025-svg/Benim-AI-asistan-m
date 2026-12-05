@@ -40,6 +40,37 @@ class SourceReadingTests(unittest.TestCase):
         self.assertTrue(all(u.startswith(
             "https://www.ebi.ac.uk/europepmc/webservices/rest/") for u in urls))
 
+    def test_full_text_timeout_recovers_with_one_bounded_retry(self):
+        from unittest.mock import Mock, patch
+        from core.europepmc_evidence import BASE, _fixed_host_fetch
+        from io import BytesIO
+
+        opener = Mock()
+        response = BytesIO(b"<article/>")
+        opener.open.side_effect = [TimeoutError("read timed out"), response]
+        with patch("core.europepmc_evidence.build_opener", return_value=opener):
+            self.assertEqual(_fixed_host_fetch(BASE + "PMC1234567/fullTextXML"),
+                             b"<article/>")
+        self.assertEqual(opener.open.call_count, 2)
+        self.assertTrue(all(c.kwargs["timeout"] == 45 for c in opener.open.call_args_list))
+
+    def test_full_text_timeout_retries_only_once_and_search_does_not_retry(self):
+        from unittest.mock import Mock, patch
+        from core.europepmc_evidence import BASE, _fixed_host_fetch
+
+        for path, expected_calls, timeout in (
+            ("PMC1234567/fullTextXML", 2, 45),
+            ("search?query=DOI%3A10.1234%2Fsolar", 1, 20),
+        ):
+            with self.subTest(path=path):
+                opener = Mock()
+                opener.open.side_effect = TimeoutError("read timed out")
+                with patch("core.europepmc_evidence.build_opener", return_value=opener):
+                    with self.assertRaises(TimeoutError):
+                        _fixed_host_fetch(BASE + path)
+                self.assertEqual(opener.open.call_count, expected_calls)
+                self.assertTrue(all(c.kwargs["timeout"] == timeout for c in opener.open.call_args_list))
+
     def test_abstract_only_document_is_not_claim_verified(self):
         calls = []
 
