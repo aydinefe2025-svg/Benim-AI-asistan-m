@@ -172,8 +172,8 @@ render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get("owner",{
             def create(dsn,*,owner_key):
                 self.assertEqual(dsn,url)
                 return FixtureJournal(owner_key)
-            with patch.dict(os.environ,{"MEMORY_DATABASE_URL":url,"CANO_OWNER_PROOF_MODE":"required"}), \\
-                    patch("core.cano_advanced_toolkit.PostgresFailureJournal",side_effect=create) as factory, \\
+            with patch.dict(os.environ,{"MEMORY_DATABASE_URL":url,"CANO_OWNER_PROOF_MODE":"required"}), \
+                    patch("core.cano_advanced_toolkit.PostgresFailureJournal",side_effect=create) as factory, \
                     patch.object(AgentColony,"run",side_effect=AssertionError("provider called")) as provider:
                 app.run()
                 app.selectbox[0].select("Kalıcı hata hafızası").run()
