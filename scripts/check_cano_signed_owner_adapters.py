@@ -248,5 +248,38 @@ def main():
     print("SIGNED_REMAINING_TABLES_PASS: four direct login roles, worker fixed scope, rollback preserves original RLS")
 
 
+    # Use the real signed verifier, role and candidate migration; no mocked scope.
+    from core.cano_advanced_toolkit import PostgresFailureJournal
+    migration = Path(__file__).with_name("cano_failure_journal_candidate.sql")
+    assert migration.is_file(), "Signed failure journal migration missing"
+    with psycopg.connect(ADMIN) as conn:
+        conn.execute(migration.read_text(encoding="utf-8"))
+    owner_a = "oidc_" + "a"*64
+    owner_b = "oidc_" + "b"*64
+    os.environ["CANO_OWNER_PROOF_KEYS_JSON"] = next_env["CANO_OWNER_PROOF_KEYS_JSON"]
+    journal = PostgresFailureJournal(url("memory_runtime_app"), owner_key=owner_a)
+    journal.verify_schema()
+    assert journal.record("event-1","solver","timeout") == {"solver:timeout":1}
+    assert PostgresFailureJournal(url("memory_runtime_app"), owner_key=owner_b).counts() == {}
+    assert PostgresFailureJournal(url("memory_runtime_app"), owner_key=owner_a).counts() == {"solver:timeout":1}
+    assert journal.record("event-1","solver","timeout") == {"solver:timeout":1}
+    with psycopg.connect(url("memory_runtime_app")) as conn, conn.cursor() as cur:
+        cur.execute("SELECT set_config('cano.owner_key',%s,true)", (owner_a,))
+        cur.execute("SELECT count(*) FROM public.cano_failure_events")
+        assert cur.fetchone()[0] == 0
+        set_owner_context(cur, owner_a, environment=next_env)
+        cur.execute("SELECT count(*) FROM public.cano_failure_events")
+        assert cur.fetchone()[0] == 1
+        cur.execute("SELECT set_config('cano.owner_key',%s,true)", (owner_b,))
+        cur.execute("SELECT count(*) FROM public.cano_failure_events")
+        assert cur.fetchone()[0] == 0
+        for privilege in ("UPDATE","DELETE","TRUNCATE","TRIGGER"):
+            cur.execute("SELECT has_table_privilege(current_user,'public.cano_failure_events',%s)",(privilege,))
+            assert not cur.fetchone()[0]
+    with psycopg.connect(url("agent_task_app")) as conn:
+        assert not conn.execute("SELECT has_table_privilege(current_user,'public.cano_failure_events','SELECT')").fetchone()[0]
+    print("SIGNED_FAILURE_JOURNAL_PASS: real verifier, owner isolation, reopen, idempotent replay, unsigned and altered context rejected, append-only grants")
+
+
 if __name__=="__main__":
     main()
