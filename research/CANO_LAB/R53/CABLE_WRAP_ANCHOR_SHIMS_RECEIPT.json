@@ -1,0 +1,58 @@
+{
+  "project": "CANO Lab R53",
+  "upstream": "bccde258b3041394289d653afa5a408c6d4ea0d5",
+  "source_sha256": "c87a687b2d2204ddccd794189152608faf03caeb39ca9733cd0c40a109ee463b",
+  "status": "CABLE_WRAP_GROOVE_AND_TERMINAL_CANDIDATE_STATIC_VALIDATION_ONLY",
+  "results": {
+    "source_manifest": 176,
+    "v2_poses": 5,
+    "v2_solids_per_pose": 73,
+    "v2_pair_checks": 13140,
+    "v2_penetrations": 0,
+    "final_poses": 5,
+    "final_solids_per_pose": 79,
+    "final_new_pair_checks": 2625,
+    "final_total_pair_coverage": 15405,
+    "final_penetrations": 0,
+    "groove_root_mm": 11.65,
+    "old_groove_section_radius_mm": 0.4,
+    "new_groove_section_radius_mm": 0.6,
+    "old_theoretical_axial_offset_limit_mm": 0.0375,
+    "new_theoretical_axial_offset_limit_mm": 0.2375,
+    "groove_tolerance_cases": 8,
+    "old_penetrating_cases": 8,
+    "new_penetrating_cases": 0,
+    "axial_offset_test_mm": 0.1,
+    "contact_radius_at_offset_mm": 12.034578900754823,
+    "nominal_shim_thickness_mm": 0.2,
+    "nominal_pin_gap_mm": 0.2,
+    "nominal_shim_head_radial_clearance_mm": 0.25,
+    "terminal_capture_probes": 10,
+    "cover_capture_probes": 6,
+    "trace_samples": 24000,
+    "radius_only_max_torque_delta_Nm": 0.0008507978439458164,
+    "full_corner_tension_N": [
+      57.236219551089405,
+      35.299005773321106
+    ],
+    "chosen_threefold_pullout_screen_N": [
+      171.70865865326823,
+      105.89701731996331
+    ],
+    "assumed_extra_component_mass_g": 0.1850668333334281
+  },
+  "tests": {
+    "passed": 12,
+    "manifest": 52,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R53_Cable_Wrap_Anchor_Shims.zip",
+    "bytes": 4384154,
+    "sha256": "fd40cc60eecb97d2d339ff324cf434406b872be18c77bf3cbcb3f1dec6468c40",
+    "library_file_id": "libfile_fe65c368e8ac819195bf6d021ffb6d45"
+  },
+  "limitations": "Five nominal sampled positions only; no continuous cable/contact dynamics. Theoretical axial-offset limit is geometry, not operational tolerance; eight BREP cases use offset-dependent seating radius. Nominal shim is not measured bearing endplay. Cable terminal and screws are simplified envelopes; actual crimp, thread engagement, pullout and fatigue qualification remain open. No new forward dynamics; sensitivity from R52 trace. OEM raw geometry DNS failure, no new MuJoCo contact run, material thermal/fatigue and servo/chassis interface open.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
