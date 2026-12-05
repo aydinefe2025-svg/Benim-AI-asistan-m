@@ -38,6 +38,8 @@ TABLES = tuple(sorted(
 ))
 PROTECTED_TABLE = ("cano_context_proof", "signing_key")
 SCHEMA_TABLES = frozenset(TABLES) | {PROTECTED_TABLE}
+FAILURE_JOURNAL_TABLE = ("public", "cano_failure_events")
+EXPANDED_SCHEMA_TABLES = SCHEMA_TABLES | {FAILURE_JOURNAL_TABLE}
 ALLOWED_SUFFIXES = (".amazonaws.com", ".notion.com", ".notion.so", ".storage.googleapis.com", "storage.googleapis.com")
 EARLIEST_BACKUP = datetime(2026, 11, 22, tzinfo=timezone.utc)
 
@@ -141,15 +143,17 @@ def _inventory(dsn: str, *, require_empty_registry: bool = False) -> dict:
               AND table_schema NOT IN ('information_schema', 'pg_catalog')
               AND table_schema NOT LIKE 'pg_%'
         """).fetchall()
-        if set(rows) != SCHEMA_TABLES:
+        catalog = frozenset(rows)
+        if catalog not in (SCHEMA_TABLES, EXPANDED_SCHEMA_TABLES):
             raise AcceptanceBlocked("table_coverage_mismatch")
+        ordinary_tables = sorted(catalog - {PROTECTED_TABLE})
         if require_empty_registry:
             count = connection.execute(
                 'SELECT count(*)::bigint FROM "cano_context_proof"."signing_key"'
             ).fetchone()[0]
             if count != 0:
                 raise AcceptanceBlocked("protected_registry_not_empty")
-        for schema, table in TABLES:
+        for schema, table in ordinary_tables:
             # Identifiers are constants, never taken from users or a receipt.
             statement = (
                 'SELECT count(*)::bigint,md5(coalesce(string_agg('
@@ -245,8 +249,9 @@ def accept(*, receipt: Path, min_rows: int = 119) -> dict:
         "expected_source_project": SOURCE_PROJECT,
         "source_pg_major": _server_major(src),
         "target_pg_major": 18,
-        "table_count": len(TABLES),
-        "schema_table_count": len(SCHEMA_TABLES),
+        "table_count": len(original_inventory),
+        "schema_table_count": len(original_inventory) + 1,
+        "failure_journal_included": "public.cano_failure_events" in original_inventory,
         "row_count": sum(n for n, _ in original_inventory.values()),
         "offsite_redownload_bytes": byte_count,
         "same_ciphertext_sha256": archive_hash,
