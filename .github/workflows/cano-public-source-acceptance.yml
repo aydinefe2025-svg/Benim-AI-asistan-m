@@ -1,0 +1,44 @@
+name: CANO public source acceptance
+
+on:
+  pull_request:
+    paths:
+      - 'core/europepmc_evidence.py'
+      - '.github/workflows/cano-public-source-acceptance.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  public-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Read a fixed public open-access article without model or credentials
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          from core.europepmc_evidence import read_publication_evidence
+          # Independently indexed at https://pubmed.ncbi.nlm.nih.gov/39325770/
+          doi = "10.1371/journal.pone.0303005"
+          expected_title = "Enabling preprint discovery, evaluation, and analysis with Europe PMC"
+          result = read_publication_evidence(doi, query="preprint discovery evaluation analysis")
+          summary = {key: result[key] for key in ("doi", "title", "url", "status", "claim_verified", "accessed_at")}
+          summary["excerpt_chars"] = len(result["excerpt"])
+          print(json.dumps(summary, sort_keys=True), flush=True)
+          assert result["doi"] == doi
+          assert result["title"].rstrip(".").casefold() == expected_title.casefold()
+          assert result["status"] == "full_text_excerpt"
+          assert result["url"] == "https://europepmc.org/articles/PMC11426508"
+          assert 1 <= len(result["excerpt"].strip()) <= 900
+          assert result["claim_verified"] is False
+          print("PUBLIC_SOURCE_RETRIEVAL_PASS; not scientific claim verification")
+          PY
