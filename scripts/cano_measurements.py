@@ -52,4 +52,7 @@ def main(argv=None):
     return code
 
 if __name__=="__main__":
+    import sys
+    # Redirected diagnostics use UTF-8 even on legacy Windows code pages.
+    sys.stderr.reconfigure(encoding="utf-8",errors="backslashreplace")
     raise SystemExit(main())
