@@ -106,3 +106,67 @@ class FailureJournalTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 m.FailureJournal(other,scope="owner")
             self.assertEqual(other.read_bytes(),before)
+
+
+    def test_cli_separate_process_persistence(self):
+        import json
+        import subprocess
+        import sys
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/"journal.sqlite3"
+            def invoke(scope,*args):
+                return subprocess.run([sys.executable,"-m","core.cano_advanced_toolkit",
+                    "--journal",str(path),"--scope",scope,*args],
+                    capture_output=True,text=True,timeout=15)
+            for scope,args,expected in [
+                ("a",("record","e1","motor","timeout"),{"motor:timeout":1}),
+                ("a",("record","e1","motor","timeout"),{"motor:timeout":1}),
+                ("b",("show",),{}),
+                ("a",("record","e2","motor","timeout"),{"motor:timeout":2}),
+                ("a",("show",),{"motor:timeout":2})]:
+                result=invoke(scope,*args)
+                self.assertEqual(result.returncode,0,result.stderr)
+                self.assertEqual(json.loads(result.stdout),expected)
+            rejected=invoke("a","record","e1","motor","different")
+            self.assertEqual(rejected.returncode,2)
+            self.assertFalse(rejected.stdout)
+            self.assertEqual(json.loads(invoke("a","show").stdout),{"motor:timeout":2})
+
+
+class ScientificToolkitTest(unittest.TestCase):
+    def test_exact_coupled_linear_system(self):
+        self.assertTrue(hasattr(m,"solve_linear_system"),"Coupled equation solver missing")
+        self.assertEqual(m.solve_linear_system([[2,1],[1,-1]],[7,2]),
+                         {"status":"unique","solution":["3","1"]})
+        self.assertEqual(m.solve_linear_system([[0,2],[3,1]],[1,1]),
+                         {"status":"unique","solution":["1/6","1/2"]})
+        self.assertEqual(m.solve_linear_system([[1,2],[2,4]],[3,6]),
+                         {"status":"infinite","solution":None})
+        self.assertEqual(m.solve_linear_system([[1,2],[2,4]],[3,7]),
+                         {"status":"inconsistent","solution":None})
+        with self.assertRaises(ValueError):
+            m.solve_linear_system([[True]],[1])
+        with self.assertRaises(ValueError):
+            m.solve_linear_system([[1,2]],[1])
+
+    def test_heat_equation_analytic_convergence_and_stability(self):
+        import math
+        self.assertTrue(hasattr(m,"simulate_heat_1d"),"Spatial heat solver missing")
+        coarse=m.simulate_heat_1d(20,100,100,100)
+        fine=m.simulate_heat_1d(40,400,100,100)
+        self.assertEqual(len(coarse["temperature"]),21)
+        self.assertEqual(len(fine["temperature"]),41)
+        self.assertEqual(fine["temperature"][0],0)
+        self.assertEqual(fine["temperature"][-1],0)
+        exact=math.exp(-math.pi**2*.1*.1)
+        self.assertLess(abs(fine["temperature"][20]-exact),0.0001)
+        self.assertGreater(coarse["max_abs_error"],3.8*fine["max_abs_error"])
+        self.assertLess(fine["max_abs_error"],0.0001)
+        self.assertTrue(all(0 <= v <= 1 for v in fine["temperature"]))
+        self.assertAlmostEqual(fine["temperature"][20],exact,places=4)
+        with self.assertRaises(ValueError):
+            m.simulate_heat_1d(100,1,1000,1000)
+        with self.assertRaises(ValueError):
+            m.simulate_heat_1d(True,100,100,100)
