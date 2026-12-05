@@ -222,3 +222,123 @@ def record_failure(previous, component, reason):
         raise ValueError("Failure log full")
     result[key] = _integer(result.get(key, 0) + 1, 1)
     return result
+
+
+# Local event journal. Scope is bound by trusted callers; it is not a login
+# mechanism or protection against someone with filesystem access.
+class FailureJournal:
+    """Store explicit failure events in a dedicated local SQLite database.
+
+    Use a private directory and trusted scope, never a model-supplied path.
+    Identical event IDs are idempotent per scope; conflicting reuse fails.
+    """
+    _APP_ID = 0x43414E46
+    _MAX_EVENTS = 10000
+
+    def __init__(self, path, *, scope):
+        import hashlib
+        from pathlib import Path
+        if type(scope) is not str or not scope.strip() or len(scope) > 128:
+            raise ValueError("Trusted local scope required")
+        self._path = Path(path).resolve()
+        self._scope = hashlib.sha256(
+            ("cano.failure.v1:"+scope).encode("utf-8")).hexdigest()
+        with self._transaction(write=True, initialize=True):
+            pass
+
+    @staticmethod
+    def _objects(db):
+        return set(db.execute(
+            "SELECT type,name FROM sqlite_master WHERE substr(name,1,7)<>'sqlite_'"))
+
+    def _validate(self, db, initialize):
+        app_id = db.execute("PRAGMA application_id").fetchone()[0]
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        objects = self._objects(db)
+        if initialize and (app_id,version,objects)==(0,0,set()):
+            db.execute("""CREATE TABLE failure_events(
+                scope TEXT NOT NULL, event_id TEXT NOT NULL,
+                component TEXT NOT NULL, reason TEXT NOT NULL,
+                PRIMARY KEY(scope,event_id))""")
+            db.execute("PRAGMA application_id=1128353350")
+            db.execute("PRAGMA user_version=1")
+        elif (app_id,version,objects)!=(self._APP_ID,1,{("table","failure_events")}):
+            raise ValueError("Not a CANO failure journal")
+
+    def _transaction(self, *, write, initialize=False):
+        from contextlib import contextmanager, closing
+        import sqlite3
+        @contextmanager
+        def opened():
+            with closing(sqlite3.connect(self._path,timeout=8)) as db:
+                db.execute("PRAGMA trusted_schema=OFF")
+                with db:
+                    db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+                    self._validate(db,initialize)
+                    yield db
+        return opened()
+
+    def _counts(self, db):
+        counts = {}
+        rows = db.execute(
+            "SELECT component,reason,count(*) FROM failure_events "
+            "WHERE scope=? GROUP BY component,reason ORDER BY component,reason",
+            (self._scope,))
+        total = 0
+        for component,reason,n in rows:
+            key = _ident(component)+":"+_ident(reason)
+            total += _integer(n,1,self._MAX_EVENTS)
+            counts[key] = n
+            if len(counts)>MAX_ITEMS or total>self._MAX_EVENTS:
+                raise ValueError("Failure journal exceeds limits")
+        return counts
+
+    def counts(self):
+        with self._transaction(write=False) as db:
+            return self._counts(db)
+
+    def record(self, event_id, component, reason):
+        event_id, component, reason = map(_ident,(event_id,component,reason))
+        with self._transaction(write=True) as db:
+            row = db.execute(
+                "SELECT component,reason FROM failure_events WHERE scope=? AND event_id=?",
+                (self._scope,event_id)).fetchone()
+            counts = self._counts(db)
+            if row is not None:
+                if row!=(component,reason):
+                    raise ValueError("Conflicting failure event replay")
+                return counts
+            if sum(counts.values())>=self._MAX_EVENTS:
+                raise ValueError("Failure journal full")
+            updated=record_failure(counts,component,reason)
+            db.execute("INSERT INTO failure_events VALUES(?,?,?,?)",
+                       (self._scope,event_id,component,reason))
+            return updated
+
+
+def _journal_cli():
+    """Explicit local operator interface; no hosted credentials or networking."""
+    import argparse
+    import json
+    import sqlite3
+    parser=argparse.ArgumentParser(description="CANO local failure journal")
+    parser.add_argument("--journal",required=True,help="Trusted private SQLite path")
+    parser.add_argument("--scope",required=True,help="Local operator scope (not authentication)")
+    sub=parser.add_subparsers(dest="action",required=True)
+    sub.add_parser("show")
+    record=sub.add_parser("record")
+    record.add_argument("event")
+    record.add_argument("component")
+    record.add_argument("reason")
+    args=parser.parse_args()
+    try:
+        journal=FailureJournal(args.journal,scope=args.scope)
+        counts=(journal.counts() if args.action=="show" else
+                journal.record(args.event,args.component,args.reason))
+    except (OSError,ValueError,sqlite3.Error):
+        parser.exit(2,"Failure journal request rejected.\n")
+    print(json.dumps(counts,sort_keys=True))
+
+
+if __name__=="__main__":
+    _journal_cli()
