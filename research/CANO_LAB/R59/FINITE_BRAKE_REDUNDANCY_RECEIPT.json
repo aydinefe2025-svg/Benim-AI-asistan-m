@@ -1,0 +1,66 @@
+{
+  "project": "CANO Lab R59",
+  "upstream": "2ed793496ccab2c7a824c61d4a3ad272cda55ca4",
+  "status": "FINITE_RESPONSE_REDUNDANT_BRAKE_CONDITIONAL_SIMULATION",
+  "source": {
+    "sha256": "f62d9755f175b28c0db02dc5521aef92c8880407ade94e86ae67d22d6eefde5a",
+    "manifest": 123
+  },
+  "results": {
+    "runs": 532,
+    "steps": 222580,
+    "baseline_pass": 56,
+    "baseline_total": 56,
+    "baseline_max_drift_rad": 0.031777845208918465,
+    "slow_pass": 52,
+    "slow_total": 56,
+    "slow_max_drift_rad": 0.06809227460684705,
+    "axis_capacity_Nm": [
+      0.68,
+      0.68,
+      0.68,
+      0.68,
+      0.08,
+      0.08
+    ],
+    "axis_train_pass": 56,
+    "axis_holdout_pass": 14,
+    "axis_half_step_pass": 14,
+    "axis_half_step_max_drift_difference_rad": 0.0008659156456316194,
+    "single_brake_loss_pass": 3,
+    "single_brake_loss_total": 84,
+    "single_brake_loss_limit_violations": 21,
+    "dual_healthy": 14,
+    "dual_a_failure": 84,
+    "dual_b_failure": 84,
+    "dual_backup_only": 56,
+    "dual_backup_half_step": 14,
+    "dual_total": 252,
+    "dual_pass": 252,
+    "dual_max_drift_rad": 0.05265704773420049,
+    "dual_max_tail_rad_s": 3.8042013983385914e-11,
+    "dual_min_tension_N": 8.057336289738704,
+    "dual_peak_torque_by_axis_Nm": [
+      1.36,
+      1.36,
+      1.36,
+      0.7810737297788698,
+      0.01886131229536664,
+      0.009749521671533305
+    ]
+  },
+  "tests": {
+    "passed": 10,
+    "manifest": 49,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R59_Finite_Brake_Redundancy.zip",
+    "bytes": 6351194,
+    "sha256": "6dd8296922e75efa0a84c632a7390457227bb51c2a4c8d1d258ca141de064907",
+    "library_file_id": "libfile_b163c40f64ac8191a0b84c0961330d6e"
+  },
+  "limitations": "Five archived synthetic trajectories; 56 design poses and 14 disjoint trajectory holdouts. 0.4 s runs, exponential motor torque decay and linearly rising ideal passive friction impulse caps; two independent hypothetical brake channels, second 2 ms slower. No new brake CAD, actual brake mass, common-cause fault, long-term hold, thermal or structural qualification. Up to 1.36 Nm reaction requires structural redesign/check. No fresh collision or grasp simulation. Physical and integrated virtual acceptance remain false.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
