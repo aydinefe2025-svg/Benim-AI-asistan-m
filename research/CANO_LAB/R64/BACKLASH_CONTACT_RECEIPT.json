@@ -1,0 +1,60 @@
+{
+  "project": "CANO Lab R64",
+  "upstream": "8e065071f64841d565c4e9521715215847696a15",
+  "status": "REDUCED_ORDER_BACKLASH_CONTACT_AND_TIGHT_BORE_CANDIDATE",
+  "source": {
+    "r63b_sha256": "f15de89e0e9710a3c3bbceb985f12a93e97c46406a549fd8bd51a67af5c4aed7",
+    "manifest": 52,
+    "r63_other_receipt": "626273faf07336f0f5c8d6ae7aff13eb83f5ab3f",
+    "r63_other_archive_reverified": false
+  },
+  "results": {
+    "shaft_AF_mm": 9,
+    "old_bore_AF_mm": 9.06,
+    "new_bore_AF_mm": 9.02,
+    "assumed_AF_tolerance_mm_each": 0.005,
+    "nominal_lash_deg": 0.22127215809236164,
+    "corner_lash_deg": 0.3326557024528675,
+    "old_zero_pass": 30,
+    "old_nominal_pass": 29,
+    "old_corner_pass": 23,
+    "old_cases_each": 30,
+    "old_corner_max_drift_rad": 0.09765804409778445,
+    "new_nominal_pass": 30,
+    "new_corner_pass": 30,
+    "new_pose_pass": 40,
+    "new_half_step_pass": 30,
+    "new_total_pass": 130,
+    "new_corner_max_drift_rad": 0.028078914104627928,
+    "new_all_max_drift_rad": 0.046045226859372845,
+    "new_max_tail_rad_s": 8.05651739765878e-10,
+    "min_static_hold_margin_Nm": 0.07495888352427316,
+    "max_gap_violation_rad": 4.410907403218367e-13,
+    "final_runs": 220,
+    "final_steps": 100000,
+    "bench_poses": 3,
+    "integrated_center_poses": 2,
+    "integrated_solids": 128,
+    "changed_pairs": 1485,
+    "penetrations": 0,
+    "coupon_checks": 16,
+    "coupon_pass": 16,
+    "delta_mass_g": 0.08653093046948113,
+    "old_rotor_inertia_kgm2": 7.557772285925288e-7,
+    "new_rotor_inertia_kgm2": 7.563352684204528e-7
+  },
+  "tests": {
+    "passed": 9,
+    "manifest": 32,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R64_Backlash_Contact_Validation.zip",
+    "bytes": 10231417,
+    "sha256": "8426a7d9cac5103df7cc35fb340db52d7a96abcc64c4de5ab66d19ff3b705526",
+    "library_file_id": "libfile_e1d8537fc2248191b7636db67b899815"
+  },
+  "limitations": "R63-B model with two independent rotor axial degrees of freedom, reduced-order inertia split neglecting relative-rotation coupling. New bore mass delta not integrated into full rigid-body model. Inelastic flank impulse, no actual elastic contact stress or wear. Assumed tight machining tolerance, temperature and form error not verified. One backup brake scenario sampled on five archived paths; no fresh full robot forward/collision test. Common 8mm neck, old key, material allowables, actuator, chassis, cable, grasp, thermal/fatigue and physical/integrated virtual acceptance open.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
