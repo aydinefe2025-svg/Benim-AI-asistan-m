@@ -582,5 +582,75 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
                 conn.rollback()
 
 
+
+    def test_failure_journal_postgres_owner_scope_and_reopen(self):
+        """Real disposable PostgreSQL I/O; signed-owner proof is a separate gate."""
+        import os
+        from unittest.mock import patch
+        from core import cano_advanced_toolkit as toolkit
+
+        self.assertTrue(hasattr(toolkit, "PostgresFailureJournal"),
+                        "PostgreSQL failure journal missing")
+        created = False
+        try:
+            with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+                cur.execute("SELECT to_regclass('public.cano_failure_events')")
+                self.assertIsNone(cur.fetchone()[0])
+                cur.execute("""
+                    CREATE TABLE public.cano_failure_events (
+                        owner_key text NOT NULL, event_id text NOT NULL,
+                        component text NOT NULL, reason text NOT NULL,
+                        PRIMARY KEY(owner_key,event_id)
+                    )
+                """)
+                cur.execute("ALTER TABLE public.cano_failure_events ENABLE ROW LEVEL SECURITY")
+                cur.execute("ALTER TABLE public.cano_failure_events FORCE ROW LEVEL SECURITY")
+                cur.execute("""
+                    CREATE POLICY fixture_failure_owner ON public.cano_failure_events
+                    FOR ALL TO cano_job_test_app
+                    USING (owner_key=current_setting('cano.owner_key',true))
+                    WITH CHECK (owner_key=current_setting('cano.owner_key',true))
+                """)
+                cur.execute("GRANT SELECT, INSERT ON public.cano_failure_events TO cano_job_test_app")
+            created = True
+
+            # This replaces only the already separate signed-auth boundary in
+            # the disposable role fixture; SQL, transactions and RLS are real.
+            def fixture_scope(cur, owner_key):
+                cur.execute("SELECT set_config('cano.owner_key', %s, true)", (owner_key,))
+
+            a_key, b_key = self.owner_key("a"), self.owner_key("b")
+            with patch.dict(os.environ, {"CANO_OWNER_PROOF_MODE":"off"}):
+                with self.assertRaises(PermissionError):
+                    toolkit.PostgresFailureJournal(self.app_url, owner_key=a_key)
+            with patch.dict(os.environ, {"CANO_OWNER_PROOF_MODE":"required"}), \
+                    patch("core.postgres_owner_proof.set_owner_context", side_effect=fixture_scope):
+                a = toolkit.PostgresFailureJournal(self.app_url, owner_key=a_key)
+                b = toolkit.PostgresFailureJournal(self.app_url, owner_key=b_key)
+                a.verify_schema()
+                self.assertEqual(a.record("e1","motor","timeout"), {"motor:timeout":1})
+                self.assertEqual(b.counts(), {})
+                self.assertEqual(b.record("e1","motor","timeout"), {"motor:timeout":1})
+                a = toolkit.PostgresFailureJournal(self.app_url, owner_key=a_key)
+                self.assertEqual(a.counts(), {"motor:timeout":1})
+                self.assertEqual(a.record("e1","motor","timeout"), {"motor:timeout":1})
+                with self.assertRaises(ValueError):
+                    a.record("e1","motor","conflict")
+                self.assertEqual(a.record("e2","motor","timeout"), {"motor:timeout":2})
+                self.assertEqual(b.counts(), {"motor:timeout":1})
+                with self.assertRaises(PermissionError):
+                    toolkit.PostgresFailureJournal(self.app_url, owner_key="unverified")
+                with psycopg.connect(self.app_url) as conn, conn.cursor() as cur:
+                    cur.execute("SELECT count(*) FROM public.cano_failure_events")
+                    self.assertEqual(cur.fetchone()[0], 0)
+                with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+                    cur.execute("SELECT count(*) FROM public.cano_failure_events")
+                    self.assertEqual(cur.fetchone()[0], 3)
+        finally:
+            if created:
+                with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+                    cur.execute("DROP TABLE public.cano_failure_events")
+
+
 if __name__ == "__main__":
     unittest.main()
