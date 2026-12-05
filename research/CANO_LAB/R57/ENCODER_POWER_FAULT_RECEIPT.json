@@ -1,0 +1,63 @@
+{
+  "project": "CANO Lab R57",
+  "upstream": "94779853044f96e867f7b4945bfb850569e3b008",
+  "source": {
+    "sha256": "601b3d69476e56e8c053b4cb0d907ec6dc32b49b0c2800626c7cfde171267184",
+    "manifest": 58
+  },
+  "status": "SINGLE_SENSOR_FAULT_AND_IDEAL_PASSIVE_BRAKE_SCREEN_CONDITIONAL",
+  "results": {
+    "sensor_cases": 26,
+    "sensor_steps": 91034,
+    "protected_single_fault_cases": 20,
+    "protected_limit_violations": 0,
+    "protected_saturations": 0,
+    "unprotected_cases": 4,
+    "unprotected_limit_violations": 2,
+    "unprotected_saturated_cases": 4,
+    "common_mode_detected": false,
+    "common_mode_saturations": 117,
+    "prestart_rejections": 3,
+    "latched_motion_stops": 17,
+    "max_detection_ms": 144,
+    "max_tracking_rad": 0.05196454756516332,
+    "max_final_speed_rad_s": 0.09403024909835198,
+    "final_speed_target_rad_s": 0.05,
+    "final_speed_target_failures": 10,
+    "power_cases": 96,
+    "power_steps": 61625,
+    "no_brake_cases": 12,
+    "no_brake_limit_violations": 12,
+    "braked_cases_including_half_step": 84,
+    "braked_limit_violations": 0,
+    "ideal_brake_cap_Nm": 0.85,
+    "drift_rad_by_latency_ms": {
+      "10": 0.026203220838019237,
+      "20": 0.0791159801210489,
+      "40": 0.23472424826885802
+    },
+    "half_step_cases": 12,
+    "half_step_max_drift_rad": 0.026226168844017017,
+    "max_half_step_delta_rad": 0.0005359026617773044,
+    "recorded_runs": 122,
+    "recorded_steps": 152659,
+    "geometry_selected_traces": 2,
+    "covered_segment_pairs": 3164108,
+    "overlap_candidates": 0,
+    "min_gap_mm": 2.763056189299999
+  },
+  "tests": {
+    "passed": 10,
+    "manifest": 148,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R57_Encoder_Power_Fault_Validation.zip",
+    "bytes": 89436692,
+    "sha256": "f7e44f07e6aa2ce2f225b88fd7db90c051fce5f58718c8f5dd56d7ae5ba16e34",
+    "library_file_id": "libfile_708a2e81f6508191b51e9616f732797e"
+  },
+  "limitations": "Three ideal independent synchronous local sensors, only primary single faults, one synthetic common-mode negative; no physical redundancy or real safety firmware. 10/20 residual speed target failures. Ideal instantaneous motor torque loss, passive joint friction impulses with bounded torque after assumed latency, not a real brake design. 12 initial poses of one R56 trajectory, no actual brake load certification. Only two selected new geometry traces, R54 proxy envelopes. OEM interface, cable pullout, grasp, thermal and fatigue open.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
