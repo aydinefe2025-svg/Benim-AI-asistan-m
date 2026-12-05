@@ -21,6 +21,8 @@ def render_offline_workspace(st,colony,selected,*,owner_key=None):
         "İki CSV'yi karşılaştır":(render_measurement_compare,False),
         "Gelişmiş motorlar":(render_advanced_workspace,True),
     }
+    if _journal_database(owner_key) is not None:
+        tools["Kalıcı hata hafızası"]=(render_server_failure_journal,False)
     st.caption("Bu çalışma alanı, seçtiğin işlemi model bağlantısı olmadan yürütür.")
     label=st.selectbox("Modelsiz çalışma alanı",list(tools),key="cano_offline_tool_"+scope)
     if label not in tools:
@@ -104,3 +106,48 @@ def render_advanced_workspace(st,colony,selected,*,owner_key=None):
         st.error("Geçersiz girdi. Örnek JSON biçimini ve motor sınırlarını kontrol et.")
         return
     st.json({"action":action,"result":result,"provider_calls":0})
+
+
+def _journal_database(owner_key):
+    """No generic credential fallback and no user-supplied connection URL."""
+    import os
+    import re
+    from urllib.parse import urlsplit
+    if (not isinstance(owner_key,str)
+            or not re.fullmatch(r"oidc_[0-9a-f]{64}",owner_key)
+            or os.environ.get("CANO_OWNER_PROOF_MODE")!="required"):
+        return None
+    url=os.environ.get("MEMORY_DATABASE_URL","")
+    try:
+        parsed=urlsplit(url)
+        if (parsed.scheme not in ("postgresql","postgres")
+                or parsed.username!="memory_runtime_app" or not parsed.hostname
+                or not parsed.path.strip("/")):
+            return None
+    except ValueError:
+        return None
+    return url
+
+
+def render_server_failure_journal(st,*,owner_key=None):
+    url=_journal_database(owner_key)
+    if url is None:
+        return
+    prefix="cano_server_journal_"+hashlib.sha256(owner_key.encode("utf-8")).hexdigest()
+    st.caption("Hesaba özel sunucu hafızası. Kayıtlar yalnızca açıkça gönderildiğinde eklenir; silme, model veya onarım işlemi başlatılmaz.")
+    show=st.button("Kayıtları oku",key=prefix+"_read")
+    with st.form(prefix+"_append"):
+        event_id=st.text_input("Benzersiz olay kimliği",max_chars=80,key=prefix+"_event")
+        component=st.text_input("Bileşen",max_chars=80,key=prefix+"_component")
+        reason=st.text_input("Hata türü",max_chars=80,key=prefix+"_reason")
+        append=st.form_submit_button("Hata kaydını ekle")
+    if not (show or append):
+        return
+    try:
+        journal=advanced.PostgresFailureJournal(url,owner_key=owner_key)
+        result=journal.record(event_id,component,reason) if append else journal.counts()
+    except Exception:
+        # Never expose DSN, DB exception details, credentials, or private rows.
+        st.error("Hafıza işlemi doğrulanamadı. Hesap, yapılandırma veya olay kimliğini kontrol et.")
+        return
+    st.json({"result":result,"provider_calls":0})
