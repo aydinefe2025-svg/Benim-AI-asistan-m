@@ -1,0 +1,54 @@
+{
+  "project": "CANO Lab R74",
+  "upstream": "54225e556c194ce3953cd3e89875d3e59c6c4ca1",
+  "status": "CATALOG_BEARING_BOUNDARY_INTERFACE_AND_RADIAL_SCREEN",
+  "source": {
+    "r73_sha256": "cfafc584710d4b1e65ffb2b50b2236343911796df98724424c747b2b41113551",
+    "manifest": 107,
+    "catalog": "https://us.misumi-ec.com/blog/wp-content/uploads/2019/01/EZO_Ball_Bearing.pdf",
+    "printed_page": 36
+  },
+  "results": {
+    "bearing": "EZO ER1212ZZS",
+    "dimensions_mm": [
+      12.7,
+      19.05,
+      3.967
+    ],
+    "Cr_N": 919,
+    "C0r_N": 537,
+    "catalog_mass_g": 3.26,
+    "shaft_shoulder_mm": 14,
+    "outer_abutment_mm": 17.75,
+    "spacer_width_mm": 1.033,
+    "nominal_flange_radial_margin_mm": 0.15,
+    "poses": 5,
+    "integrated_solids": 127,
+    "changed_pairs": 3360,
+    "penetrations": 0,
+    "individual_insertions": 426,
+    "sequence_pairs": 1491,
+    "sequence_penetrations": 0,
+    "old_bore_negative_control_mm3": 17.82696751279559,
+    "nominal_mass_delta_g": -1.2410870699890282,
+    "archived_motion_samples": 18250,
+    "lower_cable_peak_N": 27.13984635978523,
+    "upper_cable_peak_N": 32.00852558333041,
+    "threefold_radial_corner_bound_N": 139.7046758084072,
+    "static_capacity_ratio_radial_screen": 3.843822670162084
+  },
+  "tests": {
+    "passed": 15,
+    "manifest": 20,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R74_Catalog_Bearing_Interface.zip",
+    "bytes": 2283498,
+    "sha256": "ba5344fb66892976354c41f7fc3c2647bfea03671c4ff7c2123a0437aaf3451d",
+    "library_file_id": "libfile_191ad110eb60819195a9116e31844302"
+  },
+  "limits": "Catalog boundary envelope not manufacturer internal CAD. Nominal fit and sampled local sequence only, axial inner ring retention not verified; fit tolerance, bearing internal clearance, chamfer and shock/axial load, real housing stress and bearing life open. Cable-only simply-supported radial load screen, not safety factor. No new full robot dynamics, actual actuator/chassis, grasp, fatigue or hardware acceptance.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
