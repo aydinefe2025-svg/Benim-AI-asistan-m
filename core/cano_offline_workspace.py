@@ -36,6 +36,10 @@ from core import cano_advanced_toolkit as advanced
 _ADVANCED_TOOLS = {
     "solve_linear": (advanced.solve_linear, [3, 2, 7],
         "Doğrusal denklem: [a, b, c], a*x+b=c. Kesin kesir."),
+    "solve_linear_system": (advanced.solve_linear_system, [[[2,1],[1,-1]],[7,2]],
+        "Kare tamsayı katsayı matrisi ve sağ taraf; en çok 16 bilinmeyen. Kesin kesirlerle çözüm ve tutarlılık sınıflaması."),
+    "simulate_heat_1d": (advanced.simulate_heat_1d, [40,400,100,100],
+        "Hücreler, zaman adımları, binde yayınım katsayısı, binde süre. Sinüs başlangıç profili ve sıfır sınırları; analitik hata ve kararlılık oranı. Boyutsuz doğrulama örneği, genel CFD değildir."),
     "synthesize": (advanced.synthesize, [[["basinc","kaynak-a","10"],["basinc","kaynak-b","11"]]],
         "İddia, kaynak ve değer üçlüleri. Kaynak uyuşması doğruluk kanıtı değildir."),
     "select_model": (advanced.select_model, [[["model-a",9,10,50,1]],1,80],
