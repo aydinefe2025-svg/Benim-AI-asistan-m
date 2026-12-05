@@ -1,0 +1,76 @@
+{
+  "project": "CANO Lab R67",
+  "upstream": "5f4736aaf84da8c9fad2ad23cb42e4fd878117d5",
+  "status": "ROUNDED_KEYWAY_DYNAMIC_INTEGRATION_AND_CONTACT_TRADEOFF_SCREEN",
+  "sources": {
+    "r66_sha256": "5888249d32dda0740a5bc6886f5580d7d5e259500732cf7dedb015b16fcf72fa",
+    "r66_manifest": 45,
+    "r62_sha256": "e16205bead1e6ce01dbf95d80b2f04cfde165bc6fca5c0c8a63e008cfb0a694d",
+    "r61_sha256": "e31a32f029e4e592d478f850d5e19947109ec1fe463245992d0cdbd96776aa5f"
+  },
+  "results": {
+    "mass_delta_g": -0.003166889009031948,
+    "forward_runs": 5,
+    "forward_steps": 18250,
+    "forward_max_error_rad": 0.052535841875630915,
+    "peak_shoulder_Nm": 0.6599537224497724,
+    "peak_elbow_Nm": 0.560358874748871,
+    "forward_clips": 0,
+    "forward_limit_violations": 0,
+    "stop_runs": 100,
+    "stop_pass": 100,
+    "stop_steps": 52000,
+    "half_step_runs": 30,
+    "max_stop_drift_rad": 0.055679394858005216,
+    "max_tail_rad_s": 0.011788172062012756,
+    "min_hold_margin_Nm": 0.07427598563463544,
+    "proxy_covered_segment_pairs": 31636830,
+    "proxy_overlap_candidates": 0,
+    "min_proxy_bound_mm": 2.763042054360544,
+    "planar_flank_area_sharp_mm2": 6.931537304184001,
+    "planar_flank_area_rounded_mm2": 4.531537304184003,
+    "observed_ideal_spring_torque_Nm": 0.5169874772038218,
+    "ideal_spring_upper_screen_Nm": 0.6911273510794046,
+    "spring_trace_reconstruction_error_Nm": 0,
+    "slot_radius_mm": [
+      0.15,
+      0.2,
+      0.25,
+      0.3
+    ],
+    "fine_section_VM_MPa": [
+      661.3793823285085,
+      617.7565448356572,
+      592.4300668114025,
+      569.393587374005
+    ],
+    "threefold_spring_nominal_flank_pressure_MPa": [
+      110.0667314260037,
+      118.15825919574186,
+      127.6909655573336,
+      139.0831496385789
+    ],
+    "threefold_full_jam_nominal_flank_pressure_MPa": [
+      853.3218314528605,
+      916.0535688840439,
+      989.9584295607187,
+      1078.2793895684374
+    ],
+    "section_FE_runs": 8,
+    "step_roundtrip": 8
+  },
+  "tests": {
+    "passed": 18,
+    "manifest": 47,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R67_Rounded_Keyway_Integration.zip",
+    "bytes": 74539704,
+    "sha256": "37233ab481607e852726f162014467c06b96ef73008448fcbb1f8b5b3a0191df",
+    "library_file_id": "libfile_8796b297437481918c4e150dbf1b2f0a"
+  },
+  "limitations": "Rounded R66 mass integrated in rigid-body and reduced-order brake models, not elastic physical contact. Collision covers existing external OEM proxy envelopes along five recorded paths only. Four radius pairs tested as two-part coupons; three new alternatives not fully integrated. 2D uniform section FE, planar translated contact screen, assumed ideal load path and jam scenario; no 3D material/contact strength or fatigue qualification. No real OEM chassis, actuator, grasp or cable pullout proof.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
