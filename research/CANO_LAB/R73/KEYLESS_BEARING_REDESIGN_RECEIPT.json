@@ -1,0 +1,67 @@
+{
+  "project": "CANO Lab R73",
+  "upstream": "f57366a5314d47b06a052a26387a5436cdbe81c3",
+  "status": "KEY_REMOVED_AND_BEARING_ASSEMBLY_PROXY_REDESIGNED_CONDITIONAL",
+  "source": {
+    "r72_sha256": "e65d28866636babdc14bfdea6542c8ea935807efcd903d743c88d042ad0b32c2",
+    "manifest": 17,
+    "source_archives_verified": 6
+  },
+  "results": {
+    "removed_internal_key_and_separate_hub": true,
+    "monolithic_poses": 5,
+    "monolithic_changed_pairs": 490,
+    "monolithic_penetrations": 0,
+    "drum_insert_samples": 53,
+    "drum_insert_penetrations": 0,
+    "old_bearing_max_interference_mm3": 118.78476505524117,
+    "modular_poses": 5,
+    "modular_nominal_series_gap_deg": 1.732835847103407,
+    "modular_baseline_pass": 30,
+    "modular_series_pass": 15,
+    "modular_total_per_candidate": 30,
+    "modular_tighter_pass": [
+      25,
+      26,
+      27
+    ],
+    "modular_rejected": true,
+    "large_journal_d_mm": 12.5,
+    "large_inner_bore_d_mm": 12.52,
+    "large_outer_ring_d_mm": 19,
+    "existing_brake_flange_d_mm": 12.4,
+    "large_housing_min_wall_mm": 1.45,
+    "final_poses": 5,
+    "final_integrated_solids": 126,
+    "final_changed_pairs": 2865,
+    "final_penetrations": 0,
+    "final_individual_insertion_samples": 355,
+    "final_insertion_penetrations": 0,
+    "final_mass_delta_g": 0.1633536459028362,
+    "all_metal_density_kgm3": 7850,
+    "forward_runs": 5,
+    "forward_steps": 18250,
+    "forward_saturations": 0,
+    "forward_limit_violations": 0,
+    "peak_shoulder_Nm": 0.6637331202699501,
+    "peak_elbow_Nm": 0.5502631080074698,
+    "final_stop_runs": 30,
+    "final_stop_pass": 30,
+    "final_stop_steps": 12000,
+    "final_max_stop_drift_rad": 0.0401279755463938
+  },
+  "tests": {
+    "passed": 15,
+    "manifest": 107,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R73_Keyless_Bearing_Redesign.zip",
+    "bytes": 20067835,
+    "sha256": "cfafc584710d4b1e65ffb2b50b2236343911796df98724424c747b2b41113551",
+    "library_file_id": "libfile_1fc031ef97348191bb5a2ca29d9a2103"
+  },
+  "limitations": "New bearing rings are geometric proxies, not a selected real bearing. Individual sampled axial insertions not complete simultaneous assembly proof. Only changed CAD pairs in five poses, not full-path OEM collision. Modular series gap model is reduced-order, rejected. Final dynamic model assumes ideal rigid drum interface and uses old rotor clearance model, no new contact strength, shaft transitions, housing load/retention or actual material qualification. Long insertion attempt and final forward command hit runtime limit; all five forward output traces were present and freshly verified; insertion completed at 71 samples. Actual actuator, OEM chassis, common failure, grasp, cable pullout, thermal/fatigue and integrated production acceptance remain open.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
