@@ -54,13 +54,13 @@ class SourceReadingTests(unittest.TestCase):
         self.assertEqual(opener.open.call_count, 2)
         self.assertTrue(all(c.kwargs["timeout"] == 45 for c in opener.open.call_args_list))
 
-    def test_full_text_timeout_retries_only_once_and_search_does_not_retry(self):
+    def test_search_and_full_text_timeout_retry_only_once(self):
         from unittest.mock import Mock, patch
         from core.europepmc_evidence import BASE, _fixed_host_fetch
 
         for path, expected_calls, timeout in (
             ("PMC1234567/fullTextXML", 2, 45),
-            ("search?query=DOI%3A10.1234%2Fsolar", 1, 20),
+            ("search?query=DOI%3A10.1234%2Fsolar", 2, 30),
         ):
             with self.subTest(path=path):
                 opener = Mock()
@@ -70,6 +70,33 @@ class SourceReadingTests(unittest.TestCase):
                         _fixed_host_fetch(BASE + path)
                 self.assertEqual(opener.open.call_count, expected_calls)
                 self.assertTrue(all(c.kwargs["timeout"] == timeout for c in opener.open.call_args_list))
+
+    def test_search_recovers_from_direct_and_wrapped_timeouts(self):
+        from unittest.mock import Mock, patch
+        from urllib.error import URLError
+        from io import BytesIO
+        from core.europepmc_evidence import BASE, _fixed_host_fetch
+        url = BASE + "search?query=DOI%3A10.1234%2Fsolar"
+        for error in (TimeoutError("read timed out"), URLError(TimeoutError("connect timed out"))):
+            with self.subTest(error=type(error).__name__):
+                opener = Mock()
+                opener.open.side_effect = [error, BytesIO(b"{}")]
+                with patch("core.europepmc_evidence.build_opener", return_value=opener):
+                    self.assertEqual(_fixed_host_fetch(url), b"{}")
+                self.assertEqual(opener.open.call_count, 2)
+                self.assertTrue(all(c.kwargs["timeout"] == 30 for c in opener.open.call_args_list))
+
+    def test_non_timeout_network_error_is_not_retried(self):
+        from unittest.mock import Mock, patch
+        from urllib.error import HTTPError
+        from core.europepmc_evidence import BASE, _fixed_host_fetch
+        url = BASE + "search?query=DOI%3A10.1234%2Fsolar"
+        opener = Mock()
+        opener.open.side_effect = HTTPError(url, 403, "Forbidden", None, None)
+        with patch("core.europepmc_evidence.build_opener", return_value=opener):
+            with self.assertRaises(HTTPError):
+                _fixed_host_fetch(url)
+        self.assertEqual(opener.open.call_count, 1)
 
     def test_external_jats_doctype_is_read_without_resolving_dtd(self):
         xml = (b'<?xml version="1.0" encoding="UTF-8"?>'
