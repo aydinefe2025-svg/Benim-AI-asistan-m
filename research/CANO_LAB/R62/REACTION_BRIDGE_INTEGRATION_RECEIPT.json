@@ -1,0 +1,70 @@
+{
+  "project": "CANO Lab R62",
+  "upstream": "5708314981fd36f17a0bceeda2813bbaa2975875",
+  "status": "REACTION_BRIDGE_CAD_AND_CONDITIONAL_DYNAMIC_INTEGRATION",
+  "source": {
+    "sha256": "e31a32f029e4e592d478f850d5e19947109ec1fe463245992d0cdbd96776aa5f",
+    "manifest": 121
+  },
+  "results": {
+    "rejected_positive_penetrations": 12,
+    "bench_solids": 86,
+    "bench_poses": 3,
+    "bench_changed_pairs": 756,
+    "bench_penetrations": 0,
+    "forced_retention_probes": 12,
+    "integrated_solids": 131,
+    "integrated_poses": 10,
+    "integrated_changed_pairs": 3870,
+    "integrated_penetrations": 0,
+    "step_roundtrip_tests": 3,
+    "rail_section_initial_mm": [
+      4,
+      12
+    ],
+    "rail_section_final_mm": [
+      6,
+      18
+    ],
+    "ideal_initial_deflection_mm": 0.06577506210096444,
+    "ideal_final_deflection_mm": 0.012992604859449766,
+    "ideal_deflection_reduction_pct": 80.24691358024691,
+    "initial_nominal_bending_MPa": 75.70950583133973,
+    "final_nominal_bending_MPa": 22.432446172248806,
+    "ideal_rail_only_remaining_tolerance_mm": 0.008378823711978775,
+    "increment_mass_g": 13.516621965915299,
+    "forward_runs": 5,
+    "forward_steps": 18250,
+    "forward_max_error_rad": 0.05251054597488853,
+    "peak_shoulder_Nm": 0.6534508075218874,
+    "peak_elbow_Nm": 0.5572051061847496,
+    "forward_saturations": 0,
+    "forward_limit_violations": 0,
+    "stop_runs": 280,
+    "stop_steps": 112000,
+    "stop_pass": 280,
+    "max_stop_drift_rad": 0.032572575666532794,
+    "friction_corner_peak_elbow_reaction_Nm": 2.1878216093416287,
+    "theoretical_dual_capacity_Nm": 5.35815,
+    "threefold_smooth_groove_shaft_von_mises_MPa": 364.5006264718643,
+    "threefold_nominal_key_bearing_MPa": 456.6605113636364,
+    "proxy_covered_segment_pairs": 31636830,
+    "proxy_overlap_candidates": 0,
+    "min_proxy_bound_mm": 2.763042054360544
+  },
+  "tests": {
+    "passed": 10,
+    "manifest": 64,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R62_Reaction_Bridge_Integration.zip",
+    "bytes": 41294222,
+    "sha256": "e16205bead1e6ce01dbf95d80b2f04cfde165bc6fca5c0c8a63e008cfb0a694d",
+    "library_file_id": "libfile_6f6093085fd8819189625043780594ef",
+    "includes_original_R61": true
+  },
+  "limits": "Nominal CAD with sampled integrated poses and conservative external OEM proxy envelopes only. Reaction bridge is shared by both brake channels and replaces the previous steel spine with assumed aluminium. Ideal beam deflection excludes joint, web, sidewall, contact and root flexibility; remaining tolerance is rail-only, not verified guide unloading. Nominal shaft/key stress without notch factors or material allowables; actual OEM chassis mounting, brake actuator, shared shaft and common-cause failures, cable pullout, grasp, thermal/fatigue, production and integrated virtual acceptance open. Brake forces are hypothetical passive impulse model, not derived from CAD contact.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
