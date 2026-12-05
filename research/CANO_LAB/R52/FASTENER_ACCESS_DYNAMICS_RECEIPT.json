@@ -1,0 +1,53 @@
+{
+  "project": "CANO Lab R52",
+  "upstream": "33dbccf785aa6775468d6138a8a786e8232c898c",
+  "source_sha256": "8cb421a3b89e48fb07b33a7542c4c23d492d4883f4021a522d89a803dc46e067",
+  "status": "FASTENER_ACCESS_AND_CONDITIONAL_DYNAMICS_VALIDATED",
+  "results": {
+    "source_manifest": 106,
+    "bench_solids": 34,
+    "combined_solids": 66,
+    "combined_pairs": 2145,
+    "positive_penetrations": 0,
+    "retention_negative_controls": 18,
+    "initial_tool_access_pass": 10,
+    "final_tool_access_pass": 16,
+    "tool_access_total": 16,
+    "initial_pin_clearance_mm": -0.055,
+    "final_pin_clearance_mm": 0.145,
+    "ear_radius_mm": 17.5,
+    "washer_thickness_mm": 1.3,
+    "mass_added_g": 183.51748,
+    "initial_steps": 24000,
+    "final_steps": 24000,
+    "total_cycles": 16,
+    "torque_saturation_count": 0,
+    "joint_limit_violations": 0,
+    "shoulder_peak_Nm": 0.735412,
+    "elbow_peak_Nm": 0.746166,
+    "max_tracking_error_rad": 0.01328182,
+    "block_checks": 3876000,
+    "covered_linear_segment_pairs": 15503354,
+    "overlap_candidates": 0,
+    "minimum_bound_mm": 2.763056,
+    "ideal_bearing_reaction_peak_N": [
+      24.14244,
+      26.53815
+    ],
+    "independent_reaction_error_N": 1.07e-14
+  },
+  "tests": {
+    "passed": 14,
+    "manifest": 176,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R52_Fastener_Access_Dynamics.zip",
+    "bytes": 20813083,
+    "sha256": "c87a687b2d2204ddccd794189152608faf03caeb39ca9733cd0c40a109ee463b",
+    "library_file_id": "libfile_4a2840a42d588191bf54866e18fefcb7"
+  },
+  "limitations": "Representational fasteners and locking collar; no physical preload, thread strength, endplay measurement, rated bearing, OEM servo/chassis attachment, cable anchorage, calibrated fatigue/thermal, actual grasp contacts. Tool access is specified static cylinder envelope only. Assumed tolerance and mass. Block clearance only specified special/OEM box pairs along recorded linear path. MuJoCo installation failed.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
