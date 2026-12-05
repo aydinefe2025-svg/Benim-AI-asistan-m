@@ -69,6 +69,26 @@ class OfflineMotorTest(unittest.TestCase):
         self.assertNotIn("fixture",str(r))
         with self.assertRaises(ValueError): OfflineMotor(self.app,self.app.path,scope="Owner A",approved_agents=[self.agent])
 
+    def test_unrelated_or_partial_journal_is_rejected_without_mutation(self):
+        import sqlite3
+        from contextlib import closing
+        for name,ddl in (
+            ("unrelated","CREATE TABLE user_notes (note TEXT)"),
+            ("partial","CREATE TABLE offline_jobs (job TEXT PRIMARY KEY, scope TEXT NOT NULL, plan TEXT NOT NULL)"),
+        ):
+            with self.subTest(name=name):
+                journal=self.root/(name+".sqlite")
+                with closing(sqlite3.connect(journal)) as db, db:
+                    db.execute(ddl)
+                    if name=="unrelated":
+                        db.execute("INSERT INTO user_notes VALUES ('preserve')")
+                before=journal.read_bytes()
+                try:
+                    with self.assertRaises(ValueError):
+                        OfflineMotor(self.app,journal,scope="Owner A",approved_agents=[self.agent])
+                finally:
+                    self.assertEqual(journal.read_bytes(),before)
+
     def test_invalid_saved_receipt_is_rejected_before_any_remaining_read(self):
         import json
         import sqlite3
