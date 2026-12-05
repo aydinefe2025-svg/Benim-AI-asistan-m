@@ -56,6 +56,20 @@ class SourceReadingTests(unittest.TestCase):
         self.assertIn("preliminary abstract", data["excerpt"])
         self.assertEqual(len(calls), 1)
 
+    def test_markup_only_abstract_is_not_retrieved_evidence(self):
+        for abstract in ("<p> &nbsp; </p>", "<!-- no text -->",
+                         "<h4>Results</h4>", "<p>   </p>"):
+            with self.subTest(abstract=abstract):
+                def fetch(url):
+                    return json.dumps({"resultList": {"result": [{
+                        "doi": "10.1234/empty", "title": "Metadata only",
+                        "isOpenAccess": "N", "abstractText": abstract,
+                    }]}}).encode()
+                data = read_publication_evidence("10.1234/empty", fetch=fetch)
+                self.assertEqual(data["status"], "metadata_only")
+                self.assertEqual(data["excerpt"], "")
+                self.assertFalse(data["claim_verified"])
+
     def test_full_text_excerpt_prefers_task_relevant_results_and_limits(self):
         xml = (b"<article><front><abstract>"
                b"<sec><title>Background</title><p>" + b"Opening context " * 45 + b"</p></sec>"
