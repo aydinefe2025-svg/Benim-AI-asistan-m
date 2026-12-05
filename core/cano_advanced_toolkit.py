@@ -412,5 +412,43 @@ def simulate_heat_1d(cells, steps, diffusivity_milli, duration_milli):
             "l2_error":math.sqrt(sum(e*e for e in errors)/cells),
             "stability_ratio":r,"cells":cells,"steps":steps}
 
+
+def optimize_portfolio(rows, budget):
+    """Exact bounded 0/1 knapsack over caller-supplied integer costs and values.
+
+    Maximize value, then minimize cost, then choose lexicographically smallest
+    sorted identifier list. No purchases, project execution or external calls.
+    Work bounded to 100 items and 20,000 cost units.
+    """
+    _integer(budget,0,20000)
+    _integer(len(_items(rows)),0,100)
+    items=[]
+    seen=set()
+    for name,cost,value in _rows(rows,3):
+        _ident(name)
+        _integer(cost,1)
+        _integer(value,0)
+        if name in seen:
+            raise ValueError("Duplicate portfolio item")
+        seen.add(name)
+        items.append((name,cost,value))
+    # Exact-cost states. Processing identifiers in descending order permits
+    # prepending a smaller ID without invalidating suffix tie-breaking.
+    states=[None]*(budget+1)
+    states[0]=(0,())
+    for name,cost,value in sorted(items,reverse=True):
+        for spent in range(budget,cost-1,-1):
+            prior=states[spent-cost]
+            if prior is None:
+                continue
+            candidate=(prior[0]+value,(name,)+prior[1])
+            old=states[spent]
+            if old is None or candidate[0]>old[0] or (
+                    candidate[0]==old[0] and candidate[1]<old[1]):
+                states[spent]=candidate
+    value_neg,cost,names=min((-state[0],spent,state[1])
+                             for spent,state in enumerate(states) if state is not None)
+    return {"selected":list(names),"cost":cost,"value":-value_neg}
+
 if __name__=="__main__":
     _journal_cli()
