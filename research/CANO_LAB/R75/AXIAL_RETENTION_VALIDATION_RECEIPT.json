@@ -1,0 +1,75 @@
+{
+  "project": "CANO Lab R75",
+  "upstream": "3fb35d88b2fa08712d87cdae7a05c624baf4d20c",
+  "status": "AXIAL_RETENTION_CAD_AND_CONDITIONAL_MOTION_VALIDATION",
+  "sources": {
+    "r73_sha256": "cfafc584710d4b1e65ffb2b50b2236343911796df98724424c747b2b41113551",
+    "r74_sha256": "ba5344fb66892976354c41f7fc3c2647bfea03671c4ff7c2123a0437aaf3451d",
+    "ezo_fit": "https://ezo-brg.co.jp/english/product/document-detail07.html",
+    "generic_axial_screen": "https://www.skf.com/hr/products/rolling-bearings/ball-bearings/deep-groove-ball-bearings/loads"
+  },
+  "results": {
+    "new_parts": 5,
+    "integrated_solids": 132,
+    "poses": 5,
+    "changed_pairs": 2550,
+    "penetrations": 0,
+    "initial_sequence_interferences": 64,
+    "final_sequence_pairs": 2409,
+    "final_sequence_interferences": 0,
+    "unsplit_negative_mm3": 184.88401029030052,
+    "spacer_length_mm": 7.7,
+    "nominal_axial_gap_mm": 0.05,
+    "assumed_gap_corners": 64,
+    "conditional_gap_min_mm": 0.001968599999999654,
+    "conditional_gap_max_mm": 0.09805739999999918,
+    "hypothetical_fit_min_mm": -0.02620982000000005,
+    "hypothetical_fit_max_mm": 0.01820670000000213,
+    "generic_axial_screen_N": 134.25,
+    "unbalanced_cases_N": [
+      0,
+      283.5,
+      567
+    ],
+    "equivalent_static_screen_N": [
+      139.7046758084072,
+      225.5728054850443,
+      367.32280548504434
+    ],
+    "screen_pass": [
+      true,
+      false,
+      false
+    ],
+    "added_mass_vs_R74_g": 8.086967390652953,
+    "net_mass_vs_R73_g": 6.845880320662606,
+    "forward_runs": 5,
+    "forward_steps": 18250,
+    "forward_saturations": 0,
+    "forward_limit_violations": 0,
+    "forward_max_error_rad": 0.05259228862482141,
+    "peak_shoulder_Nm": 0.657012558336972,
+    "peak_elbow_Nm": 0.554393257029148,
+    "stop_runs": 30,
+    "stop_pass": 30,
+    "stop_steps": 12000,
+    "max_stop_drift_rad": 0.040096297866973996,
+    "max_stop_tail_rad_s": 0.009691076155501367,
+    "minimum_hold_margin_Nm": 0.07666286579578503,
+    "worst_stop_replay_error_rad": 0
+  },
+  "tests": {
+    "passed": 13,
+    "manifest": 43,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R75_Axial_Retention_Validation.zip",
+    "bytes": 7416034,
+    "sha256": "f5ca4820c4c0f4e2adaf349d42fd2fd9e8378ade8bc6e795145c7b1afe562214",
+    "library_file_id": "libfile_5070410d8ce481919d8ca601f9c30beb"
+  },
+  "limitations": "Nominal CAD split spacer/sleeve and screw proxies without threads or actual retention qualification. Local sampled assembly only. Actual bearing inner ring, preload, fit, axial load, exact EZO rating, real actuator and chassis, fatigue, cable and grasp open. Assumed bearing mass distributed across annular proxies. Reduced-order brake model does not include axial motion or actual brake forces. No fresh full path OEM collision test. First missing source JSON run and first assembly sequence failures corrected; first library upload timed out and retry succeeded. Production and integrated virtual acceptance false.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
