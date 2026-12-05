@@ -1,0 +1,61 @@
+{
+  "project": "CANO Lab R55",
+  "upstream": "21fe9cf328a11612b59af64b17fa197d5e91032a",
+  "status": "PREPARED_START_MOTION_GATE_CONDITIONAL_ONLY",
+  "source": {
+    "sha256": "92e05b17a9dde436f4b7939f27b73173f605e1d8a792ba11005995cf6039c394",
+    "manifest": 27
+  },
+  "results": {
+    "recorded_cases": 133,
+    "recorded_steps": 429309,
+    "cold_start_error_rad": 0.1264379442527377,
+    "matched_prepared_error_rad": 0.05354869755161376,
+    "initial_timestamp_controller_limit_violation": true,
+    "initial_prepared_full_pass": 10,
+    "initial_prepared_total": 12,
+    "gate_matched_motion_pass": 12,
+    "gate_matched_preparation_fail": 2,
+    "gate_matched_max_preparation_error_rad": 0.06457390721262424,
+    "gate_matched_max_motion_error_rad": 0.024143601395399283,
+    "new_independent_full_pass": 8,
+    "new_independent_total": 8,
+    "new_independent_max_total_error_rad": 0.045858830063986666,
+    "final_steps": 24650,
+    "final_cycles": 8,
+    "final_motion_error_rad": 0.020288862202580082,
+    "final_preparation_error_rad": 0.03933915289314539,
+    "final_clips": 0,
+    "final_limit_violations": 0,
+    "final_dropped_packets": 426,
+    "peak_shoulder_Nm": 0.6572026449384943,
+    "peak_elbow_Nm": 0.54916843244186,
+    "min_tension_N": 9.548325189532575,
+    "negative_gate_steps": 500,
+    "negative_gate_rejected": true,
+    "spring_stress_screen_peak_MPa": [
+      365.67195509924994,
+      174.86147510859507
+    ],
+    "pullout_design_screen_N": [
+      171.70865865326823,
+      105.89701731996331
+    ],
+    "estimated_peak_A": 2.3832182178369345,
+    "estimated_peak_W": 28.598618614043215
+  },
+  "tests": {
+    "passed": 10,
+    "manifest": 57,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R55_Startup_Gate_Validation.zip",
+    "bytes": 43802987,
+    "sha256": "08bb036654b3344fc2b68bfd32402148f69fcbbad181ba478877fb6068fd2c72",
+    "library_file_id": "libfile_ff7e8fec09bc81918f39ed4720fd8742"
+  },
+  "limits": "Nominal pre-torque initialized and known starting state; cold start remains open. Fixed nominal measurement age estimator, synthetic latency and drop pattern, no actual applied torque access. Single pre-motion gate checks estimated position/velocity and present packet; no continuous safety or physical braking. Two matched preparation cases exceed 0.06 rad. R54 geometry unchanged, no new collision or grasp simulation, OEM interface, cable crimp, calibrated thermal and fatigue remain open. Power and pullout screens not physical proof.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
