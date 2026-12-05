@@ -1,0 +1,61 @@
+{
+  "project": "CANO Lab R68",
+  "upstream": "aadf4a93ccc82426da52eb85c3c4e8d560ced2ab",
+  "status": "THREE_DIMENSIONAL_LINEAR_ELASTIC_COUPON_SCREEN_ONLY",
+  "source": {
+    "sha256": "37233ab481607e852726f162014467c06b96ef73008448fcbb1f8b5b3a0191df",
+    "manifest": 47,
+    "cad_exact": 6
+  },
+  "results": {
+    "load_solves": 21,
+    "finest_nodes": 63960,
+    "finest_tetrahedra": 328320,
+    "assumed_E_MPa": 210000,
+    "assumed_poisson": 0.3,
+    "end_torsion_Nm": 16.07445,
+    "flank_equivalent_torque_Nm": 2.073382053238214,
+    "analytic_circle_VM_MPa": 276.9471488441508,
+    "circle_middle_VM_MPa": 276.46501519357236,
+    "circle_error_pct": 0.17408868536492594,
+    "matched_mesh_mm": 0.25,
+    "radii_mm": [
+      0.15,
+      0.25,
+      0.3
+    ],
+    "matched_peak_VM_MPa": [
+      696.395,
+      647.4155471382402,
+      628.534
+    ],
+    "fine_r025_mesh_mm": 0.2,
+    "fine_r025_torsion_VM_MPa": 656.1813688471955,
+    "fine_r025_middle_VM_MPa": 602.1911671902101,
+    "fine_r025_flank_single_end_VM_MPa": 449.2135162732813,
+    "fine_r025_flank_two_ends_VM_MPa": 424.3937292284405,
+    "refinement_peak_change_pct": [
+      1.3539714558451266,
+      9.502100910857214,
+      10.134037808084395
+    ],
+    "max_residual": 9.970861925458368e-10,
+    "max_force_balance_N": 1.5100266650012508e-10,
+    "max_moment_balance_Nmm": 4.08743477055406e-9,
+    "max_energy_error": 2.5243882337390877e-14
+  },
+  "tests": {
+    "passed": 15,
+    "manifest": 35,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R68_Elastic_Shaft_Coupon.zip",
+    "bytes": 119278,
+    "sha256": "338671a748fb8c6a29e2d079fde2aa28515d4db697850c9d4ff6d536f5af46ae",
+    "library_upload": "failed_container_path_not_found"
+  },
+  "limitations": "Extruded 8 mm constant-section coupon, not full STEP solid, prescribed nodal tractions not coupled contact. Idealized fixed ends and assumed elasticity. Flank edge peak not mesh-converged, no strength or final radius selection, no new full robot dynamics or CAD modification. Material allowables, fatigue, actual OEM interface, actuator, cable pullout and grasp remain open.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
