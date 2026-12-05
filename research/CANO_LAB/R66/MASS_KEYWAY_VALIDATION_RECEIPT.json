@@ -1,0 +1,68 @@
+{
+  "project": "CANO Lab R66",
+  "upstream": "c586d359114ca6f46d1186cb442d64d1dbca6c10",
+  "status": "R65_MASS_INTEGRATION_AND_SEPARATE_ROUNDED_KEYWAY_CANDIDATE",
+  "sources": {
+    "r65_sha256": "4152f6e0a7400fe8f731a94a1b8b99b46dfaf9d6d126d184c95a175ab8781839",
+    "r63b_sha256": "f15de89e0e9710a3c3bbceb985f12a93e97c46406a549fd8bd51a67af5c4aed7",
+    "r61_sha256": "e31a32f029e4e592d478f850d5e19947109ec1fe463245992d0cdbd96776aa5f",
+    "r58_sha256": "f62d9755f175b28c0db02dc5521aef92c8880407ade94e86ae67d22d6eefde5a",
+    "r52_sha256": "c87a687b2d2204ddccd794189152608faf03caeb39ca9733cd0c40a109ee463b"
+  },
+  "results": {
+    "r65_mass_delta_g": 0.07789506703256843,
+    "rotor_J_kgm2": 7.56279797385555e-7,
+    "forward_runs": 5,
+    "forward_steps": 18250,
+    "forward_max_error_rad": 0.05253588505483147,
+    "peak_shoulder_Nm": 0.6666696794850221,
+    "peak_elbow_Nm": 0.5527695922920504,
+    "forward_clip": 0,
+    "forward_limit_violations": 0,
+    "stop_runs": 100,
+    "stop_steps": 52000,
+    "stop_pass": 100,
+    "half_step_runs": 30,
+    "max_stop_drift_rad": 0.05591096823752617,
+    "max_tail_rad_s": 0.011422282849531938,
+    "min_static_hold_margin_Nm": 0.074203160934872,
+    "section_FE_runs": 12,
+    "section_load_Nm": 16.07445,
+    "finest_mesh_mm": 0.025,
+    "circle_J_analytic_mm4": 402.1238596594935,
+    "circle_J_FE_mm4": 402.1144024512255,
+    "circle_peak_VM_FE_MPa": 277.88391357570055,
+    "circle_peak_VM_analytic_MPa": 276.9471488441508,
+    "sharp_J_mm4": 348.699449276777,
+    "rounded_J_mm4": 350.4387922660544,
+    "sharp_mesh_peak_VM_MPa": 1134.6123138958621,
+    "rounded_mesh_peak_VM_MPa": 592.4300668114025,
+    "rounded_slot_radius_mm": 0.25,
+    "rounded_key_radius_mm": 0.3,
+    "rounded_nominal_poses": 5,
+    "rounded_changed_pairs": 995,
+    "rounded_penetrations": 0,
+    "rounded_integrated_solids": 128,
+    "square_key_interference_mm3": 0.14396479004128881,
+    "rounded_key_interference_mm3": 0,
+    "forced_rotation_interference_mm3": [
+      1.244487979753488,
+      1.2444879797509296
+    ],
+    "rounded_mass_delta_g": -0.0031668890090866745
+  },
+  "tests": {
+    "passed": 16,
+    "manifest": 45,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R66_Mass_Keyway_Validation.zip",
+    "bytes": 28004020,
+    "sha256": "5888249d32dda0740a5bc6886f5580d7d5e259500732cf7dedb015b16fcf72fa",
+    "library_file_id": "libfile_61d47b05b9648191b6f6e1855c02f8f4"
+  },
+  "limitations": "R65 mass integrated in full rigid-body model and reduced-order backup brake. Rounded keyway is separate CAD candidate, not integrated in new dynamics. Uniform-section elastic Saint-Venant torsion only, mesh-dependent singular sharp peak; not proof of 3D contact, notch strength, material allowance or fatigue. No fresh full-path collision test, real actuator, OEM chassis interface, common shaft failure, cable pullout, grasp or measured thermal validation. Production and integrated virtual acceptance remain false.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
