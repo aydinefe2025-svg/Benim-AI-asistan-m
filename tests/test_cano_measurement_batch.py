@@ -69,6 +69,21 @@ class BatchTest(unittest.TestCase):
         v=json.loads(self.cli().stdout)
         self.assertEqual((v["executed"],v["reused"]),(3,0))
 
+    def test_blob_cache_corruption_is_recomputed_without_crashing(self):
+        self.assertEqual(self.cli().returncode,3)
+        state=self.d/".cano-measurement-batch.sqlite3"
+        with closing(sqlite3.connect(state)) as db, db:
+            db.execute("UPDATE cached_jobs SET result=?", (sqlite3.Binary(b"{}"),))
+        repaired=self.cli()
+        self.assertEqual(repaired.returncode,3,repaired.stderr)
+        result=json.loads(repaired.stdout)
+        self.assertEqual((result["executed"],result["reused"]),(3,0))
+        self.assertEqual(self.statuses(result),{"summary":"ok","paired":"different",
+                         "dependent":"blocked","independent":"ok"})
+        repeat=self.cli()
+        self.assertEqual(repeat.returncode,3,repeat.stderr)
+        self.assertEqual(json.loads(repeat.stdout)["reused"],3)
+
     def test_invalid_data_stops_dependents_not_independent_job(self):
         (self.d/"a.csv").write_bytes(b"value,unit\nNaN,mm\n")
         r=self.cli()
