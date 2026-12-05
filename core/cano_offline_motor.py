@@ -43,15 +43,19 @@ class OfflineMotor:
             raise ValueError("journal must be separate from source database")
         self._scope_id=_fingerprint([scope,str(source)])
         with closing(sqlite3.connect(self._journal,timeout=8)) as db, db:
-            db.executescript("""
-                CREATE TABLE IF NOT EXISTS offline_jobs (
+            db.execute("BEGIN IMMEDIATE")
+            objects=set(db.execute("SELECT type,name FROM sqlite_master WHERE substr(name,1,7)<>'sqlite_'"))
+            if db.execute("PRAGMA application_id").fetchone()[0]!=0 or objects not in (
+                    set(), {("table","offline_jobs"),("table","offline_steps")}):
+                raise ValueError("journal is not an offline review database")
+            if not objects:
+                db.execute("""CREATE TABLE offline_jobs (
                     job TEXT PRIMARY KEY, scope TEXT NOT NULL, plan TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS offline_steps (
+                )""")
+                db.execute("""CREATE TABLE offline_steps (
                     job TEXT NOT NULL, pos INTEGER NOT NULL, value TEXT NOT NULL,
                     PRIMARY KEY(job,pos), FOREIGN KEY(job) REFERENCES offline_jobs(job)
-                );
-            """)
+                )""")
 
     def _plan(self,plan):
         if type(plan) is not list or not 1 <= len(plan) <= 32:
