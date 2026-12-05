@@ -331,7 +331,7 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
                                 "ON public.cano_code_jobs TO cano_autodev_worker")
                     cur.execute("REVOKE EXECUTE ON FUNCTION public.cano_code_jobs_test_delay() FROM PUBLIC")
                     cur.execute("CREATE SCHEMA cano_dormant_acl_fixture")
-                    cur.execute("CREATE FUNCTION cano_dormant_acl_fixture.probe() RETURNS integer LANGUAGE sql AS $ SELECT 1 $")
+                    cur.execute("CREATE FUNCTION cano_dormant_acl_fixture.probe() RETURNS integer LANGUAGE sql AS 'SELECT 1'")
                     cur.execute("REVOKE EXECUTE ON FUNCTION cano_dormant_acl_fixture.probe() FROM PUBLIC")
                     cur.execute("CREATE SEQUENCE cano_dormant_acl_fixture.probe_seq")
                     cur.execute("GRANT EXECUTE ON FUNCTION cano_dormant_acl_fixture.probe() TO cano_autodev_worker")
