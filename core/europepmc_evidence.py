@@ -13,6 +13,7 @@ import xml.etree.ElementTree as ET
 from xml.parsers import expat
 from datetime import datetime, timezone
 from urllib.parse import urlencode
+from urllib.error import URLError
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 
@@ -34,14 +35,16 @@ def _fixed_host_fetch(url):
     req = Request(url, headers={"User-Agent": "CANO-Source-Evidence/1.0",
                                 "Accept": "application/json, application/xml"})
     full_text = re.fullmatch(r"PMC[0-9]{1,14}/fullTextXML", url[len(BASE):]) is not None
-    attempts = 2 if full_text else 1
-    timeout = 45 if full_text else 20
+    attempts = 2
+    timeout = 45 if full_text else 30
     for attempt in range(attempts):
         try:
             with build_opener(_NoRedirect).open(req, timeout=timeout) as response:
                 data = response.read(MAX_BYTES + 1)
-        except TimeoutError:
-            if attempt + 1 == attempts:
+        except (TimeoutError, URLError) as exc:
+            timed_out = isinstance(exc, TimeoutError) or (
+                isinstance(exc, URLError) and isinstance(exc.reason, TimeoutError))
+            if not timed_out or attempt + 1 == attempts:
                 raise
             continue
         if len(data) > MAX_BYTES:
