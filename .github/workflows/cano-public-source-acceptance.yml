@@ -26,11 +26,29 @@ jobs:
         run: |
           python - <<'PY'
           import json
-          from core.europepmc_evidence import read_publication_evidence
+          import logging
+          import time
+          from core import europepmc_evidence as reader
+          logging.basicConfig(level=logging.INFO)
+          def observed_fetch(url):
+              start = time.monotonic()
+              kind = 'search' if '/search?' in url else 'full_text'
+              try:
+                  raw = reader._fixed_host_fetch(url)
+              except (OSError, ValueError) as exc:
+                  print(f'{kind}: {type(exc).__name__}: {exc}; seconds={time.monotonic()-start:.2f}', flush=True)
+                  raise
+              print(f'{kind}: bytes={len(raw)}, seconds={time.monotonic()-start:.2f}', flush=True)
+              if kind == 'search':
+                  for item in json.loads(raw).get('resultList', {}).get('result', []):
+                      print(json.dumps({k: item.get(k) for k in ('doi','pmcid','isOpenAccess','inEPMC')}), flush=True)
+              else:
+                  print(f'full_text: doctype={b"<!DOCTYPE" in raw.upper()}, entity={b"<!ENTITY" in raw.upper()}', flush=True)
+              return raw
           # Independently indexed at https://pubmed.ncbi.nlm.nih.gov/39325770/
           doi = "10.1371/journal.pone.0303005"
           expected_title = "Enabling preprint discovery, evaluation, and analysis with Europe PMC"
-          result = read_publication_evidence(doi, query="preprint discovery evaluation analysis")
+          result = reader.read_publication_evidence(doi, query="preprint discovery evaluation analysis", fetch=observed_fetch)
           summary = {key: result[key] for key in ("doi", "title", "url", "status", "claim_verified", "accessed_at")}
           summary["excerpt_chars"] = len(result["excerpt"])
           print(json.dumps(summary, sort_keys=True), flush=True)
