@@ -40,6 +40,18 @@ class MeasurementCliTest(unittest.TestCase):
         self.assertEqual(r.returncode,2)
         self.assertFalse(r.stdout)
 
+    def test_invalid_input_diagnostic_is_utf8_under_legacy_pipe_encoding(self):
+        import os
+        bogus=self.d/"bad.csv"
+        bogus.write_bytes(b"id,value,unit\nA,=BAD,mm\n")
+        env=dict(os.environ, PYTHONIOENCODING="cp1252")
+        proc=subprocess.run([sys.executable,"-m","scripts.cano_measurements",
+                             "compare",str(self.left),str(bogus),"--tolerance","0.1"],
+                            cwd=ROOT,capture_output=True,env=env,timeout=10)
+        self.assertEqual(proc.returncode,2)
+        self.assertEqual(proc.stdout,b"")
+        self.assertIn("Geçerli ondalık değer gerekli.".encode("utf-8"),proc.stderr)
+
     def test_saved_receipt_reproduced_and_altered_inputs_rejected(self):
         saved=self.d/"result.json"
         first=self.cli("compare",self.left,self.right,"--tolerance","0.09")
