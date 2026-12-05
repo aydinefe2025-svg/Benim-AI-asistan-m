@@ -50,6 +50,26 @@ class ReadinessTest(unittest.TestCase):
         self.assertNotIn(b"fake lesson",payload)
         self.assertEqual(Path(self.colony.path).read_bytes(),original)
 
+    def test_malformed_stored_evidence_never_certifies_readiness(self):
+        added=self.colony.feedback(self.agent,"second","valid fixture lesson","second evidence",accepted=True)
+        self.assertTrue(read_readiness_receipt(self.export())["retrieval_ready"])
+        for lesson,evidence in (("valid fixture lesson",b"second evidence"),
+                                ("   ","second evidence"),
+                                (b"invalid lesson","second evidence"),
+                                ("valid fixture lesson","   ")):
+            with self.subTest(lesson=lesson,evidence=evidence):
+                with self.colony._db() as db:
+                    db.execute("UPDATE colony_feedback SET lesson=?,evidence=? WHERE id=?",
+                               (lesson,evidence,added))
+                before=Path(self.colony.path).read_bytes()
+                with self.assertRaises(ValueError):
+                    self.export()
+                self.assertEqual(Path(self.colony.path).read_bytes(),before)
+        with self.colony._db() as db:
+            db.execute("UPDATE colony_feedback SET lesson=?,evidence=? WHERE id=?",
+                       ("valid fixture lesson","second evidence",added))
+        self.assertTrue(read_readiness_receipt(self.export())["retrieval_ready"])
+
     def test_withdrawal_and_new_evidence_change_the_result(self):
         added=self.colony.feedback(self.agent,"second","fake lesson 3","second evidence",accepted=True)
         self.assertTrue(read_readiness_receipt(self.export())["retrieval_ready"])
