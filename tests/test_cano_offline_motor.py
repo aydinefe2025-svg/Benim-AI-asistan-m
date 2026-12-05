@@ -93,6 +93,30 @@ class OfflineMotorTest(unittest.TestCase):
                 with closing(sqlite3.connect(self.store)) as db:
                     self.assertEqual(db.execute("SELECT count(*) FROM offline_steps WHERE job=?",(job,)).fetchone()[0],1)
 
+    def test_ambiguous_checkpoint_json_is_rejected_before_remaining_read(self):
+        import json
+        import sqlite3
+        from contextlib import closing
+        job="ambiguous"
+        self.motor().run(job,tasks(self.agent),max_steps=1)
+        agent=json.dumps(self.agent)
+        # The last key looks valid, but an earlier conflicting key is hidden
+        # by the default JSON decoder's last-value-wins semantics.
+        for raw in (
+            '{"action":"accepted","action":"pending","agent_id":'+agent+',"ids":[1],"site":"local"}',
+            '{"action":"pending","agent_id":"blocked-agent","agent_id":'+agent+',"ids":[1],"site":"local"}',
+            '{"action":"pending","agent_id":'+agent+',"ids":[999],"ids":[1],"site":"local"}',
+        ):
+            with self.subTest(raw=raw):
+                with closing(sqlite3.connect(self.store)) as db, db:
+                    db.execute("UPDATE offline_steps SET value=? WHERE job=? AND pos=0",(raw,job))
+                with patch.object(self.app,"list_accepted_feedback") as reader:
+                    with self.assertRaises(ValueError):
+                        self.motor().run(job,tasks(self.agent))
+                    reader.assert_not_called()
+                with closing(sqlite3.connect(self.store)) as db:
+                    self.assertEqual(db.execute("SELECT count(*) FROM offline_steps WHERE job=?",(job,)).fetchone()[0],1)
+
     def test_noncontiguous_saved_steps_are_not_completed_receipts(self):
         import json
         import sqlite3
