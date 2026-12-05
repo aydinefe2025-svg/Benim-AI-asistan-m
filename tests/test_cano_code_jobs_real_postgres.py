@@ -297,6 +297,7 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
                     cur.execute("GRANT UPDATE (attempts,branch_name,commit_sha,finished_at,"
                                 "pr_url,reason_code,started_at,status,updated_at) "
                                 "ON public.cano_code_jobs TO cano_autodev_worker")
+                    cur.execute("REVOKE EXECUTE ON FUNCTION public.cano_code_jobs_test_delay() FROM PUBLIC")
                     cur.execute(query)
                     self.assertEqual(cur.fetchone()[1:3], ("PASS", []))
                     for privilege in ("TRUNCATE", "TRIGGER"):
@@ -308,6 +309,49 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
                             cur.execute("REVOKE " + privilege + " ON public.cano_code_jobs FROM cano_autodev_worker")
                             self.assertEqual(status, "BLOCKED")
                             self.assertIn("broad_dml", blockers)
+                    cur.execute(query)
+                    self.assertEqual(cur.fetchone()[1:3], ("PASS", []))
+            finally:
+                conn.rollback()
+
+    def test_dormant_audit_rejects_unexpected_function_and_sequence_access(self):
+        """The locked worker must have no additional callable or sequence ACL."""
+        from pathlib import Path
+        script = (Path(__file__).resolve().parents[1] /
+                  "scripts" / "cano_dormant_worker_audit.sql").read_text(encoding="utf-8")
+        query = script[script.index("WITH role_state AS ("):script.index("\nCOMMIT;")]
+        with psycopg.connect(self.admin_url) as conn:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT count(*) FROM pg_roles WHERE rolname=\u0027cano_autodev_worker\u0027")
+                    self.assertEqual(cur.fetchone()[0], 0)
+                    cur.execute("CREATE ROLE cano_autodev_worker NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE")
+                    cur.execute("GRANT UPDATE (attempts,branch_name,commit_sha,finished_at,"
+                                "pr_url,reason_code,started_at,status,updated_at) "
+                                "ON public.cano_code_jobs TO cano_autodev_worker")
+                    cur.execute("REVOKE EXECUTE ON FUNCTION public.cano_code_jobs_test_delay() FROM PUBLIC")
+                    cur.execute("CREATE SCHEMA cano_dormant_acl_fixture")
+                    cur.execute("CREATE FUNCTION cano_dormant_acl_fixture.probe() RETURNS integer LANGUAGE sql AS $ SELECT 1 $")
+                    cur.execute("REVOKE EXECUTE ON FUNCTION cano_dormant_acl_fixture.probe() FROM PUBLIC")
+                    cur.execute("CREATE SEQUENCE cano_dormant_acl_fixture.probe_seq")
+                    cur.execute("GRANT EXECUTE ON FUNCTION cano_dormant_acl_fixture.probe() TO cano_autodev_worker")
+                    cur.execute(query)
+                    self.assertEqual(cur.fetchone()[1:3], ("PASS", []))
+                    cur.execute("GRANT USAGE ON SCHEMA cano_dormant_acl_fixture TO cano_autodev_worker")
+                    cur.execute(query)
+                    with self.subTest(kind="function"):
+                        status, blockers = cur.fetchone()[1:3]
+                        self.assertEqual(status, "BLOCKED")
+                        self.assertIn("unexpected_function_access", blockers)
+                    cur.execute("REVOKE EXECUTE ON FUNCTION cano_dormant_acl_fixture.probe() FROM cano_autodev_worker")
+                    for privilege in ("USAGE", "SELECT", "UPDATE"):
+                        with self.subTest(kind="sequence", privilege=privilege):
+                            cur.execute("GRANT " + privilege + " ON SEQUENCE cano_dormant_acl_fixture.probe_seq TO cano_autodev_worker")
+                            cur.execute(query)
+                            status, blockers = cur.fetchone()[1:3]
+                            cur.execute("REVOKE " + privilege + " ON SEQUENCE cano_dormant_acl_fixture.probe_seq FROM cano_autodev_worker")
+                            self.assertEqual(status, "BLOCKED")
+                            self.assertIn("unexpected_sequence_access", blockers)
                     cur.execute(query)
                     self.assertEqual(cur.fetchone()[1:3], ("PASS", []))
             finally:
