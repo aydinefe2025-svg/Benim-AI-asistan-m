@@ -32,11 +32,20 @@ def _fixed_host_fetch(url):
         raise ValueError("Unexpected evidence host")
     req = Request(url, headers={"User-Agent": "CANO-Source-Evidence/1.0",
                                 "Accept": "application/json, application/xml"})
-    with build_opener(_NoRedirect).open(req, timeout=20) as response:
-        data = response.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
-        raise ValueError("Remote evidence too large")
-    return data
+    full_text = re.fullmatch(r"PMC[0-9]{1,14}/fullTextXML", url[len(BASE):]) is not None
+    attempts = 2 if full_text else 1
+    timeout = 45 if full_text else 20
+    for attempt in range(attempts):
+        try:
+            with build_opener(_NoRedirect).open(req, timeout=timeout) as response:
+                data = response.read(MAX_BYTES + 1)
+        except TimeoutError:
+            if attempt + 1 == attempts:
+                raise
+            continue
+        if len(data) > MAX_BYTES:
+            raise ValueError("Remote evidence too large")
+        return data
 
 
 def _localname(tag):
