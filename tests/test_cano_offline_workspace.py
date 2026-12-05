@@ -137,3 +137,79 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 self.assertFalse(app.json)
                 provider.assert_not_called()
             self.assertEqual(before,path.read_bytes())
+
+
+    @unittest.skipUnless(find_spec("streamlit"), "Streamlit not installed")
+    def test_signed_server_journal_workspace_explicit_actions(self):
+        import json
+        import os
+        from unittest.mock import patch
+        from streamlit.testing.v1 import AppTest
+        from core.cano_advanced_toolkit import PostgresFailureJournal
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/"private-copy.sqlite3"
+            c=AgentColony(path); agent=c.create_founder("Fixture","isolated")
+            before=path.read_bytes()
+            owner_a="oidc_"+"a"*64
+            owner_b="oidc_"+"b"*64
+            url="postgresql://memory_runtime_app:synthetic@localhost/fixture"
+            app=AppTest.from_string(f"""
+import streamlit as st
+from core.agent_colony import AgentColony
+from core.cano_offline_workspace import render_offline_workspace
+c=AgentColony({str(path)!r})
+render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get("owner",{owner_a!r}))
+""")
+            class FixtureJournal:
+                def __init__(self,owner): self.owner=owner
+                def counts(self): return dict(data.get(self.owner,{}))
+                def record(self,event,component,reason):
+                    if event=="invalid":
+                        raise ValueError("synthetic private error")
+                    data[self.owner]={"motor:timeout":1}
+                    return self.counts()
+            data={}
+            def create(dsn,*,owner_key):
+                self.assertEqual(dsn,url)
+                return FixtureJournal(owner_key)
+            with patch.dict(os.environ,{"MEMORY_DATABASE_URL":url,"CANO_OWNER_PROOF_MODE":"required"}), \\
+                    patch("core.cano_advanced_toolkit.PostgresFailureJournal",side_effect=create) as factory, \\
+                    patch.object(AgentColony,"run",side_effect=AssertionError("provider called")) as provider:
+                app.run()
+                app.selectbox[0].select("Kalıcı hata hafızası").run()
+                self.assertFalse(app.exception,app.exception)
+                factory.assert_not_called()
+                self.assertEqual(len(app.button),2)
+                app.button[0].click().run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertEqual(json.loads(app.json[0].value)["result"],{})
+                for field,value in zip(app.text_input,("event-1","motor","timeout")):
+                    field.set_value(value)
+                app.button[1].click().run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertEqual(json.loads(app.json[0].value)["result"],{"motor:timeout":1})
+                app.text_input[0].set_value("invalid")
+                app.button[1].click().run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertTrue(app.error)
+                self.assertNotIn("synthetic private error",app.error[0].value)
+                self.assertFalse(app.json)
+                app.session_state["owner"]=owner_b
+                app.run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertFalse(app.json)
+                app.selectbox[0].select("Kalıcı hata hafızası").run()
+                app.button[0].click().run()
+                self.assertEqual(json.loads(app.json[0].value)["result"],{})
+                app.session_state["owner"]="fixture-owner"
+                app.run()
+                self.assertNotIn("Kalıcı hata hafızası",app.selectbox[0].options)
+                app.session_state["owner"]=owner_a
+                with patch.dict(os.environ,{"CANO_OWNER_PROOF_MODE":"off"}):
+                    app.run()
+                    self.assertNotIn("Kalıcı hata hafızası",app.selectbox[0].options)
+                with patch.dict(os.environ,{"MEMORY_DATABASE_URL":"","DATABASE_URL":url}):
+                    app.run()
+                    self.assertNotIn("Kalıcı hata hafızası",app.selectbox[0].options)
+                provider.assert_not_called()
+            self.assertEqual(path.read_bytes(),before)
