@@ -26,6 +26,14 @@ WITH role_state AS (
  ARRAY(SELECT attname::text FROM pg_attribute a WHERE a.attrelid='public.cano_code_jobs'::regclass AND a.attnum>0 AND NOT a.attisdropped AND has_column_privilege(r.oid,a.attrelid,a.attnum,'UPDATE') ORDER BY attname::text) AS update_columns,
  (SELECT count(*) FROM pg_attribute a WHERE a.attrelid='public.cano_code_jobs'::regclass AND a.attnum>0 AND NOT a.attisdropped AND has_column_privilege(r.oid,a.attrelid,a.attnum,'INSERT')) AS insert_columns,
  coalesce((SELECT relrowsecurity FROM pg_class WHERE oid='public.cano_code_jobs'::regclass),false) AS rls,
+ (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+   WHERE left(n.nspname,3)<>'pg_' AND n.nspname<>'information_schema'
+     AND has_schema_privilege(r.oid,n.oid,'USAGE')
+     AND has_function_privilege(r.oid,p.oid,'EXECUTE')) AS unexpected_functions,
+ (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+   WHERE c.relkind='S' AND left(n.nspname,3)<>'pg_' AND n.nspname<>'information_schema'
+     AND (has_sequence_privilege(r.oid,c.oid,'USAGE') OR has_sequence_privilege(r.oid,c.oid,'SELECT')
+          OR has_sequence_privilege(r.oid,c.oid,'UPDATE'))) AS unexpected_sequences,
  (SELECT count(*) FROM public.cano_code_jobs WHERE status IN ('running','pr_open','ci_verified')) AS active_jobs
  FROM (SELECT 1) anchor LEFT JOIN role_state r ON true
 ), reasons AS (
@@ -38,6 +46,8 @@ WITH role_state AS (
  CASE WHEN broad_update IS NOT FALSE OR broad_insert IS NOT FALSE OR broad_delete IS NOT FALSE OR broad_truncate IS NOT FALSE OR broad_trigger IS NOT FALSE THEN 'broad_dml' END,
  CASE WHEN update_columns IS DISTINCT FROM e.names OR insert_columns IS DISTINCT FROM 0::bigint THEN 'column_acl_drift' END,
  CASE WHEN rls IS NOT TRUE THEN 'rls_disabled' END,
+ CASE WHEN unexpected_functions IS DISTINCT FROM 0::bigint THEN 'unexpected_function_access' END,
+ CASE WHEN unexpected_sequences IS DISTINCT FROM 0::bigint THEN 'unexpected_sequence_access' END,
  CASE WHEN active_jobs IS DISTINCT FROM 0::bigint THEN 'active_queue' END
  ],NULL) AS blockers FROM observation o CROSS JOIN expected_columns e
 ) SELECT label, CASE WHEN cardinality(blockers)=0 THEN 'PASS' ELSE 'BLOCKED' END AS status, blockers,
