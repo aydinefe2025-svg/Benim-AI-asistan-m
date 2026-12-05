@@ -504,6 +504,9 @@ class PostgresFailureJournal:
         if not flags or not all(flags):
             raise PermissionError("Failure journal privileges or RLS not ready")
         set_owner_context(cur,self._owner)
+        cur.execute("SELECT cano_context_proof.verified_owner() = %s", (self._owner,))
+        if cur.fetchone() != (True,):
+            raise PermissionError("Failure journal owner proof rejected")
 
     def verify_schema(self):
         with self._db() as conn,conn.cursor() as cur:
