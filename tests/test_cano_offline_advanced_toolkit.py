@@ -59,3 +59,50 @@ class AdvancedToolkitTests(unittest.TestCase):
             with self.subTest(call=call):
                 with self.assertRaises(ValueError):
                     call()
+
+
+class FailureJournalTest(unittest.TestCase):
+    def test_persistence_scope_idempotence_and_conflict(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        self.assertTrue(hasattr(m,"FailureJournal"),"Durable failure journal is missing")
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/"failures.sqlite3"
+            a=m.FailureJournal(path,scope="owner-a")
+            self.assertEqual(a.record("event-1","motor","timeout"),{"motor:timeout":1})
+            b=m.FailureJournal(path,scope="owner-b")
+            self.assertEqual(b.counts(),{})
+            self.assertEqual(b.record("event-1","motor","timeout"),{"motor:timeout":1})
+            a=m.FailureJournal(path,scope="owner-a")
+            self.assertEqual(a.counts(),{"motor:timeout":1})
+            self.assertEqual(a.record("event-1","motor","timeout"),{"motor:timeout":1})
+            with self.assertRaises(ValueError):
+                a.record("event-1","motor","different")
+            self.assertEqual(a.record("event-2","motor","timeout"),{"motor:timeout":2})
+            self.assertEqual(b.counts(),{"motor:timeout":1})
+            with self.assertRaises(ValueError):
+                a.record("event-3","bad:component","timeout")
+            self.assertEqual(a.counts(),{"motor:timeout":2})
+
+    def test_concurrent_retry_and_unrelated_database(self):
+        import sqlite3
+        from concurrent.futures import ThreadPoolExecutor
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        self.assertTrue(hasattr(m,"FailureJournal"),"Durable failure journal is missing")
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/"failures.sqlite3"
+            m.FailureJournal(path,scope="owner")
+            def write(i):
+                return m.FailureJournal(path,scope="owner").record("event-"+str(i%5),"motor","timeout")
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                list(pool.map(write,range(20)))
+            self.assertEqual(m.FailureJournal(path,scope="owner").counts(),{"motor:timeout":5})
+            other=Path(tmp)/"unrelated.sqlite3"
+            with sqlite3.connect(other) as db:
+                db.execute("CREATE TABLE keep_me(x TEXT)")
+                db.execute("INSERT INTO keep_me VALUES('untouched')")
+            before=other.read_bytes()
+            with self.assertRaises(ValueError):
+                m.FailureJournal(other,scope="owner")
+            self.assertEqual(other.read_bytes(),before)
