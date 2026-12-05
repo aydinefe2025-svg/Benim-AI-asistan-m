@@ -21,6 +21,8 @@ WITH role_state AS (
  coalesce(has_table_privilege(r.oid,'public.cano_code_jobs'::regclass,'UPDATE'),true) AS broad_update,
  coalesce(has_table_privilege(r.oid,'public.cano_code_jobs'::regclass,'INSERT'),true) AS broad_insert,
  coalesce(has_table_privilege(r.oid,'public.cano_code_jobs'::regclass,'DELETE'),true) AS broad_delete,
+ coalesce(has_table_privilege(r.oid,'public.cano_code_jobs'::regclass,'TRUNCATE'),true) AS broad_truncate,
+ coalesce(has_table_privilege(r.oid,'public.cano_code_jobs'::regclass,'TRIGGER'),true) AS broad_trigger,
  ARRAY(SELECT attname::text FROM pg_attribute a WHERE a.attrelid='public.cano_code_jobs'::regclass AND a.attnum>0 AND NOT a.attisdropped AND has_column_privilege(r.oid,a.attrelid,a.attnum,'UPDATE') ORDER BY attname::text) AS update_columns,
  (SELECT count(*) FROM pg_attribute a WHERE a.attrelid='public.cano_code_jobs'::regclass AND a.attnum>0 AND NOT a.attisdropped AND has_column_privilege(r.oid,a.attrelid,a.attnum,'INSERT')) AS insert_columns,
  coalesce((SELECT relrowsecurity FROM pg_class WHERE oid='public.cano_code_jobs'::regclass),false) AS rls,
@@ -33,7 +35,7 @@ WITH role_state AS (
  CASE WHEN elevated IS NOT FALSE THEN 'elevated_role' END,
  CASE WHEN sessions IS DISTINCT FROM 0::bigint THEN 'active_session' END,
  CASE WHEN outgoing_memberships IS DISTINCT FROM 0::bigint OR unexpected_members IS DISTINCT FROM 0::bigint THEN 'membership_drift' END,
- CASE WHEN broad_update IS NOT FALSE OR broad_insert IS NOT FALSE OR broad_delete IS NOT FALSE THEN 'broad_dml' END,
+ CASE WHEN broad_update IS NOT FALSE OR broad_insert IS NOT FALSE OR broad_delete IS NOT FALSE OR broad_truncate IS NOT FALSE OR broad_trigger IS NOT FALSE THEN 'broad_dml' END,
  CASE WHEN update_columns IS DISTINCT FROM e.names OR insert_columns IS DISTINCT FROM 0::bigint THEN 'column_acl_drift' END,
  CASE WHEN rls IS NOT TRUE THEN 'rls_disabled' END,
  CASE WHEN active_jobs IS DISTINCT FROM 0::bigint THEN 'active_queue' END
