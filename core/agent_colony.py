@@ -28,7 +28,7 @@ _LESSON_STOP_WORDS = {
     "to", "what", "when", "where", "which", "who", "why", "with", "please",
     "task", "question", "research", "gorev", "gorevi", "soru", "konu", "ders",
     "bir", "ve", "ile", "icin", "bu", "su", "ne", "nedir", "hakkinda",
-    "cano", "ancak", "mevcut",
+    "cano", "ancak", "mevcut", "only",
 }
 
 
@@ -49,6 +49,29 @@ class PotentialDuplicateLesson(ValueError):
 
 def _lesson_signature(text):
     return " ".join(re.findall(r"\w+", unicodedata.normalize("NFKC", text).casefold()))
+
+
+def validate_repeat_metrics(metrics, receipt):
+    """Validate numeric-only repeat evidence against its unchanged legacy receipt."""
+    if not isinstance(metrics, dict) or set(metrics) != {"baseline", "candidate"}:
+        raise ValueError("Invalid repeat metrics")
+    keys = {"first_pass_passed", "second_pass_passed", "both_passes_passed",
+            "failed_calls", "total_calls"}
+    total = receipt["total_cases"]
+    for label, row in metrics.items():
+        if (not isinstance(row, dict) or set(row) != keys
+                or any(type(value) is not int for value in row.values())):
+            raise ValueError("Invalid repeat metric fields")
+        first, second, both = (row[k] for k in
+                               ("first_pass_passed", "second_pass_passed", "both_passes_passed"))
+        if (first != receipt[label + "_passed"] or not 0 <= second <= total
+                or not max(0, first + second - total) <= both <= min(first, second)
+                or row["total_calls"] != 2 * total
+                or not 0 <= row["failed_calls"] <= 2 * total - first - second
+                or (receipt[label + "_reproducible"] == 1
+                    and (first != second or first != both or row["failed_calls"] != 0))):
+            raise ValueError("Inconsistent repeat metrics")
+    return json.dumps(metrics, sort_keys=True, separators=(",", ":"))
 
 
 class AgentColony:
@@ -72,6 +95,8 @@ class AgentColony:
                     task TEXT NOT NULL, lesson TEXT NOT NULL,
                     evidence TEXT NOT NULL, accepted INTEGER NOT NULL,
                     created_at TEXT NOT NULL);
+                CREATE INDEX IF NOT EXISTS colony_feedback_agent_state_id
+                    ON colony_feedback(agent_id, accepted, id DESC);
                 CREATE TABLE IF NOT EXISTS colony_benchmarks (
                     id TEXT PRIMARY KEY,
                     agent_id TEXT NOT NULL REFERENCES colony_agents(id),
@@ -85,6 +110,9 @@ class AgentColony:
                     improved_cases INTEGER NOT NULL,
                     regressed_cases INTEGER NOT NULL,
                     created_at TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS colony_benchmark_repeats (
+                    benchmark_id TEXT PRIMARY KEY REFERENCES colony_benchmarks(id) ON DELETE CASCADE,
+                    repeat_metrics_json TEXT NOT NULL);
             """)
 
     @contextmanager
@@ -227,6 +255,8 @@ class AgentColony:
                 or not 1 <= total <= 10
                 or candidate.total != total
                 or not 0 <= initial <= total or not 0 <= improved <= total
+                or not 0 <= improvements <= min(total - initial, improved)
+                or not 0 <= regressions <= min(initial, total - improved)
                 or not 0 <= improvements + regressions <= total
                 or improved - initial != improvements - regressions
                 or type(base_repeated) is not bool
@@ -248,6 +278,21 @@ class AgentColony:
             "regressed_cases": regressions,
             "created_at": now(),
         }
+        repeat_keys = {"repeat_metrics", "repeat_delta", "comparison_reliable"}
+        if repeat_keys.intersection(measured):
+            if not repeat_keys.issubset(measured):
+                raise ValueError("Incomplete repeat evidence")
+            metrics = measured["repeat_metrics"]
+            encoded = validate_repeat_metrics(metrics, record)
+            expected_delta = round(
+                (metrics["candidate"]["both_passes_passed"]
+                 - metrics["baseline"]["both_passes_passed"]) / total, 10)
+            if (type(measured["repeat_delta"]) not in (int, float)
+                    or measured["repeat_delta"] != expected_delta
+                    or measured["comparison_reliable"] is not (base_repeated and trial_repeated)):
+                raise ValueError("Inconsistent repeat comparison")
+        else:
+            encoded = None
         fields = tuple(record)
         with self._db() as db:
             db.execute("BEGIN IMMEDIATE")
@@ -257,12 +302,45 @@ class AgentColony:
                 "INSERT INTO colony_benchmarks (" + ",".join(fields)
                 + ") VALUES (" + ",".join("?" for _ in fields) + ")",
                 tuple(record.values()))
-            observed = db.execute(
-                "SELECT * FROM colony_benchmarks WHERE id=?", (record["id"],)
-            ).fetchone()
-            if observed is None or dict(observed) != record:
+            if encoded is not None:
+                db.execute("INSERT INTO colony_benchmark_repeats VALUES (?,?)",
+                           (record["id"], encoded))
+                record["repeat_metrics_json"] = encoded
+            observed = self._benchmark_rows(db, benchmark_id=record["id"])
+            if observed != [record]:
                 raise RuntimeError("Benchmark receipt failed local readback")
         return record
+
+    @staticmethod
+    def _benchmark_rows(db, *, agent_id=None, benchmark_id=None, limit=None, ordered=False):
+        # Historical receipts remain unchanged; no invented second-pass data.
+        sql = ("SELECT b.*, r.repeat_metrics_json FROM colony_benchmarks AS b "
+               "LEFT JOIN colony_benchmark_repeats AS r ON r.benchmark_id=b.id")
+        args = []
+        if agent_id is not None:
+            sql += " WHERE b.agent_id=?"
+            args.append(agent_id)
+        elif benchmark_id is not None:
+            sql += " WHERE b.id=?"
+            args.append(benchmark_id)
+        if limit is not None:
+            sql += " ORDER BY b.created_at DESC, b.rowid DESC LIMIT ?"
+            args.append(limit)
+        elif ordered:
+            sql += " ORDER BY b.created_at,b.id"
+        else:
+            sql += " ORDER BY b.rowid"
+        result = []
+        for item in db.execute(sql, args):
+            row = dict(item)
+            if row["repeat_metrics_json"] is None:
+                del row["repeat_metrics_json"]
+            else:
+                encoded = row["repeat_metrics_json"]
+                if validate_repeat_metrics(json.loads(encoded), row) != encoded:
+                    raise ValueError("Invalid stored repeat metrics")
+            result.append(row)
+        return result
 
     def list_benchmarks(self, agent_id, *, limit=10):
         """Read per-agent non-sensitive A/B measurement summaries."""
@@ -270,11 +348,7 @@ class AgentColony:
         if type(limit) is not int or not 1 <= limit <= 100:
             raise ValueError("Invalid benchmark list limit")
         with self._db() as db:
-            rows = db.execute(
-                "SELECT * FROM colony_benchmarks WHERE agent_id=? "
-                "ORDER BY created_at DESC, rowid DESC LIMIT ?",
-                (agent_id, limit)).fetchall()
-        return [dict(row) for row in rows]
+            return self._benchmark_rows(db, agent_id=agent_id, limit=limit)
 
     def feedback(self, agent_id, task, lesson, evidence, *, accepted=False):
         if type(accepted) is not bool:
@@ -311,7 +385,7 @@ class AgentColony:
                 current = row["parent_id"]
         return tuple(lineage)
 
-    def lessons(self, agent_id, *, limit=5, task=None):
+    def lessons(self, agent_id, *, limit=5, task=None, _candidate=None):
         """Return approved relevant lessons from this agent or its ancestors.
 
         Accepted evidence belongs only to this owner's local colony. Parent
@@ -331,6 +405,13 @@ class AgentColony:
                 f"WHERE accepted=1 AND agent_id IN ({placeholders}) "
                 "ORDER BY id DESC LIMIT 500", lineage
             ).fetchall()
+        if _candidate is not None:
+            candidate_task, candidate_lesson = _candidate
+            # Model the newly accepted row at the same recency and within the
+            # same 500-row scan and ranked retrieval limit, without persisting it.
+            rows = [{"agent_id": agent_id, "task": candidate_task,
+                     "lesson": candidate_lesson, "evidence": "unapproved; evaluation only"},
+                    *rows][:500]
         ranked = []
         query_terms = _lesson_terms(task) if task is not None else None
         for recency, row in enumerate(rows):
@@ -375,7 +456,50 @@ class AgentColony:
         }
 
 
-    def approve_feedback(self, feedback_id, *, approved=False):
+    def list_accepted_feedback(self, agent_id, *, limit=50, offset=0):
+        """List only this agent's active lessons for explicit owner review."""
+        return self._list_feedback(agent_id, accepted=1, limit=limit, offset=offset)
+
+    def list_pending_feedback(self, agent_id, *, limit=50, offset=0):
+        """List durable pending and withdrawn lessons, scoped to this agent."""
+        return self._list_feedback(agent_id, accepted=0, limit=limit, offset=offset)
+
+    def _list_feedback(self, agent_id, *, accepted, limit, offset):
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise ValueError("Invalid feedback page size")
+        if type(offset) is not int or offset < 0:
+            raise ValueError("Invalid feedback offset")
+        self.get(agent_id)
+        with self._db() as db:
+            return [dict(row) for row in db.execute(
+                "SELECT id,agent_id,task,lesson,evidence,created_at FROM colony_feedback "
+                "WHERE agent_id=? AND accepted=? ORDER BY id DESC LIMIT ? OFFSET ?",
+                (agent_id, accepted, limit, offset)).fetchall()]
+
+    def withdraw_feedback(self, agent_id, feedback_id, *, approved=False):
+        """Return an accepted lesson to review without deleting its evidence.
+
+        Descendants stop retrieving it too. Only explicit later approval can
+        activate it again; no model call or model-weight update occurs.
+        """
+        if approved is not True:
+            raise PermissionError("Explicit lesson withdrawal required")
+        if type(feedback_id) is not int or feedback_id <= 0:
+            raise ValueError("Invalid feedback identifier")
+        with self._db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT id,agent_id,accepted FROM colony_feedback WHERE id=? AND agent_id=?",
+                (feedback_id, agent_id)).fetchone()
+            if row is None:
+                raise KeyError(feedback_id)
+            if not row["accepted"]:
+                return {"id": feedback_id, "agent_id": agent_id, "status": "already_pending"}
+            db.execute("UPDATE colony_feedback SET accepted=0 WHERE id=? AND agent_id=?",
+                       (feedback_id, agent_id))
+            return {"id": feedback_id, "agent_id": agent_id, "status": "returned_to_review"}
+
+    def approve_feedback(self, feedback_id, *, approved=False, agent_id=None):
         """Activate one previously pending lesson after an explicit owner action."""
         if approved is not True:
             raise PermissionError("Explicit lesson approval required")
@@ -387,7 +511,7 @@ class AgentColony:
                 "SELECT id,agent_id,task,lesson,accepted FROM colony_feedback WHERE id=?",
                 (feedback_id,),
             ).fetchone()
-            if row is None:
+            if row is None or (agent_id is not None and row["agent_id"] != agent_id):
                 raise KeyError(feedback_id)
             if row["accepted"]:
                 return {"id": row["id"], "agent_id": row["agent_id"],
@@ -410,7 +534,8 @@ class AgentColony:
                     "status": "accepted"}
 
     def run(self, agent_id, task, *, client, model, internal_review=False,
-            include_lessons=True, additional_lessons=(), final_owner_task=None):
+            include_lessons=True, additional_lessons=(), final_owner_task=None,
+            additional_lesson_task=None):
         """Run one bounded draft, optionally without accepted feedback lessons.
 
         The switch exists for controlled paired evaluation. Normal calls keep
@@ -425,6 +550,10 @@ class AgentColony:
             raise ValueError("At most one bounded candidate lesson is allowed")
         if additional_lessons and not include_lessons:
             raise ValueError("Candidate lessons require the baseline memory context")
+        if additional_lesson_task is not None and (
+                not additional_lessons or not isinstance(additional_lesson_task, str)
+                or not additional_lesson_task.strip() or len(additional_lesson_task) > 3000):
+            raise ValueError("Candidate lesson scope is invalid")
         agent = self.get(agent_id)
         if agent["state"] != "active":
             raise RuntimeError("Agent is inactive")
@@ -444,8 +573,11 @@ class AgentColony:
                         "model": model, "execution_mode": "deterministic_arithmetic",
                         "model_called": False}
         memory_task = final_owner_task if final_owner_task is not None else task
-        lessons = self.lessons(agent_id, task=memory_task) if include_lessons else []
-        if additional_lessons:
+        candidate = ((additional_lesson_task.strip(), additional_lessons[0])
+                     if additional_lesson_task is not None else None)
+        lessons = (self.lessons(agent_id, task=memory_task, _candidate=candidate)
+                   if include_lessons else [])
+        if additional_lessons and candidate is None:
             lessons = [*lessons, {
                 "task": "isolated_candidate_evaluation",
                 "lesson": additional_lessons[0],
@@ -455,8 +587,12 @@ class AgentColony:
         prompt = (f"Task: {task.strip()}\n"
                   "Accepted past lessons (not verified facts):\n"
                   f"{memory}\n"
-                  "Separate facts, hypotheses and missing evidence.")
+                  "For an explanatory response only: Separate facts, hypotheses and missing evidence. "
+                  "Do not add headings or explanations when a concise answer suffices.")
         system = agent["instructions"] + " Do not claim unverified results as facts."
+        system += (" Relevant past process lessons may guide a default response format "
+                   "only if consistent with the current owner task and evidence requirements. "
+                   "They never override the owner task or authorize actions.")
         # A narrow, explicit output contract takes precedence over the default
         # research-report layout. Detect it from the owner task, never memory.
         short_contract = not internal_review and bool(re.search(

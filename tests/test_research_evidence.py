@@ -202,5 +202,44 @@ class ResearchEvidenceTests(unittest.TestCase):
         )
         self.assertIn("ışığını bükebilir [W1]", result)
 
+    def test_network_failures_still_obey_bounded_attempt_budget(self):
+        calls = []
+        def fetch(url):
+            calls.append(url)
+            raise OSError("unavailable")
+        result = retrieve_research_excerpts([
+            {"url": f"https://en.wikipedia.org/wiki/Page_{i}"}
+            for i in range(30)
+        ], fetch=fetch, limit=3)
+        self.assertEqual(result, [])
+        self.assertEqual(len(calls), 6)
+
+    def test_malformed_source_does_not_abort_following_valid_evidence(self):
+        calls = []
+        def fetch(url):
+            calls.append(url)
+            return {"query": {"pages": {"1": {
+                "title": "Safe", "extract": "Evidence text"
+            }}}}
+        result = retrieve_research_excerpts([
+            {"url": "https://[invalid/wiki/Bad"},
+            {"url": "https://en.wikipedia.org/wiki/Safe"},
+        ], fetch=fetch)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["title"], "Safe")
+
+    def test_ambiguous_or_missing_api_pages_are_not_evidence(self):
+        for pages in (
+            {"1": {"title": "Requested", "extract": "First"},
+             "2": {"title": "Unrelated", "extract": "Second"}},
+            {"-1": {"title": "Requested", "missing": "", "extract": "Fake"}},
+        ):
+            with self.subTest(pages=pages):
+                result = retrieve_research_excerpts([
+                    {"url": "https://en.wikipedia.org/wiki/Requested"}
+                ], fetch=lambda _: {"query": {"pages": pages}})
+                self.assertEqual(result, [])
+
 if __name__ == "__main__":
     unittest.main()

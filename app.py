@@ -667,9 +667,12 @@ if _CANO_OWNER_KEY and _CANO_QUEUE_BACKUP is not None:
     from core.local_grant_owner_panel import render_local_grant_owner
     render_local_grant_owner(st, _CANO_QUEUE_BACKUP, owner_key=_CANO_OWNER_KEY,
                              environment=os.environ)
+from core.ollama_client import local_benchmark_route
 render_colony_panel(st, answer=_team_answer if available_models else None,
                     owner_key=_CANO_OWNER_KEY,
-                    database_url=cano_database_url(os.environ) if _CANO_OWNER_KEY else None)
+                    database_url=cano_database_url(os.environ) if _CANO_OWNER_KEY else None,
+                    local_benchmark_route=local_benchmark_route(
+                        secilen_model, _local_ollama_models, OLLAMA_URL))
 # Explicit bounded simulation; existing login and production tasks stay unchanged.
 render_organism_lab_panel(
     st,
