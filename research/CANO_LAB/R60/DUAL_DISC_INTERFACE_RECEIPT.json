@@ -1,0 +1,54 @@
+{
+  "project": "CANO Lab R60",
+  "upstream": "a1989c5b97946a47848f2a38cac02062feb07987",
+  "status": "DUAL_DISC_INTERFACE_AND_MASS_INTEGRATION_CONDITIONAL",
+  "source": {
+    "r59_sha256": "6dd8296922e75efa0a84c632a7390457227bb51c2a4c8d1d258ca141de064907",
+    "r59_manifest": 49
+  },
+  "results": {
+    "cad_solids": 52,
+    "nominal_pairs": 1326,
+    "positive_penetrations": 0,
+    "forced_interference_probes": 12,
+    "added_mass_g": 39.85177526444016,
+    "forward_runs": 5,
+    "forward_steps": 18250,
+    "max_error_rad": 0.05235590689240721,
+    "shoulder_peak_Nm": 0.6432976246843249,
+    "elbow_peak_Nm": 0.55847569263258,
+    "clip": 0,
+    "limit_violations": 0,
+    "brake_runs": 140,
+    "brake_steps": 56000,
+    "dual_pass": 70,
+    "backup_only_pass": 70,
+    "dual_max_drift_rad": 0.022324212063077803,
+    "backup_max_drift_rad": 0.03392658065817239,
+    "dual_min_static_hold_margin_Nm": 0.15655741162872724,
+    "backup_min_static_hold_margin_Nm": 0.07342823138104193,
+    "screen_factor": 3,
+    "shaft_smooth_torsion_MPa": 40.58451048843331,
+    "key_shear_MPa": 51,
+    "key_bearing_MPa": 113.33333333333333,
+    "single_post_cantilever_bending_MPa": 183.5786674624778,
+    "clamp_N_at_mu_015_to_035": [
+      102.25563909774436,
+      238.59649122807016
+    ]
+  },
+  "tests": {
+    "passed": 9,
+    "manifest": 52,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R60_Dual_Disc_Interface.zip",
+    "bytes": 11995357,
+    "sha256": "9ef3c11c6a1de682fbf95b34afd60a1daefd25bb18aaab6d3ecc283af0ffa2fc",
+    "library_file_id": "libfile_923e9064912481919100dc3171e5c550"
+  },
+  "limitations": "Bench CAD only; no axial rotor retention, pad bond, actual spring/actuator, chassis reaction path or material allowables. Added mass is only drawn elbow assembly, incomplete brake and other axes excluded. Ideal passive brake torque independent of CAD; finite 0.4 s numerical stops and instantaneous static hold, not measured or long-term. No full new collision or grasp validation. Common shaft failure can disable both channels.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
