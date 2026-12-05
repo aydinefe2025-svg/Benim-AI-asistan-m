@@ -1,0 +1,61 @@
+{
+  "project": "CANO Lab R69",
+  "upstream": "a2a264f98f2fc42e4bf493880ab403a037332c35",
+  "status": "COMBINED_ELASTIC_LOAD_SCREEN_LOCAL_PEAK_NOT_CONVERGED",
+  "source": {
+    "r68_sha256": "338671a748fb8c6a29e2d079fde2aa28515d4db697850c9d4ff6d536f5af46ae",
+    "manifest": 35,
+    "library_recovery_id": "libfile_0331c7d233448191b5f9b3f3a6b05e34"
+  },
+  "results": {
+    "mesh_models": 6,
+    "base_solves": 12,
+    "direct_combined_solves": 2,
+    "combined_fields": 12,
+    "finest_nodes": 63960,
+    "finest_tetrahedra": 328320,
+    "end_torque_Nm": 16.07445,
+    "flank_torque_Nm": 2.073382053238214,
+    "mesh_mm": 0.2,
+    "radius_mm": 0.25,
+    "peak_same_direction_MPa": 933.6693557735207,
+    "peak_opposite_direction_MPa": 659.3405099248797,
+    "scaled_1x_peaks_MPa": [
+      311.22311859117355,
+      219.7801699749599
+    ],
+    "same_direction_p99_volume_MPa": 400.6209107191815,
+    "mesh_change_pct": {
+      "peak": 8.425688353941773,
+      "p99": 1.7460753798939743,
+      "rms": 0.2779630819036427
+    },
+    "matched_mesh_mm": 0.25,
+    "radii_mm": [
+      0.15,
+      0.25,
+      0.3
+    ],
+    "same_direction_matched_peaks_MPa": [
+      930.328,
+      861.1145291747438,
+      881.364
+    ],
+    "single_load_regression_relative_error": 0
+  },
+  "tests": {
+    "passed": 13,
+    "total": 13,
+    "manifest": 19,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R69_Combined_Load_Validation.zip",
+    "bytes": 142334,
+    "sha256": "e91bf0a2cebed679ed45b5e03a5f0ab64bc58da3ffef6f5a2fb75641024e8771",
+    "library_file_id": "libfile_8e46dc6e14548191b0bc7f540b43fcd5"
+  },
+  "limitations": "Hypothetical simultaneous imposed loads on same single-fixed-end extruded linear elastic coupon; actual load path not proven. Prescribed flank traction, not coupled contact. Local peak not converged; percentile not allowable. No material strength or plasticity certification, new CAD, forward robot dynamics, actual actuator, OEM interface, cable pullout, grasp, fatigue or physical qualification. R67 design unchanged.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
