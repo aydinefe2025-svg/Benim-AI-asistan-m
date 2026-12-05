@@ -1,0 +1,56 @@
+{
+  "project": "CANO Lab R58",
+  "upstream": "bfb0297f4fce040b7342096b3af1aca7447dab95",
+  "status": "DIVERSE_SENSOR_AND_IDEAL_FAULT_BRAKE_CONDITIONAL_VALIDATION",
+  "source": {
+    "sha256": "f7e44f07e6aa2ce2f225b88fd7db90c051fce5f58718c8f5dd56d7ae5ba16e34",
+    "manifest": 148
+  },
+  "results": {
+    "recorded_runs": 97,
+    "recorded_steps": 365650,
+    "final_runs": 39,
+    "final_steps": 151350,
+    "protected_fault_runs": 32,
+    "matched_single_sensor_runs": 20,
+    "common_triple_fault_runs": 11,
+    "half_step_runs": 2,
+    "healthy_runs": 5,
+    "false_triggers": 0,
+    "protected_saturations": 0,
+    "protected_limit_violations": 0,
+    "prestart_rejections": 6,
+    "motion_stops": 26,
+    "max_pre_error_rad": 0.05556813822664479,
+    "max_stop_drift_rad": 0.02195521438549472,
+    "max_tail_speed_rad_s": 3.811584381452349e-11,
+    "max_common_detection_ms": 10,
+    "max_detection_ms": 144,
+    "max_brake_energy_injection_J": 0,
+    "min_tension_N": 8.035037290569568,
+    "threshold_rad": 0.0026,
+    "healthy_analytic_bound_rad": 0.002500485590914231,
+    "healthy_measured_max_rad": 0.002300971181828926,
+    "negative_controls": 2,
+    "negative_control_saturations_each": 117,
+    "selected_geometry_traces": 3,
+    "covered_segment_pairs": 7168662,
+    "geometry_candidates": 0,
+    "min_gap_mm": 2.763056189299999
+  },
+  "tests": {
+    "passed": 9,
+    "manifest": 123,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R58_Diverse_Sensor_Brake_Validation.zip",
+    "bytes": 57791672,
+    "sha256": "f62d9755f175b28c0db02dc5521aef92c8880407ade94e86ae67d22d6eefde5a",
+    "library_file_id": "libfile_85827f2234608191b864a890fc45afc4",
+    "delta_only": true
+  },
+  "limits": "Fourth ideal independent synchronous encoder proxy, 8192 counts/rev, bounded noise and bias assumptions, only 0.000099514 rad analytic threshold headroom; real calibration and sensor independence unverified. Four-channel common-mode fault remains undetected. Instantaneous motor torque removal and ideal independent 0.85 Nm friction brake after 10 ms, no real brake design or certification. Three selected geometry traces and existing proxy envelopes only. Actual OEM mount, cable pullout, grasp, thermal/fatigue and integrated acceptance remain open.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
