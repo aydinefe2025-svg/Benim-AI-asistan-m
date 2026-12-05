@@ -281,5 +281,386 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
         self.assertEqual(len(self.store(owner_b).recent()), 1)
 
 
+
+    def test_dormant_audit_rejects_table_truncate_and_trigger_privileges(self):
+        """Run the exact catalog query in the opt-in disposable PG fixture."""
+        from pathlib import Path
+        script = (Path(__file__).resolve().parents[1] /
+                  "scripts" / "cano_dormant_worker_audit.sql").read_text()
+        query = script[script.index("WITH role_state AS ("):script.index("\nCOMMIT;")]
+        with psycopg.connect(self.admin_url) as conn:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT count(*) FROM pg_roles WHERE rolname='cano_autodev_worker'")
+                    self.assertEqual(cur.fetchone()[0], 0)
+                    cur.execute("CREATE ROLE cano_autodev_worker NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE")
+                    cur.execute("GRANT UPDATE (attempts,branch_name,commit_sha,finished_at,"
+                                "pr_url,reason_code,started_at,status,updated_at) "
+                                "ON public.cano_code_jobs TO cano_autodev_worker")
+                    cur.execute("REVOKE EXECUTE ON FUNCTION public.cano_code_jobs_test_delay() FROM PUBLIC")
+                    cur.execute(query)
+                    self.assertEqual(cur.fetchone()[1:3], ("PASS", []))
+                    for privilege in ("TRUNCATE", "TRIGGER"):
+                        with self.subTest(privilege=privilege):
+                            # Grant metadata only in this disposable rollback transaction.
+                            cur.execute("GRANT " + privilege + " ON public.cano_code_jobs TO cano_autodev_worker")
+                            cur.execute(query)
+                            status, blockers = cur.fetchone()[1:3]
+                            cur.execute("REVOKE " + privilege + " ON public.cano_code_jobs FROM cano_autodev_worker")
+                            self.assertEqual(status, "BLOCKED")
+                            self.assertIn("broad_dml", blockers)
+                    cur.execute(query)
+                    self.assertEqual(cur.fetchone()[1:3], ("PASS", []))
+            finally:
+                conn.rollback()
+
+    def test_dormant_audit_rejects_unexpected_function_and_sequence_access(self):
+        """The locked worker must have no additional callable or sequence ACL."""
+        from pathlib import Path
+        script = (Path(__file__).resolve().parents[1] /
+                  "scripts" / "cano_dormant_worker_audit.sql").read_text(encoding="utf-8")
+        query = script[script.index("WITH role_state AS ("):script.index("\nCOMMIT;")]
+        with psycopg.connect(self.admin_url) as conn:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT count(*) FROM pg_roles WHERE rolname=\u0027cano_autodev_worker\u0027")
+                    self.assertEqual(cur.fetchone()[0], 0)
+                    cur.execute("CREATE ROLE cano_autodev_worker NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE")
+                    cur.execute("GRANT UPDATE (attempts,branch_name,commit_sha,finished_at,"
+                                "pr_url,reason_code,started_at,status,updated_at) "
+                                "ON public.cano_code_jobs TO cano_autodev_worker")
+                    cur.execute("REVOKE EXECUTE ON FUNCTION public.cano_code_jobs_test_delay() FROM PUBLIC")
+                    cur.execute("CREATE SCHEMA cano_dormant_acl_fixture")
+                    cur.execute("CREATE FUNCTION cano_dormant_acl_fixture.probe() RETURNS integer LANGUAGE sql AS 'SELECT 1'")
+                    cur.execute("REVOKE EXECUTE ON FUNCTION cano_dormant_acl_fixture.probe() FROM PUBLIC")
+                    cur.execute("CREATE SEQUENCE cano_dormant_acl_fixture.probe_seq")
+                    cur.execute("GRANT EXECUTE ON FUNCTION cano_dormant_acl_fixture.probe() TO cano_autodev_worker")
+                    cur.execute(query)
+                    self.assertEqual(cur.fetchone()[1:3], ("PASS", []))
+                    cur.execute("GRANT USAGE ON SCHEMA cano_dormant_acl_fixture TO cano_autodev_worker")
+                    cur.execute(query)
+                    with self.subTest(kind="function"):
+                        status, blockers = cur.fetchone()[1:3]
+                        self.assertEqual(status, "BLOCKED")
+                        self.assertIn("unexpected_function_access", blockers)
+                    cur.execute("REVOKE EXECUTE ON FUNCTION cano_dormant_acl_fixture.probe() FROM cano_autodev_worker")
+                    for privilege in ("USAGE", "SELECT", "UPDATE"):
+                        with self.subTest(kind="sequence", privilege=privilege):
+                            cur.execute("GRANT " + privilege + " ON SEQUENCE cano_dormant_acl_fixture.probe_seq TO cano_autodev_worker")
+                            cur.execute(query)
+                            status, blockers = cur.fetchone()[1:3]
+                            cur.execute("REVOKE " + privilege + " ON SEQUENCE cano_dormant_acl_fixture.probe_seq FROM cano_autodev_worker")
+                            self.assertEqual(status, "BLOCKED")
+                            self.assertIn("unexpected_sequence_access", blockers)
+                    cur.execute(query)
+                    self.assertEqual(cur.fetchone()[1:3], ("PASS", []))
+            finally:
+                conn.rollback()
+
+    def test_dormant_role_nologin_denies_actual_new_connection(self):
+        """Verify the server enforces NOLOGIN in the existing disposable service."""
+        from psycopg.conninfo import make_conninfo
+        role = "cano_lock_auth_fixture"
+        password = "disposable-local-authentication-fixture-only"
+        # setUpClass independently checks localhost, database name, opt-in,
+        # server identity and emptiness. This role has no application grants.
+        target = make_conninfo(self.admin_url, user=role, password=password,
+                               connect_timeout=5)
+        created = False
+        with psycopg.connect(self.admin_url, autocommit=True) as admin:
+            with admin.cursor() as cur:
+                cur.execute("SELECT count(*) FROM pg_roles WHERE rolname=%s", (role,))
+                self.assertEqual(cur.fetchone()[0], 0)
+                try:
+                    cur.execute("CREATE ROLE cano_lock_auth_fixture LOGIN NOSUPERUSER "
+                                "NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION "
+                                "PASSWORD 'disposable-local-authentication-fixture-only'")
+                    created = True
+                    # Positive control proves the exact fixture credential and
+                    # network path work before the lock is imposed.
+                    with psycopg.connect(target) as probe:
+                        with probe.cursor() as probe_cur:
+                            probe_cur.execute("SELECT session_user, current_database()")
+                            self.assertEqual(probe_cur.fetchone(), (role, EXPECTED_DATABASE))
+                    cur.execute("ALTER ROLE cano_lock_auth_fixture NOLOGIN")
+                    cur.execute("SELECT rolcanlogin FROM pg_roles WHERE rolname=%s", (role,))
+                    self.assertEqual(cur.fetchone(), (False,))
+                    # This is a new physical connection, not SET ROLE or a
+                    # simulated failure. A live pre-existing session is closed
+                    # before the lock; NOLOGIN does not terminate sessions.
+                    with self.assertRaises(psycopg.OperationalError) as denied:
+                        with psycopg.connect(target):
+                            self.fail("NOLOGIN unexpectedly accepted a connection")
+                    self.assertIn("not permitted to log in", str(denied.exception))
+                    cur.execute("SELECT count(*) FROM pg_stat_activity WHERE usename=%s", (role,))
+                    self.assertEqual(cur.fetchone()[0], 0)
+                finally:
+                    if created:
+                        cur.execute("DROP ROLE cano_lock_auth_fixture")
+                cur.execute("SELECT count(*) FROM pg_roles WHERE rolname=%s", (role,))
+                self.assertEqual(cur.fetchone()[0], 0)
+
+    def test_release_receipt_requires_all_existing_stage_fields(self):
+        """Execute the exact deployed-stage guard expressions on real PostgreSQL."""
+        import re
+        from pathlib import Path
+        source = (Path(__file__).resolve().parents[1] /
+                  "scripts" / "cano_autodev_release_gate.sql").read_text()
+        names = ("branch_name", "pr_url", "commit_sha", "ci_run_url")
+        expected = ("branch", "pr", "head", "ci")
+        with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+            for status, required in (("pr_open", 3), ("ci_verified", 4)):
+                match = re.search(
+                    rf"ELSIF j\.status = '{status}' THEN\s*(?:--[^\n]*\n\s*)*IF (.*?) THEN",
+                    source, re.DOTALL)
+                self.assertIsNotNone(match)
+                guard = match.group(1)
+                valid = list(expected)
+                if required == 3:
+                    valid[3] = None
+                cases = [(valid, False)]
+                for index in range(required):
+                    for invalid in (None, "different"):
+                        values = valid.copy()
+                        values[index] = invalid
+                        cases.append((values, True))
+                if required == 3:
+                    cases.append((list(expected), True))
+                for values, rejected in cases:
+                    with self.subTest(status=status, values=values):
+                        cur.execute(
+                            "WITH j(branch_name,pr_url,commit_sha,ci_run_url) AS "
+                            "(VALUES (%s::text,%s::text,%s::text,%s::text)), "
+                            "p(p_branch_name,p_pr_url,p_head_sha,p_ci_url) AS "
+                            "(VALUES (%s::text,%s::text,%s::text,%s::text)) "
+                            "SELECT CASE WHEN (" + guard + ") THEN true ELSE false END "
+                            "FROM j CROSS JOIN p", tuple(values) + expected)
+                        self.assertIs(cur.fetchone()[0], rejected)
+
+
+
+    def test_complete_release_functions_reject_replay_and_expired_approval(self):
+        """Run the actual function bodies, not merely guard text, in disposable PG."""
+        import re
+        import uuid
+        from pathlib import Path
+
+        root = Path(__file__).resolve().parents[1] / "scripts"
+        candidate = (root / "cano_release_gate_candidate.sql").read_text(encoding="utf-8")
+        migration = (root / "cano_autodev_release_gate.sql").read_text(encoding="utf-8")
+        owner = self.owner_key("a")
+        pr = "https://github.com/aydinefe2025-svg/Benim-AI-asistan-m/pull/7"
+        ci = "https://github.com/aydinefe2025-svg/Benim-AI-asistan-m/actions/runs/10"
+        sha = "a" * 40
+        deploy = "dep-abcdefghijkl"
+        reviewer = "cano_release_receipt_reviewer"
+        executor = "cano_release_finalizer_exec"
+        with psycopg.connect(self.admin_url) as conn:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT to_regnamespace('cano_release_gate'), "
+                                "count(*) FROM pg_roles WHERE rolname IN "
+                                "('cano_release_finalizer_owner',"
+                                "'cano_release_receipt_reviewer','cano_release_finalizer_exec')")
+                    self.assertEqual(cur.fetchone(), (None, 0))
+                    for role in ("cano_release_finalizer_owner", reviewer, executor):
+                        cur.execute("CREATE ROLE " + role + " NOLOGIN NOBYPASSRLS")
+                    cur.execute(candidate)
+                    # Install the exact function bodies. This is not an installer
+                    # privilege/migration test; the disposable administrator is superuser.
+                    for name in ("approve_autodev_receipt", "finalize"):
+                        match = re.search(
+                            r"CREATE OR REPLACE FUNCTION cano_release_gate\." + name
+                            + r"\(.*?\$function\$;", migration, re.DOTALL)
+                        self.assertIsNotNone(match)
+                        cur.execute(match.group(0))
+                    cur.execute("REVOKE ALL ON FUNCTION cano_release_gate."
+                                "approve_autodev_receipt(uuid,text,text,text,text,text,text,timestamptz) FROM PUBLIC")
+                    cur.execute("GRANT EXECUTE ON FUNCTION cano_release_gate."
+                                "approve_autodev_receipt(uuid,text,text,text,text,text,text,timestamptz) TO "
+                                + reviewer)
+                    cur.execute("REVOKE INSERT(job_id,owner_key,pr_url,head_sha,ci_url,deploy_id,"
+                                "deploy_finished_at,expires_at) ON cano_release_gate.approved_receipt FROM "
+                                + reviewer)
+                    cur.execute("SELECT clock_timestamp() - interval '1 hour', "
+                                "clock_timestamp() - interval '1 day'")
+                    finished, started = cur.fetchone()
+
+                    def seed(status, missing=False):
+                        job = uuid.uuid4()
+                        branch = "cano-autodev-" + job.hex
+                        cur.execute("INSERT INTO public.cano_code_jobs"
+                                    "(id,owner_key,goal_hash,goal,status,attempts,branch_name,pr_url,commit_sha,started_at)"
+                                    "VALUES(%s,%s,%s,'synthetic release fixture',%s,1,%s,%s,%s,%s)",
+                                    (job, owner, job.hex, status,
+                                     None if status == "running" or missing else branch,
+                                     pr if status == "pr_open" else None,
+                                     sha if status == "pr_open" else None, started))
+                        return job, branch
+
+                    def invoke(role, sql, args):
+                        cur.execute("SET SESSION AUTHORIZATION " + role)
+                        try:
+                            cur.execute(sql, args)
+                            return cur.fetchone()[0]
+                        finally:
+                            cur.execute("RESET SESSION AUTHORIZATION")
+
+                    def approve(job, branch, claimed_owner=owner):
+                        return invoke(reviewer, "SELECT cano_release_gate.approve_autodev_receipt("
+                                      "%s,%s,%s,%s,%s,%s,%s,%s)",
+                                      (job, claimed_owner, branch, pr, sha, ci, deploy, finished))
+
+                    def finalize(job):
+                        return invoke(executor, "SELECT cano_release_gate.finalize(%s)", (job,))
+
+                    job, branch = seed("running")
+                    incomplete, incomplete_branch = seed("pr_open", missing=True)
+                    self.assertFalse(approve(incomplete, incomplete_branch))
+                    self.assertFalse(approve(job, branch, self.owner_key("b")))
+                    self.assertFalse(finalize(job))
+                    self.assertTrue(approve(job, branch))
+                    self.assertFalse(approve(job, branch))  # Fresh approval cannot be renewed.
+                    cur.execute("UPDATE cano_release_gate.approved_receipt "
+                                "SET expires_at=clock_timestamp()-interval '1 second' WHERE job_id=%s", (job,))
+                    self.assertFalse(finalize(job))
+                    self.assertTrue(approve(job, branch))  # Exact expired approval can be renewed.
+                    self.assertTrue(finalize(job))
+                    self.assertFalse(finalize(job))
+                    self.assertFalse(approve(job, branch))
+                    cur.execute("SELECT status,deploy_id FROM public.cano_code_jobs WHERE id=%s", (job,))
+                    self.assertEqual(cur.fetchone(), ("deployed", deploy))
+                    cur.execute("SELECT count(*) FROM cano_release_gate.approved_receipt "
+                                "WHERE consumed_at IS NOT NULL")
+                    self.assertEqual(cur.fetchone()[0], 1)
+                    cur.execute("SELECT status,deploy_id FROM public.cano_code_jobs WHERE id=%s",
+                                (incomplete,))
+                    self.assertEqual(cur.fetchone(), ("pr_open", None))
+            finally:
+                # Roll back all synthetic jobs, functions, roles and grants.
+                conn.rollback()
+
+
+
+    def test_full_release_migration_removes_legacy_reviewer_insert(self):
+        """Exercise the entire migration under a non-superuser installer."""
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1] / "scripts"
+        candidate = (root / "cano_release_gate_candidate.sql").read_text(encoding="utf-8")
+        migration = (root / "cano_autodev_release_gate.sql").read_text(encoding="utf-8")
+        with psycopg.connect(self.admin_url) as conn:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT to_regnamespace('cano_release_gate'), "
+                                "count(*) FROM pg_roles WHERE rolname IN "
+                                "('fixture_release_installer','cano_release_finalizer_owner',"
+                                "'cano_release_receipt_reviewer','cano_release_finalizer_exec')")
+                    self.assertEqual(cur.fetchone(), (None, 0))
+                    cur.execute("CREATE ROLE fixture_release_installer NOLOGIN CREATEROLE NOBYPASSRLS")
+                    cur.execute("GRANT CREATE ON DATABASE cano_code_jobs_test TO fixture_release_installer")
+                    cur.execute("GRANT USAGE, CREATE ON SCHEMA public TO fixture_release_installer")
+                    cur.execute("ALTER TABLE public.cano_code_jobs OWNER TO fixture_release_installer")
+                    cur.execute("SET SESSION AUTHORIZATION fixture_release_installer")
+                    for role in ("cano_release_finalizer_owner", "cano_release_receipt_reviewer",
+                                 "cano_release_finalizer_exec"):
+                        cur.execute("CREATE ROLE " + role + " NOLOGIN NOBYPASSRLS")
+                    cur.execute(candidate)
+                    cur.execute("SELECT has_any_column_privilege('cano_release_receipt_reviewer',"
+                                "'cano_release_gate.approved_receipt','INSERT')")
+                    self.assertTrue(cur.fetchone()[0])
+                    cur.execute(migration)
+                    cur.execute("SELECT has_any_column_privilege('cano_release_receipt_reviewer',"
+                                "'cano_release_gate.approved_receipt','INSERT'),"
+                                "pg_has_role(current_user,'cano_release_finalizer_owner','SET'),"
+                                "pg_has_role(current_user,'cano_release_finalizer_owner','USAGE'),"
+                                "has_schema_privilege('cano_release_finalizer_owner',"
+                                "'cano_release_gate','CREATE'),"
+                                "has_function_privilege('cano_release_receipt_reviewer',"
+                                "'cano_release_gate.approve_autodev_receipt(uuid,text,text,text,text,text,text,timestamptz)','EXECUTE')")
+                    self.assertEqual(cur.fetchone(), (False, False, False, False, True))
+            finally:
+                conn.rollback()
+
+
+
+    def test_failure_journal_postgres_owner_scope_and_reopen(self):
+        """Real disposable PostgreSQL I/O; signed-owner proof is a separate gate."""
+        import os
+        from unittest.mock import patch
+        from core import cano_advanced_toolkit as toolkit
+
+        self.assertTrue(hasattr(toolkit, "PostgresFailureJournal"),
+                        "PostgreSQL failure journal missing")
+        created = False
+        try:
+            with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+                cur.execute("SELECT to_regclass('public.cano_failure_events')")
+                self.assertIsNone(cur.fetchone()[0])
+                cur.execute("""
+                    CREATE TABLE public.cano_failure_events (
+                        owner_key text NOT NULL, event_id text NOT NULL,
+                        component text NOT NULL, reason text NOT NULL,
+                        PRIMARY KEY(owner_key,event_id)
+                    )
+                """)
+                cur.execute("ALTER TABLE public.cano_failure_events ENABLE ROW LEVEL SECURITY")
+                cur.execute("ALTER TABLE public.cano_failure_events FORCE ROW LEVEL SECURITY")
+                cur.execute("""
+                    CREATE POLICY fixture_failure_owner ON public.cano_failure_events
+                    FOR ALL TO cano_job_test_app
+                    USING (owner_key=current_setting('cano.owner_key',true))
+                    WITH CHECK (owner_key=current_setting('cano.owner_key',true))
+                """)
+                cur.execute("GRANT SELECT, INSERT ON public.cano_failure_events TO cano_job_test_app")
+                # The unsigned concurrency fixture has a test-only verifier;
+                # real signed verification runs in the separate PG17/18 jobs.
+                cur.execute("CREATE SCHEMA cano_context_proof")
+                cur.execute("CREATE FUNCTION cano_context_proof.verified_owner() RETURNS text "
+                            "LANGUAGE sql STABLE AS 'SELECT current_setting(''cano.owner_key'',true)'")
+                cur.execute("REVOKE ALL ON FUNCTION cano_context_proof.verified_owner() FROM PUBLIC")
+                cur.execute("GRANT USAGE ON SCHEMA cano_context_proof TO cano_job_test_app")
+                cur.execute("GRANT EXECUTE ON FUNCTION cano_context_proof.verified_owner() TO cano_job_test_app")
+            created = True
+
+            # This replaces only the already separate signed-auth boundary in
+            # the disposable role fixture; SQL, transactions and RLS are real.
+            def fixture_scope(cur, owner_key):
+                cur.execute("SELECT set_config('cano.owner_key', %s, true)", (owner_key,))
+
+            a_key, b_key = self.owner_key("a"), self.owner_key("b")
+            with patch.dict(os.environ, {"CANO_OWNER_PROOF_MODE":"off"}):
+                with self.assertRaises(PermissionError):
+                    toolkit.PostgresFailureJournal(self.app_url, owner_key=a_key)
+            with patch.dict(os.environ, {"CANO_OWNER_PROOF_MODE":"required"}), \
+                    patch("core.postgres_owner_proof.set_owner_context", side_effect=fixture_scope):
+                a = toolkit.PostgresFailureJournal(self.app_url, owner_key=a_key)
+                b = toolkit.PostgresFailureJournal(self.app_url, owner_key=b_key)
+                a.verify_schema()
+                self.assertEqual(a.record("e1","motor","timeout"), {"motor:timeout":1})
+                self.assertEqual(b.counts(), {})
+                self.assertEqual(b.record("e1","motor","timeout"), {"motor:timeout":1})
+                a = toolkit.PostgresFailureJournal(self.app_url, owner_key=a_key)
+                self.assertEqual(a.counts(), {"motor:timeout":1})
+                self.assertEqual(a.record("e1","motor","timeout"), {"motor:timeout":1})
+                with self.assertRaises(ValueError):
+                    a.record("e1","motor","conflict")
+                self.assertEqual(a.record("e2","motor","timeout"), {"motor:timeout":2})
+                self.assertEqual(b.counts(), {"motor:timeout":1})
+                with self.assertRaises(PermissionError):
+                    toolkit.PostgresFailureJournal(self.app_url, owner_key="unverified")
+                with psycopg.connect(self.app_url) as conn, conn.cursor() as cur:
+                    cur.execute("SELECT count(*) FROM public.cano_failure_events")
+                    self.assertEqual(cur.fetchone()[0], 0)
+                with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+                    cur.execute("SELECT count(*) FROM public.cano_failure_events")
+                    self.assertEqual(cur.fetchone()[0], 3)
+        finally:
+            if created:
+                with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+                    cur.execute("DROP TABLE public.cano_failure_events")
+                    cur.execute("DROP FUNCTION cano_context_proof.verified_owner()")
+                    cur.execute("DROP SCHEMA cano_context_proof")
+
+
 if __name__ == "__main__":
     unittest.main()

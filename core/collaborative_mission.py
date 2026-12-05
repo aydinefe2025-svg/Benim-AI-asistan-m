@@ -46,9 +46,9 @@ def normalize_source_leads(candidates):
         url, title = candidate.get("url"), candidate.get("title")
         if not isinstance(url, str) or not DOI_LEAD_URL.fullmatch(url):
             continue
-        if not isinstance(title, str) or not title.strip() or url in seen:
+        if not isinstance(title, str) or not title.strip() or url.casefold() in seen:
             continue
-        seen.add(url)
+        seen.add(url.casefold())
         clean_title = " ".join(title.split())[:180]
         leads.append({"title": clean_title, "url": url, "verified": False,
                       "stage": "source_lead", "retrieval": "publisher_metadata"})
@@ -123,6 +123,28 @@ class CollaborativeMission:
                 id TEXT PRIMARY KEY, task TEXT NOT NULL,
                 stages TEXT NOT NULL, status TEXT NOT NULL,
                 created_at TEXT NOT NULL)""")
+            # Process-local execution ownership; deliberately not exported in
+            # owner snapshots. Restored interrupted missions require a new attempt.
+            db.execute("""CREATE TABLE IF NOT EXISTS colony_mission_attempts (
+                mission_id TEXT PRIMARY KEY REFERENCES colony_missions(id) ON DELETE CASCADE,
+                attempt_id TEXT NOT NULL, touched_at TEXT NOT NULL)""")
+
+    @staticmethod
+    def _new_attempt(db, mission_id):
+        attempt_id = str(uuid.uuid4())
+        db.execute("INSERT OR REPLACE INTO colony_mission_attempts VALUES (?,?,?)",
+                   (mission_id, attempt_id, datetime.now(timezone.utc).isoformat()))
+        return attempt_id
+
+    @staticmethod
+    def _renew_attempt(db, mission_id, attempt_id):
+        cursor = db.execute(
+            "UPDATE colony_mission_attempts SET touched_at=? "
+            "WHERE mission_id=? AND attempt_id=? AND EXISTS "
+            "(SELECT 1 FROM colony_missions WHERE id=? AND status='running')",
+            (datetime.now(timezone.utc).isoformat(), mission_id, attempt_id, mission_id))
+        if cursor.rowcount != 1:
+            raise RuntimeError("Mission execution attempt no longer owns this task")
 
     def _agents(self):
         with self.colony._db() as db:
@@ -170,7 +192,8 @@ class CollaborativeMission:
             db.execute("INSERT INTO colony_missions VALUES (?,?,?,?,?)",
                        (mission_id, task.strip(), "[]", "running",
                         datetime.now(timezone.utc).isoformat()))
-        return self._run(mission_id, client=client, model=model,
+            attempt_id = self._new_attempt(db, mission_id)
+        return self._run(mission_id, attempt_id=attempt_id, client=client, model=model,
                          source_lookup=source_lookup, on_checkpoint=on_checkpoint)
 
     def resume(self, mission_id, *, client, model, source_lookup=None, on_checkpoint=None):
@@ -193,7 +216,8 @@ class CollaborativeMission:
                 raise RuntimeError("Mission is already running")
             db.execute("UPDATE colony_missions SET status='running' "
                        "WHERE id=? AND status='blocked'", (mission_id,))
-        return self._run(mission_id, client=client, model=model,
+            attempt_id = self._new_attempt(db, mission_id)
+        return self._run(mission_id, attempt_id=attempt_id, client=client, model=model,
                          source_lookup=source_lookup, on_checkpoint=on_checkpoint)
 
 
@@ -354,7 +378,7 @@ class CollaborativeMission:
         saved["model_calls"] = 0
         return saved
 
-    def _run(self, mission_id, *, client, model, source_lookup=None, on_checkpoint=None):
+    def _run(self, mission_id, *, attempt_id, client, model, source_lookup=None, on_checkpoint=None):
         calls = 0
         phase, role = "mission_setup", None
         self.last_failure = None
@@ -426,6 +450,8 @@ class CollaborativeMission:
                            "and omit them from synthesis. Describe unperformed "
                            "experiments as proposed, never completed.")
                 phase, role = "model_call", STAGE_ROLES[index]
+                with self.colony._db() as db:
+                    self._renew_attempt(db, mission_id, attempt_id)
                 result = self.colony.run(agent_id, prompt, client=client, model=model,
                                          internal_review=(index > 0))
                 calls += 1
@@ -445,6 +471,8 @@ class CollaborativeMission:
                          "output": result["output"], "execution_mode": "model_text_only",
                          "approved_lessons_used": result.get("lessons_used", 0)}
                 if index == 0 and source_lookup is not None:
+                    with self.colony._db() as db:
+                        self._renew_attempt(db, mission_id, attempt_id)
                     # No external request unless the UI explicitly opted in.
                     # Network/metadata failures do not turn an empty lead list
                     # into invented citations or block the model-only task.
@@ -459,6 +487,7 @@ class CollaborativeMission:
                 stages.append(stage)
                 phase, role = "sqlite_stage_write", STAGE_ROLES[index]
                 with self.colony._db() as db:
+                    self._renew_attempt(db, mission_id, attempt_id)
                     cursor = db.execute(
                         "UPDATE colony_missions SET stages=? "
                         "WHERE id=? AND status='running'",
@@ -476,6 +505,7 @@ class CollaborativeMission:
             candidate = _extract_pending_reviewer_lesson(stages[2]["output"])
             with self.colony._db() as db:
                 db.execute("BEGIN IMMEDIATE")
+                self._renew_attempt(db, mission_id, attempt_id)
                 # A pending rule shares the existing owner-local feedback table,
                 # so snapshot/restart needs no migration or extra model call.
                 # The mission UUID is the unique receipt across retries.
@@ -499,6 +529,8 @@ class CollaborativeMission:
                     "WHERE id=? AND status='running'", (mission_id,))
                 if cursor.rowcount != 1:
                     raise RuntimeError("Mission state changed during completion")
+                db.execute("DELETE FROM colony_mission_attempts WHERE mission_id=? AND attempt_id=?",
+                           (mission_id, attempt_id))
             return {"id": mission_id, "task": task, "stages": stages,
                     "status": "review_pending", "model_calls": calls}
         except Exception as exc:
@@ -508,8 +540,15 @@ class CollaborativeMission:
                 "exception_type": type(exc).__name__[:80],
             }
             with self.colony._db() as db:
-                db.execute("UPDATE colony_missions SET status='blocked' "
-                           "WHERE id=? AND status='running'", (mission_id,))
+                cursor = db.execute(
+                    "UPDATE colony_missions SET status='blocked' "
+                    "WHERE id=? AND status='running' AND EXISTS "
+                    "(SELECT 1 FROM colony_mission_attempts WHERE mission_id=? AND attempt_id=?)",
+                    (mission_id, mission_id, attempt_id))
+                owns_failure = cursor.rowcount == 1
+                if owns_failure:
+                    db.execute("DELETE FROM colony_mission_attempts WHERE mission_id=? AND attempt_id=?",
+                               (mission_id, attempt_id))
             # The preceding successful stages were checkpointed while status
             # was still 'running'. After a *model* failure, persist the newly
             # blocked state too, before returning control to the UI. Otherwise
@@ -519,7 +558,7 @@ class CollaborativeMission:
             # A failed owner/PostgreSQL checkpoint must NOT be retried here:
             # the owner must first inspect the backup. Preserve the original
             # provider error if the final backup attempt itself fails.
-            if phase == "model_call" and on_checkpoint is not None:
+            if owns_failure and phase == "model_call" and on_checkpoint is not None:
                 try:
                     on_checkpoint()
                 except Exception:
@@ -583,11 +622,17 @@ class CollaborativeMission:
             if isinstance(item, dict) and isinstance(item.get("doi"), str)
         }
         documents = []
-        for lead in leads[:2]:
+        seen_dois = set()
+        for lead in leads:
             url = lead.get("url") if isinstance(lead, dict) else None
             if not isinstance(url, str) or not DOI_LEAD_URL.fullmatch(url):
                 continue
             doi = url[len("https://doi.org/"):].lower()
+            if doi in seen_dois:
+                continue
+            if len(seen_dois) >= 2:
+                break
+            seen_dois.add(doi)
             existing = existing_by_doi.get(doi.casefold())
             if (isinstance(existing, dict) and not refresh_missing
                     and existing.get("status") in (
@@ -606,9 +651,16 @@ class CollaborativeMission:
                 if status not in ("full_text_excerpt", "abstract_excerpt",
                                   "metadata_only", "not_found", "unavailable"):
                     raise ValueError("Invalid evidence status")
+                returned_doi = item.get("doi")
+                if ("doi" in item and
+                        (not isinstance(returned_doi, str) or returned_doi.casefold() != doi)):
+                    raise ValueError("Evidence DOI differs from requested publication")
                 text = item.get("excerpt", "")
-                if not isinstance(text, str):
+                if (not isinstance(text, str) or
+                        (status in ("full_text_excerpt", "abstract_excerpt") and not text.strip())):
                     raise ValueError("Invalid evidence excerpt")
+                if status not in ("full_text_excerpt", "abstract_excerpt"):
+                    text = ""
                 source_url = item.get("url")
                 if (not isinstance(source_url, str) or not re.fullmatch(
                         r"https://europepmc\.org/articles/PMC[0-9]{1,14}",
@@ -675,15 +727,18 @@ class CollaborativeMission:
         with self.colony._db() as db:
             db.execute("BEGIN IMMEDIATE")
             rows = db.execute(
-                "SELECT id,created_at FROM colony_missions WHERE status='running'"
+                "SELECT m.id, COALESCE(a.touched_at,m.created_at) AS activity "
+                "FROM colony_missions m LEFT JOIN colony_mission_attempts a ON a.mission_id=m.id "
+                "WHERE m.status='running'"
             ).fetchall()
             for row in rows:
-                created = datetime.fromisoformat(row["created_at"])
+                created = datetime.fromisoformat(row["activity"])
                 if created.tzinfo is None:
                     continue
                 if (reference - created).total_seconds() >= older_than_seconds:
                     db.execute("UPDATE colony_missions SET status='blocked' "
                                "WHERE id=? AND status='running'", (row["id"],))
+                    db.execute("DELETE FROM colony_mission_attempts WHERE mission_id=?", (row["id"],))
                     recovered.append(row["id"])
         return recovered
 

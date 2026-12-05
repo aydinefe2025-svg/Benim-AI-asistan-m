@@ -10,8 +10,10 @@ import json
 from html.parser import HTMLParser
 import re
 import xml.etree.ElementTree as ET
+from xml.parsers import expat
 from datetime import datetime, timezone
 from urllib.parse import urlencode
+from urllib.error import URLError
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 
@@ -32,11 +34,22 @@ def _fixed_host_fetch(url):
         raise ValueError("Unexpected evidence host")
     req = Request(url, headers={"User-Agent": "CANO-Source-Evidence/1.0",
                                 "Accept": "application/json, application/xml"})
-    with build_opener(_NoRedirect).open(req, timeout=20) as response:
-        data = response.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
-        raise ValueError("Remote evidence too large")
-    return data
+    full_text = re.fullmatch(r"PMC[0-9]{1,14}/fullTextXML", url[len(BASE):]) is not None
+    attempts = 2
+    timeout = 45 if full_text else 30
+    for attempt in range(attempts):
+        try:
+            with build_opener(_NoRedirect).open(req, timeout=timeout) as response:
+                data = response.read(MAX_BYTES + 1)
+        except (TimeoutError, URLError) as exc:
+            timed_out = isinstance(exc, TimeoutError) or (
+                isinstance(exc, URLError) and isinstance(exc.reason, TimeoutError))
+            if not timed_out or attempt + 1 == attempts:
+                raise
+            continue
+        if len(data) > MAX_BYTES:
+            raise ValueError("Remote evidence too large")
+        return data
 
 
 def _localname(tag):
@@ -102,7 +115,7 @@ def _abstract_excerpt(raw):
         (index for index, word in enumerate(priorities)
          if word in item[0].casefold()), len(priorities)))
     if not sections:
-        return " ".join(raw.split())[:900]
+        return ""
     selected = []
     for title, text in sections:
         passage = (title + ": " if title else "") + text
@@ -113,14 +126,42 @@ def _abstract_excerpt(raw):
     return _complete_excerpt(" ".join(selected))
 
 
-def _xml_excerpt(raw, query=""):
+def _xml_excerpt(raw, query="", *, expected_doi=None):
     if not isinstance(raw, (bytes, bytearray)) or len(raw) > MAX_BYTES:
         raise ValueError("Invalid source document")
-    # Reject DTD/entity directives rather than risking XML entity expansion.
-    upper = raw.upper()
-    if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
+    # JATS articles commonly declare an external DTD. Validate the actual
+    # XML syntax (including UTF-16) before building a tree; never load that
+    # DTD or permit internal subsets/entity declarations.
+    parser = expat.ParserCreate()
+    def check_doctype(name, system_id, public_id, has_internal_subset):
+        if name != "article" or not system_id or has_internal_subset:
+            raise ValueError("Unsupported XML document type")
+    def reject_entity(*args):
         raise ValueError("Unsupported XML entity declaration")
+    parser.StartDoctypeDeclHandler = check_doctype
+    parser.EntityDeclHandler = reject_entity
+    parser.ExternalEntityRefHandler = reject_entity
+    parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
+    try:
+        parser.Parse(raw, True)
+    except expat.ExpatError as exc:
+        raise ValueError("Invalid source XML") from exc
+    # ElementTree does not resolve external DTDs. Unknown entities still
+    # fail parsing rather than being fetched or silently substituted.
     document = ET.fromstring(raw)
+    if expected_doi is not None:
+        # Examine the article's own metadata, not DOIs in citations,
+        # related articles, or references. An explicit conflict invalidates
+        # the downloaded full text even when search metadata matched.
+        article_ids = {
+            "".join(node.itertext()).strip().casefold()
+            for front in document if _localname(front.tag) == "front"
+            for meta in front if _localname(meta.tag) == "article-meta"
+            for node in meta if _localname(node.tag) == "article-id"
+            and node.get("pub-id-type", "").casefold() == "doi"
+        }
+        if article_ids and article_ids != {expected_doi.casefold()}:
+            raise ValueError("Full-text DOI conflicts with requested publication")
     budget = 900
     selected = []
 
@@ -250,7 +291,7 @@ def read_publication_evidence(doi, *, fetch=None, query=""):
             and isinstance(pmcid, str) and PMC_ID.fullmatch(pmcid)):
         url = BASE + pmcid + "/fullTextXML"
         try:
-            excerpt = _xml_excerpt(get(url), query=query)
+            excerpt = _xml_excerpt(get(url), query=query, expected_doi=doi)
         except (OSError, ValueError, ET.ParseError):
             # The abstract is a separate, weaker form of evidence.
             pass
@@ -262,8 +303,9 @@ def read_publication_evidence(doi, *, fetch=None, query=""):
     if isinstance(abstract, str) and abstract.strip():
         cleaned = _abstract_excerpt(abstract)
         # Abstract may contain XML markup, and is never treated as full text.
-        base.update({"status": "abstract_excerpt", "excerpt": cleaned})
-    else:
-        base["status"] = "metadata_only"
+        if cleaned:
+            base.update({"status": "abstract_excerpt", "excerpt": cleaned})
+            return base
+    base["status"] = "metadata_only"
     return base
 

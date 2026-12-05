@@ -68,9 +68,9 @@ BEGIN
             RETURN false;
         END IF;
     ELSIF j.status = 'pr_open' THEN
-        IF j.branch_name <> p_branch_name
-           OR j.pr_url <> p_pr_url
-           OR j.commit_sha <> p_head_sha
+        IF j.branch_name IS DISTINCT FROM p_branch_name
+           OR j.pr_url IS DISTINCT FROM p_pr_url
+           OR j.commit_sha IS DISTINCT FROM p_head_sha
            OR j.ci_run_url IS NOT NULL THEN
             RETURN false;
         END IF;
@@ -78,10 +78,10 @@ BEGIN
         -- A delayed execute environment may outlive the short receipt.
         -- Renew only from fresh provider evidence for the exact same job,
         -- owner, PR, commit and CI, and only after the old receipt expired.
-        IF j.branch_name <> p_branch_name
-           OR j.pr_url <> p_pr_url
-           OR j.commit_sha <> p_head_sha
-           OR j.ci_run_url <> p_ci_url THEN
+        IF j.branch_name IS DISTINCT FROM p_branch_name
+           OR j.pr_url IS DISTINCT FROM p_pr_url
+           OR j.commit_sha IS DISTINCT FROM p_head_sha
+           OR j.ci_run_url IS DISTINCT FROM p_ci_url THEN
             RETURN false;
         END IF;
         SELECT * INTO a
@@ -135,6 +135,15 @@ REVOKE ALL ON FUNCTION cano_release_gate.approve_autodev_receipt(
 GRANT EXECUTE ON FUNCTION cano_release_gate.approve_autodev_receipt(
     uuid, text, text, text, text, text, text, timestamptz
 ) TO cano_release_receipt_reviewer;
+
+-- The previous candidate allowed direct receipt insertion. Once the
+-- checked approval function exists, remove both table and legacy column
+-- INSERT grants so the reviewer cannot bypass that function.
+REVOKE INSERT ON cano_release_gate.approved_receipt
+FROM cano_release_receipt_reviewer;
+REVOKE INSERT(job_id,owner_key,pr_url,head_sha,ci_url,deploy_id,
+              deploy_finished_at,expires_at)
+ON cano_release_gate.approved_receipt FROM cano_release_receipt_reviewer;
 
 -- Replace the existing finalizer only inside the same transaction as
 -- this entire migration. Restore its owner's SET/CREATE privileges temporarily.

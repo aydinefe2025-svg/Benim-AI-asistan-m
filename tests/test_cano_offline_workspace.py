@@ -1,0 +1,215 @@
+"""Exercise all verified tools from the same real Streamlit widget session."""
+from importlib.util import find_spec
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from core.agent_colony import AgentColony
+from core.cano_offline_workspace import render_offline_workspace
+
+class OfflineWorkspaceTest(unittest.TestCase):
+    def test_missing_owner_does_not_render_or_touch_data(self):
+        render_offline_workspace(object(),None,None,owner_key=None)
+
+    @unittest.skipUnless(find_spec("streamlit"), "Streamlit not installed")
+    def test_five_tools_without_provider_from_one_panel(self):
+        from streamlit.testing.v1 import AppTest
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/"private-copy.sqlite3"
+            c=AgentColony(path);a=c.create_founder("Fixture","isolated")
+            c.feedback(a,"first","read the scale","evidence 1",accepted=True)
+            c.feedback(a,"second","record the unit","evidence 2",accepted=True)
+            c.feedback(a,"waiting","not available","evidence 3")
+            before=path.read_bytes()
+            app=AppTest.from_string(f"""
+import streamlit as st
+from core.agent_colony import AgentColony
+from core.cano_offline_workspace import render_offline_workspace
+c=AgentColony({str(path)!r})
+def no_model(*args,**kwargs): raise AssertionError("provider called")
+c.run=no_model
+render_offline_workspace(st,c,{a!r},owner_key="fixture-owner" if st.session_state.get("signed_in",True) else None)
+""").run()
+            self.assertFalse(app.exception)
+            self.assertEqual(len(app.selectbox),1)
+            self.assertEqual(app.selectbox[0].options,["Ders kuyruğu","Öğrenme makbuzu","Onaylı ders bul","Ölçüm hesabı","İki CSV\'yi karşılaştır","Gelişmiş motorlar"])
+            self.assertEqual(len(app.button),1)
+            app.button[0].click().run()
+            self.assertIn("0 model",app.success[0].value)
+            app.selectbox[0].select("Öğrenme makbuzu").run()
+            app.button[0].click().run()
+            self.assertTrue(app.get("download_button"))
+            app.selectbox[0].select("Onaylı ders bul").run()
+            app.text_input[0].set_value("first")
+            app.button[0].click().run()
+            self.assertEqual(app.text[0].value,"read the scale")
+            app.selectbox[0].select("Ölçüm hesabı").run()
+            app.text_area[0].set_value("deger;birim\n1,5;mm\n2,5;mm")
+            app.button[0].click().run()
+            self.assertIn("Ortalama: 2 mm",app.success[0].value)
+            app.selectbox[0].select("İki CSV'yi karşılaştır").run()
+            for field in app.text_area: field.set_value("id,value,unit\nA,4,mm")
+            app.button[0].click().run()
+            self.assertIn("Tüm kayıtlar",app.success[0].value)
+            app.selectbox[0].select("Ders kuyruğu").run()
+            self.assertIn("0 model",app.success[0].value)
+            self.assertEqual(before,path.read_bytes())
+            app.session_state["signed_in"]=False
+            app.run()
+            self.assertFalse(app.exception)
+            self.assertFalse(app.button)
+            self.assertFalse(app.selectbox)
+            self.assertFalse(app.success)
+
+    @unittest.skipUnless(find_spec("streamlit"), "Streamlit not installed")
+    def test_advanced_tools_in_real_owner_workspace(self):
+        import json
+        from streamlit.testing.v1 import AppTest
+        from unittest.mock import patch
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/"private-copy.sqlite3"
+            c=AgentColony(path);a=c.create_founder("Fixture","isolated")
+            before=path.read_bytes()
+            app=AppTest.from_string(f"""
+import streamlit as st
+from core.agent_colony import AgentColony
+from core.cano_offline_workspace import render_offline_workspace
+c=AgentColony({str(path)!r})
+render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixture-owner"))
+""")
+            cases=[
+                ("solve_linear",[3,2,7],"5/3"),
+                ("synthesize",[[["x","a","1"],["x","b","2"]]],{"x":{"status":"conflict","values":{"1":["a"],"2":["b"]}}}),
+                ("select_model",[[["a",9,10,50,1]],1,80],"a"),
+                ("simulate_cooling",[100,20,50,2],["100","60","40"]),
+                ("diagnose",[{"storage":False}],["storage"]),
+                ("optimize_integer",[12,-5,10],[10,4]),
+                ("optimize_portfolio",[[["a",6,9],["b",5,8],["c",5,8]],10],{"selected":["b","c"],"cost":10,"value":16}),
+                ("knowledge_path",[[["a","b"],["b","c"]],"a","c"],["a","b","c"]),
+                ("plan_resources",[[["a",2,3],["b",2,3]],3,4],[["a"],["b"]]),
+                ("rank_inventions",[[["a",3,4,5]]],[["a",12]]),
+                ("record_failure",[{"motor:timeout":1},"motor","timeout"],{"motor:timeout":2}),
+            ]
+            def choose(label):
+                app.selectbox[1].select(label).run()
+                self.assertFalse(app.exception,app.exception)
+            def submit(raw):
+                app.text_area[0].set_value(raw)
+                app.button[0].click().run()
+                self.assertFalse(app.exception,app.exception)
+            with patch.object(AgentColony,"run",side_effect=AssertionError("provider called")) as provider:
+                app.run()
+                app.selectbox[0].select("Gelişmiş motorlar").run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertEqual(len(app.selectbox[1].options),13)
+                for action,args,expected in cases:
+                    choose(action)
+                    submit(json.dumps(args))
+                    self.assertEqual(len(app.json),1)
+                    self.assertEqual(json.loads(app.json[0].value)["result"],expected)
+                    self.assertEqual(json.loads(app.json[0].value)["provider_calls"],0)
+                choose("solve_linear_system")
+                submit('[[[2,1],[1,-1]],[7,2]]')
+                self.assertEqual(json.loads(app.json[0].value)["result"],
+                                 {"status":"unique","solution":["3","1"]})
+                choose("simulate_heat_1d")
+                submit('[40,400,100,100]')
+                result=json.loads(app.json[0].value)["result"]
+                self.assertEqual(len(result["temperature"]),41)
+                self.assertLess(result["max_abs_error"],0.0001)
+                submit('[100,1,1000,1000]')
+                self.assertTrue(app.error)
+                self.assertFalse(app.json)
+                choose("solve_linear")
+                submit('[true,2,7]')
+                self.assertTrue(app.error)
+                self.assertFalse(app.json)
+                submit('[3,2,7]')
+                self.assertTrue(app.json)
+                app.session_state["owner"]="another-owner"
+                app.run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertFalse(app.json)
+                app.session_state["owner"]=None
+                app.run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertFalse(app.selectbox)
+                self.assertFalse(app.json)
+                provider.assert_not_called()
+            self.assertEqual(before,path.read_bytes())
+
+
+    @unittest.skipUnless(find_spec("streamlit"), "Streamlit not installed")
+    def test_signed_server_journal_workspace_explicit_actions(self):
+        import json
+        import os
+        from unittest.mock import patch
+        from streamlit.testing.v1 import AppTest
+        from core.cano_advanced_toolkit import PostgresFailureJournal
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/"private-copy.sqlite3"
+            c=AgentColony(path); agent=c.create_founder("Fixture","isolated")
+            before=path.read_bytes()
+            owner_a="oidc_"+"a"*64
+            owner_b="oidc_"+"b"*64
+            url="postgresql://memory_runtime_app:synthetic@localhost/fixture"
+            app=AppTest.from_string(f"""
+import streamlit as st
+from core.agent_colony import AgentColony
+from core.cano_offline_workspace import render_offline_workspace
+c=AgentColony({str(path)!r})
+render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get("owner",{owner_a!r}))
+""")
+            class FixtureJournal:
+                def __init__(self,owner): self.owner=owner
+                def counts(self): return dict(data.get(self.owner,{}))
+                def record(self,event,component,reason):
+                    if event=="invalid":
+                        raise ValueError("synthetic private error")
+                    data[self.owner]={"motor:timeout":1}
+                    return self.counts()
+            data={}
+            def create(dsn,*,owner_key):
+                self.assertEqual(dsn,url)
+                return FixtureJournal(owner_key)
+            with patch.dict(os.environ,{"MEMORY_DATABASE_URL":url,"CANO_OWNER_PROOF_MODE":"required"}), \
+                    patch("core.cano_advanced_toolkit.PostgresFailureJournal",side_effect=create) as factory, \
+                    patch.object(AgentColony,"run",side_effect=AssertionError("provider called")) as provider:
+                app.run()
+                app.selectbox[0].select("Kalıcı hata hafızası").run()
+                self.assertFalse(app.exception,app.exception)
+                factory.assert_not_called()
+                self.assertEqual(len(app.button),2)
+                app.button[0].click().run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertEqual(json.loads(app.json[0].value)["result"],{})
+                for field,value in zip(app.text_input,("event-1","motor","timeout")):
+                    field.set_value(value)
+                app.button[1].click().run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertEqual(json.loads(app.json[0].value)["result"],{"motor:timeout":1})
+                app.text_input[0].set_value("invalid")
+                app.button[1].click().run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertTrue(app.error)
+                self.assertNotIn("synthetic private error",app.error[0].value)
+                self.assertFalse(app.json)
+                app.session_state["owner"]=owner_b
+                app.run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertFalse(app.json)
+                app.selectbox[0].select("Kalıcı hata hafızası").run()
+                app.button[0].click().run()
+                self.assertEqual(json.loads(app.json[0].value)["result"],{})
+                app.session_state["owner"]="fixture-owner"
+                app.run()
+                self.assertNotIn("Kalıcı hata hafızası",app.selectbox[0].options)
+                app.session_state["owner"]=owner_a
+                with patch.dict(os.environ,{"CANO_OWNER_PROOF_MODE":"off"}):
+                    app.run()
+                    self.assertNotIn("Kalıcı hata hafızası",app.selectbox[0].options)
+                with patch.dict(os.environ,{"MEMORY_DATABASE_URL":"","DATABASE_URL":url}):
+                    app.run()
+                    self.assertNotIn("Kalıcı hata hafızası",app.selectbox[0].options)
+                provider.assert_not_called()
+            self.assertEqual(path.read_bytes(),before)

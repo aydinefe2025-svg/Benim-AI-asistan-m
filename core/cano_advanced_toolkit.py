@@ -1,0 +1,568 @@
+"""Ten bounded deterministic tools. No network, code execution or production writes.
+
+Inputs are explicit caller-supplied observations, not certified facts. The
+tools do not train a model, apply repairs, or change system permissions.
+"""
+from collections import deque
+from fractions import Fraction
+import re
+
+MAX_ITEMS = 1000
+MAX_INT = 10**9
+IDENT = re.compile(r"[A-Za-z0-9_.-]{1,80}")
+
+
+def _integer(value, lower=-MAX_INT, upper=MAX_INT):
+    if type(value) is not int or not lower <= value <= upper:
+        raise ValueError("Integer outside supported bounds")
+    return value
+
+
+def _label(value):
+    if type(value) is not str or not value.strip() or len(value) > 512:
+        raise ValueError("Expected bounded nonempty text")
+    return value
+
+
+def _ident(value):
+    if type(value) is not str or not IDENT.fullmatch(value):
+        raise ValueError("Invalid identifier")
+    return value
+
+
+def _items(values):
+    if type(values) not in (list, tuple) or len(values) > MAX_ITEMS:
+        raise ValueError("Expected bounded sequence")
+    return values
+
+
+def _rows(values, size):
+    for row in _items(values):
+        if type(row) not in (list, tuple) or len(row) != size:
+            raise ValueError("Invalid record shape")
+        yield row
+
+
+def _mapping(values):
+    if type(values) is not dict or len(values) > MAX_ITEMS:
+        raise ValueError("Expected bounded mapping")
+    return values
+
+
+def solve_linear(a, b, c):
+    """Solve integer-coefficient a*x+b=c exactly."""
+    a, b, c = (_integer(v) for v in (a, b, c))
+    if a == 0:
+        return "all" if b == c else "none"
+    return str(Fraction(c-b, a))
+
+
+def synthesize(records):
+    """Group claim/value observations by source; expose contradictions.
+
+    Corroborated means multiple distinct supplied source IDs agree, not
+    that their independence or truth has been established.
+    """
+    claims = {}
+    seen = {}
+    for claim, source, value in _rows(records, 3):
+        claim, source, value = map(_label, (claim, source, value))
+        key = (claim, source)
+        if key in seen and seen[key] != value:
+            raise ValueError("Conflicting values from the same source")
+        seen[key] = value
+        claims.setdefault(claim, {}).setdefault(value, set()).add(source)
+    result = {}
+    for claim, values in sorted(claims.items()):
+        counts = list(values.values())
+        status = ("conflict" if len(counts) > 1 else
+                  "corroborated" if len(counts[0]) > 1 else "single_source")
+        result[claim] = {"status": status,
+                         "values": {v: sorted(s) for v,s in sorted(values.items())}}
+    return result
+
+
+def select_model(profiles, max_cost, min_accuracy):
+    """Rank supplied measurements: correct/total, latency ms, cost units.
+
+    Return the highest accuracy eligible ID, then lower cost and latency.
+    No provider call or automatic model activation.
+    """
+    _integer(max_cost, 0)
+    _integer(min_accuracy, 0, 100)
+    eligible, seen = [], set()
+    for name, correct, total, latency, cost in _rows(profiles, 5):
+        _label(name)
+        if name in seen:
+            raise ValueError("Duplicate model ID")
+        seen.add(name)
+        _integer(total, 1)
+        _integer(correct, 0, total)
+        _integer(latency, 0)
+        _integer(cost, 0)
+        accuracy = Fraction(correct, total)
+        if cost <= max_cost and accuracy * 100 >= min_accuracy:
+            eligible.append((-accuracy, cost, latency, name))
+    return min(eligible)[-1] if eligible else None
+
+
+def simulate_cooling(initial, ambient, percent, steps):
+    """Exact discrete relaxation: T[n+1]=T[n]+p*(ambient-T[n]).
+
+    This is a toy lumped thermal model, not a physical CFD simulation.
+    """
+    t = Fraction(_integer(initial))
+    ambient = _integer(ambient)
+    p = Fraction(_integer(percent, 0, 100), 100)
+    _integer(steps, 0, 100)
+    values = [str(t)]
+    for _ in range(steps):
+        t += p * (ambient-t)
+        values.append(str(t))
+    return values
+
+
+def diagnose(checks):
+    """List failed, caller-supplied Boolean checks; take no repair action."""
+    failed = []
+    for name, ok in _mapping(checks).items():
+        _label(name)
+        if type(ok) is not bool:
+            raise ValueError("Check result must be Boolean")
+        if not ok:
+            failed.append(name)
+    return sorted(failed)
+
+
+def optimize_integer(target, lower, upper):
+    """Minimize (x-target)^2 over an integer interval analytically."""
+    target, lower, upper = map(_integer, (target, lower, upper))
+    if lower > upper:
+        raise ValueError("Empty feasible interval")
+    x = min(max(target, lower), upper)
+    return x, (x-target)**2
+
+
+def knowledge_path(edges, start, end):
+    """Shortest directed graph path, not a proof of causal relationships."""
+    _label(start)
+    _label(end)
+    graph = {}
+    for a,b in _rows(edges, 2):
+        _label(a)
+        _label(b)
+        graph.setdefault(a, set()).add(b)
+    parent = {start: None}
+    queue = deque([start])
+    while queue:
+        node = queue.popleft()
+        if node == end:
+            path = []
+            while node is not None:
+                path.append(node)
+                node = parent[node]
+            return path[::-1]
+        for nxt in sorted(graph.get(node, ())):
+            if nxt not in parent:
+                parent[nxt] = node
+                queue.append(nxt)
+    return []
+
+
+def plan_resources(tasks, cpu, memory):
+    """Pack tasks in input order into sequential CPU/RAM-budget batches."""
+    _integer(cpu, 1)
+    _integer(memory, 1)
+    batches, batch, seen = [], [], set()
+    used_cpu = used_mem = 0
+    for name, need_cpu, need_mem in _rows(tasks, 3):
+        _label(name)
+        if name in seen:
+            raise ValueError("Duplicate task ID")
+        seen.add(name)
+        _integer(need_cpu, 1, cpu)
+        _integer(need_mem, 1, memory)
+        if used_cpu+need_cpu > cpu or used_mem+need_mem > memory:
+            batches.append(batch)
+            batch = []
+            used_cpu = used_mem = 0
+        batch.append(name)
+        used_cpu += need_cpu
+        used_mem += need_mem
+    if batch:
+        batches.append(batch)
+    return batches
+
+
+def rank_inventions(candidates):
+    """Equal-weight sum of supplied feasibility, value and safety scores 0..5."""
+    ranks, seen = [], set()
+    for name, feasibility, value, safety in _rows(candidates, 4):
+        _label(name)
+        if name in seen:
+            raise ValueError("Duplicate candidate ID")
+        seen.add(name)
+        score = sum(_integer(s, 0, 5) for s in (feasibility, value, safety))
+        ranks.append((name, score))
+    return sorted(ranks, key=lambda pair: (-pair[1], pair[0]))
+
+
+def record_failure(previous, component, reason):
+    """Return a new bounded failure-count mapping without modifying input."""
+    key = _ident(component) + ":" + _ident(reason)
+    result = {}
+    for k,v in _mapping(previous).items():
+        if type(k) is not str or k.count(":") != 1:
+            raise ValueError("Invalid failure key")
+        a,b = k.split(":")
+        _ident(a)
+        _ident(b)
+        result[k] = _integer(v, 1)
+    if key not in result and len(result) >= MAX_ITEMS:
+        raise ValueError("Failure log full")
+    result[key] = _integer(result.get(key, 0) + 1, 1)
+    return result
+
+
+# Local event journal. Scope is bound by trusted callers; it is not a login
+# mechanism or protection against someone with filesystem access.
+class FailureJournal:
+    """Store explicit failure events in a dedicated local SQLite database.
+
+    Use a private directory and trusted scope, never a model-supplied path.
+    Identical event IDs are idempotent per scope; conflicting reuse fails.
+    """
+    _APP_ID = 0x43414E46
+    _MAX_EVENTS = 10000
+    _SCHEMA_SQL = """CREATE TABLE failure_events(
+                scope TEXT NOT NULL, event_id TEXT NOT NULL,
+                component TEXT NOT NULL, reason TEXT NOT NULL,
+                PRIMARY KEY(scope,event_id))"""
+
+    def __init__(self, path, *, scope):
+        import hashlib
+        from pathlib import Path
+        if type(scope) is not str or not scope.strip() or len(scope) > 128:
+            raise ValueError("Trusted local scope required")
+        self._path = Path(path).resolve()
+        self._scope = hashlib.sha256(
+            ("cano.failure.v1:"+scope).encode("utf-8")).hexdigest()
+        with self._transaction(write=True, initialize=True):
+            pass
+
+    @staticmethod
+    def _objects(db):
+        return set(db.execute(
+            "SELECT type,name FROM sqlite_master WHERE substr(name,1,7)<>'sqlite_'"))
+
+    def _validate(self, db, initialize):
+        app_id = db.execute("PRAGMA application_id").fetchone()[0]
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        objects = self._objects(db)
+        if initialize and (app_id,version,objects)==(0,0,set()):
+            db.execute(self._SCHEMA_SQL)
+            db.execute("PRAGMA application_id=1128353350")
+            db.execute("PRAGMA user_version=1")
+        elif (app_id,version,objects)!=(self._APP_ID,1,{("table","failure_events")}):
+            raise ValueError("Not a CANO failure journal")
+        stored = db.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='failure_events'"
+        ).fetchone()
+        if stored != (self._SCHEMA_SQL,):
+            raise ValueError("Unexpected failure journal schema")
+
+    def _transaction(self, *, write, initialize=False):
+        from contextlib import contextmanager, closing
+        import sqlite3
+        @contextmanager
+        def opened():
+            with closing(sqlite3.connect(self._path,timeout=8)) as db:
+                db.execute("PRAGMA trusted_schema=OFF")
+                with db:
+                    db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+                    self._validate(db,initialize)
+                    yield db
+        return opened()
+
+    def _counts(self, db):
+        counts = {}
+        rows = db.execute(
+            "SELECT component,reason,count(*) FROM failure_events "
+            "WHERE scope=? GROUP BY component,reason ORDER BY component,reason",
+            (self._scope,))
+        total = 0
+        for component,reason,n in rows:
+            key = _ident(component)+":"+_ident(reason)
+            total += _integer(n,1,self._MAX_EVENTS)
+            counts[key] = n
+            if len(counts)>MAX_ITEMS or total>self._MAX_EVENTS:
+                raise ValueError("Failure journal exceeds limits")
+        return counts
+
+    def counts(self):
+        with self._transaction(write=False) as db:
+            return self._counts(db)
+
+    def record(self, event_id, component, reason):
+        event_id, component, reason = map(_ident,(event_id,component,reason))
+        with self._transaction(write=True) as db:
+            row = db.execute(
+                "SELECT component,reason FROM failure_events WHERE scope=? AND event_id=?",
+                (self._scope,event_id)).fetchone()
+            counts = self._counts(db)
+            if row is not None:
+                if row!=(component,reason):
+                    raise ValueError("Conflicting failure event replay")
+                return counts
+            if sum(counts.values())>=self._MAX_EVENTS:
+                raise ValueError("Failure journal full")
+            updated=record_failure(counts,component,reason)
+            db.execute("INSERT INTO failure_events VALUES(?,?,?,?)",
+                       (self._scope,event_id,component,reason))
+            return updated
+
+
+def _journal_cli():
+    """Explicit local operator interface; no hosted credentials or networking."""
+    import argparse
+    import json
+    import sqlite3
+    parser=argparse.ArgumentParser(description="CANO local failure journal")
+    parser.add_argument("--journal",required=True,help="Trusted private SQLite path")
+    parser.add_argument("--scope",required=True,help="Local operator scope (not authentication)")
+    sub=parser.add_subparsers(dest="action",required=True)
+    sub.add_parser("show")
+    record=sub.add_parser("record")
+    record.add_argument("event")
+    record.add_argument("component")
+    record.add_argument("reason")
+    args=parser.parse_args()
+    try:
+        journal=FailureJournal(args.journal,scope=args.scope)
+        counts=(journal.counts() if args.action=="show" else
+                journal.record(args.event,args.component,args.reason))
+    except (OSError,ValueError,sqlite3.Error):
+        parser.exit(2,"Failure journal request rejected.\n")
+    print(json.dumps(counts,sort_keys=True))
+
+
+
+def solve_linear_system(matrix, rhs):
+    """Exact rational elimination for a square integer system of order 1..16.
+
+    Return a unique solution, infinite solutions, or inconsistency.
+    Does not execute expressions supplied by the caller.
+    """
+    _items(matrix)
+    _items(rhs)
+    n = len(matrix)
+    _integer(n, 1, 16)
+    if len(rhs) != n:
+        raise ValueError("Right-hand side dimension mismatch")
+    a = [[Fraction(_integer(v)) for v in row] + [Fraction(_integer(b))]
+         for row,b in zip(_rows(matrix,n),rhs)]
+    pivots = []
+    rank = 0
+    for col in range(n):
+        pivot = next((i for i in range(rank,n) if a[i][col]),None)
+        if pivot is None:
+            continue
+        a[rank],a[pivot] = a[pivot],a[rank]
+        scale = a[rank][col]
+        a[rank] = [v/scale for v in a[rank]]
+        for i in range(n):
+            if i != rank and a[i][col]:
+                scale = a[i][col]
+                a[i] = [x-scale*y for x,y in zip(a[i],a[rank])]
+        pivots.append(col)
+        rank += 1
+    if any(not any(row[:-1]) and row[-1] for row in a):
+        return {"status":"inconsistent","solution":None}
+    if rank < n:
+        return {"status":"infinite","solution":None}
+    result = [None]*n
+    for i,col in enumerate(pivots):
+        result[col] = str(a[i][-1])
+    return {"status":"unique","solution":result}
+
+
+def simulate_heat_1d(cells, steps, diffusivity_milli, duration_milli):
+    """Explicit finite difference on 0<=x<=1 with zero Dirichlet boundaries.
+
+    Initial dimensionless temperature sin(pi*x), alpha=diffusivity_milli/1000,
+    final time=duration_milli/1000. Compare against analytic eigenmode decay.
+    Only stable FTCS runs within the explicit work budget are allowed.
+    This is a single manufactured physical benchmark, not general CFD.
+    """
+    import math
+    _integer(cells,2,256)
+    _integer(steps,1,10000)
+    _integer(diffusivity_milli,1,1000000)
+    _integer(duration_milli,1,1000000)
+    if cells*steps>1000000:
+        raise ValueError("Simulation work budget exceeded")
+    # Compare stability in integer arithmetic before converting to float.
+    numerator=diffusivity_milli*duration_milli*cells*cells
+    denominator=1000000*steps
+    if 2*numerator>denominator:
+        raise ValueError("Unstable explicit heat step: ratio exceeds 1/2")
+    r=numerator/denominator
+    u=[0.0]+[math.sin(math.pi*i/cells) for i in range(1,cells)]+[0.0]
+    for _ in range(steps):
+        u=[0.0]+[u[i]+r*(u[i-1]-2*u[i]+u[i+1])
+                   for i in range(1,cells)]+[0.0]
+    decay=math.exp(-math.pi**2*diffusivity_milli*duration_milli/1000000)
+    reference=[0.0]+[decay*math.sin(math.pi*i/cells) for i in range(1,cells)]+[0.0]
+    errors=[abs(x-y) for x,y in zip(u,reference)]
+    return {"temperature":u,"max_abs_error":max(errors),
+            "l2_error":math.sqrt(sum(e*e for e in errors)/cells),
+            "stability_ratio":r,"cells":cells,"steps":steps}
+
+
+def optimize_portfolio(rows, budget):
+    """Exact bounded 0/1 knapsack over caller-supplied integer costs and values.
+
+    Maximize value, then minimize cost, then choose lexicographically smallest
+    sorted identifier list. No purchases, project execution or external calls.
+    Work bounded to 100 items and 20,000 cost units.
+    """
+    _integer(budget,0,20000)
+    _integer(len(_items(rows)),0,100)
+    items=[]
+    seen=set()
+    for name,cost,value in _rows(rows,3):
+        _ident(name)
+        _integer(cost,1)
+        _integer(value,0)
+        if name in seen:
+            raise ValueError("Duplicate portfolio item")
+        seen.add(name)
+        items.append((name,cost,value))
+    # Exact-cost states. Processing identifiers in descending order permits
+    # prepending a smaller ID without invalidating suffix tie-breaking.
+    states=[None]*(budget+1)
+    states[0]=(0,())
+    for name,cost,value in sorted(items,reverse=True):
+        for spent in range(budget,cost-1,-1):
+            prior=states[spent-cost]
+            if prior is None:
+                continue
+            candidate=(prior[0]+value,(name,)+prior[1])
+            old=states[spent]
+            if old is None or candidate[0]>old[0] or (
+                    candidate[0]==old[0] and candidate[1]<old[1]):
+                states[spent]=candidate
+    value_neg,cost,names=min((-state[0],spent,state[1])
+                             for spent,state in enumerate(states) if state is not None)
+    return {"selected":list(names),"cost":cost,"value":-value_neg}
+
+
+class PostgresFailureJournal:
+    """Append-only server-side journal candidate for an authenticated owner.
+
+    Requires separately reviewed and preprovisioned schema, signed owner
+    policies, grants and keys. Never creates tables, changes privileges or
+    falls back to an unsigned context. The caller supplies a verified OIDC
+    owner from trusted authentication, not from a request body.
+    """
+    _MAX_EVENTS = 10000
+
+    def __init__(self, database_url, *, owner_key):
+        import os
+        if (type(database_url) is not str
+                or not database_url.startswith(("postgresql://","postgres://"))):
+            raise ValueError("PostgreSQL connection required")
+        if (type(owner_key) is not str
+                or not re.fullmatch(r"oidc_[0-9a-f]{64}",owner_key)):
+            raise PermissionError("Authenticated owner required")
+        if os.environ.get("CANO_OWNER_PROOF_MODE")!="required":
+            raise PermissionError("Signed owner context required")
+        self._url=database_url
+        self._owner=owner_key
+
+    def _db(self):
+        import os
+        import psycopg
+        if os.environ.get("CANO_OWNER_PROOF_MODE")!="required":
+            raise PermissionError("Signed owner context required")
+        return psycopg.connect(self._url,connect_timeout=8)
+
+    def _scope(self,cur):
+        from core.postgres_owner_proof import set_owner_context
+        # Guard against accidental use of an owner, superuser, bypass-RLS
+        # or broadly privileged runtime role. Policy bodies still require
+        # separate deployment-time attestation.
+        cur.execute("""
+            SELECT c.relrowsecurity,c.relforcerowsecurity,
+                   NOT r.rolsuper,NOT r.rolbypassrls,c.relowner<>r.oid,
+                   has_table_privilege(current_user,c.oid,'SELECT'),
+                   has_table_privilege(current_user,c.oid,'INSERT'),
+                   NOT has_table_privilege(current_user,c.oid,'UPDATE'),
+                   NOT has_table_privilege(current_user,c.oid,'DELETE'),
+                   NOT has_table_privilege(current_user,c.oid,'TRUNCATE'),
+                   NOT has_table_privilege(current_user,c.oid,'TRIGGER'),
+                   NOT has_any_column_privilege(current_user,c.oid,'UPDATE')
+            FROM pg_catalog.pg_class c
+            JOIN pg_catalog.pg_roles r ON r.rolname=current_user
+            WHERE c.oid=to_regclass('public.cano_failure_events') AND c.relkind='r'
+        """)
+        flags=cur.fetchone()
+        if not flags or not all(flags):
+            raise PermissionError("Failure journal privileges or RLS not ready")
+        set_owner_context(cur,self._owner)
+        cur.execute("SELECT cano_context_proof.verified_owner() = %s", (self._owner,))
+        if cur.fetchone() != (True,):
+            raise PermissionError("Failure journal owner proof rejected")
+
+    def verify_schema(self):
+        with self._db() as conn,conn.cursor() as cur:
+            self._scope(cur)
+            cur.execute("SELECT owner_key,event_id,component,reason "
+                        "FROM public.cano_failure_events LIMIT 0")
+
+    def _counts(self,cur):
+        cur.execute("SELECT component,reason,count(*) "
+                    "FROM public.cano_failure_events WHERE owner_key=%s "
+                    "GROUP BY component,reason ORDER BY component,reason",
+                    (self._owner,))
+        result={}
+        total=0
+        for component,reason,n in cur:
+            key=_ident(component)+":"+_ident(reason)
+            total+=_integer(n,1,self._MAX_EVENTS)
+            result[key]=n
+            if len(result)>MAX_ITEMS or total>self._MAX_EVENTS:
+                raise ValueError("Failure journal exceeds limits")
+        return result
+
+    def counts(self):
+        with self._db() as conn,conn.cursor() as cur:
+            self._scope(cur)
+            return self._counts(cur)
+
+    def record(self,event_id,component,reason):
+        event_id,component,reason=map(_ident,(event_id,component,reason))
+        with self._db() as conn,conn.cursor() as cur:
+            self._scope(cur)
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s)::bigint)",
+                        ("cano-failure-v1:"+self._owner,))
+            cur.execute("SELECT component,reason FROM public.cano_failure_events "
+                        "WHERE owner_key=%s AND event_id=%s",(self._owner,event_id))
+            existing=cur.fetchone()
+            counts=self._counts(cur)
+            if existing is not None:
+                if existing!=(component,reason):
+                    raise ValueError("Conflicting failure event replay")
+                return counts
+            if sum(counts.values())>=self._MAX_EVENTS:
+                raise ValueError("Failure journal full")
+            updated=record_failure(counts,component,reason)
+            cur.execute("INSERT INTO public.cano_failure_events "
+                        "(owner_key,event_id,component,reason) VALUES(%s,%s,%s,%s) "
+                        "RETURNING event_id",(self._owner,event_id,component,reason))
+            if cur.fetchone()!=(event_id,) or self._counts(cur)!=updated:
+                raise RuntimeError("Failure journal readback mismatch")
+            return updated
+
+if __name__=="__main__":
+    _journal_cli()
