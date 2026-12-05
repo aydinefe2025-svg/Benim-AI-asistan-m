@@ -109,6 +109,35 @@ class FailureJournalTest(unittest.TestCase):
             self.assertEqual(other.read_bytes(),before)
 
 
+
+    def test_local_journal_rejects_schema_drift_without_mutation(self):
+        import sqlite3
+        from contextlib import closing
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            schemas=(
+                "scope TEXT NOT NULL,event_id TEXT NOT NULL,component TEXT NOT NULL,reason TEXT NOT NULL",
+                "scope TEXT NOT NULL,event_id TEXT NOT NULL,component TEXT NOT NULL,reason TEXT NOT NULL,PRIMARY KEY(event_id,scope)",
+                "scope TEXT NOT NULL,event_id TEXT NOT NULL,component TEXT NOT NULL,reason TEXT NOT NULL,PRIMARY KEY(scope,event_id),UNIQUE(component)",
+            )
+            for i,schema in enumerate(schemas):
+                path=root/("drift-"+str(i)+".sqlite3")
+                with closing(sqlite3.connect(path)) as db, db:
+                    db.execute("CREATE TABLE failure_events("+schema+")")
+                    db.execute("PRAGMA application_id=1128353350")
+                    db.execute("PRAGMA user_version=1")
+                before=path.read_bytes()
+                with self.subTest(schema=i):
+                    with self.assertRaises(ValueError):
+                        m.FailureJournal(path,scope="owner")
+                    self.assertEqual(path.read_bytes(),before)
+            good=root/"good.sqlite3"
+            journal=m.FailureJournal(good,scope="owner")
+            self.assertEqual(journal.record("event-1","motor","timeout"),{"motor:timeout":1})
+            self.assertEqual(m.FailureJournal(good,scope="owner").counts(),{"motor:timeout":1})
+
     def test_cli_separate_process_persistence(self):
         import json
         import subprocess
