@@ -313,6 +313,49 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
             finally:
                 conn.rollback()
 
+    def test_dormant_role_nologin_denies_actual_new_connection(self):
+        """Verify the server enforces NOLOGIN in the existing disposable service."""
+        from psycopg.conninfo import make_conninfo
+        role = "cano_lock_auth_fixture"
+        password = "disposable-local-authentication-fixture-only"
+        # setUpClass independently checks localhost, database name, opt-in,
+        # server identity and emptiness. This role has no application grants.
+        target = make_conninfo(self.admin_url, user=role, password=password,
+                               connect_timeout=5)
+        created = False
+        with psycopg.connect(self.admin_url, autocommit=True) as admin:
+            with admin.cursor() as cur:
+                cur.execute("SELECT count(*) FROM pg_roles WHERE rolname=%s", (role,))
+                self.assertEqual(cur.fetchone()[0], 0)
+                try:
+                    cur.execute("CREATE ROLE cano_lock_auth_fixture LOGIN NOSUPERUSER "
+                                "NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION "
+                                "PASSWORD 'disposable-local-authentication-fixture-only'")
+                    created = True
+                    # Positive control proves the exact fixture credential and
+                    # network path work before the lock is imposed.
+                    with psycopg.connect(target) as probe:
+                        with probe.cursor() as probe_cur:
+                            probe_cur.execute("SELECT session_user, current_database()")
+                            self.assertEqual(probe_cur.fetchone(), (role, EXPECTED_DATABASE))
+                    cur.execute("ALTER ROLE cano_lock_auth_fixture NOLOGIN")
+                    cur.execute("SELECT rolcanlogin FROM pg_roles WHERE rolname=%s", (role,))
+                    self.assertEqual(cur.fetchone(), (False,))
+                    # This is a new physical connection, not SET ROLE or a
+                    # simulated failure. A live pre-existing session is closed
+                    # before the lock; NOLOGIN does not terminate sessions.
+                    with self.assertRaises(psycopg.OperationalError) as denied:
+                        with psycopg.connect(target):
+                            self.fail("NOLOGIN unexpectedly accepted a connection")
+                    self.assertIn("not permitted to log in", str(denied.exception))
+                    cur.execute("SELECT count(*) FROM pg_stat_activity WHERE usename=%s", (role,))
+                    self.assertEqual(cur.fetchone()[0], 0)
+                finally:
+                    if created:
+                        cur.execute("DROP ROLE cano_lock_auth_fixture")
+                cur.execute("SELECT count(*) FROM pg_roles WHERE rolname=%s", (role,))
+                self.assertEqual(cur.fetchone()[0], 0)
+
     def test_release_receipt_requires_all_existing_stage_fields(self):
         """Execute the exact deployed-stage guard expressions on real PostgreSQL."""
         import re
