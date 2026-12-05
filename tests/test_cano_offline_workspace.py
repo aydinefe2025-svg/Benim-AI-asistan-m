@@ -84,6 +84,7 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 ("simulate_cooling",[100,20,50,2],["100","60","40"]),
                 ("diagnose",[{"storage":False}],["storage"]),
                 ("optimize_integer",[12,-5,10],[10,4]),
+                ("optimize_portfolio",[[["a",6,9],["b",5,8],["c",5,8]],10],{"selected":["b","c"],"cost":10,"value":16}),
                 ("knowledge_path",[[["a","b"],["b","c"]],"a","c"],["a","b","c"]),
                 ("plan_resources",[[["a",2,3],["b",2,3]],3,4],[["a"],["b"]]),
                 ("rank_inventions",[[["a",3,4,5]]],[["a",12]]),
@@ -100,7 +101,7 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 app.run()
                 app.selectbox[0].select("Gelişmiş motorlar").run()
                 self.assertFalse(app.exception,app.exception)
-                self.assertEqual(len(app.selectbox[1].options),12)
+                self.assertEqual(len(app.selectbox[1].options),13)
                 for action,args,expected in cases:
                     choose(action)
                     submit(json.dumps(args))
