@@ -50,6 +50,8 @@ _ADVANCED_TOOLS = {
         "Bileşen: doğru/yanlış kontrol sonuçları. Teşhis listesi; otomatik onarım yapmaz."),
     "optimize_integer": (advanced.optimize_integer, [12,-5,10],
         "Hedef, alt ve üst tamsayı sınırları. Kare hata en aza indirilir."),
+    "optimize_portfolio": (advanced.optimize_portfolio, [[["a",6,9],["b",5,8],["c",5,8]],10],
+        "Adaylar: [kimlik, tamsayı maliyet, tamsayı değer]; toplam bütçe. En çok 100 aday ve 20.000 bütçe birimi. Kesin optimum; eşitlikte düşük maliyet ve kimlik sırası. Satın alma veya görev başlatmaz."),
     "knowledge_path": (advanced.knowledge_path, [[["a","b"],["b","c"]],"a","c"],
         "Yönlü kenarlar, başlangıç ve hedef. En kısa bağlantı; nedensellik kanıtı değildir."),
     "plan_resources": (advanced.plan_resources, [[["a",2,3],["b",2,3]],3,4],
