@@ -1,0 +1,71 @@
+{
+  "project": "CANO Lab R54",
+  "upstream": "a330e73762afe22ccc43c162d6b364363ecf4747",
+  "status": "R53_MASS_INTEGRATION_AND_SAMPLED_DELAY_CONTROL_VALIDATION_ONLY",
+  "sources": {
+    "r52_sha256": "c87a687b2d2204ddccd794189152608faf03caeb39ca9733cd0c40a109ee463b",
+    "r53_sha256": "fd40cc60eecb97d2d339ff324cf434406b872be18c77bf3cbcb3f1dec6468c40",
+    "r52_manifest": 176,
+    "r53_manifest": 52
+  },
+  "mass": {
+    "signed_step_inputs": 13,
+    "delta_g": 0.18506683459404427,
+    "total_added_g": 183.70254342291082,
+    "solid_steel_cable_mass_upper_screen_g": 0.39392129830053285,
+    "cable_mass_not_added_to_rigid_model": true
+  },
+  "results": {
+    "pilot_cases": 7,
+    "pilot_steps": 21000,
+    "tuning_cases": 36,
+    "tuning_steps": 92537,
+    "old_delay8_lag10_clip": 517,
+    "old_delay8_lag10_error_rad": 0.15565375655560104,
+    "new_same_case_clip": 0,
+    "new_same_case_error_rad": 0.02655837287359486,
+    "new_error_reduction_percent": 82.93753169772813,
+    "controller": {
+      "beta": 0.32,
+      "observer_tau_s": 0.03,
+      "gain": 2,
+      "predict": true
+    },
+    "holdouts": 24,
+    "holdout_steps": 72000,
+    "holdout_clips": 0,
+    "holdout_limit_violations": 0,
+    "worst_8_steps": 24000,
+    "worst_8_cycles": 8,
+    "worst_8_clips": 0,
+    "worst_8_limit_violations": 0,
+    "worst_8_error_rad": 0.054770940048481175,
+    "peak_shoulder_Nm": 0.6358025221755906,
+    "peak_elbow_Nm": 0.49281065501794236,
+    "min_tension_N": 10.08051721746132,
+    "half_step_steps": 6000,
+    "half_step_error_rad": 0.05516602568420445,
+    "half_step_clips": 0,
+    "half_step_limit_violations": 0,
+    "total_executed_steps_including_failed": 215537,
+    "geometry_block_checks": 3876000,
+    "covered_segment_pairs": 15503354,
+    "geometry_candidates": 0,
+    "min_bound_mm": 2.7630561892999923
+  },
+  "tests": {
+    "passed": 12,
+    "archive_manifest": 27,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R54_Delayed_Control_Integration.zip",
+    "bytes": 31031749,
+    "sha256": "92e05b17a9dde436f4b7939f27b73173f605e1d8a792ba11005995cf6039c394",
+    "library_file_id": "libfile_76aae2c06f6081919964ef21c21ed993",
+    "includes_original_r52_r53_archives": true
+  },
+  "limitations": "Assumed fixed delays and known applied torque; finite sampled tolerance cases, not real servo calibration. New clearance only specified external envelope/OEM proxy boxes and recorded linear path. No new OEM raw geometry, full contact, actual cable crimp/elasticity, moving internal mass, thermal/fatigue, chassis or servo interface certification. No physical or integrated virtual acceptance.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
