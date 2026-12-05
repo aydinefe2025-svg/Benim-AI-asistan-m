@@ -450,5 +450,110 @@ def optimize_portfolio(rows, budget):
                              for spent,state in enumerate(states) if state is not None)
     return {"selected":list(names),"cost":cost,"value":-value_neg}
 
+
+class PostgresFailureJournal:
+    """Append-only server-side journal candidate for an authenticated owner.
+
+    Requires separately reviewed and preprovisioned schema, signed owner
+    policies, grants and keys. Never creates tables, changes privileges or
+    falls back to an unsigned context. The caller supplies a verified OIDC
+    owner from trusted authentication, not from a request body.
+    """
+    _MAX_EVENTS = 10000
+
+    def __init__(self, database_url, *, owner_key):
+        import os
+        if (type(database_url) is not str
+                or not database_url.startswith(("postgresql://","postgres://"))):
+            raise ValueError("PostgreSQL connection required")
+        if (type(owner_key) is not str
+                or not re.fullmatch(r"oidc_[0-9a-f]{64}",owner_key)):
+            raise PermissionError("Authenticated owner required")
+        if os.environ.get("CANO_OWNER_PROOF_MODE")!="required":
+            raise PermissionError("Signed owner context required")
+        self._url=database_url
+        self._owner=owner_key
+
+    def _db(self):
+        import os
+        import psycopg
+        if os.environ.get("CANO_OWNER_PROOF_MODE")!="required":
+            raise PermissionError("Signed owner context required")
+        return psycopg.connect(self._url,connect_timeout=8)
+
+    def _scope(self,cur):
+        from core.postgres_owner_proof import set_owner_context
+        # Guard against accidental use of an owner, superuser, bypass-RLS
+        # or broadly privileged runtime role. Policy bodies still require
+        # separate deployment-time attestation.
+        cur.execute("""
+            SELECT c.relrowsecurity,c.relforcerowsecurity,
+                   NOT r.rolsuper,NOT r.rolbypassrls,c.relowner<>r.oid,
+                   has_table_privilege(current_user,c.oid,'SELECT'),
+                   has_table_privilege(current_user,c.oid,'INSERT'),
+                   NOT has_table_privilege(current_user,c.oid,'UPDATE'),
+                   NOT has_table_privilege(current_user,c.oid,'DELETE'),
+                   NOT has_table_privilege(current_user,c.oid,'TRUNCATE'),
+                   NOT has_table_privilege(current_user,c.oid,'TRIGGER'),
+                   NOT has_any_column_privilege(current_user,c.oid,'UPDATE')
+            FROM pg_catalog.pg_class c
+            JOIN pg_catalog.pg_roles r ON r.rolname=current_user
+            WHERE c.oid=to_regclass('public.cano_failure_events') AND c.relkind='r'
+        """)
+        flags=cur.fetchone()
+        if not flags or not all(flags):
+            raise PermissionError("Failure journal privileges or RLS not ready")
+        set_owner_context(cur,self._owner)
+
+    def verify_schema(self):
+        with self._db() as conn,conn.cursor() as cur:
+            self._scope(cur)
+            cur.execute("SELECT owner_key,event_id,component,reason "
+                        "FROM public.cano_failure_events LIMIT 0")
+
+    def _counts(self,cur):
+        cur.execute("SELECT component,reason,count(*) "
+                    "FROM public.cano_failure_events WHERE owner_key=%s "
+                    "GROUP BY component,reason ORDER BY component,reason",
+                    (self._owner,))
+        result={}
+        total=0
+        for component,reason,n in cur:
+            key=_ident(component)+":"+_ident(reason)
+            total+=_integer(n,1,self._MAX_EVENTS)
+            result[key]=n
+            if len(result)>MAX_ITEMS or total>self._MAX_EVENTS:
+                raise ValueError("Failure journal exceeds limits")
+        return result
+
+    def counts(self):
+        with self._db() as conn,conn.cursor() as cur:
+            self._scope(cur)
+            return self._counts(cur)
+
+    def record(self,event_id,component,reason):
+        event_id,component,reason=map(_ident,(event_id,component,reason))
+        with self._db() as conn,conn.cursor() as cur:
+            self._scope(cur)
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s)::bigint)",
+                        ("cano-failure-v1:"+self._owner,))
+            cur.execute("SELECT component,reason FROM public.cano_failure_events "
+                        "WHERE owner_key=%s AND event_id=%s",(self._owner,event_id))
+            existing=cur.fetchone()
+            counts=self._counts(cur)
+            if existing is not None:
+                if existing!=(component,reason):
+                    raise ValueError("Conflicting failure event replay")
+                return counts
+            if sum(counts.values())>=self._MAX_EVENTS:
+                raise ValueError("Failure journal full")
+            updated=record_failure(counts,component,reason)
+            cur.execute("INSERT INTO public.cano_failure_events "
+                        "(owner_key,event_id,component,reason) VALUES(%s,%s,%s,%s) "
+                        "RETURNING event_id",(self._owner,event_id,component,reason))
+            if cur.fetchone()!=(event_id,) or self._counts(cur)!=updated:
+                raise RuntimeError("Failure journal readback mismatch")
+            return updated
+
 if __name__=="__main__":
     _journal_cli()
