@@ -612,6 +612,14 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
                     WITH CHECK (owner_key=current_setting('cano.owner_key',true))
                 """)
                 cur.execute("GRANT SELECT, INSERT ON public.cano_failure_events TO cano_job_test_app")
+                # The unsigned concurrency fixture has a test-only verifier;
+                # real signed verification runs in the separate PG17/18 jobs.
+                cur.execute("CREATE SCHEMA cano_context_proof")
+                cur.execute("CREATE FUNCTION cano_context_proof.verified_owner() RETURNS text "
+                            "LANGUAGE sql STABLE AS $ SELECT current_setting('cano.owner_key',true) $")
+                cur.execute("REVOKE ALL ON FUNCTION cano_context_proof.verified_owner() FROM PUBLIC")
+                cur.execute("GRANT USAGE ON SCHEMA cano_context_proof TO cano_job_test_app")
+                cur.execute("GRANT EXECUTE ON FUNCTION cano_context_proof.verified_owner() TO cano_job_test_app")
             created = True
 
             # This replaces only the already separate signed-auth boundary in
@@ -650,6 +658,8 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
             if created:
                 with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
                     cur.execute("DROP TABLE public.cano_failure_events")
+                    cur.execute("DROP FUNCTION cano_context_proof.verified_owner()")
+                    cur.execute("DROP SCHEMA cano_context_proof")
 
 
 if __name__ == "__main__":
