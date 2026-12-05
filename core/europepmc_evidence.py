@@ -10,6 +10,7 @@ import json
 from html.parser import HTMLParser
 import re
 import xml.etree.ElementTree as ET
+from xml.parsers import expat
 from datetime import datetime, timezone
 from urllib.parse import urlencode
 from urllib.request import Request, build_opener, HTTPRedirectHandler
@@ -125,10 +126,25 @@ def _abstract_excerpt(raw):
 def _xml_excerpt(raw, query="", *, expected_doi=None):
     if not isinstance(raw, (bytes, bytearray)) or len(raw) > MAX_BYTES:
         raise ValueError("Invalid source document")
-    # Reject DTD/entity directives rather than risking XML entity expansion.
-    upper = raw.upper()
-    if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
+    # JATS articles commonly declare an external DTD. Validate the actual
+    # XML syntax (including UTF-16) before building a tree; never load that
+    # DTD or permit internal subsets/entity declarations.
+    parser = expat.ParserCreate()
+    def check_doctype(name, system_id, public_id, has_internal_subset):
+        if name != "article" or not system_id or has_internal_subset:
+            raise ValueError("Unsupported XML document type")
+    def reject_entity(*args):
         raise ValueError("Unsupported XML entity declaration")
+    parser.StartDoctypeDeclHandler = check_doctype
+    parser.EntityDeclHandler = reject_entity
+    parser.ExternalEntityRefHandler = reject_entity
+    parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
+    try:
+        parser.Parse(raw, True)
+    except expat.ExpatError as exc:
+        raise ValueError("Invalid source XML") from exc
+    # ElementTree does not resolve external DTDs. Unknown entities still
+    # fail parsing rather than being fetched or silently substituted.
     document = ET.fromstring(raw)
     if expected_doi is not None:
         # Examine the article's own metadata, not DOIs in citations,
