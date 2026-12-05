@@ -1,0 +1,51 @@
+{
+  "project": "CANO Lab R71",
+  "upstream": "349892a45f62f37c25cb1610b36a85b330963be4",
+  "status": "REDUCED_UNILATERAL_CONTACT_SENSITIVITY_NOT_STRENGTH_ACCEPTANCE",
+  "source": {
+    "sha256": "7403ce34a1d00a054623ac30e0b2b9dd376ec23d7139020162c2a455d4820b68",
+    "manifest": 19
+  },
+  "results": {
+    "configurations": 6,
+    "cases": 72,
+    "replay_cases": 12,
+    "replay_peak_error_MPa": 0,
+    "finest_tetrahedra": 46080,
+    "finest_nodes": 10206,
+    "maximum_contact_patches": 48,
+    "assumed_E_MPa": 210000,
+    "assumed_poisson": 0.3,
+    "assumed_opposing_normal_compliance_effective_depth_mm": 2,
+    "assumed_axial_wedge_mm": [
+      0,
+      0.002
+    ],
+    "end_torque_3x_Nm": 16.07445,
+    "contact_torque_3x_Nm": 2.073382053238214,
+    "rigid_same_direction_pressure_MPa": 2873.990803602922,
+    "rigid_same_direction_shaft_VM_MPa": 1936.710753316854,
+    "compliant_same_direction_pressure_MPa": 587.7460150006987,
+    "compliant_same_direction_shaft_VM_MPa": 1455.1148675292618,
+    "compliant_48patch_pressure_MPa": 649.8016609492995,
+    "compliant_48patch_shaft_VM_MPa": 1485.0204981660204,
+    "max_average_penetration_mm": 1.2921285439185248e-8,
+    "max_relative_residual": 4.159580123088778e-13,
+    "max_torque_error_Nmm": 1.0913936421275139e-11,
+    "max_complementarity_Nmm": 8.190586379119933e-7
+  },
+  "tests": {
+    "passed": 14,
+    "manifest": 23,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R71_Unilateral_Contact_Validation.zip",
+    "bytes": 259568,
+    "sha256": "3518c794b80375791d5d6dc14061da9377e7f0188f8edd36a6cbdbbcce38caa2",
+    "library_file_id": "libfile_27d07ab041d48191bdf6d04a967595cd"
+  },
+  "limitations": "Single-flank patch-average frictionless contact, extruded linear elastic shaft and rigid key or lumped independent normal spring surrogate. Actual opposing body and shaft geometry, plasticity, real support, fatigue, actuator, cable/grasp and integrated robot not validated. Local peak sensitivity persists. No new CAD or robot movement. Failed overcomplete-patch SPD check archived; corrected PSD test and positive effective compliance.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
