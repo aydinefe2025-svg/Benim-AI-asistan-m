@@ -32,7 +32,7 @@ render_offline_workspace(st,c,{a!r},owner_key="fixture-owner" if st.session_stat
 """).run()
             self.assertFalse(app.exception)
             self.assertEqual(len(app.selectbox),1)
-            self.assertEqual(len(app.selectbox[0].options),5)
+            self.assertEqual(app.selectbox[0].options,["Ders kuyruğu","Öğrenme makbuzu","Onaylı ders bul","Ölçüm hesabı","İki CSV\'yi karşılaştır","Gelişmiş motorlar"])
             self.assertEqual(len(app.button),1)
             app.button[0].click().run()
             self.assertIn("0 model",app.success[0].value)
@@ -60,3 +60,80 @@ render_offline_workspace(st,c,{a!r},owner_key="fixture-owner" if st.session_stat
             self.assertFalse(app.button)
             self.assertFalse(app.selectbox)
             self.assertFalse(app.success)
+
+    @unittest.skipUnless(find_spec("streamlit"), "Streamlit not installed")
+    def test_advanced_tools_in_real_owner_workspace(self):
+        import json
+        from streamlit.testing.v1 import AppTest
+        from unittest.mock import patch
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/"private-copy.sqlite3"
+            c=AgentColony(path);a=c.create_founder("Fixture","isolated")
+            before=path.read_bytes()
+            app=AppTest.from_string(f"""
+import streamlit as st
+from core.agent_colony import AgentColony
+from core.cano_offline_workspace import render_offline_workspace
+c=AgentColony({str(path)!r})
+render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixture-owner"))
+""")
+            cases=[
+                ("solve_linear",[3,2,7],"5/3"),
+                ("synthesize",[[["x","a","1"],["x","b","2"]]],{"x":{"status":"conflict","values":{"1":["a"],"2":["b"]}}}),
+                ("select_model",[[["a",9,10,50,1]],1,80],"a"),
+                ("simulate_cooling",[100,20,50,2],["100","60","40"]),
+                ("diagnose",[{"storage":False}],["storage"]),
+                ("optimize_integer",[12,-5,10],[10,4]),
+                ("optimize_portfolio",[[["a",6,9],["b",5,8],["c",5,8]],10],{"selected":["b","c"],"cost":10,"value":16}),
+                ("knowledge_path",[[["a","b"],["b","c"]],"a","c"],["a","b","c"]),
+                ("plan_resources",[[["a",2,3],["b",2,3]],3,4],[["a"],["b"]]),
+                ("rank_inventions",[[["a",3,4,5]]],[["a",12]]),
+                ("record_failure",[{"motor:timeout":1},"motor","timeout"],{"motor:timeout":2}),
+            ]
+            def choose(label):
+                app.selectbox[1].select(label).run()
+                self.assertFalse(app.exception,app.exception)
+            def submit(raw):
+                app.text_area[0].set_value(raw)
+                app.button[0].click().run()
+                self.assertFalse(app.exception,app.exception)
+            with patch.object(AgentColony,"run",side_effect=AssertionError("provider called")) as provider:
+                app.run()
+                app.selectbox[0].select("Gelişmiş motorlar").run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertEqual(len(app.selectbox[1].options),13)
+                for action,args,expected in cases:
+                    choose(action)
+                    submit(json.dumps(args))
+                    self.assertEqual(len(app.json),1)
+                    self.assertEqual(json.loads(app.json[0].value)["result"],expected)
+                    self.assertEqual(json.loads(app.json[0].value)["provider_calls"],0)
+                choose("solve_linear_system")
+                submit('[[[2,1],[1,-1]],[7,2]]')
+                self.assertEqual(json.loads(app.json[0].value)["result"],
+                                 {"status":"unique","solution":["3","1"]})
+                choose("simulate_heat_1d")
+                submit('[40,400,100,100]')
+                result=json.loads(app.json[0].value)["result"]
+                self.assertEqual(len(result["temperature"]),41)
+                self.assertLess(result["max_abs_error"],0.0001)
+                submit('[100,1,1000,1000]')
+                self.assertTrue(app.error)
+                self.assertFalse(app.json)
+                choose("solve_linear")
+                submit('[true,2,7]')
+                self.assertTrue(app.error)
+                self.assertFalse(app.json)
+                submit('[3,2,7]')
+                self.assertTrue(app.json)
+                app.session_state["owner"]="another-owner"
+                app.run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertFalse(app.json)
+                app.session_state["owner"]=None
+                app.run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertFalse(app.selectbox)
+                self.assertFalse(app.json)
+                provider.assert_not_called()
+            self.assertEqual(before,path.read_bytes())
