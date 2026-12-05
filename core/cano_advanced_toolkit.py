@@ -1,31 +1,224 @@
-"""Isolated advanced-toolkit interface under development."""
+"""Ten bounded deterministic tools. No network, code execution or production writes.
 
-def solve_linear(*args, **kwargs):
-    return None
+Inputs are explicit caller-supplied observations, not certified facts. The
+tools do not train a model, apply repairs, or change system permissions.
+"""
+from collections import deque
+from fractions import Fraction
+import re
 
-def synthesize(*args, **kwargs):
-    return None
+MAX_ITEMS = 1000
+MAX_INT = 10**9
+IDENT = re.compile(r"[A-Za-z0-9_.-]{1,80}")
 
-def select_model(*args, **kwargs):
-    return None
 
-def simulate_cooling(*args, **kwargs):
-    return None
+def _integer(value, lower=-MAX_INT, upper=MAX_INT):
+    if type(value) is not int or not lower <= value <= upper:
+        raise ValueError("Integer outside supported bounds")
+    return value
 
-def diagnose(*args, **kwargs):
-    return None
 
-def optimize_integer(*args, **kwargs):
-    return None
+def _label(value):
+    if type(value) is not str or not value.strip() or len(value) > 512:
+        raise ValueError("Expected bounded nonempty text")
+    return value
 
-def knowledge_path(*args, **kwargs):
-    return None
 
-def plan_resources(*args, **kwargs):
-    return None
+def _ident(value):
+    if type(value) is not str or not IDENT.fullmatch(value):
+        raise ValueError("Invalid identifier")
+    return value
 
-def rank_inventions(*args, **kwargs):
-    return None
 
-def record_failure(*args, **kwargs):
-    return None
+def _items(values):
+    if type(values) not in (list, tuple) or len(values) > MAX_ITEMS:
+        raise ValueError("Expected bounded sequence")
+    return values
+
+
+def _rows(values, size):
+    for row in _items(values):
+        if type(row) not in (list, tuple) or len(row) != size:
+            raise ValueError("Invalid record shape")
+        yield row
+
+
+def _mapping(values):
+    if type(values) is not dict or len(values) > MAX_ITEMS:
+        raise ValueError("Expected bounded mapping")
+    return values
+
+
+def solve_linear(a, b, c):
+    """Solve integer-coefficient a*x+b=c exactly."""
+    a, b, c = (_integer(v) for v in (a, b, c))
+    if a == 0:
+        return "all" if b == c else "none"
+    return str(Fraction(c-b, a))
+
+
+def synthesize(records):
+    """Group claim/value observations by source; expose contradictions.
+
+    Corroborated means multiple distinct supplied source IDs agree, not
+    that their independence or truth has been established.
+    """
+    claims = {}
+    seen = {}
+    for claim, source, value in _rows(records, 3):
+        claim, source, value = map(_label, (claim, source, value))
+        key = (claim, source)
+        if key in seen and seen[key] != value:
+            raise ValueError("Conflicting values from the same source")
+        seen[key] = value
+        claims.setdefault(claim, {}).setdefault(value, set()).add(source)
+    result = {}
+    for claim, values in sorted(claims.items()):
+        counts = list(values.values())
+        status = ("conflict" if len(counts) > 1 else
+                  "corroborated" if len(counts[0]) > 1 else "single_source")
+        result[claim] = {"status": status,
+                         "values": {v: sorted(s) for v,s in sorted(values.items())}}
+    return result
+
+
+def select_model(profiles, max_cost, min_accuracy):
+    """Rank supplied measurements: correct/total, latency ms, cost units.
+
+    Return the highest accuracy eligible ID, then lower cost and latency.
+    No provider call or automatic model activation.
+    """
+    _integer(max_cost, 0)
+    _integer(min_accuracy, 0, 100)
+    eligible, seen = [], set()
+    for name, correct, total, latency, cost in _rows(profiles, 5):
+        _label(name)
+        if name in seen:
+            raise ValueError("Duplicate model ID")
+        seen.add(name)
+        _integer(total, 1)
+        _integer(correct, 0, total)
+        _integer(latency, 0)
+        _integer(cost, 0)
+        accuracy = Fraction(correct, total)
+        if cost <= max_cost and accuracy * 100 >= min_accuracy:
+            eligible.append((-accuracy, cost, latency, name))
+    return min(eligible)[-1] if eligible else None
+
+
+def simulate_cooling(initial, ambient, percent, steps):
+    """Exact discrete relaxation: T[n+1]=T[n]+p*(ambient-T[n]).
+
+    This is a toy lumped thermal model, not a physical CFD simulation.
+    """
+    t = Fraction(_integer(initial))
+    ambient = _integer(ambient)
+    p = Fraction(_integer(percent, 0, 100), 100)
+    _integer(steps, 0, 100)
+    values = [str(t)]
+    for _ in range(steps):
+        t += p * (ambient-t)
+        values.append(str(t))
+    return values
+
+
+def diagnose(checks):
+    """List failed, caller-supplied Boolean checks; take no repair action."""
+    failed = []
+    for name, ok in _mapping(checks).items():
+        _label(name)
+        if type(ok) is not bool:
+            raise ValueError("Check result must be Boolean")
+        if not ok:
+            failed.append(name)
+    return sorted(failed)
+
+
+def optimize_integer(target, lower, upper):
+    """Minimize (x-target)^2 over an integer interval analytically."""
+    target, lower, upper = map(_integer, (target, lower, upper))
+    if lower > upper:
+        raise ValueError("Empty feasible interval")
+    x = min(max(target, lower), upper)
+    return x, (x-target)**2
+
+
+def knowledge_path(edges, start, end):
+    """Shortest directed graph path, not a proof of causal relationships."""
+    _label(start)
+    _label(end)
+    graph = {}
+    for a,b in _rows(edges, 2):
+        _label(a)
+        _label(b)
+        graph.setdefault(a, set()).add(b)
+    parent = {start: None}
+    queue = deque([start])
+    while queue:
+        node = queue.popleft()
+        if node == end:
+            path = []
+            while node is not None:
+                path.append(node)
+                node = parent[node]
+            return path[::-1]
+        for nxt in sorted(graph.get(node, ())):
+            if nxt not in parent:
+                parent[nxt] = node
+                queue.append(nxt)
+    return []
+
+
+def plan_resources(tasks, cpu, memory):
+    """Pack tasks in input order into sequential CPU/RAM-budget batches."""
+    _integer(cpu, 1)
+    _integer(memory, 1)
+    batches, batch, seen = [], [], set()
+    used_cpu = used_mem = 0
+    for name, need_cpu, need_mem in _rows(tasks, 3):
+        _label(name)
+        if name in seen:
+            raise ValueError("Duplicate task ID")
+        seen.add(name)
+        _integer(need_cpu, 1, cpu)
+        _integer(need_mem, 1, memory)
+        if used_cpu+need_cpu > cpu or used_mem+need_mem > memory:
+            batches.append(batch)
+            batch = []
+            used_cpu = used_mem = 0
+        batch.append(name)
+        used_cpu += need_cpu
+        used_mem += need_mem
+    if batch:
+        batches.append(batch)
+    return batches
+
+
+def rank_inventions(candidates):
+    """Equal-weight sum of supplied feasibility, value and safety scores 0..5."""
+    ranks, seen = [], set()
+    for name, feasibility, value, safety in _rows(candidates, 4):
+        _label(name)
+        if name in seen:
+            raise ValueError("Duplicate candidate ID")
+        seen.add(name)
+        score = sum(_integer(s, 0, 5) for s in (feasibility, value, safety))
+        ranks.append((name, score))
+    return sorted(ranks, key=lambda pair: (-pair[1], pair[0]))
+
+
+def record_failure(previous, component, reason):
+    """Return a new bounded failure-count mapping without modifying input."""
+    key = _ident(component) + ":" + _ident(reason)
+    result = {}
+    for k,v in _mapping(previous).items():
+        if type(k) is not str or k.count(":") != 1:
+            raise ValueError("Invalid failure key")
+        a,b = k.split(":")
+        _ident(a)
+        _ident(b)
+        result[k] = _integer(v, 1)
+    if key not in result and len(result) >= MAX_ITEMS:
+        raise ValueError("Failure log full")
+    result[key] = _integer(result.get(key, 0) + 1, 1)
+    return result
