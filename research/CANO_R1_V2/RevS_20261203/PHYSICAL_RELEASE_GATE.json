@@ -1,0 +1,20 @@
+{
+  "project": "CANO R1-V2",
+  "revision": "Rev S",
+  "stage": "CAD_MODEL_ORIENTATION_SCREEN_ONLY",
+  "physical_release": "NO_GO",
+  "power_on_authorized": false,
+  "hardware_fabrication_ready": false,
+  "original_revR_single_orientation": "PASS_ASSUMED_BOX_ONLY",
+  "new_six_axis_aligned_permutations": "REJECT_AS_ORIENTATION_UNCERTAIN",
+  "motor_oem_step_validated": false,
+  "motor_mounting_hole_and_shaft_frame_validated": false,
+  "mechanical_power_transfer_61mm_validated": false,
+  "yaw_joint_bearing_capacity_tested": false,
+  "independent_mechanical_fall_arrest_tested": false,
+  "dual_channel_hardware_emergency_stop_tested": false,
+  "measured_fdm_fit_and_real_material": false,
+  "continuous_torque_speed_thermal_tested": false,
+  "entire_assembled_robot_collision_safety_tested": false,
+  "reason": "A 10.04mm single-axis-aligned reference box gap is not robust to alternative legitimate orientations of published OEM outer dimensions; uncertain motor shaft and installation are unresolved."
+}

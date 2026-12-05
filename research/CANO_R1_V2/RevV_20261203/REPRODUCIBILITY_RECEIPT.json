@@ -1,0 +1,9 @@
+{
+  "bearing_gate_json_sha256": "0860597ebd6361a43fbb168f748b93825d23531de16627652c0e668ea4b7717a",
+  "bench_only": true,
+  "new_unit_tests": 58,
+  "physical_robot_release": "NO_GO",
+  "revU_regression_tests": 21,
+  "revV_fit_gate_json_sha256": "2f7d2e7504d32cce86ea21854c0c02763f2e5ee94f5f675b3e5b5565020ffb3a",
+  "unmodified_source_SHA256": "d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d"
+}
