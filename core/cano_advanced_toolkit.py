@@ -340,5 +340,77 @@ def _journal_cli():
     print(json.dumps(counts,sort_keys=True))
 
 
+
+def solve_linear_system(matrix, rhs):
+    """Exact rational elimination for a square integer system of order 1..16.
+
+    Return a unique solution, infinite solutions, or inconsistency.
+    Does not execute expressions supplied by the caller.
+    """
+    _items(matrix)
+    _items(rhs)
+    n = len(matrix)
+    _integer(n, 1, 16)
+    if len(rhs) != n:
+        raise ValueError("Right-hand side dimension mismatch")
+    a = [[Fraction(_integer(v)) for v in row] + [Fraction(_integer(b))]
+         for row,b in zip(_rows(matrix,n),rhs)]
+    pivots = []
+    rank = 0
+    for col in range(n):
+        pivot = next((i for i in range(rank,n) if a[i][col]),None)
+        if pivot is None:
+            continue
+        a[rank],a[pivot] = a[pivot],a[rank]
+        scale = a[rank][col]
+        a[rank] = [v/scale for v in a[rank]]
+        for i in range(n):
+            if i != rank and a[i][col]:
+                scale = a[i][col]
+                a[i] = [x-scale*y for x,y in zip(a[i],a[rank])]
+        pivots.append(col)
+        rank += 1
+    if any(not any(row[:-1]) and row[-1] for row in a):
+        return {"status":"inconsistent","solution":None}
+    if rank < n:
+        return {"status":"infinite","solution":None}
+    result = [None]*n
+    for i,col in enumerate(pivots):
+        result[col] = str(a[i][-1])
+    return {"status":"unique","solution":result}
+
+
+def simulate_heat_1d(cells, steps, diffusivity_milli, duration_milli):
+    """Explicit finite difference on 0<=x<=1 with zero Dirichlet boundaries.
+
+    Initial dimensionless temperature sin(pi*x), alpha=diffusivity_milli/1000,
+    final time=duration_milli/1000. Compare against analytic eigenmode decay.
+    Only stable FTCS runs within the explicit work budget are allowed.
+    This is a single manufactured physical benchmark, not general CFD.
+    """
+    import math
+    _integer(cells,2,256)
+    _integer(steps,1,10000)
+    _integer(diffusivity_milli,1,1000000)
+    _integer(duration_milli,1,1000000)
+    if cells*steps>1000000:
+        raise ValueError("Simulation work budget exceeded")
+    # Compare stability in integer arithmetic before converting to float.
+    numerator=diffusivity_milli*duration_milli*cells*cells
+    denominator=1000000*steps
+    if 2*numerator>denominator:
+        raise ValueError("Unstable explicit heat step: ratio exceeds 1/2")
+    r=numerator/denominator
+    u=[0.0]+[math.sin(math.pi*i/cells) for i in range(1,cells)]+[0.0]
+    for _ in range(steps):
+        u=[0.0]+[u[i]+r*(u[i-1]-2*u[i]+u[i+1])
+                   for i in range(1,cells)]+[0.0]
+    decay=math.exp(-math.pi**2*diffusivity_milli*duration_milli/1000000)
+    reference=[0.0]+[decay*math.sin(math.pi*i/cells) for i in range(1,cells)]+[0.0]
+    errors=[abs(x-y) for x,y in zip(u,reference)]
+    return {"temperature":u,"max_abs_error":max(errors),
+            "l2_error":math.sqrt(sum(e*e for e in errors)/cells),
+            "stability_ratio":r,"cells":cells,"steps":steps}
+
 if __name__=="__main__":
     _journal_cli()
