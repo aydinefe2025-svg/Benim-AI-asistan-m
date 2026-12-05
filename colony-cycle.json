@@ -1,36 +1,36 @@
 {
-  "github_run_id": "47497418067",
-  "github_sha": "7d59fbfae9e6b64f3ed8b2731f8c805fe3455766",
+  "github_run_id": "47546578389",
+  "github_sha": "09e8842cef4b70af86562883b397cf7483666e21",
   "db_integrity": "ok",
-  "stored_ticks": 119,
-  "verified_tick_id": 119,
+  "stored_ticks": 120,
+  "verified_tick_id": 120,
   "continuity": {
     "had_prior_state": true,
-    "previous_tick_id": 118,
-    "previous_tick_count": 118,
+    "previous_tick_id": 119,
+    "previous_tick_count": 119,
     "increment_verified": true
   },
-  "timestamp": "2026-12-05T08:07:20.722354+00:00",
+  "timestamp": "2026-12-05T17:13:58.915649+00:00",
   "cycle": {
-    "tick_id": 119,
+    "tick_id": 120,
     "state": "proposed",
     "active_count": 1,
     "candidates": [
       {
         "parent_id": "cano-research-founder",
+        "role": "software",
+        "generation": 1,
+        "status": "awaiting_validation"
+      },
+      {
+        "parent_id": "cano-research-founder",
+        "role": "archive",
+        "generation": 1,
+        "status": "awaiting_validation"
+      },
+      {
+        "parent_id": "cano-research-founder",
         "role": "simulation",
-        "generation": 1,
-        "status": "awaiting_validation"
-      },
-      {
-        "parent_id": "cano-research-founder",
-        "role": "research",
-        "generation": 1,
-        "status": "awaiting_validation"
-      },
-      {
-        "parent_id": "cano-research-founder",
-        "role": "verification",
         "generation": 1,
         "status": "awaiting_validation"
       }
@@ -38,18 +38,18 @@
     "activated": 0
   },
   "virtual_generation": {
-    "generation_id": 119,
-    "parent_generation_id": 118,
+    "generation_id": 120,
+    "parent_generation_id": 119,
     "parent_mutation_rate": 0.12,
-    "candidate_mutation_rate": 0.12,
+    "candidate_mutation_rate": 0.18,
     "training": {
-      "candidate_mean_births": 74.0,
-      "candidate_mean_final_population": 9.0,
+      "candidate_mean_births": 66.33333333333333,
+      "candidate_mean_final_population": 8.583333333333334,
       "candidate_mean_max_generation": 2.5,
-      "candidate_mean_score": 2.6666666666666665,
-      "ci95_high": 0.0,
-      "ci95_low": 0.0,
-      "mean_paired_difference": 0.0,
+      "candidate_mean_score": 3.1666666666666665,
+      "ci95_high": 1.2898734891030834,
+      "ci95_low": -0.2898734891030834,
+      "mean_paired_difference": 0.5,
       "paired_seeds": 12,
       "parent_mean_births": 74.0,
       "parent_mean_final_population": 9.0,
@@ -58,38 +58,38 @@
       "positive_evidence": false
     },
     "held_out_confirmation": {
-      "candidate_mean_births": 73.5,
-      "candidate_mean_final_population": 9.0,
-      "candidate_mean_max_generation": 2.6666666666666665,
-      "candidate_mean_score": 2.5,
-      "ci95_high": 0.0,
-      "ci95_low": 0.0,
-      "mean_paired_difference": 0.0,
+      "candidate_mean_births": 71.91666666666667,
+      "candidate_mean_final_population": 8.916666666666666,
+      "candidate_mean_max_generation": 2.5833333333333335,
+      "candidate_mean_score": 2.9166666666666665,
+      "ci95_high": 0.9205036113273591,
+      "ci95_low": -0.42050361132735914,
+      "mean_paired_difference": 0.25,
       "paired_seeds": 12,
-      "parent_mean_births": 73.5,
-      "parent_mean_final_population": 9.0,
-      "parent_mean_max_generation": 2.6666666666666665,
-      "parent_mean_score": 2.5,
+      "parent_mean_births": 79.83333333333333,
+      "parent_mean_final_population": 9.333333333333334,
+      "parent_mean_max_generation": 2.75,
+      "parent_mean_score": 2.6666666666666665,
       "positive_evidence": false,
       "seed_ids": [
-        11900,
-        11901,
-        11902,
-        11903,
-        11904,
-        11905,
-        11906,
-        11907,
-        11908,
-        11909,
-        11910,
-        11911
+        12000,
+        12001,
+        12002,
+        12003,
+        12004,
+        12005,
+        12006,
+        12007,
+        12008,
+        12009,
+        12010,
+        12011
       ]
     },
     "lesson_status": "rejected",
     "next_generation_mutation_rate": 0.12,
     "primary_metric": "final surviving unique genome count",
-    "created_at": "2026-12-05T08:07:20.720329+00:00",
+    "created_at": "2026-12-05T17:13:58.913895+00:00",
     "offspring_scope": "bounded toy digital VM only",
     "model_weights_updated": false
   },
@@ -147,7 +147,7 @@
         "model_calls": 0
       }
     ],
-    "started_at": "2026-12-05T08:07:20.826365+00:00",
+    "started_at": "2026-12-05T17:13:59.074538+00:00",
     "execution_scope": "four isolated read-only Python subprocesses; no model/network/API access"
   }
 }
