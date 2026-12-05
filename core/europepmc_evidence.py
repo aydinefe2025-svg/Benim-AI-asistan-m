@@ -102,7 +102,7 @@ def _abstract_excerpt(raw):
         (index for index, word in enumerate(priorities)
          if word in item[0].casefold()), len(priorities)))
     if not sections:
-        return " ".join(raw.split())[:900]
+        return ""
     selected = []
     for title, text in sections:
         passage = (title + ": " if title else "") + text
@@ -275,8 +275,9 @@ def read_publication_evidence(doi, *, fetch=None, query=""):
     if isinstance(abstract, str) and abstract.strip():
         cleaned = _abstract_excerpt(abstract)
         # Abstract may contain XML markup, and is never treated as full text.
-        base.update({"status": "abstract_excerpt", "excerpt": cleaned})
-    else:
-        base["status"] = "metadata_only"
+        if cleaned:
+            base.update({"status": "abstract_excerpt", "excerpt": cleaned})
+            return base
+    base["status"] = "metadata_only"
     return base
 
