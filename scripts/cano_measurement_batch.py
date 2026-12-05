@@ -95,6 +95,8 @@ def _plan(raw):
 
 def _verified_cache(raw,checksum,job,sources):
     """Recheck saved results against source bytes, not just an unkeyed checksum."""
+    if type(raw) is not str or type(checksum) is not str:
+        return None
     if _sha(raw.encode())!=checksum:
         return None
     try:
