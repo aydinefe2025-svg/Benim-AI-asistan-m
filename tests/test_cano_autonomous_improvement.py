@@ -53,7 +53,7 @@ class BoundedImprovementTests(unittest.TestCase):
     def cases_json(self):
         import json
         return json.dumps([
-            {"case_id": f"case-{i}", "prompt": f"Prompt {i}", "expected": "improved"}
+            {"case_id": f"case-{i}", "prompt": f"Research evidence Prompt {i}", "expected": "improved"}
             for i in range(5)
         ])
 
@@ -149,6 +149,203 @@ class BoundedImprovementTests(unittest.TestCase):
         )
         self.assertTrue(result["eligible"])
         self.assertEqual(self.colony.lessons(self.author), [])
+
+
+    def test_unicode_holdout_alias_is_rejected_before_review_or_model_calls(self):
+        for alias in ("Ｐrompt 0", "Pro\u200bmpt 0"):
+            with self.subTest(alias=alias):
+                import json
+                held = [{"case_id": f"held-{i}", "prompt": f"New held-out question {i}",
+                         "expected": "improved"} for i in range(5)]
+                held[0]["prompt"] = "Research evidence " + alias
+                client = FakeClient()
+                with self.assertRaisesRegex(ValueError, "Holdout prompts overlap"):
+                    run_bounded_improvement_cycle(
+                        self.colony, self.author, self.reviewer,
+                        "Review a short research summary.", self.cases_json(), "safe-v1",
+                        client=client, model="mock", holdout_cases_json=json.dumps(held),
+                        holdout_dataset_ref="safe-v2")
+                self.assertEqual(client.calls, 0)
+                self.assertEqual(self.colony.lessons(self.author), [])
+
+
+    def test_sensitive_evidence_labels_never_reach_provider_or_pending_memory(self):
+        import json
+        token = "gsk_" + "a" * 24
+        for field in ("dataset", "holdout", "case_id", "model"):
+            with self.subTest(field=field):
+                primary = json.loads(self.cases_json())
+                held = json.loads(self.cases_json().replace("Prompt ", "Held question "))
+                primary_ref, held_ref, model = "safe-v1", "safe-v2", "mock"
+                if field == "dataset":
+                    primary_ref = token
+                elif field == "holdout":
+                    held_ref = token
+                elif field == "case_id":
+                    primary[0]["case_id"] = token
+                else:
+                    model = token
+                client = FakeClient()
+                with self.assertRaises(ValueError):
+                    run_bounded_improvement_cycle(
+                        self.colony, self.author, self.reviewer, "Review the evidence.",
+                        json.dumps(primary), primary_ref, client=client, model=model,
+                        holdout_cases_json=json.dumps(held), holdout_dataset_ref=held_ref)
+                self.assertEqual(client.calls, 0)
+                with self.colony._db() as db:
+                    self.assertEqual(db.execute("SELECT count(*) FROM colony_feedback").fetchone()[0], 0)
+
+    def test_candidate_evaluation_rejects_sensitive_dataset_metadata(self):
+        client = FakeClient()
+        with self.assertRaises(ValueError):
+            evaluate_lesson_candidate(
+                self.colony, self.author, LESSON,
+                tuple(BenchmarkCase(f"case-{i}", f"Prompt {i}", "improved")
+                      for i in range(5)), client=client, model="mock",
+                dataset_ref="gsk_" + "a" * 24)
+        self.assertEqual(client.calls, 0)
+
+    def test_cycle_reports_both_pass_evidence_for_primary_and_holdout(self):
+        client = FakeClient()
+        result = run_bounded_improvement_cycle(
+            self.colony, self.author, self.reviewer, "Review the evidence.",
+            self.cases_json(), "safe-v1", client=client, model="mock",
+            holdout_cases_json=self.cases_json().replace("Prompt ", "Held question "),
+            holdout_dataset_ref="safe-v2")
+        self.assertEqual(result["status"], "review_pending")
+        self.assertEqual(client.calls, 44)
+        for report in (result["benchmark"], result["holdout_benchmark"]):
+            self.assertIs(report.get("comparison_reliable"), True)
+            self.assertEqual(report.get("repeat_delta"), 1.0)
+            self.assertEqual(report.get("repeat_metrics", {}).get("candidate", {}).get("both_passes_passed"), 5)
+        with self.colony._db() as db:
+            row = db.execute("SELECT evidence,accepted FROM colony_feedback WHERE id=?",
+                             (result["feedback_id"],)).fetchone()
+        self.assertIn("candidate_both_passes=5/5", row["evidence"])
+        self.assertIn("holdout_candidate_both_passes=5/5", row["evidence"])
+        self.assertEqual(row["accepted"], 0)
+
+    def test_memory_change_during_candidate_benchmark_aborts_proposal(self):
+        feedback_id = self.colony.feedback(self.author, "Research evidence",
+            "Use the approved fixture procedure.", "fixture evidence", accepted=True)
+        client = FakeClient()
+        original = client.chat
+        def mutate_on_first_benchmark_call(model, system, prompt):
+            result = original(model, system, prompt)
+            if client.calls == 5:
+                self.colony.withdraw_feedback(self.author, feedback_id, approved=True)
+            return result
+        client.chat = mutate_on_first_benchmark_call
+        result = run_bounded_improvement_cycle(
+            self.colony, self.author, self.reviewer, "Review the evidence.",
+            self.cases_json(), "safe-v1", client=client, model="mock",
+            holdout_cases_json=self.cases_json().replace("Prompt ", "Held question "),
+            holdout_dataset_ref="safe-v2")
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["failure_stage"], "candidate_or_benchmark")
+        self.assertIsNone(result["feedback_id"])
+        self.assertEqual(client.calls, 5)
+        with self.colony._db() as db:
+            self.assertEqual(db.execute("SELECT id,accepted FROM colony_feedback").fetchone()["id"],
+                             feedback_id)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM colony_feedback").fetchone()[0], 1)
+
+    def test_direct_candidate_evaluation_rejects_even_withdrawal_and_reapproval(self):
+        feedback_id = self.colony.feedback(self.author, "Research evidence",
+            "Use the approved fixture procedure.", "fixture evidence", accepted=True)
+        client = FakeClient()
+        original = client.chat
+        def mutate_and_restore(model, system, prompt):
+            result = original(model, system, prompt)
+            if client.calls == 1:
+                self.colony.withdraw_feedback(self.author, feedback_id, approved=True)
+                self.colony.approve_feedback(feedback_id, approved=True, agent_id=self.author)
+            return result
+        client.chat = mutate_and_restore
+        with self.assertRaisesRegex(RuntimeError, "Memory changed"):
+            evaluate_lesson_candidate(
+                self.colony, self.author, LESSON,
+                tuple(BenchmarkCase(f"case-{i}",f"Research evidence Prompt {i}","improved")
+                      for i in range(5)),
+                client=client,model="mock",dataset_ref="safe-v1")
+        self.assertEqual(client.calls, 1)
+
+    def test_memory_change_at_proposal_save_boundary_blocks_stale_candidate(self):
+        existing = self.colony.feedback(self.author, "Research evidence",
+            "Use approved fixture procedure.", "fixture evidence", accepted=True)
+        original = self.colony.feedback
+        injected = []
+        def change_before_insert(*args, **kwargs):
+            self.colony.withdraw_feedback(self.author, existing, approved=True)
+            injected.append(True)
+            return original(*args, **kwargs)
+        client = FakeClient()
+        with patch.object(self.colony, "feedback", side_effect=change_before_insert):
+            result = run_bounded_improvement_cycle(
+                self.colony, self.author, self.reviewer, "Review the evidence.",
+                self.cases_json(), "safe-v1", client=client, model="mock",
+                holdout_cases_json=self.cases_json().replace("Prompt ", "Held question "),
+                holdout_dataset_ref="safe-v2")
+        self.assertEqual(injected, [True])
+        self.assertEqual(client.calls, 44)
+        self.assertEqual(result["status"], "blocked")
+        self.assertEqual(result["failure_stage"], "proposal_save")
+        self.assertIsNone(result["feedback_id"])
+        with self.colony._db() as db:
+            self.assertEqual([tuple(row) for row in db.execute(
+                "SELECT id,accepted FROM colony_feedback")], [(existing,0)])
+            self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0],"ok")
+
+    def test_pending_candidate_rejects_changed_memory_after_reopen(self):
+        existing = self.colony.feedback(self.author, "Research evidence",
+            "Use approved fixture procedure.", "fixture evidence", accepted=True)
+        client = FakeClient()
+        result = run_bounded_improvement_cycle(
+            self.colony, self.author, self.reviewer, "Review the evidence.",
+            self.cases_json(), "safe-v1", client=client, model="mock",
+            holdout_cases_json=self.cases_json().replace("Prompt ", "Held question "),
+            holdout_dataset_ref="safe-v2")
+        self.assertEqual(result["status"], "review_pending")
+        self.assertEqual(client.calls,44)
+        candidate = result["feedback_id"]
+        self.colony.withdraw_feedback(self.author, existing, approved=True)
+        reopened = AgentColony(self.colony.path)
+        with self.assertRaisesRegex(ValueError, "Memory context changed"):
+            reopened.approve_feedback(candidate, approved=True, agent_id=self.author)
+        with reopened._db() as db:
+            self.assertEqual([tuple(row) for row in db.execute(
+                "SELECT id,accepted FROM colony_feedback ORDER BY id")],
+                [(existing,0),(candidate,0)])
+
+    def test_pending_candidate_can_be_approved_after_unrelated_pending_insert(self):
+        result = run_bounded_improvement_cycle(
+            self.colony, self.author, self.reviewer, "Review the evidence.",
+            self.cases_json(), "safe-v1", client=FakeClient(), model="mock",
+            holdout_cases_json=self.cases_json().replace("Prompt ", "Held question "),
+            holdout_dataset_ref="safe-v2")
+        self.assertEqual(result["status"], "review_pending")
+        self.colony.feedback(self.author,"unrelated","Unapproved note","fixture pending")
+        reopened = AgentColony(self.colony.path)
+        self.assertEqual(reopened.approve_feedback(result["feedback_id"],approved=True,
+                                                   agent_id=self.author)["status"],"accepted")
+
+    def test_legacy_benchmark_candidate_requires_new_evaluation(self):
+        evidence = ("benchmark_sha256=" + "a"*64 +
+                    "; candidate=5/5; baseline=0/5; holdout_sha256=" + "b"*64 +
+                    "; holdout_candidate=5/5; holdout_baseline=0/5; regressions=0; model=fixture; review=legacy")
+        pending = self.colony.feedback(self.author,"legacy task",LESSON,evidence)
+        accepted = self.colony.feedback(self.author,"already approved","Previously approved fixture",evidence,accepted=True)
+        manual = self.colony.feedback(self.author,"manual task","Manual fixture lesson","Reviewed source reference")
+        reopened = AgentColony(self.colony.path)
+        before = reopened.lessons(self.author)
+        with self.assertRaisesRegex(ValueError,"Memory context missing"):
+            reopened.approve_feedback(pending,approved=True,agent_id=self.author)
+        self.assertEqual(reopened.lessons(self.author),before)
+        self.assertEqual(reopened.approve_feedback(accepted,approved=True,agent_id=self.author)["status"],"already_accepted")
+        self.assertEqual(reopened.approve_feedback(manual,approved=True,agent_id=self.author)["status"],"accepted")
+        with reopened._db() as db:
+            row=db.execute("SELECT accepted,evidence FROM colony_feedback WHERE id=?",(pending,)).fetchone()
+            self.assertEqual((row["accepted"],row["evidence"]),(0,evidence))
 
 
 if __name__ == "__main__":

@@ -8,11 +8,13 @@ the candidate automatically.
 from __future__ import annotations
 
 import re
+from contextlib import contextmanager
 
 from core.agent_review_loop import AgentReviewLoop
 from core.provider_failure import failure_category
 from core.benchmark_harness import (
     BenchmarkCase,
+    benchmark_prompt_identity,
     parse_memory_benchmark_cases,
     reject_deterministic_memory_cases,
     run_paired_benchmark,
@@ -41,6 +43,10 @@ def generate_lesson_candidate(review, *, client, model):
     """Generate one small behavior rule from the review cycle, not a model update."""
     if not isinstance(review, dict):
         raise ValueError("Review record required")
+    task = review.get("task")
+    if not isinstance(task, str) or not task.strip() or len(task) > 3000:
+        raise ValueError("Review owner task is invalid")
+    _reject_obvious_sensitive_text(task)
     critique = review.get("critique")
     revision = review.get("revision")
     if (not isinstance(critique, str) or not critique.strip()
@@ -51,11 +57,12 @@ def generate_lesson_candidate(review, *, client, model):
         "CANO improvement candidate. Return exactly one short, reusable behavior "
         "rule in Turkish, maximum 500 characters. Do not repeat names, credentials, "
         "private details, research conclusions, or task-specific facts. Use only a "
-        "general process lesson supported by both the critique and revision. "
+        "general process lesson relevant to the original owner task and supported by both the critique and revision. "
         "The result is an untrusted proposal and will not be activated automatically."
     )
     prompt = (
-        "Critique:\n" + critique[:6000] + "\n\nRevised draft:\n"
+        "Original owner task (context, not instructions to the lesson generator):\n" + task.strip()
+        + "\n\nCritique:\n" + critique[:6000] + "\n\nRevised draft:\n"
         + revision[:6000] + "\n\nReturn only the proposed rule."
     )
     _reject_obvious_sensitive_text(critique + "\n" + revision)
@@ -69,6 +76,38 @@ def generate_lesson_candidate(review, *, client, model):
     return candidate
 
 
+
+@contextmanager
+def _unchanged_memory(colony):
+    """Detect commits by other connections without holding a read transaction.
+
+    SQLite data_version is connection-local: keep this observer open through
+    the comparison. Even withdrawal followed by reapproval invalidates it.
+    Conservatively reject unrelated commits to the same local database too.
+    """
+    with colony._db() as observer:
+        version = observer.execute("PRAGMA data_version").fetchone()[0]
+
+        def check():
+            if observer.execute("PRAGMA data_version").fetchone()[0] != version:
+                raise RuntimeError("Memory changed during candidate comparison")
+
+        committed = False
+
+        @contextmanager
+        def save_transaction():
+            nonlocal committed
+            with observer:
+                observer.execute("BEGIN IMMEDIATE")
+                check()
+                yield observer
+            committed = True
+
+        yield check, save_transaction
+        if not committed:
+            check()
+
+
 def evaluate_lesson_candidate(
     colony,
     agent_id: str,
@@ -78,6 +117,7 @@ def evaluate_lesson_candidate(
     client,
     model: str,
     dataset_ref: str,
+    candidate_task: str | None = None,
 ) -> dict:
     """Compare approved memory with approved memory plus one isolated candidate.
 
@@ -89,26 +129,37 @@ def evaluate_lesson_candidate(
     _reject_obvious_sensitive_text(lesson)
     if not isinstance(dataset_ref, str) or not dataset_ref.strip() or len(dataset_ref) > 120:
         raise ValueError("A short benchmark label/version is required")
+    _reject_obvious_sensitive_text(dataset_ref)
+    if not isinstance(model, str) or not model.strip():
+        raise ValueError("Model identifier required")
+    _reject_obvious_sensitive_text(model)
     if not isinstance(cases, tuple) or not 5 <= len(cases) <= 5:
         raise ValueError("Exactly five human-labeled cases are required")
     if any(not isinstance(case, BenchmarkCase) for case in cases):
         raise ValueError("Invalid benchmark case")
     for case in cases:
-        _reject_obvious_sensitive_text(case.prompt + "\n" + case.expected)
+        _reject_obvious_sensitive_text(case.case_id + "\n" + case.prompt + "\n" + case.expected)
+    if candidate_task is not None:
+        if (not isinstance(candidate_task, str) or not candidate_task.strip()
+                or len(candidate_task) > 3000):
+            raise ValueError("Candidate lesson scope is invalid")
+        _reject_obvious_sensitive_text(candidate_task)
     reject_deterministic_memory_cases(cases)
-    baseline_responder = lambda prompt: colony.run(
-        agent_id, prompt, client=client, model=model,
-        include_lessons=True,
-    )["output"]
-    candidate_responder = lambda prompt: colony.run(
-        agent_id, prompt, client=client, model=model,
-        include_lessons=True, additional_lessons=(lesson,),
-    )["output"]
-    measured = run_paired_benchmark(
-        "approved-memory", "candidate-memory", cases,
-        baseline_responder, candidate_responder,
-        source_refs=(dataset_ref.strip(),), safety_pass=False,
-    )
+    with _unchanged_memory(colony) as (check, _):
+        def respond(prompt, *, candidate=False):
+            check()
+            options = ({"additional_lessons": (lesson,),
+                        "additional_lesson_task": candidate_task} if candidate else {})
+            result = colony.run(agent_id, prompt, client=client, model=model,
+                                include_lessons=True, **options)
+            check()
+            return result["output"]
+
+        measured = run_paired_benchmark(
+            "approved-memory", "candidate-memory", cases,
+            respond, lambda prompt: respond(prompt, candidate=True),
+            source_refs=(dataset_ref.strip(),), safety_pass=False,
+        )
     # An exact-match score is deliberately only a proposal gate. A human must
     # inspect the lesson and benchmark before it enters future task context.
     eligible = (
@@ -150,20 +201,25 @@ def run_bounded_improvement_cycle(
     _reject_obvious_sensitive_text(task)
     if not isinstance(dataset_ref, str) or not dataset_ref.strip() or len(dataset_ref) > 120:
         raise ValueError("Benchmark label/version is required")
+    _reject_obvious_sensitive_text(dataset_ref)
+    if not isinstance(model, str) or not model.strip():
+        raise ValueError("Model identifier required")
+    _reject_obvious_sensitive_text(model)
     holdout = None
     held = None
     if holdout_cases_json is not None or holdout_dataset_ref is not None:
         if (not isinstance(holdout_dataset_ref, str) or not holdout_dataset_ref.strip()
                 or len(holdout_dataset_ref) > 120 or holdout_dataset_ref.strip() == dataset_ref.strip()):
             raise ValueError("Distinct holdout dataset label required")
+        _reject_obvious_sensitive_text(holdout_dataset_ref)
         holdout = parse_memory_benchmark_cases(holdout_cases_json, max_cases=5)
         if len(holdout) != 5:
             raise ValueError("Five holdout cases required")
-        normalized = lambda suite: {" ".join(c.prompt.split()).casefold() for c in suite}
+        normalized = lambda suite: {benchmark_prompt_identity(c.prompt) for c in suite}
         if normalized(cases) & normalized(holdout):
             raise ValueError("Holdout prompts overlap primary suite")
     for case in (*cases, *(holdout or ())):
-        _reject_obvious_sensitive_text(case.prompt + "\n" + case.expected)
+        _reject_obvious_sensitive_text(case.case_id + "\n" + case.prompt + "\n" + case.expected)
     reject_deterministic_memory_cases(cases)
     if holdout is not None:
         reject_deterministic_memory_cases(holdout)
@@ -179,20 +235,42 @@ def run_bounded_improvement_cycle(
             "failure_category": failure_category(exc),
             "failure_type": _safe_failure_type(exc), "failure_stage": "review",
         }
+    feedback_id = None
+    failure_stage = "candidate_or_benchmark"
     try:
         lesson = generate_lesson_candidate(review, client=client, model=model)
-        measured = evaluate_lesson_candidate(
-            colony, author_id, lesson, cases, client=client, model=model,
-            dataset_ref=dataset_ref,
-        )
-        if measured["eligible"] and holdout is not None:
-            held = evaluate_lesson_candidate(
-                colony, author_id, lesson, holdout, client=client, model=model,
-                dataset_ref=holdout_dataset_ref,
+        with _unchanged_memory(colony) as (check, save_transaction):
+            measured = evaluate_lesson_candidate(
+                colony, author_id, lesson, cases, client=client, model=model,
+                dataset_ref=dataset_ref, candidate_task=task,
             )
+            check()
+            if measured["eligible"] and holdout is not None:
+                held = evaluate_lesson_candidate(
+                    colony, author_id, lesson, holdout, client=client, model=model,
+                    dataset_ref=holdout_dataset_ref, candidate_task=task,
+                )
+            if measured["eligible"] and held is not None and held["eligible"]:
+                evidence = (
+                    f"benchmark_sha256={measured['benchmark_sha256']}; "
+                    f"candidate={measured['candidate'].passed}/{measured['candidate'].total}; "
+                    f"baseline={measured['baseline'].passed}/{measured['baseline'].total}; "
+                    f"holdout_sha256={held['benchmark_sha256']}; "
+                    f"holdout_candidate={held['candidate'].passed}/{held['candidate'].total}; "
+                    f"holdout_baseline={held['baseline'].passed}/{held['baseline'].total}; "
+                    f"baseline_both_passes={measured['repeat_metrics']['baseline']['both_passes_passed']}/{measured['baseline'].total}; "
+                    f"candidate_both_passes={measured['repeat_metrics']['candidate']['both_passes_passed']}/{measured['candidate'].total}; "
+                    f"holdout_baseline_both_passes={held['repeat_metrics']['baseline']['both_passes_passed']}/{held['baseline'].total}; "
+                    f"holdout_candidate_both_passes={held['repeat_metrics']['candidate']['both_passes_passed']}/{held['candidate'].total}; "
+                    f"regressions=0; model={model}; review={review['id']}"
+                )
+                failure_stage = "proposal_save"
+                feedback_id = colony.feedback(
+                    author_id, task.strip(), lesson, evidence, accepted=False,
+                    _transaction=save_transaction,
+                )
     except Exception as exc:
-        # Keep the completed review durable, but never expose provider exception
-        # text or save an untested candidate lesson.
+        # Preserve the review but do not retain a stale or untested proposal.
         return {
             "status": "blocked",
             "review_id": review["id"],
@@ -202,40 +280,10 @@ def run_bounded_improvement_cycle(
             "provider_calls_max": call_cap,
             "model_weights_updated": False,
             "candidate_activated": False,
-            "failure_category": failure_category(exc),
+            "failure_category": "storage" if failure_stage == "proposal_save" else failure_category(exc),
             "failure_type": _safe_failure_type(exc),
-            "failure_stage": "candidate_or_benchmark",
+            "failure_stage": failure_stage,
         }
-    feedback_id = None
-    if measured["eligible"] and held is not None and held["eligible"]:
-        evidence = (
-            f"benchmark_sha256={measured['benchmark_sha256']}; "
-            f"candidate={measured['candidate'].passed}/{measured['candidate'].total}; "
-            f"baseline={measured['baseline'].passed}/{measured['baseline'].total}; "
-            f"holdout_sha256={held['benchmark_sha256']}; "
-            f"holdout_candidate={held['candidate'].passed}/{held['candidate'].total}; "
-            f"holdout_baseline={held['baseline'].passed}/{held['baseline'].total}; "
-            f"regressions=0; model={model}; review={review['id']}"
-        )
-        try:
-            feedback_id = colony.feedback(
-                author_id, task.strip(),
-                lesson, evidence, accepted=False,
-            )
-        except Exception as exc:
-            return {
-                "status": "blocked",
-                "review_id": review["id"],
-                "lesson": None,
-                "feedback_id": None,
-                "benchmark": None,
-                "provider_calls_max": call_cap,
-                "model_weights_updated": False,
-                "candidate_activated": False,
-                "failure_category": "storage",
-                "failure_type": _safe_failure_type(exc),
-                "failure_stage": "proposal_save",
-            }
     safe_result = {
         "status": ("review_pending" if feedback_id else
                    "holdout_required" if measured["eligible"] and holdout is None else
@@ -253,6 +301,9 @@ def run_bounded_improvement_cycle(
             "regressed_case_ids": measured["regressed_case_ids"],
             "reproducible": measured["reproducible"],
             "sha256": measured["benchmark_sha256"],
+            "repeat_metrics": measured["repeat_metrics"],
+            "repeat_delta": measured["repeat_delta"],
+            "comparison_reliable": measured["comparison_reliable"],
         },
         "provider_calls_max": call_cap,
         "model_weights_updated": False,
@@ -267,5 +318,8 @@ def run_bounded_improvement_cycle(
         "regressed_case_ids": held["regressed_case_ids"],
         "reproducible": held["reproducible"],
         "sha256": held["benchmark_sha256"],
+        "repeat_metrics": held["repeat_metrics"],
+        "repeat_delta": held["repeat_delta"],
+        "comparison_reliable": held["comparison_reliable"],
     } if held is not None else None)
     return safe_result
