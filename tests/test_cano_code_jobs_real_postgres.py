@@ -616,7 +616,7 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
                 # real signed verification runs in the separate PG17/18 jobs.
                 cur.execute("CREATE SCHEMA cano_context_proof")
                 cur.execute("CREATE FUNCTION cano_context_proof.verified_owner() RETURNS text "
-                            "LANGUAGE sql STABLE AS $ SELECT current_setting('cano.owner_key',true) $")
+                            "LANGUAGE sql STABLE AS 'SELECT current_setting(''cano.owner_key'',true)'")
                 cur.execute("REVOKE ALL ON FUNCTION cano_context_proof.verified_owner() FROM PUBLIC")
                 cur.execute("GRANT USAGE ON SCHEMA cano_context_proof TO cano_job_test_app")
                 cur.execute("GRANT EXECUTE ON FUNCTION cano_context_proof.verified_owner() TO cano_job_test_app")
