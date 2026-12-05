@@ -1,0 +1,53 @@
+{
+  "project": "CANO Lab R56",
+  "upstream": "5e23740a225b8374d315a8b246394608e90e4aee",
+  "status": "ZERO_INITIAL_TORQUE_LOCAL_ENCODER_CONDITIONAL_VALIDATION",
+  "source": {
+    "sha256": "08bb036654b3344fc2b68bfd32402148f69fcbbad181ba478877fb6068fd2c72",
+    "manifest": 57,
+    "regression_passed": 10
+  },
+  "results": {
+    "zero_initial_torque_cases": 28,
+    "matched_R55": 20,
+    "new_cases": 8,
+    "all_passed": 28,
+    "final_validation_runs": 38,
+    "final_validation_steps": 163665,
+    "normal_steps": 102200,
+    "long_steps": 24650,
+    "cycles": 8,
+    "hold_error_rad": 0.051907349339546584,
+    "motion_error_rad": 0.021911511177615473,
+    "peak_shoulder_Nm": 0.6426317683184237,
+    "peak_elbow_Nm": 0.48407701529804603,
+    "min_tension_N": 8.036117155443051,
+    "clip": 0,
+    "limit_violations": 0,
+    "half_step_steps": 7300,
+    "half_step_error_rad": 0.05550024003428095,
+    "fault_tests": 8,
+    "initial_gate_rejections": 3,
+    "latched_motion_stops": 3,
+    "short_outages_handled": 2,
+    "phase_stop_ramp_s": 0.3,
+    "post_stop_max_speed_upper_rad_s": 0.05,
+    "covered_piecewise_linear_segments": 23091916,
+    "geometry_candidates": 0,
+    "min_gap_mm": 2.7630561892999923
+  },
+  "tests": {
+    "passed": 11,
+    "manifest": 58,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R56_Cold_Start_Network_Validation.zip",
+    "bytes": 60605351,
+    "sha256": "601b3d69476e56e8c053b4cb0d907ec6dc32b49b0c2800626c7cfde171267184",
+    "library_file_id": "libfile_6a2b69a720c0819196c5180f07c95988"
+  },
+  "limitations": "Known initial position and velocity, instantaneous quantized local encoder independent of external network, functioning actuator with synthetic lag, no physical loss of power, braking, local sensor fault or real firmware. Finite scenarios and synthetic motion. R54 proxy envelope clearance only; OEM servo/chassis attachment, cable crimp strength, actual grasp/contact, thermal and fatigue remain open. No physical or integrated virtual acceptance.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
