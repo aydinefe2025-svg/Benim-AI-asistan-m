@@ -282,6 +282,37 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
 
 
 
+    def test_dormant_audit_rejects_table_truncate_and_trigger_privileges(self):
+        """Run the exact catalog query in the opt-in disposable PG fixture."""
+        from pathlib import Path
+        script = (Path(__file__).resolve().parents[1] /
+                  "scripts" / "cano_dormant_worker_audit.sql").read_text()
+        query = script[script.index("WITH role_state AS ("):script.index("\nCOMMIT;")]
+        with psycopg.connect(self.admin_url) as conn:
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT count(*) FROM pg_roles WHERE rolname='cano_autodev_worker'")
+                    self.assertEqual(cur.fetchone()[0], 0)
+                    cur.execute("CREATE ROLE cano_autodev_worker NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE")
+                    cur.execute("GRANT UPDATE (attempts,branch_name,commit_sha,finished_at,"
+                                "pr_url,reason_code,started_at,status,updated_at) "
+                                "ON public.cano_code_jobs TO cano_autodev_worker")
+                    cur.execute(query)
+                    self.assertEqual(cur.fetchone()[1:3], ("PASS", []))
+                    for privilege in ("TRUNCATE", "TRIGGER"):
+                        with self.subTest(privilege=privilege):
+                            # Grant metadata only in this disposable rollback transaction.
+                            cur.execute("GRANT " + privilege + " ON public.cano_code_jobs TO cano_autodev_worker")
+                            cur.execute(query)
+                            status, blockers = cur.fetchone()[1:3]
+                            cur.execute("REVOKE " + privilege + " ON public.cano_code_jobs FROM cano_autodev_worker")
+                            self.assertEqual(status, "BLOCKED")
+                            self.assertIn("broad_dml", blockers)
+                    cur.execute(query)
+                    self.assertEqual(cur.fetchone()[1:3], ("PASS", []))
+            finally:
+                conn.rollback()
+
     def test_release_receipt_requires_all_existing_stage_fields(self):
         """Execute the exact deployed-stage guard expressions on real PostgreSQL."""
         import re
