@@ -18,6 +18,14 @@ ID=re.compile(r"[a-zA-Z0-9_.:-]{1,128}")
 def _fingerprint(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(",",":")).encode()).hexdigest()
 
+def _unique_saved_fields(pairs):
+    out={}
+    for key,value in pairs:
+        if key in out:
+            raise ValueError("duplicate saved step field")
+        out[key]=value
+    return out
+
 class OfflineMotor:
     def __init__(self,colony,journal,*,scope,approved_agents):
         if type(scope) is not str or not 1 <= len(scope) <= 128 or not scope.strip():
@@ -73,7 +81,7 @@ class OfflineMotor:
                 raise ValueError("invalid saved step sequence")
             action,agent,limit,_=steps[expected_pos]
             try:
-                value=json.loads(raw)
+                value=json.loads(raw,object_pairs_hook=_unique_saved_fields)
             except (ValueError,TypeError) as exc:
                 raise ValueError("invalid saved step JSON") from exc
             if (type(value) is not dict or set(value)!={"action","agent_id","ids","site"}
