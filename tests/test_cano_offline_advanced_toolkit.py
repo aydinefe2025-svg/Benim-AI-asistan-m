@@ -99,7 +99,8 @@ class FailureJournalTest(unittest.TestCase):
                 list(pool.map(write,range(20)))
             self.assertEqual(m.FailureJournal(path,scope="owner").counts(),{"motor:timeout":5})
             other=Path(tmp)/"unrelated.sqlite3"
-            with sqlite3.connect(other) as db:
+            from contextlib import closing
+            with closing(sqlite3.connect(other)) as db, db:
                 db.execute("CREATE TABLE keep_me(x TEXT)")
                 db.execute("INSERT INTO keep_me VALUES('untouched')")
             before=other.read_bytes()
