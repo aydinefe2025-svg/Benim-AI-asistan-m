@@ -486,7 +486,12 @@ class AgentColony:
                 f"WHERE accepted=1 AND agent_id IN ({placeholders}) ORDER BY id DESC",
                 lineage
             ).fetchall()
-        unique_evidence = {row["evidence"].strip() for row in rows if row["evidence"].strip()}
+        # SQLite TEXT affinity does not prevent BLOBs or blank legacy records.
+        # A corrupt approved record must not certify learning readiness.
+        if any(type(row[k]) is not str or not row[k].strip()
+               for row in rows for k in ("lesson", "evidence")):
+            raise ValueError("Malformed approved feedback; readiness cannot be certified")
+        unique_evidence = {row["evidence"].strip() for row in rows}
         return {
             "agent_id": agent_id,
             "accepted_lessons": len(rows),
