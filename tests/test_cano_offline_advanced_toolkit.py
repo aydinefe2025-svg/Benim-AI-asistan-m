@@ -170,3 +170,38 @@ class ScientificToolkitTest(unittest.TestCase):
             m.simulate_heat_1d(100,1,1000,1000)
         with self.assertRaises(ValueError):
             m.simulate_heat_1d(True,100,100,100)
+
+
+class ResourceOptimizationTest(unittest.TestCase):
+    def test_exact_budget_against_independent_enumeration(self):
+        import itertools
+        import random
+        self.assertTrue(hasattr(m,"optimize_portfolio"),"Exact budget optimizer missing")
+        rng=random.Random(1226)
+        for trial in range(100):
+            rows=[("item-"+str(i),rng.randint(1,10),rng.randint(0,20))
+                  for i in range(rng.randint(0,9))]
+            budget=rng.randint(0,25)
+            feasible=[]
+            for mask in itertools.product((False,True),repeat=len(rows)):
+                chosen=[row for row,flag in zip(rows,mask) if flag]
+                cost=sum(row[1] for row in chosen)
+                value=sum(row[2] for row in chosen)
+                if cost<=budget:
+                    feasible.append((-value,cost,tuple(sorted(row[0] for row in chosen))))
+            expected=min(feasible)
+            actual=m.optimize_portfolio(rows,budget)
+            self.assertEqual((-actual["value"],actual["cost"],tuple(actual["selected"])),expected)
+            self.assertEqual(actual,m.optimize_portfolio(list(reversed(rows)),budget))
+        self.assertEqual(m.optimize_portfolio([("a",6,9),("b",5,8),("c",5,8)],10),
+                         {"selected":["b","c"],"cost":10,"value":16})
+
+    def test_budget_invalid_inputs(self):
+        self.assertTrue(hasattr(m,"optimize_portfolio"),"Exact budget optimizer missing")
+        for rows,budget in [
+                ([("a",0,1)],1),([("a",1,-1)],1),
+                ([("a",1,2),("a",1,3)],2),([("a",True,1)],1),
+                ([],True),([],20001),([("x"+str(i),1,1) for i in range(101)],1)]:
+            with self.subTest(rows=len(rows),budget=budget):
+                with self.assertRaises(ValueError):
+                    m.optimize_portfolio(rows,budget)
