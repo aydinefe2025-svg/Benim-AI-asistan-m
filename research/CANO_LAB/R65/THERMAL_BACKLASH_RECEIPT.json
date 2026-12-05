@@ -1,0 +1,65 @@
+{
+  "project": "CANO Lab R65",
+  "upstream": "7a6933a25d68d80bfd5dcd180773c5aa438586d4",
+  "status": "THERMAL_TOLERANCE_AND_REDUCED_CONTACT_SCREEN",
+  "source": {
+    "sha256": "8426a7d9cac5103df7cc35fb340db52d7a96abcc64c4de5ab66d19ff3b705526",
+    "manifest": 32
+  },
+  "results": {
+    "assumed_temperature_C": [
+      0,
+      80
+    ],
+    "reference_C": 20,
+    "alpha_per_K": [
+      0.000011,
+      0.000013
+    ],
+    "form_mm": 0.002,
+    "corners_per_candidate": 128,
+    "old_bore_mm": 9.02,
+    "old_AF_tolerance_mm": 0.005,
+    "old_min_clearance_mm": -0.0013678,
+    "old_nonpositive_corners": 3,
+    "new_bore_mm": 9.024,
+    "new_AF_tolerance_mm": 0.003,
+    "new_min_clearance_mm": 0.0066322,
+    "new_nonpositive_corners": 0,
+    "new_max_lash_deg": 0.459753553645826,
+    "negative_control_BREP_mm3": 0.02134875743508502,
+    "new_control_BREP_mm3": 0,
+    "selected_pass": 100,
+    "selected_steps": 52000,
+    "selected_max_drift_rad": 0.05558404315885224,
+    "selected_max_tail_rad_s": 0.009937847808427798,
+    "minimum_hold_margin_Nm": 0.07431656415311505,
+    "wide_9026_pass": 40,
+    "wide_9026_max_drift_rad": 0.055584072295408515,
+    "wide_9028_pass": 40,
+    "wide_9028_max_drift_rad": 0.058051035779704496,
+    "total_runs": 180,
+    "total_steps": 84000,
+    "cad_poses": 5,
+    "changed_pairs": 1485,
+    "penetrations": 0,
+    "integrated_solids": 128,
+    "coupon_pass": 16,
+    "delta_mass_vs_R63B_g": 0.07789506703254752,
+    "new_rotor_inertia_kgm2": 7.562797973855241e-7
+  },
+  "tests": {
+    "passed": 11,
+    "manifest": 27,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R65_Thermal_Backlash_Validation.zip",
+    "bytes": 12751470,
+    "sha256": "4152f6e0a7400fe8f731a94a1b8b99b46dfaf9d6d126d184c95a175ab8781839",
+    "library_file_id": "libfile_9c721867e38081919fad8861ed8254e2"
+  },
+  "limitations": "Interrupted R65 raw outputs unavailable; this fresh replay does not reproduce earlier wider-candidate failure claims. 9.024 is most tested candidate, not optimum. Assumed steel expansion and AF/form tolerance, no actual manufacturing or thermal measurement. R64 reduced-order contact with R63B archived motion and mass matrix; updated mass/inertia not integrated. No fresh forward robot motion/collision, actual elastic contact stress, actuator, OEM chassis, common neck, cable pullout, grasp or fatigue verification.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
