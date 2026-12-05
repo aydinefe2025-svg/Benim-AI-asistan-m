@@ -1,0 +1,57 @@
+{
+  "project": "CANO Lab R72",
+  "upstream": "bd17788a659ff3a339c95f800cd9ff38e51dfda6",
+  "status": "TWO_ELASTIC_BODY_PATCH_CONTACT_SCREEN_NO_STRENGTH_ACCEPTANCE",
+  "source": {
+    "r71_sha256": "3518c794b80375791d5d6dc14061da9377e7f0188f8edd36a6cbdbbcce38caa2",
+    "manifest": 23
+  },
+  "results": {
+    "configurations": 3,
+    "cases": 108,
+    "two_body_cases": 72,
+    "spring_proxy_cases": 36,
+    "replay_cases": 36,
+    "replay_pressure_error_MPa": 0,
+    "shaft_tetrahedra": 46080,
+    "key_tetrahedra": 6720,
+    "patches": 48,
+    "key_dimensions_mm": [
+      2,
+      2,
+      8
+    ],
+    "key_radius_mm": 0.3,
+    "nominal_gap_mm": 0.025,
+    "E_MPa": 210000,
+    "nu": 0.3,
+    "combined_load_3x_Nm": [
+      16.07445,
+      2.073382053238214
+    ],
+    "pressure_24_patch_proxy_MPa": 584.0865239029105,
+    "pressure_24_patch_two_body_zero_gap_MPa": 1183.4669969478523,
+    "pressure_24_patch_two_body_nominal_gap_MPa": 1876.4370306804428,
+    "pressure_48_patch_two_body_zero_gap_MPa": 2043.6140698552454,
+    "pressure_48_patch_two_body_nominal_gap_MPa": 3295.922097430456,
+    "shaft_48_patch_nominal_gap_1x_VM_MPa": 1100.1214306607149,
+    "max_patch_negative_gap_mm": 1.1723366282953562e-8,
+    "max_torque_error_Nmm": 3.637978807091713e-12,
+    "max_complementarity_Nmm": 7.411383465932276e-7,
+    "max_relative_FE_residual": 4.15654174626557e-13
+  },
+  "tests": {
+    "passed": 15,
+    "manifest": 17,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R72_Two_Body_Contact_Validation.zip",
+    "bytes": 407782,
+    "sha256": "e65d28866636babdc14bfdea6542c8ea935807efcd903d743c88d042ad0b32c2",
+    "library_file_id": "libfile_14aadfeab0b0819185935dad45a88d22"
+  },
+  "limitations": "Constant-section shaft coupon and rounded key extrusion, ideal fixed shaft end and key outer face fixed relative to ideal rotating hub. Patch-average single-flank frictionless linearized contact; no full shaft, actual hub, nonlinear plasticity or actual load path. Local peak not converged; no strength acceptance. No new CAD or robot motion. First mismatched contact area rejected and fixed by common face extent. Actual actuator, OEM chassis, shared mechanical failure, cable/grasp and fatigue remain open.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
