@@ -278,6 +278,21 @@ def main():
             assert not cur.fetchone()[0]
     with psycopg.connect(url("agent_task_app")) as conn:
         assert not conn.execute("SELECT has_table_privilege(current_user,'public.cano_failure_events','SELECT')").fetchone()[0]
+    # RLS filtering alone cannot distinguish a rejected signature from an empty account.
+    from unittest.mock import patch
+    invalid_env = {"CANO_OWNER_PROOF_KEYS_JSON":json.dumps({"memory_runtime_app":keys["agent_task_app"]})}
+    with patch.dict(os.environ,invalid_env):
+        for operation in (journal.counts,journal.verify_schema,
+                          lambda:journal.record("event-denied","solver","timeout")):
+            try:
+                operation()
+            except PermissionError:
+                pass
+            else:
+                raise AssertionError("Rejected journal proof must raise PermissionError")
+    assert journal.counts()=={"solver:timeout":1}
+    assert PostgresFailureJournal(url("memory_runtime_app"),owner_key=owner_b).counts()=={}
+    print("SIGNED_FAILURE_JOURNAL_REJECTION_PASS: wrong signature explicitly rejected, valid empty account distinguished")
     print("SIGNED_FAILURE_JOURNAL_PASS: real verifier, owner isolation, reopen, idempotent replay, unsigned and altered context rejected, append-only grants")
 
 
