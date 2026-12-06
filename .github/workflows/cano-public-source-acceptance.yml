@@ -62,3 +62,49 @@ jobs:
           assert result["claim_verified"] is False
           print("PUBLIC_SOURCE_RETRIEVAL_PASS; not scientific claim verification")
           PY
+
+  ncbi-live-fallback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Prove actual NCBI fallback after injected primary timeout
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import time
+          from core import europepmc_evidence as reader
+          calls = []
+          def fetch(url):
+              if url.startswith(reader.BASE):
+                  calls.append("primary_timeout")
+                  raise TimeoutError("Controlled primary timeout; not a real Europe PMC outage")
+              if url.startswith(reader.NCBI_ID):
+                  kind = "ncbi_id"
+              elif url.startswith(reader.NCBI_OAI):
+                  kind = "ncbi_oai"
+              else:
+                  raise AssertionError("Unexpected endpoint")
+              calls.append(kind)
+              start = time.monotonic()
+              raw = reader._fixed_host_fetch(url)
+              print(f"{kind}: bytes={len(raw)}, seconds={time.monotonic()-start:.2f}", flush=True)
+              return raw
+          doi = "10.1371/journal.pone.0303005"
+          result = reader.read_publication_evidence(doi, fetch=fetch, query="preprint discovery evaluation analysis")
+          assert calls == ["primary_timeout", "ncbi_id", "ncbi_oai"], calls
+          assert result["doi"] == doi
+          assert result["title"].rstrip(".").casefold() == "Enabling preprint discovery, evaluation, and analysis with Europe PMC".casefold()
+          assert result["url"] == "https://pmc.ncbi.nlm.nih.gov/articles/PMC11426508/"
+          assert result["status"] == "full_text_excerpt"
+          assert 1 <= len(result["excerpt"].strip()) <= 900
+          assert result["claim_verified"] is False
+          print(json.dumps({k:result[k] for k in ("doi","title","url","status","claim_verified")}, sort_keys=True))
+          print("NCBI_LIVE_FALLBACK_PASS", flush=True)
+          PY
