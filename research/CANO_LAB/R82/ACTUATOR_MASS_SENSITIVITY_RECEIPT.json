@@ -1,0 +1,51 @@
+{
+  "project": "CANO Lab R82",
+  "upstream": "5d58d95a9913ffa5076cb0b3b96333e53efdf931",
+  "status": "AXIAL_ADDED_MASS_SENSITIVITY_CONDITIONAL",
+  "source_sha256": {
+    "r81": "68b4e4907d25e4a57f4444baa11d6dace46649951febd2fb59fdf5cb8775858b",
+    "r80": "840c0055b977de489c9d194706e839022abea0ec5bd53bfd127bb785bd041f0d"
+  },
+  "r81_reverified": 20,
+  "results": {
+    "mass_pairs": 12,
+    "runs": 7680,
+    "pass": 7672,
+    "new_mass_runs": 7040,
+    "new_mass_pass": 7032,
+    "baseline_runs": 640,
+    "rejected": [
+      {
+        "fixed_g": 60,
+        "moving_g": 30,
+        "passed": 636,
+        "rotor_um": 50.495614863813856
+      },
+      {
+        "fixed_g": 80,
+        "moving_g": 40,
+        "passed": 636,
+        "rotor_um": 50.409895416596584
+      }
+    ],
+    "candidate": {
+      "fixed_g": 10,
+      "moving_g": 5,
+      "passed": 640,
+      "rotor_um": 45.011954889867795,
+      "dual_peak_N": 80.6551247762138
+    },
+    "nonmonotone": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R82_Actuator_Mass_Sensitivity.zip",
+    "sha256": "1b25ba7137ec33c43fe0eebd1085cd00169f391abfe39c0f56aff5eba5ceb654",
+    "bytes": 145900,
+    "library_file_id": "libfile_9645ddc173408191bbfeeee1e5eca684",
+    "manifest": 9,
+    "crc": true
+  },
+  "limitations": "Assumed increments per caliper; unchanged actuator force and damper laws; discrete axial-only reduced model. No actual hardware selection, CAD, coupled robot dynamics, continuous mass envelope, fatigue or production qualification. Aggregation verifier initially counted integer loss flags, corrected to bool; rerun passed. No TDD red-green implementation claim.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
