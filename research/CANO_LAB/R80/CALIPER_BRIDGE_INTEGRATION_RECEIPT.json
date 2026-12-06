@@ -1,0 +1,74 @@
+{
+  "project": "CANO Lab R80",
+  "upstream": "2f1e8350d6685ee031d18f602e10b25fb8b64ff0",
+  "status": "CALIPER_BRIDGE_NOMINAL_CAD_INTEGRATION_AND_CONDITIONAL_GUIDE_DRAG_SCREEN",
+  "source": {
+    "r79_sha256": "92a9ee15f83362b55e09623e8ce4764d99d309d1b6b7a51ece3995194ba3ebff",
+    "r79_manifest": 37,
+    "r76_sha256": "db875754484686ad5f30a3ab655a9a9d6fc01799349706c2fd52bd73f0e53771",
+    "r76_manifest": 43
+  },
+  "results": {
+    "old_swap_interferences": 16,
+    "local_poses": 4,
+    "local_changed_pairs": 5072,
+    "local_penetrations": 0,
+    "integrated_poses": 4,
+    "integrated_max_solids": 110,
+    "integrated_changed_pairs": 9482,
+    "integrated_penetrations": 0,
+    "step_roundtrips": 8,
+    "guide_sweep_pairs": 416,
+    "guide_sweep_penetrations": 0,
+    "positive_restraint_probes": 4,
+    "overtravel_negative_cases": 2,
+    "old_bridge_volume_mm3": 12491.082679658186,
+    "new_bridge_volume_mm3": 6723.726074669842,
+    "local_frame_mass_g": [
+      28.970042812482987,
+      29.02293888615602
+    ],
+    "moving_jaw_mass_g": 13.321456924688908,
+    "rotor_mass_g": 7.933947995816637,
+    "drag_bounds_N": [
+      0,
+      10,
+      20,
+      30
+    ],
+    "cumulative_cases": [
+      320,
+      640,
+      960,
+      1280
+    ],
+    "cumulative_pass": [
+      320,
+      640,
+      920,
+      1176
+    ],
+    "conditional_max_dual_reaction_N": 78.72450540152151,
+    "conditional_max_travel_um": 42.67335632008336,
+    "conditional_min_capacity_Nm": 0.7088361225750462,
+    "conditional_guide_normal_N": 116.48152173913044,
+    "conditional_mu_limit": 0.08585052676763434,
+    "conditional_nominal_lug_pressure_MPa": 25.884782608695655
+  },
+  "tests": {
+    "passed": 21,
+    "manifest": 28,
+    "crc": true,
+    "fresh_replays": 2,
+    "half_step_sensitivity": 2
+  },
+  "archive": {
+    "name": "CANO_Lab_R80_Caliper_Bridge_Integration.zip",
+    "bytes": 19018499,
+    "sha256": "840c0055b977de489c9d194706e839022abea0ec5bd53bfd127bb785bd041f0d",
+    "library_file_id": "libfile_0c7bbb6c8d208191b42635d0d2282a97"
+  },
+  "limitations": "Nominal changed-pair checks and sampled guide envelope, not complete continuous robot collision or actual chassis proof. Local axial mass update only. No new full robot forward or angular stop simulation. Real damper/actuator, rod retention, guide friction, material strength, bearing loads, OEM mounting, cable/grasp and fatigue open. Assumed internal damping 4800–6000 Ns/m unverified. First verification count used integer truthy loss code, fixed with bool conversion; rejected log retained. Production and integrated virtual acceptance false.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
