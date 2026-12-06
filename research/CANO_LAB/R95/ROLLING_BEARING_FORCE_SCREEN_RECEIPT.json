@@ -1,0 +1,53 @@
+{
+  "project": "CANO Lab R95",
+  "upstream": "55963f26c93c53421a98a86e081eda666d0a3eac",
+  "status": "MIXED_ROLLING_BEARING_ENVELOPE_AND_DYNAMIC_FORCE_SCREEN_CONDITIONAL",
+  "results": {
+    "peak_cam_N": 283.2990534441006,
+    "peak_spring_N": 111.36115816659309,
+    "peak_left_N": 215.71431160834362,
+    "peak_right_N": 178.94590000235004,
+    "vector_equilibrium_max_error_N": 5.684341886080802e-14,
+    "catalog_candidates": 3,
+    "selected_left": "EZO 694ZZ",
+    "selected_right": "EZO MR104ZZ",
+    "static_catalog_to_radial_load_ratios": [
+      1.60860907842787,
+      1.5088359107219231
+    ],
+    "assumed_screen_threshold": 1.5,
+    "partial_mass_g": 13.423520350522363,
+    "remaining_proxy_budget_g": 1.5764796494776367,
+    "nominal_cad_pairs": 84,
+    "intersections": 0,
+    "step_readbacks": 14,
+    "assembly_readbacks": 2,
+    "rotating_CAD_inertia_peak_Nmm": 0.6613280586456546,
+    "dynamic_screen": {
+      "total": 240,
+      "passed": 220,
+      "failed": 20,
+      "points_per_case": 1001,
+      "pass_by_ms": {
+        "10": 45,
+        "12": 55,
+        "15": 60,
+        "20": 60
+      },
+      "upper_inertia_10ms_pass": 0,
+      "upper_inertia_10ms_total": 12
+    },
+    "verification_tests": 10
+  },
+  "archive": {
+    "name": "CANO_Lab_R95_Rolling_Bearing_Force_Screen.zip",
+    "bytes": 1093331,
+    "sha256": "7f76c602639cb297b70ce44603de1f34a72254f96aa5085eb376c25d3661022b",
+    "manifest": 50,
+    "crc": true,
+    "library_file_id": "libfile_10cf1ad72bb881919b8bce56f53ecf10"
+  },
+  "limitations": "Catalog capacity and reference mass, not bearing approval. MR104ZZ and 694ZZ direct product pages inaccessible during retrieval; manufacturer indexed data used. Nominal 7-solid envelope assembly excludes follower, spring, housing, latch and damper. Mass includes nominal spring and follower/pin. Static screening ratio 1.5 assumed, no shock/axial load/preload. Prescribed cubic/quintic motion, assumed spring effective mass and bearing inertia/loss; not free dynamics, no measured friction. 10 ms gate incomplete; slower timing not approved. No new robot dynamics, FEA, material, cable, grasp, fatigue or physical qualification.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
