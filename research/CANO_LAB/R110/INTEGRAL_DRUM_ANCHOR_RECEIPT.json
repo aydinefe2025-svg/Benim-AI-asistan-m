@@ -1,0 +1,54 @@
+{
+  "project": "CANO Lab R110",
+  "upstream": "f56bb5b58f8c00afcad407250284a44e1185fac5",
+  "status": "INTEGRAL_DRUM_ANCHOR_LOCAL_GEOMETRY_PASS_ASSEMBLY_HYPOTHESIS",
+  "results": {
+    "source_manifest": 31,
+    "removed_solids": 2,
+    "changed_solids": 5,
+    "valid_solids": 112,
+    "variants": 4,
+    "catalog_head_sizes_mm": [
+      1.7,
+      2,
+      2.3
+    ],
+    "selected_socket_radius_mm": 1.22,
+    "nominal_radial_ligament_mm": 0.755,
+    "drum_removed_volume_mm3": 7.175043773357629,
+    "changed_pairs": 545,
+    "interferences": 0,
+    "head_fit": 6,
+    "head_tangential_probes": 18,
+    "head_axial_probes": 6,
+    "head_insertion_initial": [
+      32,
+      90
+    ],
+    "head_insertion_preassembly": [
+      90,
+      90
+    ],
+    "cap_insertion_intermediate": [
+      24,
+      30
+    ],
+    "cap_insertion_preassembly": [
+      30,
+      30
+    ],
+    "cap_retention_probes": 8,
+    "verification_checks": 130
+  },
+  "archive": {
+    "name": "CANO_Lab_R110_Integral_Drum_Anchor.zip",
+    "bytes": 666581,
+    "sha256": "4e4bee57457c2c2b4c2c911b65cc272fc0998172220776dca5dd217e991f0e36",
+    "manifest": 19,
+    "crc": true,
+    "library_status": "upload_failed_container_path_not_found"
+  },
+  "limitations": "Nominal local CAD only, isolated head/cap insertion paths with identified parts omitted; full flexible cable insertion and reassembly of omitted covers/supports not verified. Retention probes are positive Boolean overlap, not actual load strength. Radial ligament is nominal radial calculation, not minimum section or FEA. Catalog compatibility, swage strength, fatigue, full robot, other open subsystems not qualified. Test-after checks, no TDD claim.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
