@@ -33,6 +33,21 @@ CREATE TABLE public.cano_failure_events (
 ALTER TABLE public.cano_failure_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.cano_failure_events FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.cano_failure_events FROM PUBLIC;
+-- Production owner has public-schema default DML grants. Strip only known
+-- runtime defaults on this new table; do not change global defaults or siblings.
+DO $journal_acl$
+DECLARE runtime_role text;
+BEGIN
+    FOR runtime_role IN
+        SELECT rolname FROM pg_catalog.pg_roles
+        WHERE rolname IN ('memory_runtime_app','cano_runtime_rw',
+                          'cano_snapshot_runtime','organism_lab_runtime')
+    LOOP
+        EXECUTE format('REVOKE ALL PRIVILEGES ON public.cano_failure_events FROM %I',
+                       runtime_role);
+    END LOOP;
+END
+$journal_acl$;
 CREATE POLICY cano_failure_owner_read ON public.cano_failure_events
     FOR SELECT TO memory_runtime_app
     USING (owner_key=(SELECT cano_context_proof.verified_owner()));
