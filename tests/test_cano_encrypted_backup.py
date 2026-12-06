@@ -331,6 +331,31 @@ class EncryptedBackupTests(unittest.TestCase):
                         self.root / 'nonexistent.canoenc',
                         target_db_url_env='RESTORE_URL', confirm=True)
 
+    def test_restore_rejects_active_source_dns_trailing_dot_alias(self):
+        target = "postgresql://owner:fake@db.example/cano_restore_active"
+        source = "postgresql://owner:fake@db.example.:5432/cano_restore_active"
+        with patch.dict(os.environ, {"DATABASE_URL": source, "RESTORE_URL": target}, clear=True):
+            with patch("cano_encrypted_backup._decrypt_from_file") as decrypt:
+                with self.assertRaisesRegex(BackupError, "differ from all active source"):
+                    restore_to_empty_database(self.root / "nonexistent.canoenc",
+                        target_db_url_env="RESTORE_URL", confirm=True)
+                decrypt.assert_not_called()
+
+    def test_restore_refuses_ambiguous_live_and_target_uri_before_archive_access(self):
+        target = "postgresql://owner:fake@db.example/cano_restore_active"
+        source = "postgresql://owner:fake@db.example/other"
+        for live, dest, reason in (
+            (source + "?dbname=cano_restore_active", target, "Invalid configured source database URL"),
+            (source + "?hostaddr=127.0.0.1", target, "Invalid configured source database URL"),
+            (source, target + "?host=elsewhere.example", "Invalid isolated restore target"),
+        ):
+            with self.subTest(reason=reason), patch.dict(os.environ, {"DATABASE_URL": live, "RESTORE_URL": dest}, clear=True):
+                with patch("cano_encrypted_backup._decrypt_from_file") as decrypt:
+                    with self.assertRaisesRegex(BackupError, reason):
+                        restore_to_empty_database(self.root / "nonexistent.canoenc",
+                            target_db_url_env="RESTORE_URL", confirm=True)
+                    decrypt.assert_not_called()
+
     def test_failing_pg_dump_removes_partial_ciphertext(self):
         bad=self.root/'bad.py'
         bad.write_text('#!'+sys.executable+'\nimport sys\nsys.stdout.buffer.write(b"PGDMP partial")\nsys.exit(2)\n')
