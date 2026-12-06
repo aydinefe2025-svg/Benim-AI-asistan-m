@@ -1,0 +1,37 @@
+{
+  "project": "CANO Lab R94",
+  "upstream": "de04b7f990ec22f9ab32dc195a2a373fdbea9c6e",
+  "status": "LOCAL_D_SHAFT_INSERTION_GEOMETRY_PASS_FRICTION_GATE_OPEN",
+  "results": {
+    "source_R93_manifest": 28,
+    "step_parts": 7,
+    "nominal_pairs_pass": 21,
+    "nominal_pairs_total": 21,
+    "isolated_insertion_pass": 100,
+    "isolated_insertion_total": 100,
+    "section_tolerance_corners_pass": 16,
+    "section_tolerance_corners_total": 16,
+    "section_tolerance_mm": 0.005,
+    "forced_rotation_probes": 8,
+    "cam_roller_pose_pass": 9,
+    "initial_blocked_overlap_mm3": 1.2448416958764392,
+    "revised_overlap_mm3": 0,
+    "partial_mass_g": 10.509806764338496,
+    "remaining_mass_g": 4.490193235661504,
+    "optimistic_journal_mu_limit": 0.004193312764376072,
+    "optimistic_journal_mu_limit_with_old_inertia": 0.003104158606427988,
+    "min_force_at_mu_0_005_N": 274.1824075750973,
+    "verification_checks": 13
+  },
+  "archive": {
+    "name": "CANO_Lab_R94_Drive_Shaft_Assembly.zip",
+    "bytes": 673692,
+    "sha256": "733feea13f0000d59bb0eba7fe2c5a4990cd0644045022f4f532767d678d751e",
+    "manifest": 26,
+    "crc": true,
+    "library_file_id": "libfile_3e19a4dab2c081918546e78fc7eff78d"
+  },
+  "limitations": "Only local nominal CAD and separate axial insertion paths; D-section restraint is geometric, not a torque strength test. No axial retention or actual bearings, housing, spring attachment, latch or damper. Mass uses assumed densities. Friction screen assumes total journal load equal to cam normal and excludes other loads/losses; inertia comparison uses old R93 estimate. No new full robot simulation, FEA, cable fatigue, grasp or physical acceptance. Initial interactive execution request unsupported, regular local execution completed. Main branch unchanged.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
