@@ -436,6 +436,81 @@ def plan_dependency_resources(rows, dependencies, cpu, memory, gpu):
     return {"estimated_duration":elapsed,"batches":batches}
 
 
+def compare_model_measurements(cases, rows, max_cost, min_accuracy):
+    """Rank supplied matched repeat observations, not authenticated model runs."""
+    max_cost = _integer(max_cost, 0)
+    min_accuracy = _integer(min_accuracy, 0, 100)
+    names = [_label(c) for c in _items(cases)]
+    if not 1 <= len(names) <= 50 or len(set(names)) != len(names):
+        raise ValueError("Expected one to fifty distinct case IDs")
+    expected = {(case, repeat) for case in names for repeat in (1, 2)}
+    models = {}
+    for model, case, repeat, correct, latency, cost in _rows(rows, 6):
+        model, case = _label(model), _label(case)
+        repeat = _integer(repeat, 1, 2)
+        if (case, repeat) not in expected or type(correct) is not bool:
+            raise ValueError("Unexpected case or result")
+        observations = models.setdefault(model, {})
+        if (case, repeat) in observations:
+            raise ValueError("Repeated observation")
+        observations[case, repeat] = (correct, _integer(latency, 0), _integer(cost, 0))
+    if not models:
+        raise ValueError("Expected model observations")
+    result, eligible = {}, []
+    for model, observations in sorted(models.items()):
+        if observations.keys() != expected:
+            raise ValueError("Incomplete matched observations")
+        both = sum(observations[c,1][0] and observations[c,2][0] for c in names)
+        cost = sum(item[2] for item in observations.values())
+        latency = Fraction(sum(item[1] for item in observations.values()), len(expected))
+        ok = cost <= max_cost and 100*both >= min_accuracy*len(names)
+        result[model] = {"both_passed":both,"total_cases":len(names),
+                         "total_cost":cost,"mean_latency_ms":str(latency),"eligible":ok}
+        if ok:
+            eligible.append((-both,cost,latency,model))
+    return {"ranked":[item[-1] for item in sorted(eligible)],"models":result,
+            "actual_calls":0,"measurements_verified":False}
+
+
+def analyze_small_image(encoded):
+    """Decode a small single-frame PNG/JPEG and measure luma locally.
+
+    Only RGB or grayscale, no transparency, no semantic interpretation.
+    Limits intentionally match the bounded JSON owner workspace.
+    """
+    import base64
+    import binascii
+    from io import BytesIO
+    import warnings
+    from PIL import Image
+    if type(encoded) is not str or not 1 <= len(encoded) <= 15000:
+        raise ValueError("Invalid encoded image length")
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(BytesIO(raw), formats=["PNG","JPEG"]) as img:
+                if (img.format not in {"PNG","JPEG"} or img.mode not in {"L","RGB"}
+                        or not 1 <= img.width <= 512 or not 1 <= img.height <= 512
+                        or getattr(img,"n_frames",1) != 1 or "transparency" in img.info):
+                    raise ValueError("Unsupported image shape or mode")
+                img.verify()
+            with Image.open(BytesIO(raw), formats=["PNG","JPEG"]) as img:
+                img.load()
+                fmt, width, height = img.format, img.width, img.height
+                luma = img.convert("L")
+                histogram = luma.histogram()
+                luma.close()
+    except (ValueError, OSError, SyntaxError, binascii.Error,
+            Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
+        raise ValueError("Invalid or unsupported image") from exc
+    populated = [i for i,count in enumerate(histogram) if count]
+    return {"format":fmt,"width":width,"height":height,
+            "min_luma":min(populated),"max_luma":max(populated),
+            "mean_luma":str(Fraction(sum(i*n for i,n in enumerate(histogram)),width*height)),
+            "histogram":histogram,"semantic_recognition":False,"provider_calls":0}
+
+
 # Local event journal. Scope is bound by trusted callers; it is not a login
 # mechanism or protection against someone with filesystem access.
 class FailureJournal:
