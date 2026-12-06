@@ -1,0 +1,59 @@
+{
+  "project": "CANO Lab R79",
+  "upstream": "c8dcf67177b756e45bf1fb0bca645b4ad2ea825e",
+  "status": "FLOATING_CALIPER_LOCAL_CAD_AND_CONDITIONAL_DYNAMICS_DIRECT_SWAP_REJECTED",
+  "sources": {
+    "r76_sha256": "db875754484686ad5f30a3ab655a9a9d6fc01799349706c2fd52bd73f0e53771",
+    "r77_sha256": "4d8c35cba6c20019583f4e33bc7fa2a88d1e476af482df152f8adc59d0dd7a19",
+    "r78_sha256": "b753fa6456faeb9df81bd69cbd072c06303ef08c109323e7a7b0b988419fb842"
+  },
+  "results": {
+    "local_max_solids": 12,
+    "local_poses": 5,
+    "local_pairs": 287,
+    "local_penetrations": 0,
+    "internal_closure_stop_mm": 0.5,
+    "negative_stop_interferences": 3,
+    "direct_fit_poses": 4,
+    "direct_fit_pairs": 4406,
+    "direct_fit_interferences": 16,
+    "direct_swap_accepted": false,
+    "preliminary_cases": 240,
+    "conditional_axial_cases": 320,
+    "conditional_axial_pass": 320,
+    "healthy_cases": 64,
+    "fault_cases": 256,
+    "assumed_internal_damping_Ns_m": [
+      4800,
+      6000
+    ],
+    "max_dual_reaction_N": 78.6846789489428,
+    "max_rotor_travel_m": 0.00004262675986643248,
+    "max_frame_travel_m": 0.0005575522718515656,
+    "min_missing_pad_backing_gap_m": 0.0002727946316385965,
+    "max_internal_stop_N": 283.8509863402455,
+    "min_healthy_capacity_Nm": 0.7088363066751537,
+    "max_momentum_error_Ns": 6.776263578034403e-19,
+    "half_step_extremes": 4,
+    "angular_cases": 80,
+    "angular_pass": 80,
+    "angular_steps": 80000,
+    "max_angular_drift_rad": 0.038023037009150995,
+    "max_angular_tail_rad_s": 8.010807434066791e-10,
+    "min_hold_margin_Nm": 0.0766650821371847
+  },
+  "tests": {
+    "passed": 16,
+    "manifest": 37,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R79_Floating_Caliper_Validation.zip",
+    "bytes": 15542255,
+    "sha256": "92a9ee15f83362b55e09623e8ce4764d99d309d1b6b7a51ece3995194ba3ebff",
+    "library_file_id": "libfile_c321898bd320819185a5668db77bee05"
+  },
+  "limitations": "Local CAD coupon only. Existing bridge and two screws collide in direct swap. Actuator, physical damper, guides, mounting, strength, thermal behavior and actual bearing loads unverified. 4800–6000 Ns/m internal damping is an assumed requirement, not measured or packaged. Full pad disappearance only, not partial damage or jam. Separate axial model supplies healthy torque profile to old R76 angular model; no full coupling or fresh forward dynamics with new mass. Generic bearing screen is not EZO approval. No production or integrated virtual acceptance.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
