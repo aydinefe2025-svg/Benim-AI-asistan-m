@@ -126,13 +126,33 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 app.run()
                 app.selectbox[0].select("Gelişmiş motorlar").run()
                 self.assertFalse(app.exception,app.exception)
-                self.assertEqual(len(app.selectbox[1].options),25)
+                self.assertEqual(len(app.selectbox[1].options),26)
                 for action,args,expected in cases:
                     choose(action)
                     submit(json.dumps(args))
                     self.assertEqual(len(app.json),1)
                     self.assertEqual(json.loads(app.json[0].value)["result"],expected)
                     self.assertEqual(json.loads(app.json[0].value)["provider_calls"],0)
+                import base64
+                from io import BytesIO
+                from PIL import Image
+                def template_image(rows):
+                    image=Image.new("L",(len(rows[0]),len(rows)))
+                    image.putdata([v for row in rows for v in row])
+                    buf=BytesIO()
+                    image.save(buf,format="PNG")
+                    return base64.b64encode(buf.getvalue()).decode("ascii")
+                shape=template_image([[255,0],[255,255]])
+                other=template_image([[255,255],[0,255]])
+                choose("recognize_image_template")
+                submit(json.dumps([shape,[["L",shape],["other",other]],128,"bright",5,5]))
+                self.assertEqual(json.loads(app.json[0].value)["result"]["label"],"L")
+                submit(json.dumps([shape,[["A",shape],["B",shape]],128,"bright",5,5]))
+                self.assertEqual(json.loads(app.json[0].value)["result"]["status"],"ambiguous")
+                self.assertIsNone(json.loads(app.json[0].value)["result"]["label"])
+                submit(json.dumps(["bad!",[["A",shape]],128,"bright",5,5]))
+                self.assertTrue(app.error)
+                self.assertFalse(app.json)
                 choose("analyze_small_image")
                 submit(json.dumps(["iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNIAQAAZgBleqDGkgAAAABJRU5ErkJggg=="]))
                 image_result=json.loads(app.json[0].value)["result"]
