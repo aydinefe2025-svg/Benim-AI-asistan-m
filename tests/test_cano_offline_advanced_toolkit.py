@@ -235,3 +235,64 @@ class ResourceOptimizationTest(unittest.TestCase):
             with self.subTest(rows=len(rows),budget=budget):
                 with self.assertRaises(ValueError):
                     m.optimize_portfolio(rows,budget)
+
+
+class EvidenceReasoningV1Tests(unittest.TestCase):
+    def test_evidence_intervals_preserve_provenance_and_conflicts(self):
+        self.assertTrue(hasattr(m,"audit_evidence_intervals"),"Evidence interval audit missing")
+        rows=[["pressure","s1","Pa",9,11],["pressure","s2","Pa",10,12],
+              ["pressure","s1","Pa",9,11],["temperature","s3","K",1,2],
+              ["temperature","s4","K",4,5]]
+        actual=m.audit_evidence_intervals(rows)
+        self.assertEqual(actual, {
+            "pressure":{"unit":"Pa","status":"compatible","intersection":[10,11],
+                        "sources":[["s1",9,11],["s2",10,12]]},
+            "temperature":{"unit":"K","status":"disjoint","intersection":None,
+                           "sources":[["s3",1,2],["s4",4,5]]}})
+        self.assertEqual(m.audit_evidence_intervals(list(reversed(rows))),actual)
+        self.assertEqual(m.audit_evidence_intervals([["x","a","mm",0,0]])["x"]["status"],"single_source")
+        for invalid in ([["x","a","mm",2,1]],
+                        [["x","a","mm",0,1],["x","b","cm",0,1]],
+                        [["x","a","mm",0,1],["x","a","mm",0,2]],
+                        [["x","a","mm",True,1]]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                m.audit_evidence_intervals(invalid)
+
+    def test_interval_difference_is_conservative_not_probability(self):
+        self.assertTrue(hasattr(m,"interval_difference"),"Interval uncertainty motor missing")
+        self.assertEqual(m.interval_difference([10,12],[3,5]),
+                         {"difference":[5,9],"relation":"above"})
+        self.assertEqual(m.interval_difference([3,5],[10,12]),
+                         {"difference":[-9,-5],"relation":"below"})
+        self.assertEqual(m.interval_difference([1,3],[3,4]),
+                         {"difference":[-3,0],"relation":"overlap"})
+        for invalid in ([2,1],[True,2],[0],[float("inf"),2]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                m.interval_difference(invalid,[0,1])
+
+    def test_hypothesis_path_returns_sources_and_rejects_cycles(self):
+        self.assertTrue(hasattr(m,"causal_hypothesis_path"),"Provenance hypothesis graph missing")
+        edges=[["heat","stress","s2"],["heat","stress","s1"],
+               ["heat","stress","s1"],["stress","crack","s3"]]
+        expected={"status":"hypothesis_path","causation_verified":False,
+                  "path":["heat","stress","crack"],
+                  "links":[["heat","stress",["s1","s2"]],["stress","crack",["s3"]]]}
+        self.assertEqual(m.causal_hypothesis_path(edges,"heat","crack"),expected)
+        self.assertEqual(m.causal_hypothesis_path(list(reversed(edges)),"heat","crack"),expected)
+        self.assertEqual(m.causal_hypothesis_path(edges,"crack","heat")["path"],[])
+        for invalid in (edges+[["crack","heat","s4"]],edges+[["z","z","s5"]]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                m.causal_hypothesis_path(invalid,"heat","crack")
+
+    def test_pareto_front_excludes_dominated_and_over_budget(self):
+        self.assertTrue(hasattr(m,"pareto_front"),"Multi-objective optimizer missing")
+        rows=[["a",3,9,4],["b",5,11,2],["c",4,8,5],
+              ["d",3,9,4],["e",9,20,0],["f",1,2,9]]
+        expected=["a","b","d"]
+        self.assertEqual(m.pareto_front(rows,6,5),expected)
+        self.assertEqual(m.pareto_front(list(reversed(rows)),6,5),expected)
+        self.assertEqual(m.pareto_front(rows,0,0),[])
+        for invalid in ([["a",1,2,3],["a",2,3,4]],[["a",-1,2,3]],
+                        [["a",1,2,True]]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                m.pareto_front(invalid,6,5)
