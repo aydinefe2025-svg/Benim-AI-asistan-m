@@ -14,9 +14,10 @@ import json
 import os
 from pathlib import Path
 import tempfile
-from urllib.parse import unquote, urlsplit
+from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler
 
+from scripts.cano_pg_backup import _libpq_env_from_uri
 from scripts.cano_encrypted_backup import (
     BackupError, restore_to_empty_database, verify_encrypted_backup,
 )
@@ -48,17 +49,25 @@ class AcceptanceBlocked(RuntimeError):
     """Safe, nonsecret reason for refusing an incomplete recovery."""
 
 
-def _identity(url: str) -> tuple[str, str, int]:
+def _validated_database_env(url: str) -> dict:
+    # psycopg uses process libpq defaults; the subprocess restore strips them.
+    # Refuse ambient settings rather than let the two paths resolve differently.
+    if any(key.startswith("PG") and key != "PGSSLMODE" and value
+           for key, value in os.environ.items()):
+        raise AcceptanceBlocked("database_identity_unverified")
     try:
-        parsed = urlsplit(url)
-        host = (parsed.hostname or "").lower().rstrip(".")
-        db = unquote(parsed.path[1:])
-        port = parsed.port or 5432
-        if parsed.scheme not in ("postgres", "postgresql") or not host or not db:
-            raise ValueError("incomplete")
-        return host, db, port
-    except (ValueError, TypeError):
+        env = _libpq_env_from_uri(url, os.environ)
+        host = env["PGHOST"]
+        if any(char in host for char in (",", "%", "\\")):
+            raise ValueError("ambiguous host")
+        return env
+    except (BackupError, ValueError, TypeError):
         raise AcceptanceBlocked("database_identity_unverified") from None
+
+
+def _identity(url: str) -> tuple[str, str, int]:
+    env = _validated_database_env(url)
+    return env["PGHOST"].lower().rstrip("."), env["PGDATABASE"], int(env["PGPORT"])
 
 
 def _safe_download_url(raw: str, pinned_host: str) -> str:
@@ -124,10 +133,10 @@ def _download_ciphertext(raw_url: str, pinned_host: str, destination: Path,
 
 def _connect_database(dsn: str):
     import psycopg
-    host, _, _ = _identity(dsn)
-    # A remote source or restore target must never silently downgrade to
-    # an unencrypted PostgreSQL connection (libpq default is sslmode=prefer).
-    mode = "prefer" if host in ("localhost", "127.0.0.1", "::1") else "require"
+    env = _validated_database_env(dsn)
+    host = env["PGHOST"]
+    # Preserve stronger explicitly selected TLS and the existing local default.
+    mode = env.get("PGSSLMODE", "prefer" if host in ("localhost", "127.0.0.1", "::1") else "require")
     return psycopg.connect(dsn, connect_timeout=15, sslmode=mode)
 
 
