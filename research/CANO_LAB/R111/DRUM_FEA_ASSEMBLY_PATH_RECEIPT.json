@@ -1,0 +1,63 @@
+{
+  "project": "CANO Lab R111",
+  "upstream": "280fdb78c5d2e30fd722402f585c82866faec600",
+  "status": "NOMINAL_CAP_COVER_FASTENER_PATHS_PASS_LOCAL_FEA_NOT_CONVERGED",
+  "source_R110_library_recovered": "libfile_fb1b514db3fc819192ed663c5477822e",
+  "results": {
+    "source_manifest": 18,
+    "source_CRC": true,
+    "rejected_axial_orders": 6,
+    "rejected_short_cover_directions": 12,
+    "corrected_discrete_positions": 288,
+    "corrected_discrete_pass": 288,
+    "exact_swept_solids": 8,
+    "swept_pairs": 876,
+    "swept_interference": 0,
+    "cover_subdivisions": 120,
+    "cover_subdivision_pass": 120,
+    "coarse_box_rejects": 2,
+    "fea": {
+      "mesh_mm": [
+        0.65,
+        0.45,
+        0.32
+      ],
+      "elements": [
+        1213,
+        3452,
+        8891
+      ],
+      "global_peak_MPa": [
+        96.75961451934398,
+        83.40182951848054,
+        110.48382634639594
+      ],
+      "root_p95_MPa": [
+        74.68550529248805,
+        67.5118395441309,
+        68.33980796236546
+      ],
+      "displacement_um": [
+        0.6647787792754327,
+        0.47550462233045365,
+        0.4889812065015841
+      ],
+      "force_N": 286.181097755447,
+      "E_MPa": 200000,
+      "nu": 0.3,
+      "peak_converged": false
+    },
+    "verification_checks": 63
+  },
+  "archive": {
+    "name": "CANO_Lab_R111_Drum_FEA_Assembly_Path.zip",
+    "bytes": 25846,
+    "sha256": "77188a98adc77bce1cebfb945fc6c9ab7dcee47549b731bafebe6ac559f41511",
+    "manifest": 26,
+    "crc": true,
+    "library_file_id": "libfile_f15b9f1d77e48191ae99037ca8051671"
+  },
+  "limitations": "R110 CAD unchanged. Nominal rigid translations, volumetric intersection threshold 1e-7 mm3. Does not establish actual screw/tool access, tolerance, flexible cable mounting or human assembly. Local cropped linear elastic FEA assumes distributed socket wall load, fixed crop boundaries and steel-like elastic constants; load surface varies with voxel mesh. No peak convergence, measured strength, contact or fatigue acceptance. Valve/thermal, spring/latch, grasp, full robot dynamics and physical acceptance open. Test-after checks; not TDD.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
