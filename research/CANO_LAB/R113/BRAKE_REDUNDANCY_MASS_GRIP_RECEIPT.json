@@ -1,0 +1,104 @@
+{
+  "project": "CANO Lab R113",
+  "upstream": "a54103477aeb8c63f8d9877778b73a61af73fc9d",
+  "status": "COUPLED_REDUNDANCY_CAPACITY_AND_MASS_SCREEN_CONDITIONAL",
+  "results": {
+    "source_content_hashes": 84,
+    "old_distinct_states": 22,
+    "baseline": [
+      44,
+      44
+    ],
+    "one_entire_brake_lost": [
+      0,
+      264
+    ],
+    "added_30g_fault": [
+      154,
+      154
+    ],
+    "degraded": [
+      116,
+      154
+    ],
+    "higher_capacity": [
+      153,
+      154
+    ],
+    "light_backup": [
+      146,
+      154
+    ],
+    "light_both": [
+      154,
+      154
+    ],
+    "new_distinct_states": 26,
+    "updated_one_channel": {
+      "pass": 182,
+      "total": 182,
+      "excursion_rad": 0.04823926914352683,
+      "stop_s": 0.03,
+      "effective_capacity_Nm": [
+        1.02,
+        1.02,
+        0.8451156,
+        1.02,
+        1.02,
+        1.02
+      ]
+    },
+    "updated_both": {
+      "pass": 182,
+      "total": 182,
+      "excursion_rad": 0.02151123686623629,
+      "stop_s": 0.02,
+      "peak_Nm": [
+        1.872,
+        1.512,
+        1.31241481,
+        0.72,
+        0.096,
+        0.048
+      ]
+    },
+    "forward_15": {
+      "pass": 10,
+      "total": 10,
+      "steps": 36500,
+      "clip": 0,
+      "peak_Nm": 0.732112294460576,
+      "error_rad": 0.047900134180727326
+    },
+    "forward_30": {
+      "pass": 5,
+      "total": 10,
+      "steps": 36500,
+      "clip": 7,
+      "peak_Nm": 0.7986674213653132
+    },
+    "grip": {
+      "samples": 36500,
+      "max_force_N": 1.383770465335445,
+      "per_jaw_N_mu_02_factor_2": 6.918852326677225,
+      "max_p95_acc_difference": 0.0007935269758095203
+    },
+    "fault_runs": 1442,
+    "half_steps": 9,
+    "half_class_changes": [
+      "higher_capacity"
+    ],
+    "verification_checks": 1587
+  },
+  "archive": {
+    "name": "CANO_Lab_R113_Brake_Redundancy_Mass_Grip.zip",
+    "bytes": 20435922,
+    "sha256": "4680c28d7c8e758974b033173ddf7c24a43566393e35871824405edc7b6696c9",
+    "manifest": 41,
+    "crc": true,
+    "library_file_id": "libfile_e43d793e19b88191a7b168b78e339d31"
+  },
+  "limitations": "Ideal impulse capacity, sampled initial conditions, mass sphere proxies, no actual additional brakes or new CAD. Updated one/both channel scenarios assume same availability across all axes; mixed single channel failure and common-cause independence unproven. 0.1 s only. One earlier candidate changes acceptance at half timestep. Grasp point-load requirement only, assumed friction and factor, no contact or object torque. Prior FEA, real brake/latch, valve/thermal/sealing, cable/fatigue and full physical qualification remain open. Post-test checks; no independent team or TDD claim.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
