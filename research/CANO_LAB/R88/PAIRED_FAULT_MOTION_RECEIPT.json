@@ -1,0 +1,39 @@
+{
+  "project": "CANO Lab R88",
+  "upstream": "2fae7135f859fab011f77d3b7ee0c79e8b97f46c",
+  "status": "LOCAL_PAIRED_FAULT_MOTION_SWEEP_COMPLETE",
+  "results": {
+    "pass": 2560,
+    "total": 2560,
+    "matched_tolerance_scenarios": 64,
+    "peak_speed_states": 5,
+    "first_completed": 880,
+    "resumed": 1680,
+    "main_steps": 1024000000,
+    "final_halfstep_pass": 6,
+    "final_halfstep_total": 6,
+    "negative_rejected": true,
+    "final_audit_steps": 5200000,
+    "max_rotor_um": 25,
+    "max_frame_um": 528.6164175130403,
+    "max_dual_N": 52.5,
+    "max_angle_rad": 0.05302526421531684,
+    "max_tail_rad_s": 0,
+    "min_capacity_Nm": 2.102990864845902,
+    "min_failed_pad_backgap_m": 0.0003013835824869597,
+    "max_guide_drag_N": 18.211059237298684,
+    "max_angle_halfstep_diff_rad": 4.085290735665603e-7,
+    "failed_impulse": 0
+  },
+  "archive": {
+    "name": "CANO_Lab_R88_Paired_Fault_Motion.zip",
+    "bytes": 55516,
+    "sha256": "cb56e27e13f8f1d628e630dc8c5c9967d77c9796a7141b5455f7036863873c03",
+    "manifest": 15,
+    "crc": true,
+    "library_file_id": "libfile_86ae7a8bbc1c8191b936c2b4cea02f1d"
+  },
+  "limitations": "Two local axial calipers with common locked angular coordinate and proportional torque allocation; matched tolerances only; no separate rotor angular clearance or full multi-axis fault model. Failed channel gets zero torque credit after pad loss; assumes R87 friction, delay, stiffness and nominal mass proxies. Initial serial sweep timed out, checkpoint resume completed all remaining scenarios; initial sample and partial audit not counted as main new cases. No new CAD, actual components, FEA, fatigue, grasp or physical tests. Test-after verification, no TDD claim.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
