@@ -1,0 +1,70 @@
+{
+  "project": "CANO Lab R101",
+  "upstream": "7c3029f37179380b046f505e228b4f011e7302ba",
+  "status": "LOCAL_DAMPER_JOINT_CAD_AND_STEADY_FLOW_SCREEN_CONDITIONAL",
+  "results": {
+    "variants": 2,
+    "solids_each": 16,
+    "nominal_moving_comparisons": 720,
+    "interferences": 0,
+    "verification_A": 45,
+    "verification_B": 40,
+    "seal_retention_probes": 2,
+    "variant_A": {
+      "engagement_mm": 1.5,
+      "pass": 12,
+      "total": 36,
+      "pass_at_25MPa": 0
+    },
+    "variant_B": {
+      "tie_diameter_mm": 2,
+      "engagement_mm": 2,
+      "pass": 40,
+      "total": 45,
+      "selected_pass": 27,
+      "selected_total": 27,
+      "preload_N": [
+        280,
+        320
+      ],
+      "min_clamp_N": 18.064803768429726,
+      "max_tensile_MPa": 196.76895269429474,
+      "max_nominal_thread_shear_MPa": 76.2655006345959,
+      "max_face_pressure_MPa": 124.66476065270486,
+      "dry_mass_g": 5.333451115205477,
+      "arithmetic_subtotal_g": 24.489827483895734,
+      "remaining_25g": 0.5101725161042658
+    },
+    "flow": {
+      "initial_cases": 3159,
+      "designs": 2296,
+      "conditions_per_design": 32940,
+      "full_pass_designs": 273,
+      "selected_L_mm": 45,
+      "selected_c0": 5350,
+      "selected_c_Ns_m": [
+        4919.032274752103,
+        5897.2720213477905
+      ],
+      "selected_pass": 32940,
+      "selected_total": 32940,
+      "selected_d_mm": [
+        0.25356580713252475,
+        0.36645292308023947
+      ],
+      "nominal_d_mm": 0.30504550852992335,
+      "max_dp_MPa": 13.859106702995941
+    }
+  },
+  "archive": {
+    "name": "CANO_Lab_R101_Damper_Joint_Flow.zip",
+    "bytes": 535982,
+    "sha256": "467edd6dd4d467c00a97b1f6f2e457ac3cc259a68fe3bec2fd3b24ec46fd0db1",
+    "manifest": 55,
+    "crc": true,
+    "library_file_id": "libfile_b5cbe2cfce4c8191851ad8fe2af0eaa8"
+  },
+  "limitations": "Separate nominal CAD candidates, open bypass, seal and thread envelopes only; no real valve, cartridge, capillary packaging, mounting, material, pressure qualification, FEA, fatigue, actual preload or leakage measurement. Flow screen assumes steady thin-gap leakage, viscosity and K range; no continuous or transient proof. No new full robot dynamics, latch, spring connection, cable, grasp, physical tests. Test-after verification, not TDD.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
