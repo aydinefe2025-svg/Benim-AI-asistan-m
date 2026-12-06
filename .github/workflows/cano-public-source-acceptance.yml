@@ -32,7 +32,8 @@ jobs:
           logging.basicConfig(level=logging.INFO)
           def observed_fetch(url):
               start = time.monotonic()
-              kind = 'search' if '/search?' in url else 'full_text'
+              kind = ('search' if '/search?' in url else 'ncbi_id' if '/idconv/' in url
+                      else 'ncbi_oai' if '/api/oai/' in url else 'full_text')
               try:
                   raw = reader._fixed_host_fetch(url)
               except (OSError, ValueError) as exc:
@@ -55,7 +56,8 @@ jobs:
           assert result["doi"] == doi
           assert result["title"].rstrip(".").casefold() == expected_title.casefold()
           assert result["status"] == "full_text_excerpt"
-          assert result["url"] == "https://europepmc.org/articles/PMC11426508"
+          assert result["url"] in ("https://europepmc.org/articles/PMC11426508",
+                                   "https://pmc.ncbi.nlm.nih.gov/articles/PMC11426508/")
           assert 1 <= len(result["excerpt"].strip()) <= 900
           assert result["claim_verified"] is False
           print("PUBLIC_SOURCE_RETRIEVAL_PASS; not scientific claim verification")
