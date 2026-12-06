@@ -355,3 +355,55 @@ class ExperimentTwinResourceV1Tests(unittest.TestCase):
                                   (rows,[["A","A"]],3,4,1)]:
             with self.subTest(rs=rs,ds=ds,cpu=cpu,ram=ram,gpu=gpu),self.assertRaises(ValueError):
                 m.plan_dependency_resources(rs,ds,cpu,ram,gpu)
+
+
+class KnowledgeModelVisionV1Tests(unittest.TestCase):
+    def test_paired_model_ranking_requires_complete_repeated_case_matrix(self):
+        self.assertTrue(hasattr(m,"compare_model_measurements"),"Matched model comparison missing")
+        cases=["c1","c2"]
+        rows=[["A","c1",1,True,10,2],["A","c1",2,True,12,2],
+              ["A","c2",1,True,10,2],["A","c2",2,False,12,2],
+              ["B","c1",1,True,20,1],["B","c1",2,True,20,1],
+              ["B","c2",1,True,20,1],["B","c2",2,True,20,1]]
+        expected={"ranked":["B","A"],"models":{
+            "A":{"both_passed":1,"total_cases":2,"total_cost":8,"mean_latency_ms":"11","eligible":True},
+            "B":{"both_passed":2,"total_cases":2,"total_cost":4,"mean_latency_ms":"20","eligible":True}},
+            "actual_calls":0,"measurements_verified":False}
+        self.assertEqual(m.compare_model_measurements(cases,rows,8,50),expected)
+        self.assertEqual(m.compare_model_measurements(cases[::-1],rows[::-1],8,50),expected)
+        self.assertEqual(m.compare_model_measurements(cases,rows,7,50)["ranked"],["B"])
+        self.assertEqual(m.compare_model_measurements(cases,rows,8,100)["ranked"],["B"])
+        for bad in (rows[:-1],rows+[rows[0]],rows+[["A","c3",1,True,1,1]],
+                    rows[:-1]+[["B","c2",2,1,20,1]]):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                m.compare_model_measurements(cases,bad,8,50)
+        with self.assertRaises(ValueError):
+            m.compare_model_measurements(["c1","c1"],rows,8,50)
+
+    def test_png_pixel_analysis_is_actual_decoding_not_semantic_recognition(self):
+        self.assertTrue(hasattr(m,"analyze_small_image"),"Image pixel analyzer missing")
+        import base64
+        from io import BytesIO
+        from PIL import Image
+        def encode(image,fmt="PNG",**kw):
+            buf=BytesIO()
+            image.save(buf,format=fmt,**kw)
+            return base64.b64encode(buf.getvalue()).decode("ascii")
+        image=Image.new("L",(2,2))
+        image.putdata([0,64,128,255])
+        out=m.analyze_small_image(encode(image))
+        self.assertEqual((out["format"],out["width"],out["height"]),("PNG",2,2))
+        self.assertEqual(out["mean_luma"],"447/4")
+        self.assertEqual(out["min_luma"],0)
+        self.assertEqual(out["max_luma"],255)
+        self.assertEqual(sum(out["histogram"]),4)
+        self.assertEqual([out["histogram"][i] for i in (0,64,128,255)],[1,1,1,1])
+        self.assertFalse(out["semantic_recognition"])
+        self.assertEqual(out["provider_calls"],0)
+        rgb=Image.new("RGB",(1,1),(100,100,100))
+        self.assertEqual(m.analyze_small_image(encode(rgb,"JPEG"))["mean_luma"],"100")
+        for payload in ("not base64!",encode(Image.new("RGBA",(1,1))),
+                        encode(Image.new("L",(513,1))),encode(rgb,"BMP"),
+                        encode(image,save_all=True,append_images=[image.copy()])):
+            with self.subTest(payload=payload[:16]),self.assertRaises(ValueError):
+                m.analyze_small_image(payload)
