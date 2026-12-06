@@ -716,6 +716,62 @@ def simulate_heat_1d(cells, steps, diffusivity_milli, duration_milli):
             "stability_ratio":r,"cells":cells,"steps":steps}
 
 
+def simulate_heat_field_2d(initial, dx_mm, dy_mm, diffusivity_milli,
+                           duration_milli, steps):
+    """Cell-centred 2D heat diffusion, constant diffusivity, insulated edges.
+
+    Grid rows follow y and columns x; dx/dy in mm, diffusivity in
+    0.001 mm²/s and duration in 0.001 s. Temperatures use one consistent
+    input scale. Equal-volume cells conserve mean temperature; no heat
+    sources, material interfaces or advection. Explicit finite-volume
+    stencil, bounded work and exact stability check before floating point.
+    """
+    import math
+    if type(initial) not in (list, tuple) or not 2 <= len(initial) <= 64:
+        raise ValueError("Expected 2 to 64 rows")
+    if type(initial[0]) not in (list, tuple) or not 2 <= len(initial[0]) <= 64:
+        raise ValueError("Expected 2 to 64 columns")
+    ny, nx = len(initial), len(initial[0])
+    u = []
+    for row in initial:
+        if type(row) not in (list, tuple) or len(row) != nx:
+            raise ValueError("Expected rectangular grid")
+        u.append([float(_integer(v)) for v in row])
+    _integer(dx_mm, 1, 1000000)
+    _integer(dy_mm, 1, 1000000)
+    _integer(diffusivity_milli, 1, 1000000)
+    _integer(duration_milli, 1, 1000000)
+    _integer(steps, 1, 10000)
+    if nx * ny * steps > 1000000:
+        raise ValueError("Simulation work budget exceeded")
+    numerator = diffusivity_milli * duration_milli
+    rx = Fraction(numerator, 1000000 * steps * dx_mm**2)
+    ry = Fraction(numerator, 1000000 * steps * dy_mm**2)
+    if rx + ry > Fraction(1, 2):
+        raise ValueError("Unstable explicit diffusion step")
+    sx, sy = float(rx), float(ry)
+    initial_mean = math.fsum(v for row in u for v in row)/(nx*ny)
+    for _ in range(steps):
+        nxt = []
+        for j, row in enumerate(u):
+            above = u[j-1] if j else row
+            below = u[j+1] if j+1 < ny else row
+            out = []
+            for i, v in enumerate(row):
+                left = row[i-1] if i else v
+                right = row[i+1] if i+1 < nx else v
+                out.append(v + sx*((left-v)+(right-v))
+                             + sy*((above[i]-v)+(below[i]-v)))
+            nxt.append(out)
+        u = nxt
+    final_mean = math.fsum(v for row in u for v in row)/(nx*ny)
+    return {"temperature": u, "initial_mean": initial_mean,
+            "final_mean": final_mean,
+            "conservation_error": abs(final_mean-initial_mean),
+            "stability_sum": float(rx+ry), "boundary": "insulated",
+            "columns": nx, "rows": ny, "steps": steps}
+
+
 def optimize_portfolio(rows, budget):
     """Exact bounded 0/1 knapsack over caller-supplied integer costs and values.
 
