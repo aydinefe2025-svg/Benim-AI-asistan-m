@@ -32,7 +32,7 @@ render_offline_workspace(st,c,{a!r},owner_key="fixture-owner" if st.session_stat
 """).run()
             self.assertFalse(app.exception)
             self.assertEqual(len(app.selectbox),1)
-            self.assertEqual(app.selectbox[0].options,["Ders kuyruğu","Öğrenme makbuzu","Onaylı ders bul","Ölçüm hesabı","İki CSV\'yi karşılaştır","Gelişmiş motorlar","Onaylı bilgi grafiği","Motor işlem zinciri","Görsel dosya analizi"])
+            self.assertEqual(app.selectbox[0].options,["Ders kuyruğu","Öğrenme makbuzu","Onaylı ders bul","Ölçüm hesabı","İki CSV\'yi karşılaştır","Gelişmiş motorlar","Onaylı bilgi grafiği","Motor işlem zinciri","Görsel dosya analizi","Referans görsel eşleştirme"])
             self.assertEqual(len(app.button),1)
             app.button[0].click().run()
             self.assertIn("0 model",app.success[0].value)
@@ -126,7 +126,7 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 app.run()
                 app.selectbox[0].select("Gelişmiş motorlar").run()
                 self.assertFalse(app.exception,app.exception)
-                self.assertEqual(len(app.selectbox[1].options),26)
+                self.assertEqual(len(app.selectbox[1].options),28)
                 for action,args,expected in cases:
                     choose(action)
                     submit(json.dumps(args))
@@ -144,6 +144,12 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                     return base64.b64encode(buf.getvalue()).decode("ascii")
                 shape=template_image([[255,0],[255,255]])
                 other=template_image([[255,255],[0,255]])
+                choose("sequence_neighbor")
+                submit('[["kes","ölç","birleştir"],"birleştir","before"]')
+                self.assertEqual(json.loads(app.json[0].value)["result"],{"status":"resolved","answer":"ölç"})
+                choose("resolve_structured_decision")
+                submit('[{"temperature":92},[["dur","temperature",">",80],["çalış","temperature","<=",80]]]')
+                self.assertEqual(json.loads(app.json[0].value)["result"]["answer"],"dur")
                 choose("recognize_image_template")
                 submit(json.dumps([shape,[["L",shape],["other",other]],128,"bright",5,5]))
                 self.assertEqual(json.loads(app.json[0].value)["result"]["label"],"L")
@@ -506,3 +512,53 @@ class DirectTemplateUploadTests(unittest.TestCase):
                      [Upload("bad.png",b"not a png")]):
             with self.subTest(refs=refs),self.assertRaises(ValueError):
                 m.recognize_uploaded_templates(query,refs,128,"bright",5,5)
+
+    @unittest.skipUnless(find_spec("streamlit"),"Streamlit not installed")
+    def test_owner_reference_upload_submit_and_isolation(self):
+        import json
+        from io import BytesIO
+        from PIL import Image
+        from streamlit.testing.v1 import AppTest
+        from unittest.mock import patch
+        def png(values):
+            im=Image.new("L",(2,2))
+            im.putdata(values)
+            buf=BytesIO()
+            im.save(buf,format="PNG")
+            return buf.getvalue()
+        raw=png([255,0,255,255])
+        other=png([255,255,0,255])
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/"private.sqlite3"
+            c=AgentColony(path); agent=c.create_founder("Fixture","isolated")
+            before=path.read_bytes()
+            app=AppTest.from_string(f"""
+import streamlit as st
+from core.agent_colony import AgentColony
+from core.cano_offline_workspace import render_offline_workspace
+c=AgentColony({str(path)!r})
+render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get("owner","owner-a"))
+""").run()
+            with patch.object(AgentColony,"run",side_effect=AssertionError("provider called")) as provider:
+                app.selectbox[0].select("Referans görsel eşleştirme").run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertFalse(app.json)
+                app.file_uploader[0].set_value(("query.png",raw,"image/png"))
+                app.file_uploader[1].set_value([("L.png",raw,"image/png"),("other.png",other,"image/png")])
+                app.button[0].click().run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertFalse(app.error,app.error)
+                self.assertEqual(json.loads(app.json[0].value)["label"],"L.png")
+                app.session_state["owner"]="owner-b"
+                app.run()
+                self.assertFalse(app.json)
+                app.selectbox[0].select("Referans görsel eşleştirme").run()
+                app.button[0].click().run()
+                self.assertTrue(app.error)
+                self.assertFalse(app.json)
+                app.session_state["owner"]=None
+                app.run()
+                self.assertFalse(app.selectbox)
+                self.assertFalse(app.json)
+                provider.assert_not_called()
+            self.assertEqual(before,path.read_bytes())
