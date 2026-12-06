@@ -456,3 +456,49 @@ class HeatFieldV1Tests(unittest.TestCase):
                      ([[0]*64 for _ in range(64)],1,1,1,1,10000)):
             with self.subTest(shape=len(args[0])),self.assertRaises(ValueError):
                 m.simulate_heat_field_2d(*args)
+
+
+class GeometryVisionV1Tests(unittest.TestCase):
+    @staticmethod
+    def encode(rows):
+        from io import BytesIO
+        from PIL import Image
+        im=Image.new("L",(len(rows[0]),len(rows)))
+        im.putdata([v for row in rows for v in row])
+        buf=BytesIO()
+        im.save(buf,format="PNG")
+        return buf.getvalue()
+
+    def test_detect_distinct_regions_and_measure_geometry(self):
+        self.assertTrue(hasattr(m,"analyze_image_geometry"),"Geometric region analyzer missing")
+        raw=self.encode([[255,255,0,0,255],[255,255,0,0,255],
+                         [0,0,0,0,0],[0,255,255,255,0],
+                         [0,255,0,255,0]])
+        result=m.analyze_image_geometry(raw,128,"bright",1)
+        self.assertEqual(result["foreground_pixels"],11)
+        self.assertEqual(result["region_count"],3)
+        self.assertEqual(result["regions"],[
+            {"area_px":4,"bbox":[0,0,2,2],"perimeter_px":8,"shape":"square"},
+            {"area_px":2,"bbox":[4,0,5,2],"perimeter_px":6,"shape":"rectangle"},
+            {"area_px":5,"bbox":[1,3,4,5],"perimeter_px":12,"shape":"irregular"}])
+        self.assertFalse(result["semantic_recognition"])
+        self.assertEqual(result["provider_calls"],0)
+        filtered=m.analyze_image_geometry(raw,128,"bright",3)
+        self.assertEqual(filtered["region_count"],2)
+        self.assertEqual(filtered["discarded_pixels"],2)
+
+    def test_diagonal_contact_and_dark_polarity(self):
+        self.assertTrue(hasattr(m,"analyze_image_geometry"),"Geometric region analyzer missing")
+        raw=self.encode([[0,255],[255,0]])
+        out=m.analyze_image_geometry(raw,128,"dark",1)
+        self.assertEqual(out["region_count"],2)
+        self.assertEqual([r["area_px"] for r in out["regions"]],[1,1])
+        self.assertEqual([r["perimeter_px"] for r in out["regions"]],[4,4])
+        empty=m.analyze_image_geometry(self.encode([[0,0],[0,0]]),128,"bright",1)
+        self.assertEqual(empty["regions"],[])
+        self.assertEqual(empty["foreground_pixels"],0)
+        for args in ((raw,True,"bright",1),(raw,256,"bright",1),
+                     (raw,128,"unknown",1),(raw,128,"bright",0),
+                     (b"invalid",128,"bright",1)):
+            with self.subTest(args=args[1:]),self.assertRaises(ValueError):
+                m.analyze_image_geometry(*args)
