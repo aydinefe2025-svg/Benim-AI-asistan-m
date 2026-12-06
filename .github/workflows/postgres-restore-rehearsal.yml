@@ -8,6 +8,10 @@ on:
     paths:
       - 'scripts/cano_pg_backup.py'
       - 'scripts/cano_pg_backup_manifest.py'
+      - 'scripts/cano_encrypted_backup.py'
+      - 'scripts/cano_p0_offsite_acceptance.py'
+      - 'tests/test_cano_encrypted_backup.py'
+      - 'tests/test_cano_p0_offsite_acceptance.py'
       - 'tests/test_cano_pg_backup_manifest.py'
       - 'tests/test_postgres_backup_manifest_empty_target_e2e.py'
       - 'tests/test_cano_pg_backup.py'
