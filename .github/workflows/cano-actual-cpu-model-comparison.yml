@@ -9,7 +9,7 @@ permissions:
 jobs:
   cpu-model-comparison:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       HF_HUB_DISABLE_TELEMETRY: '1'
       HF_HUB_DISABLE_XET: '1'
@@ -40,11 +40,11 @@ jobs:
           from core.benchmark_harness import BenchmarkCase, run_paired_benchmark
           torch.set_num_threads(2)
           torch.manual_seed(0)
-          candidate_id = "Qwen/Qwen2.5-1.5B-Instruct"
+          candidate_id = "Qwen/Qwen2.5-3B-Instruct"
           resolved = HfApi().model_info(candidate_id, revision="main").sha
           assert isinstance(resolved,str) and re.fullmatch(r"[0-9a-f]{40}", resolved)
           models = [
-              ("Qwen/Qwen2.5-0.5B-Instruct", "7ae557604adf67be50417f59c2c2f167def9a775"),
+              ("Qwen/Qwen2.5-1.5B-Instruct", "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"),
               (candidate_id, resolved),
           ]
           cases = [
@@ -56,6 +56,7 @@ jobs:
           ]
           latencies = {}
           responders = []
+          observations = {}
           for name, revision in models:
               print("LOAD", name, revision, flush=True)
               tok = AutoTokenizer.from_pretrained(name, revision=revision, trust_remote_code=False)
@@ -63,6 +64,7 @@ jobs:
                           use_safetensors=True, torch_dtype=torch.float32).eval()
               assert next(model.parameters()).device.type == "cpu"
               latencies[name] = []
+              observations[name] = {}
               def answer(prompt, tok=tok, model=model, name=name):
                   ids = tok.apply_chat_template([{"role":"user","content":prompt}], tokenize=True,
                               add_generation_prompt=True, return_tensors="pt")
@@ -71,7 +73,9 @@ jobs:
                       out = model.generate(ids, attention_mask=torch.ones_like(ids), max_new_tokens=12,
                                 do_sample=False, pad_token_id=tok.eos_token_id)
                   latencies[name].append(round((time.perf_counter_ns()-start)/1e6, 3))
-                  return tok.decode(out[0, ids.shape[1]:], skip_special_tokens=True).strip()
+                  result = tok.decode(out[0, ids.shape[1]:], skip_special_tokens=True).strip()
+                  observations[name].setdefault(prompt, []).append(result)
+                  return result
               responders.append(answer)
           report = run_paired_benchmark(models[0][0], models[1][0], cases, *responders,
                     source_refs=tuple("https://huggingface.co/"+name+"/tree/"+rev for name,rev in models),
@@ -104,7 +108,7 @@ jobs:
           extra = run_paired_benchmark(models[0][0], models[1][0], holdout, *responders,
                     source_refs=tuple("https://huggingface.co/"+name+"/tree/"+rev for name,rev in models),
                     safety_pass=False)
-          assert extra["benchmark_sha256"] != report["benchmark_sha256"]
+          assert extra["benchmark_sha256"] == "1cdcc7c467793cc0be2aa957b1faf85d49d5b916fd818b7a2afd133f602c7a85", "Holdout drift"
           assert all(len(v)==20 for v in latencies.values()), "Expected 40 holdout generations"
           assert all(v["failed_calls"]==0 for v in extra["repeat_metrics"].values()), "Holdout inference failure"
           extra["baseline"] = asdict(extra["baseline"])
@@ -113,4 +117,22 @@ jobs:
                          "device":"cpu","authenticated_runtime":False,"safety_approved":False,
                          "production_activation":False,"scope":"ten new synthetic Turkish and English exact-match cases, no memory"})
           print("CANO_HOLDOUT_MEASUREMENT="+json.dumps(extra,sort_keys=True),flush=True)
+          # Diagnostic only: normalize Unicode, case, and terminal punctuation.
+          # Never award semantic credit to longer sentences or substring matches.
+          import unicodedata
+          def normalize(text):
+              return unicodedata.normalize("NFC",text).strip().rstrip(".!?").strip().casefold()
+          diagnostics = {}
+          for name, _ in models:
+              entries = []
+              for case in cases + holdout:
+                  outputs = observations[name][case.prompt]
+                  assert len(outputs)==2
+                  entries.append({"case_id":case.case_id,"expected":case.expected,
+                      "outputs":outputs,
+                      "strict_both":all(v==case.expected for v in outputs),
+                      "format_only_both":all(normalize(v)==normalize(case.expected) for v in outputs)
+                          and not all(v==case.expected for v in outputs)})
+              diagnostics[name] = entries
+          print("CANO_FORMAT_DIAGNOSTICS="+json.dumps(diagnostics,ensure_ascii=False,sort_keys=True),flush=True)
           PY
