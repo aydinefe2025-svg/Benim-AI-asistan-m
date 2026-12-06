@@ -1,0 +1,63 @@
+{
+  "project": "CANO Lab R77",
+  "upstream": "a4c5c18d4797842115b13057985ef36d092b7a96",
+  "status": "CONDITIONAL_OPPOSED_PAD_AND_AXIAL_CENTERING_FEASIBILITY",
+  "source": {
+    "r76_sha256": "db875754484686ad5f30a3ab655a9a9d6fc01799349706c2fd52bd73f0e53771",
+    "manifest": 43
+  },
+  "results": {
+    "force_cases": 104,
+    "paired_static_peak_N_at_1ms": 105.3,
+    "paired_static_peak_N_at_2ms": 156.6,
+    "single_pad_fault_dual_peak_N": 567,
+    "generic_axial_screen_N": 134.25,
+    "rigid_axial_cases": 72,
+    "rigid_step_sensitivity_cases": 108,
+    "rigid_dual_step_average_N_at_100us": 105.3,
+    "rigid_dual_step_average_N_at_12_5us": 603.371565354703,
+    "compliant_stop_cases": 486,
+    "centering_screen_cases": 864,
+    "nominal_candidate_pass": 36,
+    "nominal_candidate_total": 36,
+    "centering_stiffness_N_m": 750000,
+    "damping_ratio": 0.7,
+    "assumed_pad_skew_s": 0.00025,
+    "assumed_pad_force_tolerance": 0.01,
+    "assumed_initial_offset_m": 0.000025,
+    "assumed_travel_limit_m": 0.00005,
+    "centering_tolerance_pass": 324,
+    "centering_tolerance_total": 324,
+    "conditional_dual_peak_N": 45,
+    "conditional_max_travel_m": 0.000025,
+    "centering_pad_failure_pass": 0,
+    "centering_pad_failure_total": 36,
+    "angular_initial_paired_pass": 100,
+    "angular_initial_paired_total": 100,
+    "angular_pad_failure_pass": 20,
+    "angular_pad_failure_total": 30,
+    "angular_candidate_pass": 40,
+    "angular_candidate_total": 40,
+    "angular_total_runs": 170,
+    "angular_steps": 144000,
+    "candidate_max_drift_rad": 0.04132029153931027,
+    "candidate_max_tail_rad_s": 0.01462321828562179,
+    "candidate_min_hold_margin_Nm": 0.07666203044541274
+  },
+  "tests": {
+    "passed": 14,
+    "manifest": 23,
+    "crc": true,
+    "center_replay_error_N": 0,
+    "angular_replay_error_rad": 0
+  },
+  "archive": {
+    "name": "CANO_Lab_R77_Axial_Centering_Validation.zip",
+    "bytes": 14885921,
+    "sha256": "4d8c35cba6c20019583f4e33bc7fa2a88d1e476af482df152f8adc59d0dd7a19",
+    "library_file_id": "libfile_b99e47b94ff88191aacb11a965f34bdb"
+  },
+  "limitations": "Prescribed opposed forces, ideal linear centering element and Coulomb friction; no physical actuator or centering component CAD or measured stiffness. Axial and angular models separate; angular uses archived R76 starting states and conservative lower pad force. Hard-stop step-averaged force is not actual bearing peak. Single pad loss fails centering travel/load screen. 134.25 N generic screen not EZO specific qualification. No new robot forward movement, material qualification, actual chassis, cable/grasp/fatigue, production or integrated acceptance.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
