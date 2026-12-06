@@ -326,6 +326,116 @@ def pareto_front(rows, max_cost, max_risk):
                              for _, c, v, r in feasible))
 
 
+def design_factorial_experiment(factors, repeats, seed):
+    """Plan randomized complete blocks of a bounded two-level factorial design."""
+    from itertools import product
+    from random import Random
+    repeats = _integer(repeats, 1, 10)
+    seed = _integer(seed, 0)
+    levels = {}
+    for name, lo, hi in _rows(factors, 3):
+        name = _label(name)
+        lo, hi = _interval(lo, hi)
+        if name in levels or lo == hi:
+            raise ValueError("Repeated factor or identical levels")
+        levels[name] = (lo, hi)
+    if not 1 <= len(levels) <= 6:
+        raise ValueError("Expected one to six factors")
+    names = sorted(levels)
+    combinations = list(product(*(levels[n] for n in names)))
+    rng = Random(seed)
+    result = []
+    for block in range(1, repeats+1):
+        order = combinations.copy()
+        rng.shuffle(order)
+        for values in order:
+            result.append({"block":block, "run":len(result)+1,
+                           "levels":dict(zip(names, values))})
+    return result
+
+
+def validate_affine_twin(training, holdout, tolerance):
+    """Exact affine least squares and disjoint-condition holdout error audit.
+
+    Input observations are supplied, not independently authenticated. The fit
+    does not certify a physical system or constitute a general digital twin.
+    """
+    tolerance = _integer(tolerance, 0)
+    def parse(rows):
+        out = {}
+        for name, x, y in _rows(rows, 3):
+            name = _label(name)
+            if name in out:
+                raise ValueError("Repeated observation ID")
+            out[name] = (_integer(x), _integer(y))
+        if len(out) < 2:
+            raise ValueError("At least two observations required")
+        return out
+
+    train, test = parse(training), parse(holdout)
+    if train.keys() & test.keys() or {x for x,y in train.values()} & {x for x,y in test.values()}:
+        raise ValueError("Training and holdout must be disjoint")
+    n = len(train)
+    sx = sum(x for x,y in train.values())
+    sy = sum(y for x,y in train.values())
+    sxx = sum(x*x for x,y in train.values())
+    sxy = sum(x*y for x,y in train.values())
+    denominator = n*sxx-sx*sx
+    if not denominator:
+        raise ValueError("Training conditions have no variation")
+    slope = Fraction(n*sxy-sx*sy, denominator)
+    intercept = (Fraction(sy)-slope*sx)/n
+    results, errors = [], []
+    for name,(x,y) in sorted(test.items()):
+        prediction = slope*x+intercept
+        residual = y-prediction
+        results.append([name,str(prediction),str(residual)])
+        errors.append(abs(residual))
+    maximum = max(errors)
+    return {"slope":str(slope),"intercept":str(intercept),
+            "mae":str(sum(errors)/len(errors)), "max_abs_error":str(maximum),
+            "within_tolerance":maximum <= tolerance, "holdout":results}
+
+
+def plan_dependency_resources(rows, dependencies, cpu, memory, gpu):
+    """Deterministic feasible wave plan, not execution or an optimal scheduler."""
+    limits = (_integer(cpu, 1), _integer(memory, 1), _integer(gpu, 0))
+    jobs, needs = {}, {}
+    for name, duration, c, m, g in _rows(rows, 5):
+        name = _label(name)
+        if name in jobs:
+            raise ValueError("Repeated job ID")
+        jobs[name] = (_integer(duration, 1), _integer(c, 1, limits[0]),
+                      _integer(m, 1, limits[1]), _integer(g, 0, limits[2]))
+        needs[name] = set()
+    for before, after in _rows(dependencies, 2):
+        before, after = map(_label, (before, after))
+        if before not in jobs or after not in jobs or before == after:
+            raise ValueError("Invalid dependency")
+        needs[after].add(before)
+    remaining, completed = set(jobs), set()
+    batches, elapsed = [], 0
+    while remaining:
+        ready = sorted(name for name in remaining if needs[name] <= completed)
+        if not ready:
+            raise ValueError("Dependency cycle")
+        wave, used, duration = [], [0,0,0], 0
+        for name in ready:
+            t,*resources = jobs[name]
+            if all(u+r <= cap for u,r,cap in zip(used, resources, limits)):
+                wave.append(name)
+                used = [u+r for u,r in zip(used,resources)]
+                duration = max(duration,t)
+        if not wave:
+            raise ValueError("No feasible wave")
+        batches.append({"jobs":wave,"duration":duration,"cpu":used[0],
+                        "memory":used[1],"gpu":used[2]})
+        elapsed += duration
+        completed.update(wave)
+        remaining.difference_update(wave)
+    return {"estimated_duration":elapsed,"batches":batches}
+
+
 # Local event journal. Scope is bound by trusted callers; it is not a login
 # mechanism or protection against someone with filesystem access.
 class FailureJournal:
