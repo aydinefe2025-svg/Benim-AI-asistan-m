@@ -87,6 +87,8 @@ _ADVANCED_TOOLS = {
         "Görev: [ad, süre, CPU, RAM, GPU]; öncül/ardıl çiftleri ve kaynak sınırları. Bağımlılıklı yaklaşık plan; otomatik çalıştırma veya optimum garantisi yok."),
     "compare_model_measurements": (advanced.compare_model_measurements, [["c"],[["A","c",1,True,2,1],["A","c",2,True,4,1]],2,100],
         "Aynı vaka kimlikleri ve iki tekrar: [model, vaka, tekrar, doğru, gecikme ms, maliyet]. Bütçe ve asgari yüzde; ölçüm girdileri doğrulanmış model çağrıları değildir."),
+    "recognize_image_template": (advanced.recognize_image_template, ["iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNIAQAAZgBleqDGkgAAAABJRU5ErkJggg==",[["referans","iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNIAQAAZgBleqDGkgAAAABJRU5ErkJggg=="]],50,"bright",5,5],
+        "Sorgu ve [etiket,base64 PNG/JPEG] referansları (1–16); eşik, ön plan, azami uzaklık ve asgari ayrım yüzdesi. Kırpılmış silüet ve en-boy oranı; belirsiz/bilinmeyen sonuç verebilir. Genel nesne tanıma değildir."),
     "analyze_small_image": (advanced.analyze_small_image, ["iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNIAQAAZgBleqDGkgAAAABJRU5ErkJggg=="],
         "Küçük PNG/JPEG base64 metni; en fazla 512×512 ve 15.000 karakter. Piksel parlaklığı ve histogram; nesne tanıma veya OCR değildir."),
 }
