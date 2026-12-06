@@ -62,6 +62,14 @@ _ADVANCED_TOOLS = {
         "Aday: ad, uygulanabilirlik, değer, güvenlik (0–5). Puanlar kullanıcı girdisidir."),
     "record_failure": (advanced.record_failure, [{"motor:timeout":1},"motor","timeout"],
         "Önceki sayımlar, bileşen, hata türü. Yeni harita döner; kalıcı kayıt oluşturmaz."),
+    "audit_evidence_intervals": (advanced.audit_evidence_intervals, [[["basinc","s1","Pa",9,11],["basinc","s2","Pa",10,12]]],
+        "İddia, kaynak, birim, alt ve üst tamsayı sınırları. Ortak aralık veya çelişki; kaynak doğruluğunu ve bağımsızlığını kanıtlamaz."),
+    "interval_difference": (advanced.interval_difference, [[10,12],[3,5]],
+        "Aynı birimde iki kapalı tamsayı aralığı. Farkın güvenli alt/üst sınırı; olasılık hesabı değildir."),
+    "causal_hypothesis_path": (advanced.causal_hypothesis_path, [[["isi","gerilme","s1"],["gerilme","catlak","s2"]],"isi","catlak"],
+        "Önerilen yönlü bağlantılar ve kaynak etiketleri. Çevrim reddedilir; yol, nedensellik kanıtı değildir."),
+    "pareto_front": (advanced.pareto_front, [[["a",3,9,4],["b",5,11,2],["c",4,8,5]],6,5],
+        "Adaylar: [ad, maliyet, değer, risk]; en yüksek maliyet/risk. Baskın olmayan seçenekler, otomatik seçim veya çalıştırma yok."),
 }
 
 
