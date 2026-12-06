@@ -224,6 +224,108 @@ def record_failure(previous, component, reason):
     return result
 
 
+def _interval(lo, hi):
+    lo, hi = _integer(lo), _integer(hi)
+    if lo > hi:
+        raise ValueError("Reversed interval")
+    return lo, hi
+
+
+def audit_evidence_intervals(records):
+    """Audit supplied closed integer intervals, not source truth or independence."""
+    groups = {}
+    for claim, source, unit, lo, hi in _rows(records, 5):
+        claim, source, unit = map(_label, (claim, source, unit))
+        interval = _interval(lo, hi)
+        group = groups.setdefault(claim, (unit, {}))
+        if unit != group[0]:
+            raise ValueError("Inconsistent units; convert explicitly first")
+        prior = group[1].get(source)
+        if prior is not None and prior != interval:
+            raise ValueError("Conflicting interval from same source")
+        group[1][source] = interval
+    result = {}
+    for claim, (unit, sources) in sorted(groups.items()):
+        lo = max(v[0] for v in sources.values())
+        hi = min(v[1] for v in sources.values())
+        result[claim] = {
+            "unit": unit,
+            "status": ("disjoint" if lo > hi else
+                       "single_source" if len(sources) == 1 else "compatible"),
+            "intersection": [lo, hi] if lo <= hi else None,
+            "sources": [[source, *interval] for source, interval in sorted(sources.items())],
+        }
+    return result
+
+
+def interval_difference(first, second):
+    """Conservative difference for two closed same-unit intervals; no probability."""
+    for value in (first, second):
+        if type(value) not in (list, tuple) or len(value) != 2:
+            raise ValueError("Expected interval pair")
+    a, b = _interval(*first)
+    c, d = _interval(*second)
+    lo, hi = a-d, b-c
+    return {"difference": [lo, hi],
+            "relation": "above" if lo > 0 else "below" if hi < 0 else "overlap"}
+
+
+def causal_hypothesis_path(edges, start, end):
+    """Source-tagged shortest path in a supplied DAG; never infer causation."""
+    start, end = map(_label, (start, end))
+    links, graph, indegree = {}, {}, {}
+    for a, b, source in _rows(edges, 3):
+        a, b, source = map(_label, (a, b, source))
+        links.setdefault((a, b), set()).add(source)
+        indegree.setdefault(a, 0)
+        indegree.setdefault(b, 0)
+        neighbors = graph.setdefault(a, set())
+        if b not in neighbors:
+            neighbors.add(b)
+            indegree[b] += 1
+    queue = deque(node for node, degree in indegree.items() if degree == 0)
+    visited = 0
+    while queue:
+        node = queue.popleft()
+        visited += 1
+        for nxt in graph.get(node, ()):
+            indegree[nxt] -= 1
+            if indegree[nxt] == 0:
+                queue.append(nxt)
+    if visited != len(indegree):
+        raise ValueError("Hypothesis graph contains a cycle")
+    path = knowledge_path(list(links), start, end) if start != end else []
+    return {
+        "status": "hypothesis_path" if path else "no_path",
+        "causation_verified": False,
+        "path": path,
+        "links": [[a, b, sorted(links[a, b])] for a, b in zip(path, path[1:])],
+    }
+
+
+def pareto_front(rows, max_cost, max_risk):
+    """Return nondominated feasible alternatives: minimize cost/risk, maximize value.
+
+    Equal objective vectors remain separate alternatives. No score or action
+    is chosen for the caller; metrics are supplied, not certified.
+    """
+    _integer(max_cost, 0)
+    _integer(max_risk, 0)
+    feasible, seen = [], set()
+    for name, cost, value, risk in _rows(rows, 4):
+        _label(name)
+        if name in seen:
+            raise ValueError("Duplicate alternative")
+        seen.add(name)
+        cost, value, risk = (_integer(v, 0) for v in (cost, value, risk))
+        if cost <= max_cost and risk <= max_risk:
+            feasible.append((name, cost, value, risk))
+    return sorted(name for name, cost, value, risk in feasible
+                  if not any(c <= cost and v >= value and r <= risk
+                             and (c < cost or v > value or r < risk)
+                             for _, c, v, r in feasible))
+
+
 # Local event journal. Scope is bound by trusted callers; it is not a login
 # mechanism or protection against someone with filesystem access.
 class FailureJournal:
