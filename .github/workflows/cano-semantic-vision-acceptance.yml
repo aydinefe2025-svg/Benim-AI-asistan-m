@@ -1,0 +1,90 @@
+name: CANO real local semantic vision acceptance
+on:
+  pull_request:
+    paths:
+      - 'core/cano_semantic_vision.py'
+      - '.github/workflows/cano-semantic-vision-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-vision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_XET: '1'
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Install optional CPU classifier dependencies
+        run: |
+          python -m pip install --disable-pip-version-check torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --disable-pip-version-check transformers==4.57.3 safetensors==0.6.2 pillow==13.0.0
+      - name: Provision pinned public assets only
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, re
+          from pathlib import Path
+          from huggingface_hub import HfApi, snapshot_download, hf_hub_download
+          from core.cano_semantic_vision import MODEL_ID, REVISION
+          root=Path(os.environ["RUNNER_TEMP"])/"cano-vision"
+          root.mkdir()
+          model=snapshot_download(MODEL_ID,revision=REVISION,allow_patterns=["config.json","model.safetensors"])
+          fixtures=[
+              ("cat","hf-internal-testing/fixtures-coco","val2017/000000039769.jpg"),
+              ("parrot","huggingface/documentation-images","hub/parrots.png"),
+          ]
+          evidence={}
+          for name,repo,filename in fixtures:
+              revision=HfApi().dataset_info(repo).sha
+              assert re.fullmatch(r"[0-9a-f]{40}",revision)
+              file=Path(hf_hub_download(repo,filename,repo_type="dataset",revision=revision))
+              assert 0<file.stat().st_size<=10*1024*1024
+              evidence[name]={"repo":repo,"revision":revision,"filename":filename,
+                  "sha256":hashlib.sha256(file.read_bytes()).hexdigest(),"path":str(file)}
+          (root/"assets.json").write_text(json.dumps({"model":model,"fixtures":evidence}))
+          PY
+      - name: Real offline image classification and repeated acceptance
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          python - <<'PY'
+          import json, os, hashlib
+          from io import BytesIO
+          from pathlib import Path
+          from PIL import Image
+          import torch
+          from core.cano_semantic_vision import classify_image
+          torch.set_num_threads(2)
+          root=Path(os.environ["RUNNER_TEMP"])/"cano-vision"
+          assets=json.loads((root/"assets.json").read_text())
+          expected={"cat":("tabby","tiger cat","egyptian cat","persian cat","siamese cat"),
+                    "parrot":("macaw","lorikeet","cockatoo","parrot","african grey")}
+          results={}
+          for name,fixture in assets["fixtures"].items():
+              with Image.open(fixture["path"]) as original:
+                  im=original.convert("RGB")
+                  im.thumbnail((512,512))
+                  buf=BytesIO()
+                  im.save(buf,format="JPEG",quality=90)
+              raw=buf.getvalue()
+              a=classify_image(raw,model_dir=assets["model"])
+              b=classify_image(raw,model_dir=assets["model"])
+              assert a==b, "Nonrepeatable local inference"
+              assert a["inference_calls"]==1 and a["provider_calls"]==0
+              assert a["image_transmitted"] is False
+              assert any(any(k in row["label"].lower() for k in expected[name]) for row in a["top"]), "Expected category missing from top five"
+              results[name]={"source":{k:v for k,v in fixture.items() if k!="path"},
+                             "input_sha256":hashlib.sha256(raw).hexdigest(),"result":a}
+              print("LOCAL_VISION_CASE="+json.dumps({name:results[name]},sort_keys=True),flush=True)
+          assert len(results)==2
+          print("CANO_LOCAL_SEMANTIC_VISION_PASS: four real offline inferences; two public photos; top-five category checks; not broad visual certification",flush=True)
+          PY
