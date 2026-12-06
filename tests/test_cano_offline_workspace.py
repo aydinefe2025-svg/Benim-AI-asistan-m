@@ -126,7 +126,7 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 app.run()
                 app.selectbox[0].select("Gelişmiş motorlar").run()
                 self.assertFalse(app.exception,app.exception)
-                self.assertEqual(len(app.selectbox[1].options),22)
+                self.assertEqual(len(app.selectbox[1].options),23)
                 for action,args,expected in cases:
                     choose(action)
                     submit(json.dumps(args))
@@ -145,6 +145,11 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 submit('[[[2,1],[1,-1]],[7,2]]')
                 self.assertEqual(json.loads(app.json[0].value)["result"],
                                  {"status":"unique","solution":["3","1"]})
+                choose("simulate_heat_field_2d")
+                submit('[[[100,0],[0,0]],1,1,1000,100,1]')
+                heat=json.loads(app.json[0].value)["result"]
+                self.assertEqual(heat["temperature"],[[80.0,10.0],[10.0,0.0]])
+                self.assertLess(heat["conservation_error"],1e-10)
                 choose("simulate_heat_1d")
                 submit('[40,400,100,100]')
                 result=json.loads(app.json[0].value)["result"]
