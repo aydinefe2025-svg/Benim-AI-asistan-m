@@ -1,0 +1,76 @@
+{
+  "project": "CANO Lab R97",
+  "upstream": "498b151d8b084fa59045150ec7b8cf5bc230fd40",
+  "status": "EXTENDED_STROKE_LOCAL_4MS_CONDITIONAL_PASS",
+  "results": {
+    "old_profiles_reproduced": 60,
+    "old_dynamic_pass": 320,
+    "old_dynamic_total": 320,
+    "old_max_angle_rad": 0.05917632604200258,
+    "old_stroke_margin_um": 0.1419160703705069,
+    "spring_candidates": 394128,
+    "stroke_mm": 0.55,
+    "new_spring_mass_g": 7.747639454855147,
+    "new_spring_screen_shear_MPa": 384.69276529461143,
+    "new_cam_partial_mass_g": 14.640329319454777,
+    "remaining_proxy_mass_g": 0.3596706805452232,
+    "bearing_static_screen_ratios": [
+      1.6617308677319613,
+      1.6320610076946045
+    ],
+    "cam_Hertz_MPa": 1305.353927392372,
+    "cad_pairs": 21,
+    "cam_poses": 17,
+    "intersections": 0,
+    "force_cases_by_ramp_ms": {
+      "15": [
+        57,
+        60
+      ],
+      "16": [
+        59,
+        60
+      ],
+      "17": [
+        60,
+        60
+      ],
+      "18": [
+        60,
+        60
+      ]
+    },
+    "selected_ramp_ms": 17,
+    "selected_delay_ms": 4,
+    "selected_force_N": [
+      275.21431282092965,
+      282.8664030071552
+    ],
+    "selected_dynamic_pass": 320,
+    "selected_dynamic_total": 320,
+    "delay6ms_pass": 0,
+    "delay6ms_total": 64,
+    "selected_max_angle_rad": 0.056214211250952224,
+    "delay6ms_max_angle_rad": 0.0622782687087292,
+    "selected_max_relative_stroke_mm": 0.5093121742181506,
+    "selected_stroke_margin_um": 40.68782578184948,
+    "max_rotor_um": 35.53797468354434,
+    "max_frame_um": 525.7514210079663,
+    "min_capacity_Nm": 1.917490653443065,
+    "main_runs": 704,
+    "main_steps": 281600000,
+    "halfstep_classification_matches": 7,
+    "verification_checks": 33
+  },
+  "archive": {
+    "name": "CANO_Lab_R97_Extended_Stroke_Dynamics.zip",
+    "sha256": "a493adc2a1445fe6853875de6d7634a99d69a6cd1e2958b0a04ff3a89df1264e",
+    "bytes": 303523,
+    "manifest": 31,
+    "crc": true,
+    "library_file_id": "libfile_b292e989d67c8191985b397cc6bb97da"
+  },
+  "limitations": "Prescribed-motion pointwise force bounds multiplied by ideal engagement law; not measured or two-way actuator dynamics. Local shared-angle R91 model, old 15g mass proxies; two selected caliper pairs, five ring corners at 4ms, two corners at 6ms. New cam and partial CAD envelope only; latch, housing, damper and actual mass distribution absent. Material, FEA peak convergence, cable, fatigue, grasp, full robot simulation and physical tests remain open. Test-after verification, no TDD claim. Delta archive needs upstream sources.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
