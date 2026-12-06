@@ -343,3 +343,64 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","owne
                 self.assertFalse(app.json)
                 provider.assert_not_called()
             self.assertEqual(path.read_bytes(),before)
+
+
+    @unittest.skipUnless(find_spec("streamlit"),"Streamlit not installed")
+    def test_image_widget_upload_submit_reject_and_owner_isolation(self):
+        import json
+        from io import BytesIO
+        from PIL import Image
+        from streamlit.testing.v1 import AppTest
+        from unittest.mock import patch
+        def encoded(fmt,value):
+            buffer=BytesIO()
+            Image.new("L",(2,2),value).save(buffer,format=fmt)
+            return buffer.getvalue()
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/"private.sqlite3"
+            colony=AgentColony(path)
+            agent=colony.create_founder("Fixture","isolated")
+            before=path.read_bytes()
+            app=AppTest.from_string(f"""
+import streamlit as st
+from core.agent_colony import AgentColony
+from core.cano_offline_workspace import render_offline_workspace
+c=AgentColony({str(path)!r})
+render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get("owner","owner-a"))
+""").run()
+            with patch.object(AgentColony,"run",side_effect=AssertionError("provider called")) as provider:
+                app.selectbox[0].select("Görsel dosya analizi").run()
+                self.assertFalse(app.exception)
+                self.assertFalse(app.json)
+                for fmt,ext,mime,value in (("PNG","png","image/png",37),("JPEG","jpg","image/jpeg",82)):
+                    app.file_uploader[0].set_value(("fixture."+ext,encoded(fmt,value),mime))
+                    app.run()
+                    self.assertFalse(app.json)
+                    app.button[0].click().run()
+                    self.assertFalse(app.exception)
+                    result=json.loads(app.json[0].value)
+                    self.assertEqual((result["format"],result["width"],result["height"],result["mean_luma"]),(fmt,2,2,str(value)))
+                    self.assertEqual(result["histogram"][value],4)
+                    self.assertEqual(result["provider_calls"],0)
+                for bad in (b"not an image",b"x"*1048577):
+                    app.file_uploader[0].set_value(("bad.png",bad,"image/png"))
+                    app.button[0].click().run()
+                    self.assertFalse(app.exception)
+                    self.assertTrue(app.error)
+                    self.assertFalse(app.json)
+                app.file_uploader[0].set_value(("fixture.png",encoded("PNG",37),"image/png"))
+                app.button[0].click().run()
+                self.assertTrue(app.json)
+                app.session_state["owner"]="owner-b"
+                app.run()
+                self.assertFalse(app.json)
+                app.selectbox[0].select("Görsel dosya analizi").run()
+                app.button[0].click().run()
+                self.assertTrue(app.error)
+                self.assertFalse(app.json)
+                app.session_state["owner"]=None
+                app.run()
+                self.assertFalse(app.button)
+                self.assertFalse(app.json)
+                provider.assert_not_called()
+            self.assertEqual(before,path.read_bytes())
