@@ -253,7 +253,28 @@ def main():
     migration = Path(__file__).with_name("cano_failure_journal_candidate.sql")
     assert migration.is_file(), "Signed failure journal migration missing"
     with psycopg.connect(ADMIN) as conn:
+        # Reproduce observed production default DML grants in disposable CI.
+        default_roles = ("memory_runtime_app", "cano_runtime_rw",
+                         "cano_snapshot_runtime", "organism_lab_runtime")
+        roles_sql = ",".join(default_roles)
+        conn.execute("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT,INSERT,UPDATE,DELETE ON TABLES TO " + roles_sql)
         conn.execute(migration.read_text(encoding="utf-8"))
+        for role in default_roles:
+            for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+                expected = role == "memory_runtime_app" and privilege in ("SELECT", "INSERT")
+                observed = conn.execute("SELECT has_table_privilege(%s,'public.cano_failure_events',%s)",
+                                        (role, privilege)).fetchone()[0]
+                assert observed == expected, (role, privilege, observed)
+        assert conn.execute("SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='public.cano_failure_events'::regclass").fetchone()[0]
+        # Creating a sibling after migration proves defaults were not modified.
+        conn.execute("CREATE TABLE public.cano_acl_sibling_fixture(id integer)")
+        for role in default_roles:
+            for privilege in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+                assert conn.execute("SELECT has_table_privilege(%s,'public.cano_acl_sibling_fixture',%s)",
+                                    (role, privilege)).fetchone()[0]
+        conn.execute("DROP TABLE public.cano_acl_sibling_fixture")
+        conn.execute("ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT,INSERT,UPDATE,DELETE ON TABLES FROM " + roles_sql)
+        print("SIGNED_FAILURE_JOURNAL_DEFAULT_ACL_PASS: table-only ACL normalization; sibling defaults preserved")
     owner_a = "oidc_" + "a"*64
     owner_b = "oidc_" + "b"*64
     os.environ["CANO_OWNER_PROOF_KEYS_JSON"] = next_env["CANO_OWNER_PROOF_KEYS_JSON"]
