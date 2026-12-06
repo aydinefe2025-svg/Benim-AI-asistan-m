@@ -1,0 +1,36 @@
+{
+  "project": "CANO Lab R84",
+  "upstream": "c7ebce7a1821d9819d6418da569002dbd060b5b4",
+  "status": "REDUCED_MOTION_SWEEP_COMPLETE",
+  "source_sha256": "969b50ee74895296708c7000de110825b6be8e6e91b241fe10ef735ccd77b661",
+  "results": {
+    "forward_pass": 5,
+    "forward_total": 5,
+    "angular_pass": 80,
+    "angular_total": 80,
+    "new_forward": 3,
+    "new_angular": 64,
+    "new_steps": 74950,
+    "total_steps": 98250,
+    "max_error_rad": 0.05296989013471524,
+    "max_drift_rad": 0.037808603520758544,
+    "min_margin_Nm": 0.07666568242336895,
+    "min_tension_N": 8.036820438547544,
+    "max_gap_rad": 2.1682655670929307e-13,
+    "max_tail_rad_s": 7.934362888928348e-10,
+    "max_iterations": 151,
+    "verification_checks": 20
+  },
+  "archive": {
+    "name": "CANO_Lab_R84_Completed_Motion_Sweep.zip",
+    "sha256": "3200b2912e5a9f0b7173f7b17b2643955fba0d0dc4232c0b966336435c02235b",
+    "bytes": 2987930,
+    "manifest": 11,
+    "crc": true,
+    "library_file_id": "libfile_df1801079388819194f5b46dea9f3e6b"
+  },
+  "limitations": "External command timeout after all result files written; separate verifier passed. Raw forward traces retained, angular summaries only. Same R83 solver and thresholds, nominal proxy mass and one-way coupling. No actual component, CAD, fatigue, cable pullout, grasp or physical validation.",
+  "reduced_model_motion_acceptance": true,
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
