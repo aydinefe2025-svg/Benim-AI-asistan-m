@@ -897,6 +897,79 @@ def simulate_heat_field_2d(initial, dx_mm, dy_mm, diffusivity_milli,
             "columns": nx, "rows": ny, "steps": steps}
 
 
+def simulate_composite_heat_2d(initial, conductivity_milli, heat_capacity,
+                               dx_mm, dy_mm, duration_milli, steps):
+    """Conservative 2D heat transfer across ideal material interfaces.
+
+    Cell conductivity in 0.001 W/(m K), volumetric heat capacity in
+    J/(m³ K), spacing in mm, time in ms. Insulated outer boundary;
+    constant material properties, no sources, flow or contact resistance.
+    Energy is sensible energy relative to the input temperature zero per
+    metre of out-of-plane depth, not absolute thermodynamic energy.
+    """
+    import math
+    if type(initial) not in (list, tuple) or not 2 <= len(initial) <= 64:
+        raise ValueError("Expected 2 to 64 rows")
+    if type(initial[0]) not in (list, tuple) or not 2 <= len(initial[0]) <= 64:
+        raise ValueError("Expected 2 to 64 columns")
+    ny, nx = len(initial), len(initial[0])
+
+    def flatten(grid, low, high):
+        if type(grid) not in (list, tuple) or len(grid) != ny:
+            raise ValueError("Grid shape mismatch")
+        values = []
+        for row in grid:
+            if type(row) not in (list, tuple) or len(row) != nx:
+                raise ValueError("Grid shape mismatch")
+            values.extend(_integer(value, low, high) for value in row)
+        return values
+
+    u = flatten(initial, -1000000000, 1000000000)
+    k = flatten(conductivity_milli, 1, 1000000000)
+    cv = flatten(heat_capacity, 1, 1000000000)
+    _integer(dx_mm, 1, 1000000)
+    _integer(dy_mm, 1, 1000000)
+    _integer(duration_milli, 1, 1000000)
+    _integer(steps, 1, 10000)
+    if nx*ny*steps > 1000000:
+        raise ValueError("Simulation work budget exceeded")
+
+    # A face has one shared harmonic conductance. The two cell weights
+    # differ only by their heat capacities, so face energy exchange cancels.
+    weights = [[] for _ in u]
+    for j in range(ny):
+        for i in range(nx):
+            a = j*nx+i
+            neighbors = []
+            if i+1 < nx:
+                neighbors.append((a+1, dx_mm))
+            if j+1 < ny:
+                neighbors.append((a+nx, dy_mm))
+            for b, spacing in neighbors:
+                # milli-W, milliseconds and squared millimetres cancel.
+                flux = Fraction(2*k[a]*k[b]*duration_milli,
+                                (k[a]+k[b])*steps*spacing**2)
+                weights[a].append((b, flux/cv[a]))
+                weights[b].append((a, flux/cv[b]))
+    max_weight = max(sum((w for _, w in row), Fraction(0)) for row in weights)
+    if max_weight > 1:
+        raise ValueError("Unstable explicit material diffusion step")
+    weights = [[(b, float(w)) for b, w in row] for row in weights]
+    area = dx_mm*dy_mm/1000000
+    initial_energy = math.fsum(c*t for c,t in zip(cv,u))*area
+    u = [float(t) for t in u]
+    for _ in range(steps):
+        u = [t+sum(w*(u[b]-t) for b,w in row)
+             for t,row in zip(u,weights)]
+    final_energy = math.fsum(c*t for c,t in zip(cv,u))*area
+    return {"temperature":[u[j*nx:(j+1)*nx] for j in range(ny)],
+            "initial_energy_j_per_m":initial_energy,
+            "final_energy_j_per_m":final_energy,
+            "energy_error_j_per_m":abs(final_energy-initial_energy),
+            "max_stability_weight":float(max_weight),
+            "boundary":"insulated","rows":ny,"columns":nx,"steps":steps}
+
+
 def optimize_portfolio(rows, budget):
     """Exact bounded 0/1 knapsack over caller-supplied integer costs and values.
 
