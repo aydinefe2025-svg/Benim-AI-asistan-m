@@ -32,7 +32,7 @@ render_offline_workspace(st,c,{a!r},owner_key="fixture-owner" if st.session_stat
 """).run()
             self.assertFalse(app.exception)
             self.assertEqual(len(app.selectbox),1)
-            self.assertEqual(app.selectbox[0].options,["Ders kuyruğu","Öğrenme makbuzu","Onaylı ders bul","Ölçüm hesabı","İki CSV\'yi karşılaştır","Gelişmiş motorlar"])
+            self.assertEqual(app.selectbox[0].options,["Ders kuyruğu","Öğrenme makbuzu","Onaylı ders bul","Ölçüm hesabı","İki CSV\'yi karşılaştır","Gelişmiş motorlar","Onaylı bilgi grafiği"])
             self.assertEqual(len(app.button),1)
             app.button[0].click().run()
             self.assertIn("0 model",app.success[0].value)
@@ -51,6 +51,14 @@ render_offline_workspace(st,c,{a!r},owner_key="fixture-owner" if st.session_stat
             for field in app.text_area: field.set_value("id,value,unit\nA,4,mm")
             app.button[0].click().run()
             self.assertIn("Tüm kayıtlar",app.success[0].value)
+            app.selectbox[0].select("Onaylı bilgi grafiği").run()
+            app.button[0].click().run()
+            import json
+            self.assertFalse(app.exception)
+            graph=json.loads(app.json[0].value)
+            self.assertEqual(len(graph["edges"]),4)
+            self.assertNotIn("not available",str(graph))
+            self.assertEqual(graph["provider_calls"],0)
             app.selectbox[0].select("Ders kuyruğu").run()
             self.assertIn("0 model",app.success[0].value)
             self.assertEqual(before,path.read_bytes())
@@ -79,6 +87,9 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
 """)
             cases=[
                 ("solve_linear",[3,2,7],"5/3"),
+                ("compare_model_measurements",[["c"],[["A","c",1,True,2,1],["A","c",2,True,4,1]],2,100],
+                 {"ranked":["A"],"models":{"A":{"both_passed":1,"total_cases":1,"total_cost":2,"mean_latency_ms":"3","eligible":True}},
+                  "actual_calls":0,"measurements_verified":False}),
                 ("synthesize",[[["x","a","1"],["x","b","2"]]],{"x":{"status":"conflict","values":{"1":["a"],"2":["b"]}}}),
                 ("select_model",[[["a",9,10,50,1]],1,80],"a"),
                 ("simulate_cooling",[100,20,50,2],["100","60","40"]),
@@ -115,13 +126,21 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 app.run()
                 app.selectbox[0].select("Gelişmiş motorlar").run()
                 self.assertFalse(app.exception,app.exception)
-                self.assertEqual(len(app.selectbox[1].options),20)
+                self.assertEqual(len(app.selectbox[1].options),22)
                 for action,args,expected in cases:
                     choose(action)
                     submit(json.dumps(args))
                     self.assertEqual(len(app.json),1)
                     self.assertEqual(json.loads(app.json[0].value)["result"],expected)
                     self.assertEqual(json.loads(app.json[0].value)["provider_calls"],0)
+                choose("analyze_small_image")
+                submit(json.dumps(["iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNIAQAAZgBleqDGkgAAAABJRU5ErkJggg=="]))
+                image_result=json.loads(app.json[0].value)["result"]
+                self.assertEqual(image_result["mean_luma"],"100")
+                self.assertEqual(image_result["histogram"][100],1)
+                submit('["invalid!"]')
+                self.assertTrue(app.error)
+                self.assertFalse(app.json)
                 choose("solve_linear_system")
                 submit('[[[2,1],[1,-1]],[7,2]]')
                 self.assertEqual(json.loads(app.json[0].value)["result"],
