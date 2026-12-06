@@ -296,3 +296,62 @@ class EvidenceReasoningV1Tests(unittest.TestCase):
                         [["a",1,2,True]]):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 m.pareto_front(invalid,6,5)
+
+
+class ExperimentTwinResourceV1Tests(unittest.TestCase):
+    def test_factorial_plan_balanced_reproducible_and_bounded(self):
+        from itertools import product
+        self.assertTrue(hasattr(m,"design_factorial_experiment"),"Factorial experiment designer missing")
+        factors=[["temp",20,40],["speed",1,3]]
+        actual=m.design_factorial_experiment(factors,3,42)
+        self.assertEqual(len(actual),12)
+        self.assertEqual([r["run"] for r in actual],list(range(1,13)))
+        for block in range(1,4):
+            rows=[r for r in actual if r["block"]==block]
+            self.assertEqual(len(rows),4)
+            self.assertEqual({(r["levels"]["temp"],r["levels"]["speed"]) for r in rows},
+                             set(product((20,40),(1,3))))
+        self.assertEqual(actual,m.design_factorial_experiment(list(reversed(factors)),3,42))
+        self.assertEqual(actual,m.design_factorial_experiment(factors,3,42))
+        for bad,repeats,seed in [([],1,1),([["x",1,1]],1,1),([["x",2,1]],1,1),
+                                  ([["x",1,2],["x",3,4]],1,1), (factors,0,1),
+                                  (factors,11,1),(factors,1,True),
+                                  ([[str(i),0,1] for i in range(7)],1,1)]:
+            with self.subTest(bad=bad,repeats=repeats,seed=seed),self.assertRaises(ValueError):
+                m.design_factorial_experiment(bad,repeats,seed)
+
+    def test_affine_calibration_uses_disjoint_holdout_and_exact_errors(self):
+        self.assertTrue(hasattr(m,"validate_affine_twin"),"Affine holdout validation missing")
+        train=[["a",0,1],["b",1,3],["c",2,5]]
+        holdout=[["d",3,7],["e",4,10]]
+        expected={"slope":"2","intercept":"1","mae":"1/2","max_abs_error":"1",
+                  "within_tolerance":True,
+                  "holdout":[["d","7","0"],["e","9","1"]]}
+        self.assertEqual(m.validate_affine_twin(train,holdout,1),expected)
+        self.assertEqual(m.validate_affine_twin(list(reversed(train)),list(reversed(holdout)),1),expected)
+        self.assertFalse(m.validate_affine_twin(train,holdout,0)["within_tolerance"])
+        for tr,ho,tol in [([["a",0,1],["b",0,2]],holdout,1),
+                          (train,[["a",3,7],["e",4,10]],1),
+                          (train,[["d",2,5],["e",4,10]],1),
+                          (train,[["d",3,7],["d",4,10]],1),
+                          (train,[["d",3,7]],1),(train,holdout,True)]:
+            with self.subTest(tr=tr,ho=ho,tol=tol),self.assertRaises(ValueError):
+                m.validate_affine_twin(tr,ho,tol)
+
+    def test_dependency_resource_plan_respects_all_limits(self):
+        self.assertTrue(hasattr(m,"plan_dependency_resources"),"Dependency resource planner missing")
+        rows=[["A",4,2,2,0],["B",3,1,2,1],["C",2,2,1,1],["D",1,1,1,0]]
+        deps=[["A","C"],["B","D"]]
+        expected={"estimated_duration":6,"batches":[
+            {"jobs":["A","B"],"duration":4,"cpu":3,"memory":4,"gpu":1},
+            {"jobs":["C","D"],"duration":2,"cpu":3,"memory":2,"gpu":1}]}
+        self.assertEqual(m.plan_dependency_resources(rows,deps,3,4,1),expected)
+        self.assertEqual(m.plan_dependency_resources(list(reversed(rows)),list(reversed(deps)),3,4,1),expected)
+        self.assertEqual(m.plan_dependency_resources([],[],3,4,0),{"estimated_duration":0,"batches":[]})
+        for rs,ds,cpu,ram,gpu in [(rows,deps+[["C","A"]],3,4,1),
+                                  (rows,[["unknown","A"]],3,4,1),
+                                  (rows,deps,1,4,1),(rows,deps,3,4,0),
+                                  (rows+[rows[0]],deps,3,4,1),
+                                  (rows,[["A","A"]],3,4,1)]:
+            with self.subTest(rs=rs,ds=ds,cpu=cpu,ram=ram,gpu=gpu),self.assertRaises(ValueError):
+                m.plan_dependency_resources(rs,ds,cpu,ram,gpu)
