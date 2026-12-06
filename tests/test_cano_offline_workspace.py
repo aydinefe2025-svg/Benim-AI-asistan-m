@@ -562,3 +562,73 @@ render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get("owner","
                 self.assertFalse(app.json)
                 provider.assert_not_called()
             self.assertEqual(before,path.read_bytes())
+
+
+class OwnerSemanticVisionTests(unittest.TestCase):
+    @unittest.skipUnless(find_spec("streamlit"),"Streamlit not installed")
+    def test_explicit_local_model_submit_owner_gate_and_isolation(self):
+        import json
+        import os
+        from io import BytesIO
+        from PIL import Image
+        from streamlit.testing.v1 import AppTest
+        from unittest.mock import patch
+        label="Yerel nesne sınıflandırma"
+        owner="oidc_"+"a"*64
+        second="oidc_"+"b"*64
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/"private.sqlite3"
+            model_dir=Path(tmp)/"operator-model"
+            model_dir.mkdir()
+            c=AgentColony(path); agent=c.create_founder("Fixture","isolated")
+            before=path.read_bytes()
+            buf=BytesIO()
+            Image.new("RGB",(2,2)).save(buf,format="PNG")
+            raw=buf.getvalue()
+            app=AppTest.from_string(f"""
+import streamlit as st
+from core.agent_colony import AgentColony
+from core.cano_offline_workspace import render_offline_workspace
+c=AgentColony({str(path)!r})
+render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get("owner",{owner!r}))
+""")
+            with patch.dict(os.environ,{"CANO_OWNER_PROOF_MODE":"required",
+                      "CANO_LOCAL_VISION_ENABLED":"1","CANO_LOCAL_VISION_MODEL_DIR":str(model_dir)}), \
+                 patch("core.cano_semantic_vision.classify_image",
+                       return_value={"status":"matched","label":"fixture","provider_calls":0}) as classifier, \
+                 patch.object(AgentColony,"run",side_effect=AssertionError("remote provider called")) as provider:
+                app.run()
+                self.assertIn(label,app.selectbox[0].options)
+                app.selectbox[0].select(label).run()
+                self.assertFalse(app.exception,app.exception)
+                classifier.assert_not_called()
+                app.file_uploader[0].set_value(("fixture.png",raw,"image/png"))
+                app.button[0].click().run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertFalse(app.error,app.error)
+                self.assertEqual(json.loads(app.json[0].value)["label"],"fixture")
+                classifier.assert_called_once_with(raw,model_dir=model_dir,min_score_pct=60,min_margin_pct=15)
+                app.session_state["owner"]=second
+                app.run()
+                self.assertFalse(app.json)
+                app.selectbox[0].select(label).run()
+                app.button[0].click().run()
+                self.assertTrue(app.error)
+                self.assertFalse(app.json)
+                self.assertEqual(classifier.call_count,1)
+                app.file_uploader[0].set_value(("large.png",b"x"*1048577,"image/png"))
+                app.button[0].click().run()
+                self.assertTrue(app.error)
+                self.assertEqual(classifier.call_count,1)
+                app.session_state["owner"]="unverified-owner"
+                app.run()
+                self.assertNotIn(label,app.selectbox[0].options)
+                app.session_state["owner"]=owner
+                with patch.dict(os.environ,{"CANO_LOCAL_VISION_ENABLED":"0"}):
+                    app.run()
+                    self.assertNotIn(label,app.selectbox[0].options)
+                with patch.dict(os.environ,{"CANO_OWNER_PROOF_MODE":"off"}):
+                    app.run()
+                    self.assertNotIn(label,app.selectbox[0].options)
+                provider.assert_not_called()
+            self.assertEqual(path.read_bytes(),before)
