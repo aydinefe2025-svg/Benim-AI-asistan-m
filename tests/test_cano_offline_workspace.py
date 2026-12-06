@@ -156,6 +156,16 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 composite=json.loads(app.json[0].value)["result"]
                 self.assertEqual(composite["temperature"],[[85.0,7.5],[85.0,7.5]])
                 self.assertLess(composite["energy_error_j_per_m"],1e-10)
+                submit('[[[20,20],[20,20]],[[1000,1000],[1000,1000]],[[1000,1000],[1000,1000]],10,10,1000,100,[[2000,2000],[2000,2000]],0,20]')
+                self.assertEqual(len(app.json),1)
+                extended=json.loads(app.json[0].value)["result"]
+                self.assertAlmostEqual(extended["temperature"][0][0],22.0,places=10)
+                self.assertAlmostEqual(extended["source_energy_j_per_m"],0.8,places=10)
+                self.assertLess(extended["energy_error_j_per_m"],1e-9)
+                self.assertEqual(json.loads(app.json[0].value)["provider_calls"],0)
+                submit('[[[20,20],[20,20]],[[1000,1000],[1000,1000]],[[1000,1000],[1000,1000]],10,10,1000,1,[[0,0],[0,0]],1000000,20]')
+                self.assertTrue(app.error)
+                self.assertFalse(app.json)
                 choose("simulate_heat_field_2d")
                 submit('[[[100,0],[0,0]],1,1,1000,100,1]')
                 heat=json.loads(app.json[0].value)["result"]
