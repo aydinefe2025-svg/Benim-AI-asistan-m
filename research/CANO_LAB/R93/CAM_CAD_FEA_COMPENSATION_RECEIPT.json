@@ -1,0 +1,69 @@
+{
+  "project": "CANO Lab R93",
+  "upstream": "de3faf9275d19ffc8a2d5eb2f3b38401e90e4eda",
+  "status": "LOCAL_CAM_CAD_AND_IDEAL_DAMPER_COMPENSATION_FEA_REFINEMENT",
+  "results": {
+    "cam_candidates": 108,
+    "geometric_screen_pass": 66,
+    "step_parts": 10,
+    "nominal_pose_checks": 26,
+    "interference_count": 0,
+    "ideal_force_N": 279.25,
+    "stroke_mm": 0.5094542576422884,
+    "spring_mass_g": 6.817922720272528,
+    "variant_A": {
+      "mass_partial_g": 9.16135512255923,
+      "hertz_MPa": 1472.768557421176,
+      "poses": 9
+    },
+    "variant_B": {
+      "mass_partial_g": 9.801612331666863,
+      "remaining_mass_g": 5.198387668333137,
+      "hertz_MPa": 1334.8288441256639,
+      "poses": 17,
+      "max_distance_mm": 5.516600785344766e-10,
+      "pin_mm": 3,
+      "pin_assumed_bending_MPa": 160.31447014714186,
+      "min_ideal_loss_budget_Nmm": 2.3482962175470012,
+      "partial_inertia_torque_Nmm": 0.6099369956764081
+    },
+    "hydraulic": {
+      "pass": 549,
+      "total": 549,
+      "c_range_Ns_m": [
+        5111.965976135996,
+        5712.519745301965
+      ],
+      "equivalent_bore_mm": [
+        0.15452696922150905,
+        0.22427344807239433
+      ],
+      "pressure_MPa": [
+        10.678727636008338,
+        11.933264571825177
+      ]
+    },
+    "fea": {
+      "mesh_mm": 0.2,
+      "elements": 20928,
+      "nodes": 24711,
+      "root_p95_MPa": 57.51432352309239,
+      "peak_MPa": 140.6040080013856,
+      "previous_peak_MPa": 125.1173224747965,
+      "peak_converged": false,
+      "loaded_displacement_um": 3.6916290501825806
+    },
+    "verification_checks": 20
+  },
+  "archive": {
+    "name": "CANO_Lab_R93_Cam_CAD_FEA_Compensation.zip",
+    "bytes": 332824,
+    "sha256": "f6df1fd77f8f963a53998eef825fa801e2c0760c9ceb64b84d703b2af8874452",
+    "manifest": 28,
+    "crc": true,
+    "library_file_id": "libfile_247dd82024fc8191bc3dcdd1d253bc7f"
+  },
+  "limitations": "Local partial CAD, nominal densities, frictionless force transmission, assumed elastic Hertz contact, no complete drive attachment, bearings, latch, housing, real damper valve or mounting. Return cam surface not operationally qualified. Ideal variable bore only, assumed viscosity and error bounds; no measured hydraulic system. R91 local linear elastic FEA peak still mesh dependent. No new full robot dynamics, cable termination, fatigue, grasp, material or physical acceptance. Initial JSON serialization error corrected and rerun. Test-after verification, not TDD.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
