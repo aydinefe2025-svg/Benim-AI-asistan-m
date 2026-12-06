@@ -1,0 +1,42 @@
+{
+  "project": "CANO Lab R78",
+  "upstream": "c6e2971e0a8b40b67af42c33ac79bdf72ba51b96",
+  "status": "CONDITIONAL_CHANNEL_ISOLATION_ELECTRONIC_ONLY_REJECTED",
+  "source": {
+    "r77_sha256": "4d8c35cba6c20019583f4e33bc7fa2a88d1e476af482df152f8adc59d0dd7a19",
+    "manifest": 23
+  },
+  "results": {
+    "axial_cases": 2592,
+    "axial_pass": 1368,
+    "ideal_simultaneous_pass": 108,
+    "ideal_simultaneous_total": 108,
+    "delay_10us_decay_10us_pass": 104,
+    "delay_10us_decay_10us_total": 108,
+    "delay_250us_instant_pass": 12,
+    "delay_250us_instant_total": 108,
+    "angular_cases": 160,
+    "angular_pass": 160,
+    "angular_steps": 160000,
+    "base_cases": 120,
+    "half_step_cases": 40,
+    "max_drift_rad": 0.042496258847236956,
+    "max_tail_rad_s": 0.014134542973333015,
+    "min_margin_Nm": 0.07666139890007176,
+    "max_axial_momentum_residual_Ns": 1.7618285302889447e-18
+  },
+  "tests": {
+    "passed": 14,
+    "manifest": 13,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R78_Channel_Isolation_Validation.zip",
+    "bytes": 14946449,
+    "sha256": "b753fa6456faeb9df81bd69cbd072c06303ef08c109323e7a7b0b988419fb842",
+    "library_file_id": "libfile_f0d5a0b25d588191b140dcb42ac71986"
+  },
+  "limitations": "R77 geometry unchanged. Prescribed axial forces, only loss of later/weaker pad with both axial signs; conservative sum of independent channel peaks. No actual fault detection or isolation mechanism. Angular model assumes instantaneous simultaneous release of both pads in faulty channel, with surviving channel intact; axial and angular models not coupled. First angular command timed out after 152 cases, resume completed remaining eight. No new CAD or forward motion, actuator, true bearing load or mechanical equalizer validation. No production or integrated virtual acceptance.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
