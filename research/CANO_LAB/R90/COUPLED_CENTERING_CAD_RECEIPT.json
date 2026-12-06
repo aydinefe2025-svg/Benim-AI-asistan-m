@@ -1,0 +1,66 @@
+{
+  "project": "CANO Lab R90",
+  "upstream": "cadb5ede7785099265b491c60707390ee386b4ef",
+  "status": "COUPLED_CENTERING_CAD_CANDIDATE_AND_LOCAL_SCREEN_PASS",
+  "results": {
+    "cad": {
+      "rings": 4,
+      "assembled_solids": 114,
+      "pose_count": 25,
+      "new_old_pairs": 11000,
+      "penetrations": 0,
+      "ring_free_mm": {
+        "inner_diameter": 10.7,
+        "outer_diameter": 11.6,
+        "thickness": 0.5
+      },
+      "nominal_gap_mm": 0.4,
+      "assumed_mass_g": 0.03783105873452833,
+      "spacer_mass_kg": 0.0029973268772316053,
+      "k_per_ring_N_mm": 1050,
+      "required_effective_modulus_MPa": 33.305967164223205,
+      "preload_N": 105,
+      "old_gap_min_mm": 0.05018099999999634,
+      "old_gap_rejected": true,
+      "conditional_gap_mm": [
+        0.33,
+        0.47
+      ]
+    },
+    "dynamics": {
+      "pass": 192,
+      "total": 192,
+      "sensitivity_pass": 288,
+      "sensitivity_total": 288,
+      "main_steps": 192000000,
+      "halfstep_pass": 3,
+      "halfstep_total": 3,
+      "negative_rejected": true,
+      "max_rotor_um": 35.3668729544301,
+      "max_frame_um": 527.8574938567887,
+      "net_axial_support_N": 42,
+      "rotor_peak_sum_N": 105.00000000000006,
+      "max_ring_force_N": 152.25,
+      "max_angle_rad": 0.055911991449517626,
+      "min_capacity_Nm": 1.9104337279797234,
+      "observed_gap_mm": [
+        0.355,
+        0.445
+      ]
+    },
+    "verification_checks": 30,
+    "unit_tests": 6,
+    "red_failures": 4
+  },
+  "archive": {
+    "name": "CANO_Lab_R90_Coupled_Centering_CAD.zip",
+    "bytes": 578634,
+    "sha256": "3eb31dea2b4c63b80ac6f6566740d6f705c72af0257062822eb0c17f4024ba60",
+    "manifest": 24,
+    "crc": true,
+    "library_file_id": "libfile_798d45a0065081918d775d683b732a16"
+  },
+  "limitations": "Four compression-only linear Kelvin-Voigt ring proxies with actual free-spacer nominal mass, R88 local common-angle model. CAD volume-preserving envelope not material FEA; old tolerance rejected, real gap/shim/thermal control not designed or validated. Peak ring preload and end-face loads exist despite lower net support force. Nominal 25 poses, only new-to-old pairs tested. No actual material, calibrated damping, actuator, full robot coupled fault dynamics, cable fatigue, grasp or physical tests. No hardware or production approval.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
