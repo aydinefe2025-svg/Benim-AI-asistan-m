@@ -45,6 +45,8 @@ _ADVANCED_TOOLS = {
         "Kare tamsayı katsayı matrisi ve sağ taraf; en çok 16 bilinmeyen. Kesin kesirlerle çözüm ve tutarlılık sınıflaması."),
     "simulate_heat_1d": (advanced.simulate_heat_1d, [40,400,100,100],
         "Hücreler, zaman adımları, binde yayınım katsayısı, binde süre. Sinüs başlangıç profili ve sıfır sınırları; analitik hata ve kararlılık oranı. Boyutsuz doğrulama örneği, genel CFD değildir."),
+    "simulate_composite_heat_2d": (advanced.simulate_composite_heat_2d, [[[100,0],[100,0]],[[1000,3000],[1000,3000]],[[1000,2000],[1000,2000]],10,10,10,1],
+        "Sıcaklık, binde W/(m K) iletkenlik ve J/(m³ K) ısı kapasitesi matrisleri; dx/dy mm, süre ms, adım. Yalıtılmış sınır, ideal temas, enerji ve kararlılık denetimi."),
     "simulate_heat_field_2d": (advanced.simulate_heat_field_2d, [[[100,0],[0,0]],1,1,1000,100,1],
         "İki boyutlu yalıtılmış ısı alanı: sıcaklık matrisi, dx/dy mm, binde mm²/s yayınım, milisaniye süre, adım. Sabit malzeme, kaynak ve akış yok; kararlılık ve ortalama sıcaklık korunumu denetlenir."),
     "synthesize": (advanced.synthesize, [[["basinc","kaynak-a","10"],["basinc","kaynak-b","11"]]],
