@@ -1,0 +1,49 @@
+{
+  "project": "CANO Lab R92",
+  "upstream": "64a8d8fb43c08038488265f49f892fb947ca7abf",
+  "status": "VARIABLE_RATIO_SPRING_ARCHITECTURE_CONDITIONAL_SCREEN",
+  "results": {
+    "linear_candidates": 38556,
+    "linear_force_pass": 10343,
+    "linear_force_stress_pass": 1807,
+    "linear_spring_mass_pass": 0,
+    "variable_ratio_candidates": 98532,
+    "conditional_spring_pass": 82,
+    "lightest": {
+      "spring_mass_g": 4.5184233300715215,
+      "OD_mm": 9,
+      "length_mm": 21.716786911135472,
+      "nominal_shear_MPa": 495.17001238315396,
+      "ratio": [
+        2.4887639689193732,
+        5.362437880918893
+      ]
+    },
+    "lower_stress_candidate": {
+      "spring_mass_g": 6.817922720272528,
+      "nominal_shear_MPa": 398.07382563803674,
+      "OD_mm": 10,
+      "length_mm": 25.734968666812723
+    },
+    "ideal_output_force_N": 279.25,
+    "stroke_mm": 0.5094542576422884,
+    "virtual_work_J": 0.14226510144660903,
+    "force_profile_points": 1001,
+    "max_combined_force_error_fraction": 0.01521933751119069,
+    "damper_fixed_orifice_cases": 12,
+    "damper_viscosity_robust_pass": 0,
+    "verification_tests": 10,
+    "fea_refinement_status": "TIMEOUT_NO_RESULT"
+  },
+  "archive": {
+    "name": "CANO_Lab_R92_Variable_Ratio_Actuator_Screen.zip",
+    "bytes": 42839,
+    "sha256": "5d90cc335d976e1c2799ea1964b68b33f61bb58fbfb1f974c4d2300f8e9eba40",
+    "manifest": 10,
+    "crc": true,
+    "library_file_id": "libfile_32b46b111fc88191bf4999c60251109c"
+  },
+  "limitations": "Discrete analytical spring-only screen, assumed shear limits/material, ideal variable ratio without actual cam CAD, release, delay, contact, complete assembly mass or fatigue. Viscosity variation assumed. No new dynamic simulation or qualified actuator. FEA 0.20 mm timed out before writing a result. Test-after verification, no TDD claim. All physical acceptance open.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
