@@ -126,7 +126,7 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 app.run()
                 app.selectbox[0].select("Gelişmiş motorlar").run()
                 self.assertFalse(app.exception,app.exception)
-                self.assertEqual(len(app.selectbox[1].options),24)
+                self.assertEqual(len(app.selectbox[1].options),25)
                 for action,args,expected in cases:
                     choose(action)
                     submit(json.dumps(args))
@@ -151,6 +151,11 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 self.assertEqual(hypotheses["hypotheses"]["A"]["status"],"not_refuted")
                 self.assertEqual(hypotheses["hypotheses"]["B"]["status"],"contradicted")
                 self.assertFalse(hypotheses["independently_verified"])
+                choose("simulate_composite_heat_2d")
+                submit('[[[100,0],[100,0]],[[1000,3000],[1000,3000]],[[1000,2000],[1000,2000]],10,10,10,1]')
+                composite=json.loads(app.json[0].value)["result"]
+                self.assertEqual(composite["temperature"],[[85.0,7.5],[85.0,7.5]])
+                self.assertLess(composite["energy_error_j_per_m"],1e-10)
                 choose("simulate_heat_field_2d")
                 submit('[[[100,0],[0,0]],1,1,1000,100,1]')
                 heat=json.loads(app.json[0].value)["result"]
