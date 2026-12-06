@@ -1,0 +1,69 @@
+{
+  "project": "CANO Lab R100",
+  "upstream": "8b8321b31a9182a757b877fdd9892010925939e7",
+  "status": "LOCAL_RETENTION_AND_DAMPER_CAD_CANDIDATES",
+  "retention": {
+    "modified_or_new_parts": 14,
+    "assembly_solids": 26,
+    "nominal_changed_pairs": 259,
+    "moving_pairs": 476,
+    "interferences": 0,
+    "positive_head_restraint_probes": 8,
+    "plate_mm": [
+      0.6,
+      2
+    ],
+    "hypothetical_150N_ear_bending_MPa": [
+      1666.6666666666665,
+      150
+    ],
+    "added_mass_g": 1.7023137196030618,
+    "partial_mass_g": 19.028199388423793
+  },
+  "damper": {
+    "parts": 12,
+    "comparisons": 242,
+    "interferences": 0,
+    "stroke_mm": 0.55,
+    "nominal_radial_gap_um": 5,
+    "analytical_cases": 2745,
+    "gaps_um": [
+      0,
+      2,
+      5,
+      10,
+      20
+    ],
+    "pass_counts": [
+      549,
+      549,
+      549,
+      221,
+      0
+    ],
+    "cases_per_gap": 549,
+    "c_at_5um_Ns_m": [
+      4909.430425624185,
+      5613.798733812144
+    ],
+    "pressure_screen_MPa": 14.10052646663755,
+    "ideal_unported_hoop_MPa": 42.10708937968316,
+    "cap_load_N": 398.6829932340327,
+    "assumed_tie_tension_MPa": 78.4809041799277,
+    "dry_mass_g": 3.17746992865966,
+    "fluid_proxy_g": 0.12817698026646354,
+    "subtotal_g": 22.33384629734992
+  },
+  "verification_checks": 72,
+  "archive": {
+    "name": "CANO_Lab_R100_Retention_Damper_CAD.zip",
+    "bytes": 908942,
+    "sha256": "353985fc309738a57ffcff98c2ded671e5d3d7d55ece3efabc7308d0820ff6be",
+    "manifest": 75,
+    "crc": true,
+    "library_file_id": "libfile_25e5c7e7eec48191b62ccd24f74bddc7"
+  },
+  "limitations": "Local nominal CAD, thread-free screws, geometric positive restraint not strength or full assembly path. Retainer bending uses hypothetical load and effective section. Separate open-port damper coupon not attached to actuator; no seals, valve, real fluid or pressure qualification. Subtotal is arithmetic, not integrated CAD. No new robot dynamics, converged FEA, qualified material, latch, cable, grasp, fatigue or physical tests.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
