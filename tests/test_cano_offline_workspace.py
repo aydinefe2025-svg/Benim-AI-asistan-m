@@ -126,7 +126,7 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 app.run()
                 app.selectbox[0].select("Gelişmiş motorlar").run()
                 self.assertFalse(app.exception,app.exception)
-                self.assertEqual(len(app.selectbox[1].options),23)
+                self.assertEqual(len(app.selectbox[1].options),24)
                 for action,args,expected in cases:
                     choose(action)
                     submit(json.dumps(args))
@@ -145,6 +145,12 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 submit('[[[2,1],[1,-1]],[7,2]]')
                 self.assertEqual(json.loads(app.json[0].value)["result"],
                                  {"status":"unique","solution":["3","1"]})
+                choose("audit_hypotheses")
+                submit('[[["x","s1","mm",10,12]],[["A","x","mm",11,13],["B","x","mm",0,2]]]')
+                hypotheses=json.loads(app.json[0].value)["result"]
+                self.assertEqual(hypotheses["hypotheses"]["A"]["status"],"not_refuted")
+                self.assertEqual(hypotheses["hypotheses"]["B"]["status"],"contradicted")
+                self.assertFalse(hypotheses["independently_verified"])
                 choose("simulate_heat_field_2d")
                 submit('[[[100,0],[0,0]],1,1,1000,100,1]')
                 heat=json.loads(app.json[0].value)["result"]
