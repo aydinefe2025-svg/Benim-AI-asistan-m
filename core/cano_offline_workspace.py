@@ -3,7 +3,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from core.cano_offline_lesson import render_offline_lesson
+from core.cano_offline_lesson import render_offline_lesson, render_approved_knowledge_graph
 from core.cano_offline_review_panel import render_offline_review
 from core.cano_readiness_receipt import render_readiness_audit
 from core.cano_measurement_csv import render_measurement_audit
@@ -20,6 +20,7 @@ def render_offline_workspace(st,colony,selected,*,owner_key=None):
         "Ölçüm hesabı":(render_measurement_audit,False),
         "İki CSV'yi karşılaştır":(render_measurement_compare,False),
         "Gelişmiş motorlar":(render_advanced_workspace,True),
+        "Onaylı bilgi grafiği":(render_approved_knowledge_graph,True),
     }
     if _journal_database(owner_key) is not None:
         tools["Kalıcı hata hafızası"]=(render_server_failure_journal,False)
@@ -76,6 +77,10 @@ _ADVANCED_TOOLS = {
         "Eğitim ve ayrı doğrulama satırları: [ölçüm kimliği, x, y]; azami mutlak hata sınırı. Kesin doğrusal kalibrasyon; fiziksel dijital ikiz sertifikası değildir."),
     "plan_dependency_resources": (advanced.plan_dependency_resources, [[["a",2,1,1,0],["b",3,1,1,0]],[["a","b"]],2,2,0],
         "Görev: [ad, süre, CPU, RAM, GPU]; öncül/ardıl çiftleri ve kaynak sınırları. Bağımlılıklı yaklaşık plan; otomatik çalıştırma veya optimum garantisi yok."),
+    "compare_model_measurements": (advanced.compare_model_measurements, [["c"],[["A","c",1,True,2,1],["A","c",2,True,4,1]],2,100],
+        "Aynı vaka kimlikleri ve iki tekrar: [model, vaka, tekrar, doğru, gecikme ms, maliyet]. Bütçe ve asgari yüzde; ölçüm girdileri doğrulanmış model çağrıları değildir."),
+    "analyze_small_image": (advanced.analyze_small_image, ["iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNIAQAAZgBleqDGkgAAAABJRU5ErkJggg=="],
+        "Küçük PNG/JPEG base64 metni; en fazla 512×512 ve 15.000 karakter. Piksel parlaklığı ve histogram; nesne tanıma veya OCR değildir."),
 }
 
 
