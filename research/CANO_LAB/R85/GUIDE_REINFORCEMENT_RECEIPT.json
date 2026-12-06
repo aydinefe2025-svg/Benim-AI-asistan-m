@@ -1,0 +1,57 @@
+{
+  "project": "CANO Lab R85",
+  "upstream": "8dad68a5e0a93bdcf0e4f45ac31f178c516aded5",
+  "status": "GUIDE_REINFORCEMENT_LOCAL_CAD_AXIAL_PASS",
+  "results": {
+    "candidates": 4,
+    "nominal_changed_pairs": 3000,
+    "guide_samples": 384,
+    "integrated_changed_pairs": 1290,
+    "intersections": 0,
+    "new_solids": 3,
+    "integrated_solids": 110,
+    "positive_restraint_probes": 4,
+    "thickness_mm": [
+      1.5,
+      2.7
+    ],
+    "nominal_combined_MPa": [
+      181.85671752781727,
+      101.03150973767625
+    ],
+    "nominal_bearing_MPa": [
+      25.884782608695655,
+      14.380434782608694
+    ],
+    "added_mass_g": 0.7353878999999951,
+    "jaw_added_g_each": 0.30144,
+    "axial_pass": 640,
+    "axial_runs": 640,
+    "axial_steps": 256000000,
+    "max_rotor_um": 45.05936501251098,
+    "max_dual_N": 80.68912556959444,
+    "min_healthy_Nm": 0.7088300967418064,
+    "halfstep_max_rotor_diff_um": 0.02522867300027798,
+    "cable_samples_prior_r84": 18250,
+    "cable_peak_N": [
+      51.201497474069065,
+      13.960055569084554
+    ],
+    "bearing_radial_peak_N": [
+      27.858797732483282,
+      31.29003148122123
+    ],
+    "checks": 22
+  },
+  "archive": {
+    "name": "CANO_Lab_R85_Guide_Reinforcement.zip",
+    "sha256": "c0b5e0d181a204d1ac0507b6fc1d11a7a8d486b8b2e7203e93916d05699707f7",
+    "bytes": 607605,
+    "manifest": 23,
+    "crc": true,
+    "library_file_id": "libfile_b4859652b31481919636b86fe4f356ed"
+  },
+  "limitations": "Nominal rectangular section estimates not FEA; selected thickness among discrete candidates. Actual material, guide friction, fatigue, anchors and cable construction not validated. R85 local mass fed to axial solver only; bridge and jaw mass not integrated into full arm motion; cable demand computed from prior R84 trajectories. Actual actuator/damper, bidirectional coupling, grasp and physical qualification open. First wide audit timed out; changed-pair audit and fresh 22 checks completed.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
