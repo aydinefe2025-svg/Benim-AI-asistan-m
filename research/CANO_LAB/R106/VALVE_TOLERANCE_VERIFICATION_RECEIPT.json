@@ -1,0 +1,67 @@
+{
+  "project": "CANO Lab R106",
+  "upstream": "f413487af358bb622a56cd598c7bfcdc06442d9f",
+  "status": "TWO_CONDITIONAL_VALVE_COMMAND_GRIDS_PASS_NOT_HARDWARE",
+  "results": {
+    "initial_ODE": 576,
+    "initial_fail": 6,
+    "refined_ODE": 1104,
+    "total_ODE": 1680,
+    "halfstep": 4,
+    "A": {
+      "new_refined": 456,
+      "reused_same_turn": 192,
+      "pass": 648,
+      "total": 648,
+      "modulus_GPa": [
+        1.2,
+        1.4,
+        1.65
+      ],
+      "gap_error_um": 0.5,
+      "axial_error_um": 12.5,
+      "c_Ns_m": [
+        4809.564113577207,
+        5760.657319222138
+      ],
+      "p_MPa": [
+        3.6134554755476125,
+        18.09785882071906
+      ],
+      "travel_mm": [
+        0.0002161162499999314,
+        1.96946611625
+      ]
+    },
+    "B": {
+      "pass": 648,
+      "total": 648,
+      "modulus_GPa": [
+        0.6,
+        1.4,
+        1.65
+      ],
+      "gap_error_um": 0.02,
+      "axial_error_um": 0.5,
+      "c_Ns_m": [
+        4805.203706598707,
+        5989.633042283918
+      ]
+    },
+    "verification": 94,
+    "compliance_cases": 672,
+    "compliance_checks": 3,
+    "illustrative_liquid_1_4GPa_wall_0_05_inverseGPa_3_6MPa_isothermal_max_local_gas_fraction": 0.0002492122600973934
+  },
+  "archive": {
+    "name": "CANO_Lab_R106_Valve_Tolerance_Verification.zip",
+    "bytes": 382915,
+    "sha256": "b513ce45e1dbc1e5feb09913c764acbd529e4f7696f9dee0378dba8ed14cfa82",
+    "manifest": 11,
+    "crc": true,
+    "library_file_id": "libfile_5195914faf90819193432c8fd95f3b69"
+  },
+  "limitations": "R105 CAD unchanged. Discrete prescribed half-sine motion, assumed viscosity/modulus/loss/leakage; no continuous envelope or closed-loop hardware. A minimum travel reserve only 0.216 µm; B requires 0.5 µm axial accuracy. Compliance model illustrative local gas fraction, not fill specification or measured data. First verification miscount corrected from 1080 to 1104. No new CAD, spring/latch, thermal hardware, seals, mounting, structural FEA, cable/grasp/fatigue or full robot dynamics. Test-after verification, not TDD. Delta requires upstream sources.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
