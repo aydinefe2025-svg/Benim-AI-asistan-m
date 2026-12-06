@@ -1,0 +1,52 @@
+{
+  "project": "CANO Lab R108",
+  "upstream": "45af40e921973682178d2a88ec7ffd9a71dfda7b",
+  "status": "CABLE_STATIC_CLEARANCE_CANDIDATE_R107_RECOVERY",
+  "r107": {
+    "recorded_pairs": 1320,
+    "old_077_interferences": 4,
+    "new_nominal_interferences": 0,
+    "new_nominal_pairs": 880,
+    "new_motion_samples": 36500,
+    "new_rainflow_records": 440
+  },
+  "r108": {
+    "nominal_valid_solids": 114,
+    "drum_neighbor_pairs": 109,
+    "drum_interferences": 0,
+    "clearance_pairs": 440,
+    "bound_pass": 438,
+    "negative_corner_tests": 16,
+    "negative_corner_interferences": 16,
+    "max_overlap_mm3": 0.016383497664068394,
+    "offset_per_axis_mm": 0.02,
+    "assumed_positive_diameter_tolerance_mm": 0.02,
+    "alternative_candidates": 5,
+    "alternative_pairs": 2200,
+    "all_pairs_pass_candidates": 4,
+    "selected": {
+      "sku": "SE000705",
+      "material": "swaged tungsten 19x19-WSC",
+      "diameter_mm": 0.59,
+      "catalog_min_break_N": 510,
+      "max_assumed_diameter_mm": 0.61,
+      "min_nominal_distance_mm": 0.08499998544241728,
+      "translation_norm_bound_mm": 0.034641016151377546,
+      "residual_distance_mm": 0.05035896929103974,
+      "minimum_terminal_efficiency": 0.5611394073636216
+    },
+    "verification_checks": 59
+  },
+  "source": "https://www.carlstahl-technocables.com/gb/en/products/wire-ropes-and-strands/special-ropes/",
+  "archive": {
+    "name": "CANO_Lab_R108_Cable_Clearance_Audit.zip",
+    "bytes": 2298324,
+    "sha256": "7f5df2b081be1ab3c52931f119016a93cefed8f9ee17f325ea081562a7997df7",
+    "manifest": 38,
+    "crc": true,
+    "library_file_id": "libfile_1c820c2a604c8191b8088a6a72b8d5f3"
+  },
+  "limitations": "Full offset Boolean command timed out; conservative translation distance screen plus 16 direct critical intersection tests. Nominal pose, fixed ideal cable centerlines, assumed diameter tolerances, no actual bending, groove support, cable attachment, fatigue, assembly movement, material or new robot dynamics. 114 valid solids is not complete pairwise collision certificate. R107 recovered data and R108 post-test checks included. All remaining subsystems open; no hardware authorization.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
