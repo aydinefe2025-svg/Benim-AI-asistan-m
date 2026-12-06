@@ -1,0 +1,106 @@
+{
+  "project": "CANO Lab R105",
+  "upstream": "f128aff0aac96ed7f37db59657a83f8d6aab0ab4",
+  "status": "INTEGRAL_VALVE_VOLUME_NOMINAL_DYNAMIC_PASS_TOLERANCE_REJECT",
+  "results": {
+    "source_modulus_pass": {
+      "0.8": [
+        0,
+        24
+      ],
+      "1.0": [
+        15,
+        24
+      ],
+      "1.2": [
+        24,
+        24
+      ]
+    },
+    "separate_cad": {
+      "solids": 35,
+      "comparisons": 522,
+      "initial_overlap_mm3": 0.2285822814751957,
+      "final_overlap_mm3": 0,
+      "volume_mm3": [
+        37.49073611762658,
+        38.293205264763515
+      ],
+      "volume_extra_pass": {
+        "0": [
+          72,
+          72
+        ],
+        "5": [
+          67,
+          72
+        ],
+        "10": [
+          58,
+          72
+        ]
+      },
+      "c_Ns_m": [
+        4812.612685702142,
+        5843.419363090081
+      ]
+    },
+    "integral_cad": {
+      "solids": 33,
+      "changed_case_comparisons": 97,
+      "needle_insertion": 65,
+      "port_centerline_probes": 2,
+      "overlap": 0,
+      "nominal_volume_mm3": [
+        36.782030928294205,
+        37.5446447168752
+      ],
+      "zero_error_pass": 216,
+      "zero_error_total": 216,
+      "extra_3mm3_zero_error_c_Ns_m": [
+        4814.947999173348,
+        5981.248460386524
+      ],
+      "zero_error_pressure_MPa": [
+        3.782925735583519,
+        18.00961839242497
+      ],
+      "sensitivity": {
+        "0mm3_minus0.5um": [
+          72,
+          108
+        ],
+        "0mm3_plus0.5um": [
+          102,
+          108
+        ],
+        "3mm3_minus0.5um": [
+          69,
+          108
+        ],
+        "3mm3_plus0.5um": [
+          100,
+          108
+        ]
+      },
+      "out_of_travel": 72
+    },
+    "condition_records": 1836,
+    "ode_completed": 1692,
+    "command_range_rejections": 144,
+    "verification_checks": 81,
+    "halfstep_checks": 3,
+    "integral_replays": 2
+  },
+  "archive": {
+    "name": "CANO_Lab_R105_Integral_Valve_Volume.zip",
+    "bytes": 651678,
+    "sha256": "0ba8a6ac8a9d19b22eff1bfa9ea200804d866bf205744722a9a1019f9fe3d8b5",
+    "manifest": 37,
+    "crc": true,
+    "library_file_id": "libfile_3e786a846a64819192b2aef141bb653e"
+  },
+  "limitations": "Prescribed R104 half-sine motion and lumped lower-bound CAD volume, assumed fluid properties, 3 discrete viscosities, no measured flow or full transient CFD. Separate filler collision fixed; command-range assertion corrected to explicit rejection rather than clipping. Integral case is nominal solid only, manufacturability, main sleeve retention/indexing, port losses, seal, pressure and thermal qualification remain open. Needle error, valve drive, spring and latch, mounting, material/FEA, cable/grasp/fatigue and full multiaxis robot remain open. Test-after verification, not TDD. Delta archive requires R104/R102/R103 sources.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
