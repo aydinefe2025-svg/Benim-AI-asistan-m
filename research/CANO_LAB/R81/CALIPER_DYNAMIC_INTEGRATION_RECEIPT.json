@@ -1,0 +1,54 @@
+{
+  "project": "CANO Lab R81",
+  "upstream": "c68124db3e262769bf3fbc856c2605e16ebec6b9",
+  "status": "CALIPER_MASS_DYNAMICS_AND_DAMPER_DEMAND_CONDITIONAL",
+  "sources": {
+    "r80_sha256": "840c0055b977de489c9d194706e839022abea0ec5bd53bfd127bb785bd041f0d",
+    "r79_sha256": "92a9ee15f83362b55e09623e8ce4764d99d309d1b6b7a51ece3995194ba3ebff",
+    "r76_sha256": "db875754484686ad5f30a3ab655a9a9d6fc01799349706c2fd52bd73f0e53771",
+    "r52_sha256": "c87a687b2d2204ddccd794189152608faf03caeb39ca9733cd0c40a109ee463b"
+  },
+  "results": {
+    "delta_mass_g": 30.592406042880494,
+    "forward_runs": 5,
+    "forward_pass": 5,
+    "forward_steps": 18250,
+    "forward_saturations": 0,
+    "forward_limit_violations": 0,
+    "max_tracking_rad": 0.05276285349028257,
+    "peak_shoulder_Nm": 0.6665762683021773,
+    "peak_elbow_Nm": 0.5589833242265057,
+    "min_tension_N": 8.036683738734395,
+    "angular_runs": 80,
+    "angular_pass": 80,
+    "angular_steps": 80000,
+    "max_drift_rad": 0.03746773296883332,
+    "max_tail_rad_s": 8.106664228790805e-10,
+    "min_hold_margin_Nm": 0.0766659776469291,
+    "new_geometry_parts": 25,
+    "new_geometry_pairs": 7754125,
+    "new_geometry_candidates": 0,
+    "new_geometry_min_mm": 6.605391723514364,
+    "healthy_replays": 128,
+    "fault_replays": 512,
+    "healthy_damper_force_N": 281.69853659533436,
+    "healthy_damper_energy_J": 0.07816559264935985,
+    "fault_damper_force_N": 286.5487108170803,
+    "fault_damper_energy_J": 0.12062771367650728,
+    "fault_damper_speed_m_s": 0.05969764808689172
+  },
+  "tests": {
+    "passed": 20,
+    "manifest": 35,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R81_Caliper_Dynamic_Integration.zip",
+    "bytes": 44886905,
+    "sha256": "68b4e4907d25e4a57f4444baa11d6dace46649951febd2fb59fdf5cb8775858b",
+    "library_file_id": "libfile_b1a57e575d50819189e1b42e2f4ce7d2"
+  },
+  "limitations": "R80 nominal geometry only, assumed densities and virtual actuating effort. Actual actuator/damper mass not included; linear damping is a requirement, not a realized component. New-part envelope versus 17 archived OEM boxes only. Reduced-order angular/axial models separately evaluated; no full coupled contact, real material, fatigue, grasp, cable pullout, actual chassis or production acceptance. No new CAD.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
