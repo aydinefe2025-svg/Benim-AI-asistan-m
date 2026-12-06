@@ -898,12 +898,14 @@ def simulate_heat_field_2d(initial, dx_mm, dy_mm, diffusivity_milli,
 
 
 def simulate_composite_heat_2d(initial, conductivity_milli, heat_capacity,
-                               dx_mm, dy_mm, duration_milli, steps):
+                               dx_mm, dy_mm, duration_milli, steps,
+                               source_w_m3=None, boundary_h_milli=0, ambient=0):
     """Conservative 2D heat transfer across ideal material interfaces.
 
     Cell conductivity in 0.001 W/(m K), volumetric heat capacity in
-    J/(m³ K), spacing in mm, time in ms. Insulated outer boundary;
-    constant material properties, no sources, flow or contact resistance.
+    J/(m³ K), spacing in mm, time in ms. Optional signed volumetric source in W/m³, and a uniform
+    convective outer boundary with h in 0.001 W/(m² K) and ambient temperature.
+    Constant material properties; no advection or contact resistance.
     Energy is sensible energy relative to the input temperature zero per
     metre of out-of-plane depth, not absolute thermodynamic energy.
     """
@@ -927,6 +929,9 @@ def simulate_composite_heat_2d(initial, conductivity_milli, heat_capacity,
     u = flatten(initial, -1000000000, 1000000000)
     k = flatten(conductivity_milli, 1, 1000000000)
     cv = flatten(heat_capacity, 1, 1000000000)
+    q = [0]*len(u) if source_w_m3 is None else flatten(source_w_m3, -MAX_INT, MAX_INT)
+    h = _integer(boundary_h_milli, 0, MAX_INT)
+    ambient = _integer(ambient, -MAX_INT, MAX_INT)
     _integer(dx_mm, 1, 1000000)
     _integer(dy_mm, 1, 1000000)
     _integer(duration_milli, 1, 1000000)
@@ -951,23 +956,43 @@ def simulate_composite_heat_2d(initial, conductivity_milli, heat_capacity,
                                 (k[a]+k[b])*steps*spacing**2)
                 weights[a].append((b, flux/cv[a]))
                 weights[b].append((a, flux/cv[b]))
-    max_weight = max(sum((w for _, w in row), Fraction(0)) for row in weights)
+    boundary_weights = []
+    for j in range(ny):
+        for i in range(nx):
+            a = j*nx+i
+            # Face area / volume is 1 / normal spacing. h, ms and mm
+            # conversion leaves one factor of 1000 in the denominator.
+            exposed = (Fraction(int(i == 0)+int(i == nx-1), dx_mm)
+                       + Fraction(int(j == 0)+int(j == ny-1), dy_mm))
+            boundary_weights.append(exposed * Fraction(h*duration_milli,
+                                                       1000*steps*cv[a]))
+    max_weight = max(sum((w for _, w in row), Fraction(0))+bw
+                     for row,bw in zip(weights,boundary_weights))
     if max_weight > 1:
         raise ValueError("Unstable explicit material diffusion step")
     weights = [[(b, float(w)) for b, w in row] for row in weights]
     area = dx_mm*dy_mm/1000000
     initial_energy = math.fsum(c*t for c,t in zip(cv,u))*area
     u = [float(t) for t in u]
+    boundary_weights = [float(w) for w in boundary_weights]
+    source_steps = [float(Fraction(v*duration_milli,1000*steps*c))
+                    for v,c in zip(q,cv)]
+    source_energy = math.fsum(q)*area*duration_milli/1000
+    boundary_energy = 0.0
     for _ in range(steps):
-        u = [t+sum(w*(u[b]-t) for b,w in row)
-             for t,row in zip(u,weights)]
+        boundary_delta = [w*(ambient-t) for t,w in zip(u,boundary_weights)]
+        boundary_energy += math.fsum(c*d for c,d in zip(cv,boundary_delta))*area
+        u = [t+sum(w*(u[b]-t) for b,w in row)+dq+db
+             for t,row,dq,db in zip(u,weights,source_steps,boundary_delta)]
     final_energy = math.fsum(c*t for c,t in zip(cv,u))*area
     return {"temperature":[u[j*nx:(j+1)*nx] for j in range(ny)],
             "initial_energy_j_per_m":initial_energy,
             "final_energy_j_per_m":final_energy,
-            "energy_error_j_per_m":abs(final_energy-initial_energy),
+            "source_energy_j_per_m":source_energy,
+            "boundary_energy_j_per_m":boundary_energy,
+            "energy_error_j_per_m":abs(final_energy-initial_energy-source_energy-boundary_energy),
             "max_stability_weight":float(max_weight),
-            "boundary":"insulated","rows":ny,"columns":nx,"steps":steps}
+            "boundary":"convective" if h else "insulated","rows":ny,"columns":nx,"steps":steps}
 
 
 def optimize_portfolio(rows, budget):
