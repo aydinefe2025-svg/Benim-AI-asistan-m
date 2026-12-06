@@ -1,0 +1,85 @@
+{
+  "project": "CANO Lab R87",
+  "upstream": "0657e80f1971d3a25867bdffaef4c8b1d820bfc6",
+  "status": "LOCAL_BIDIRECTIONAL_BRAKE_AND_AXIAL_CENTERING_CANDIDATE_PASS",
+  "results": {
+    "r86_halfstep": {
+      "pass": 28,
+      "total": 28,
+      "max_rotor_diff_um": 0.03003062696115677
+    },
+    "r86_interior": {
+      "pass": 160,
+      "total": 160
+    },
+    "local_hold": {
+      "pass": 256,
+      "total": 256,
+      "unique_conditions": 128,
+      "min_capacity_Nm": 0.7238221905395661,
+      "max_drag_N": 12.62875432751976,
+      "overload_rejected": true
+    },
+    "moving_baseline": {
+      "pass": 37,
+      "total": 60,
+      "max_angle_rad": 0.7661178123231422
+    },
+    "friction_sweep": {
+      "pass": 88,
+      "total": 135
+    },
+    "first_moving_candidate": {
+      "pass": 640,
+      "total": 640
+    },
+    "drag_challenge": {
+      "pass": 1240,
+      "total": 1280,
+      "rejections": 40
+    },
+    "selected": {
+      "pad_mu_assumed": 0.42,
+      "delay_s": 0.006,
+      "force_ramp_s": 0.01,
+      "centering_stiffness_N_m": 1050000,
+      "axial_pass": 2240,
+      "axial_total": 2240,
+      "axial_fault_pass": 1792,
+      "axial_fault_total": 1792,
+      "drag_levels_N": [
+        0,
+        5,
+        10,
+        12.5,
+        15,
+        17.5,
+        20
+      ],
+      "max_rotor_um": 44.830103195003105,
+      "dual_reaction_N": 103.31812610543898,
+      "moving_healthy_pass": 640,
+      "moving_healthy_total": 640,
+      "max_angle_rad": 0.053025264215316836,
+      "max_guide_drag_N": 18.21105923729868,
+      "halfstep_axial": 16,
+      "halfstep_moving": 5,
+      "halfstep_rotor_diff_um": 0.03103297048675202,
+      "halfstep_angle_diff_rad": 4.085290735665603e-7
+    },
+    "runs": 6103,
+    "steps": 2461200000,
+    "verification_checks": 27
+  },
+  "archive": {
+    "name": "CANO_Lab_R87_Coupled_Brake_Optimization.zip",
+    "bytes": 263343,
+    "sha256": "b032b6de0bb6c94de85bf3f54953ff4342fbe00418bd4d54d868552419850d4e",
+    "manifest": 33,
+    "crc": true,
+    "library_file_id": "libfile_2d3a375443a48191ac959066acdcf894"
+  },
+  "limitations": "Local single-rotor 4-DOF model with rigid angular inertia, nominal guide moment arm and assumed friction; healthy moving and axial channel-loss simulations are separate, not fully coupled fault motion. 256 hold runs include 128 equivalent duplicate inputs. Discrete scenarios, not continuous envelope. No new CAD, measured pad/actuator/centering/damper, structural FEA, cable lifetime, grasp or physical qualification. Initial centering wrapper variable overwritten and audit step arithmetic corrected; timeout returned after centering outputs written; separate 27 checks passed. Test-after verification, not TDD.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
