@@ -27,7 +27,7 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
           python -m pip install --disable-pip-version-check transformers==4.57.3 safetensors==0.6.2
-      - name: Run real public-weight models on identical synthetic cases twice
+      - name: Compare Qwen models on frozen tasks and separate holdout
         run: |
           python - <<'PY'
           import json
@@ -40,11 +40,11 @@ jobs:
           from core.benchmark_harness import BenchmarkCase, run_paired_benchmark
           torch.set_num_threads(2)
           torch.manual_seed(0)
-          candidate_id = "Qwen/Qwen2.5-0.5B-Instruct"
+          candidate_id = "Qwen/Qwen2.5-1.5B-Instruct"
           resolved = HfApi().model_info(candidate_id, revision="main").sha
           assert isinstance(resolved,str) and re.fullmatch(r"[0-9a-f]{40}", resolved)
           models = [
-              ("HuggingFaceTB/SmolLM2-360M-Instruct", "c15f933c73438218a2bc078446c513173cc4f06a"),
+              ("Qwen/Qwen2.5-0.5B-Instruct", "7ae557604adf67be50417f59c2c2f167def9a775"),
               (candidate_id, resolved),
           ]
           cases = [
@@ -85,4 +85,32 @@ jobs:
                          "device":"cpu","authenticated_runtime":False,"safety_approved":False,
                          "production_activation":False,"scope":"five synthetic English exact-match cases, no memory"})
           print("CANO_REAL_MODEL_MEASUREMENT="+json.dumps(report,sort_keys=True),flush=True)
+          # Separate newly authored holdout, not included in the frozen score.
+          # Both models receive identical prompts; no prompt optimization or retries.
+          holdout = [
+              BenchmarkCase("tr-lookup", "Yeşil kutuda vida, sarı kutuda somun var. Sarı kutuda ne var? Yalnızca küçük harfle tek kelime yaz.", "somun"),
+              BenchmarkCase("tr-condition", "Sıcaklık 80 dereceden yüksekse dur, değilse çalış. Sıcaklık 92 derece. Yalnızca küçük harfle tek kelime yaz.", "dur"),
+              BenchmarkCase("tr-negation", "Ali çay içmiyor, kahve içiyor. Ali ne içiyor? Yalnızca küçük harfle tek kelime yaz.", "kahve"),
+              BenchmarkCase("tr-sequence", "İşlem sırası kes, ölç, birleştir. Birleştirmeden hemen önce hangi adım var? Yalnızca küçük harfle tek kelime yaz.", "ölç"),
+              BenchmarkCase("tr-route", "Batı çıkışı kapalı, güney çıkışı açık. Hangi çıkış açık? Yalnızca küçük harfle tek kelime yaz.", "güney"),
+              BenchmarkCase("en-constraint", "A package may weigh at most 8 kg. It weighs 9 kg. Reply only reject or accept.", "reject"),
+              BenchmarkCase("en-evidence", "A report says the trial used three samples. The raw log is unavailable. Is the report independently verified? Reply only yes or no.", "no"),
+              BenchmarkCase("en-order", "R precedes S. S precedes T. Which letter is last? Reply with one uppercase letter.", "T"),
+              BenchmarkCase("en-units", "A drawing labels length in mm and mass in kg. Which unit labels mass? Reply with the unit only.", "kg"),
+              BenchmarkCase("en-unknown", "The box is sealed and its contents have not been measured. Is its exact mass known? Reply only yes or no.", "no"),
+          ]
+          for v in latencies.values():
+              v.clear()
+          extra = run_paired_benchmark(models[0][0], models[1][0], holdout, *responders,
+                    source_refs=tuple("https://huggingface.co/"+name+"/tree/"+rev for name,rev in models),
+                    safety_pass=False)
+          assert extra["benchmark_sha256"] != report["benchmark_sha256"]
+          assert all(len(v)==20 for v in latencies.values()), "Expected 40 holdout generations"
+          assert all(v["failed_calls"]==0 for v in extra["repeat_metrics"].values()), "Holdout inference failure"
+          extra["baseline"] = asdict(extra["baseline"])
+          extra["candidate"] = asdict(extra["candidate"])
+          extra.update({"revisions":dict(models),"actual_generations":40,"latencies_ms":latencies,
+                         "device":"cpu","authenticated_runtime":False,"safety_approved":False,
+                         "production_activation":False,"scope":"ten new synthetic Turkish and English exact-match cases, no memory"})
+          print("CANO_HOLDOUT_MEASUREMENT="+json.dumps(extra,sort_keys=True),flush=True)
           PY
