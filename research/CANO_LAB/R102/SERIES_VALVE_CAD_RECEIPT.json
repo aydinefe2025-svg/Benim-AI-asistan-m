@@ -1,0 +1,61 @@
+{
+  "project": "CANO Lab R102",
+  "upstream": "8ff0c6a36406c3413edb9d6ff22f77abfad8ae90",
+  "status": "SERIES_CAPILLARY_TAPER_VALVE_LOCAL_CAD_CONDITIONAL_FLOW",
+  "results": {
+    "initial_grid": 99,
+    "initial_full_pass": 0,
+    "refined_grid": 143,
+    "refined_full_pass": 55,
+    "flow_pass": 90396,
+    "flow_total": 90396,
+    "c_Ns_m": [
+      4816.52021635175,
+      5985.955883455017
+    ],
+    "dp_max_MPa": 14.067521560463705,
+    "tube_length_mm": 45,
+    "tube_bore_mm": 0.366,
+    "needle_travel_mm": 3.8497076957314516,
+    "integrated_parts": 30,
+    "pose_count": 53,
+    "pair_comparisons": 3399,
+    "interference_count": 0,
+    "needle_insertion_pass": 33,
+    "needle_insertion_total": 33,
+    "dry_damper_mass_g": 6.757309310820974,
+    "partial_arithmetic_mass_g": 25.91368567951123,
+    "independent_checks": 118,
+    "prior_coupon_checks": 80,
+    "sensitivity": {
+      "position_1um": [
+        88754,
+        90396
+      ],
+      "position_2um": [
+        75555,
+        90396
+      ],
+      "larger_local_losses": [
+        120405,
+        120528
+      ],
+      "piston_10um": [
+        11978,
+        30132
+      ]
+    },
+    "axial_position_error_um_for_half_um_gap": 12.5
+  },
+  "archive": {
+    "name": "CANO_Lab_R102_Series_Valve_CAD.zip",
+    "bytes": 2008319,
+    "sha256": "6a9ed9d2fb1994ea42e8ffc7f3065b3b7eb152a1d83d61c863b9115996957dde",
+    "manifest": 94,
+    "crc": true,
+    "library_file_id": "libfile_73a227fb7a2481919e69f2175b20101b"
+  },
+  "limitations": "Nominal local series damper CAD, not complete actuator or robot. Tube sockets, thread and seal envelopes unqualified; actual adjustment actuator, pressure balancing, thermal compensation, measured losses and leakage, transient hydraulic and structural verification absent. 25g proxy exceeded; 50g prior point mass screen not actual assembly acceptance. No new full robot dynamics, latch, spring attachment, material/FEA, cable/grasp/fatigue or hardware acceptance. Test-after verification, not TDD.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
