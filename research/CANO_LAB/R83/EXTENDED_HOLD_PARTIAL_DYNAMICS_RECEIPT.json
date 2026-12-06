@@ -1,0 +1,37 @@
+{
+  "project": "CANO Lab R83",
+  "upstream": "d0c35acca958a5d03c8730db744a5b6eb4373c4f",
+  "status": "EXTENDED_AXIAL_HOLD_PASS_PARTIAL_ANGULAR_DYNAMICS",
+  "results": {
+    "axial_pass": 640,
+    "axial_total": 640,
+    "steps": 256000000,
+    "duration_s": 0.4,
+    "rotor_um": 45.011954889867795,
+    "dual_N": 80.6551247762138,
+    "min_healthy_capacity_Nm": 0.7088302728122831,
+    "damper_peak_N": 286.46169636044635,
+    "energy_J": 0.12061102695146175,
+    "max_speed_m_s": 0.05967952007509299,
+    "halfstep_cases": 4,
+    "halfstep_max_rotor_diff_um": 0.02518800507186114,
+    "added_proxy_mass_g": 30,
+    "forward_pass": 2,
+    "forward_planned": 5,
+    "angular_pass": 16,
+    "angular_planned": 80,
+    "max_angular_drift_rad": 0.037808603520758544,
+    "verification_checks": 15
+  },
+  "archive": {
+    "name": "CANO_Lab_R83_Extended_Hold_Partial_Dynamics.zip",
+    "sha256": "969b50ee74895296708c7000de110825b6be8e6e91b241fe10ef735ccd77b661",
+    "bytes": 2053107,
+    "manifest": 25,
+    "crc": true,
+    "library_file_id": "libfile_03c9fcef3e3c81918559cc367d253d5e"
+  },
+  "limitations": "Time limit interrupted angular sweep. Added mass at existing jaw centroids is a nominal point proxy; fixed actuator effort and linear damping. One-way profile handoff, not coupled contact. No actual components or CAD, guide strength, cable pullout, grasp, fatigue or hardware acceptance.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
