@@ -466,3 +466,43 @@ render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get("owner","
                 self.assertFalse(app.json)
                 provider.assert_not_called()
             self.assertEqual(before,path.read_bytes())
+
+
+
+class DirectTemplateUploadTests(unittest.TestCase):
+    def test_reference_upload_validates_all_sizes_and_matches_real_png(self):
+        from io import BytesIO
+        from PIL import Image
+        from core import cano_offline_workspace as m
+        self.assertTrue(hasattr(m,"recognize_uploaded_templates"),"Reference upload missing")
+        def png(values):
+            im=Image.new("L",(2,2))
+            im.putdata(values)
+            buf=BytesIO()
+            im.save(buf,format="PNG")
+            return buf.getvalue()
+        class Upload:
+            def __init__(self,name,raw,size=None):
+                self.name=name; self.raw=raw
+                self.size=len(raw) if size is None else size
+                self.reads=0
+            def getvalue(self):
+                self.reads+=1
+                return self.raw
+        raw=png([255,0,255,255])
+        query=Upload("query.png",raw)
+        a=Upload("L.png",raw)
+        b=Upload("other.png",png([255,255,0,255]))
+        result=m.recognize_uploaded_templates(query,[a,b],128,"bright",5,5)
+        self.assertEqual((result["status"],result["label"]),("matched","L.png"))
+        self.assertEqual(result["provider_calls"],0)
+        self.assertEqual([query.reads,a.reads,b.reads],[1,1,1])
+        too_large=Upload("oversize.png",raw,1048577)
+        with self.assertRaises(ValueError):
+            m.recognize_uploaded_templates(query,[too_large],128,"bright",5,5)
+        self.assertEqual(too_large.reads,0)
+        self.assertEqual(query.reads,1)
+        for refs in ([],[a]*17,[a,Upload("L.png",raw)],[Upload("../x.png",raw)],
+                     [Upload("bad.png",b"not a png")]):
+            with self.subTest(refs=refs),self.assertRaises(ValueError):
+                m.recognize_uploaded_templates(query,refs,128,"bright",5,5)
