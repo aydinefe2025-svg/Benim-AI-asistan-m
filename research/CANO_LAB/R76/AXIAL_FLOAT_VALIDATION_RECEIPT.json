@@ -1,0 +1,77 @@
+{
+  "project": "CANO Lab R76",
+  "upstream": "2cecefc49cf75124f9f548aa4ad4361c3255acec",
+  "status": "AXIAL_FLOAT_CAD_AND_CONDITIONAL_SLIDING_FORCE_SCREEN",
+  "source": {
+    "r75_sha256": "f5ca4820c4c0f4e2adaf349d42fd2fd9e8378ade8bc6e795145c7b1afe562214",
+    "manifest": 43,
+    "verified_source_archives": 5
+  },
+  "results": {
+    "trim_each_end_mm": 0.2,
+    "hub_length_mm": [
+      5,
+      4.6
+    ],
+    "poses": 5,
+    "integrated_solids": 132,
+    "changed_pairs": 1035,
+    "penetrations": 0,
+    "corner_count_each": 34816,
+    "old_min_stack_mm": [
+      -0.132711,
+      -0.149975,
+      -0.0362232
+    ],
+    "new_min_stack_mm": [
+      0.067445,
+      0.050181,
+      0.3640888
+    ],
+    "new_nonpositive_corners": 0,
+    "force_cases": 288,
+    "sliding_mu_004_pass": 48,
+    "sliding_mu_004_total": 48,
+    "sliding_mu_004_max_axial_N": 126.89520426287747,
+    "sliding_mu_006_pass": 45,
+    "sliding_mu_006_total": 48,
+    "sliding_mu_006_max_axial_N": 180.25735912531536,
+    "conditional_mu_slide_limit": 0.04262970504530895,
+    "assumed_generic_axial_screen_N": 134.25,
+    "hard_stop_fault_N": [
+      283.5,
+      567
+    ],
+    "delta_mass_g": -0.3906763514441119,
+    "rotor_inertia_kgm2": 7.499798506265911e-7,
+    "conditional_brake_capacity_Nm": 0.7042630057803467,
+    "forward_runs": 5,
+    "forward_steps": 18250,
+    "forward_clips": 0,
+    "forward_limit_violations": 0,
+    "forward_max_error_rad": 0.05258913101574374,
+    "peak_shoulder_Nm": 0.654760387213827,
+    "peak_elbow_Nm": 0.560540373437076,
+    "stop_runs": 30,
+    "stop_pass": 30,
+    "stop_steps": 12000,
+    "max_stop_drift_rad": 0.042906115990100524,
+    "max_stop_tail_rad_s": 0.011671779276670482,
+    "min_hold_margin_Nm": 0.07665937897097831,
+    "worst_stop_replay_error_rad": 0
+  },
+  "tests": {
+    "passed": 13,
+    "manifest": 43,
+    "crc": true
+  },
+  "archive": {
+    "name": "CANO_Lab_R76_Axial_Float_Validation.zip",
+    "bytes": 14844335,
+    "sha256": "db875754484686ad5f30a3ab655a9a9d6fc01799349706c2fd52bd73f0e53771",
+    "library_file_id": "libfile_99c9ac1d32f4819193a4880f3c8a57d3"
+  },
+  "limitations": "Assumed independent +/-0.02 mm features, 0–80 C, +/-0.10 mm shaft translation, free spacer. Conditional quasi-static sliding equilibrium with assumed positive effective flank lever >=1.5 mm, no wedging/preload/static adhesion; friction not measured. Generic bearing axial screening, not EZO qualification. Shorter hub strength, actual axial impact, actuator, bearing fits, OEM path, common failure, cable/grasp/fatigue remain open. Angular stop model does not solve axial dynamics. Combined run timed out after five complete traces; separate stop run finished. No production or integrated virtual acceptance.",
+  "hardware_authorized": false,
+  "integrated_virtual_acceptance": false
+}
