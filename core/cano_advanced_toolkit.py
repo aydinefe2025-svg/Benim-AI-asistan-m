@@ -646,6 +646,74 @@ def analyze_image_geometry(raw, threshold, polarity, min_area):
             "regions":regions,"semantic_recognition":False,"provider_calls":0}
 
 
+def recognize_image_template(raw, templates, threshold, polarity, max_distance_pct, min_margin_pct):
+    """Compare a bounded foreground silhouette against caller-labelled references.
+
+    Crop away background and sample on a fixed 32x32 grid. Distance is the
+    greater of mask disagreement and relative bounding-box aspect mismatch.
+    This is not semantic, rotation-invariant, or general object recognition.
+    """
+    threshold = _integer(threshold, 0, 255)
+    max_distance_pct = _integer(max_distance_pct, 0, 100)
+    min_margin_pct = _integer(min_margin_pct, 1, 100)
+    if type(polarity) is not str or polarity not in ("bright", "dark"):
+        raise ValueError("Unknown foreground polarity")
+    if type(templates) not in (list, tuple) or not 1 <= len(templates) <= 16:
+        raise ValueError("Expected 1 to 16 labelled reference images")
+
+    def signature(data):
+        if type(data) is str:
+            import base64
+            import binascii
+            if not 1 <= len(data) <= 15000:
+                raise ValueError("Invalid encoded image length")
+            try:
+                data = base64.b64decode(data, validate=True)
+            except (ValueError, binascii.Error) as exc:
+                raise ValueError("Invalid encoded image") from exc
+        _, width, height, pixels = _decode_image_luma(data)
+        mask = bytearray(v >= threshold if polarity == "bright" else v < threshold
+                         for v in pixels)
+        left, top, right, bottom = width, height, -1, -1
+        for i, active in enumerate(mask):
+            if active:
+                x, y = i % width, i // width
+                left, top = min(left, x), min(top, y)
+                right, bottom = max(right, x), max(bottom, y)
+        if right < left:
+            raise ValueError("No foreground to recognize")
+        w, h = right-left+1, bottom-top+1
+        grid = bytes(mask[(top+(2*y+1)*h//64)*width+left+(2*x+1)*w//64]
+                     for y in range(32) for x in range(32))
+        if not any(grid):
+            raise ValueError("Foreground lost during bounded sampling")
+        return grid, Fraction(w, h)
+
+    target, aspect = signature(raw)
+    scores = []
+    seen = set()
+    for label, data in _rows(templates, 2):
+        label = _label(label)
+        if label in seen:
+            raise ValueError("Duplicate reference label")
+        seen.add(label)
+        grid, ratio = signature(data)
+        pixel_error = Fraction(100*sum(a != b for a,b in zip(target,grid)),1024)
+        aspect_error = 100*abs(aspect-ratio)/max(aspect,ratio)
+        scores.append((max(pixel_error, aspect_error), label))
+    scores.sort()
+    best, label = scores[0]
+    if best > max_distance_pct:
+        status = "unknown"
+    elif len(scores) > 1 and scores[1][0]-best < min_margin_pct:
+        status = "ambiguous"
+    else:
+        status = "matched"
+    return {"status":status, "label":label if status == "matched" else None,
+            "distances":[[name,str(distance)] for distance,name in scores],
+            "semantic_recognition":False,"provider_calls":0}
+
+
 # Local event journal. Scope is bound by trusted callers; it is not a login
 # mechanism or protection against someone with filesystem access.
 class FailureJournal:
