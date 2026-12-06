@@ -23,6 +23,7 @@ def render_offline_workspace(st,colony,selected,*,owner_key=None):
         "Onaylı bilgi grafiği":(render_approved_knowledge_graph,True),
         "Motor işlem zinciri":(render_bounded_workflow,True),
         "Görsel dosya analizi":(render_image_upload,True),
+        "Referans görsel eşleştirme":(render_reference_upload,True),
     }
     if _journal_database(owner_key) is not None:
         tools["Kalıcı hata hafızası"]=(render_server_failure_journal,False)
@@ -87,6 +88,10 @@ _ADVANCED_TOOLS = {
         "Görev: [ad, süre, CPU, RAM, GPU]; öncül/ardıl çiftleri ve kaynak sınırları. Bağımlılıklı yaklaşık plan; otomatik çalıştırma veya optimum garantisi yok."),
     "compare_model_measurements": (advanced.compare_model_measurements, [["c"],[["A","c",1,True,2,1],["A","c",2,True,4,1]],2,100],
         "Aynı vaka kimlikleri ve iki tekrar: [model, vaka, tekrar, doğru, gecikme ms, maliyet]. Bütçe ve asgari yüzde; ölçüm girdileri doğrulanmış model çağrıları değildir."),
+    "sequence_neighbor": (advanced.sequence_neighbor, [["kes","ölç","birleştir"],"birleştir","before"],
+        "Açıkça verilen adım sırası, hedef ve before/after. Bilinmeyen veya sınırdaki hedef için tahmin yapmaz."),
+    "resolve_structured_decision": (advanced.resolve_structured_decision, [{"temperature":92},[["dur","temperature",">",80],["çalış","temperature","<=",80]]],
+        "Girdi olguları ve [sonuç,olgu kimliği,karşılaştırma,beklenen] kuralları. Eksik olgu veya çelişkili eşleşmede karar vermez; işlem başlatmaz."),
     "recognize_image_template": (advanced.recognize_image_template, ["iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNIAQAAZgBleqDGkgAAAABJRU5ErkJggg==",[["referans","iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNIAQAAZgBleqDGkgAAAABJRU5ErkJggg=="]],50,"bright",5,5],
         "Sorgu ve [etiket,base64 PNG/JPEG] referansları (1–16); eşik, ön plan, azami uzaklık ve asgari ayrım yüzdesi. Kırpılmış silüet ve en-boy oranı; belirsiz/bilinmeyen sonuç verebilir. Genel nesne tanıma değildir."),
     "analyze_small_image": (advanced.analyze_small_image, ["iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNIAQAAZgBleqDGkgAAAABJRU5ErkJggg=="],
@@ -194,17 +199,74 @@ def render_bounded_workflow(st,colony,selected,*,owner_key=None):
     st.json(receipt)
 
 
-def analyze_uploaded_image(upload, *, geometry=False, threshold=128, polarity="bright", min_area=1):
-    """Trusted upload boundary; validate declared and actual size before decode."""
+def _upload_size(upload):
     size=getattr(upload,"size",None)
     if type(size) is not int or not 1 <= size <= 1048576:
         raise ValueError("Invalid upload size")
+    return size
+
+
+def _upload_bytes(upload):
+    size=_upload_size(upload)
     data=upload.getvalue()
     if type(data) is not bytes or len(data)!=size:
         raise ValueError("Upload size mismatch")
+    return data
+
+
+def analyze_uploaded_image(upload, *, geometry=False, threshold=128, polarity="bright", min_area=1):
+    """Trusted upload boundary; validate declared and actual size before decode."""
+    data=_upload_bytes(upload)
     if geometry:
         return advanced.analyze_image_geometry(data, threshold, polarity, min_area)
     return advanced.analyze_image_bytes(data)
+
+
+def recognize_uploaded_templates(query, references, threshold, polarity, max_distance_pct, min_margin_pct):
+    """Match caller-selected files in memory; filenames are labels, never paths."""
+    if type(references) not in (list,tuple) or not 1 <= len(references) <= 16:
+        raise ValueError("Expected 1 to 16 reference uploads")
+    total=_upload_size(query)
+    seen=set()
+    for reference in references:
+        label=getattr(reference,"name",None)
+        if (type(label) is not str or not 1 <= len(label) <= 128
+                or label != label.strip() or not label.isprintable()
+                or "/" in label or chr(92) in label or label.startswith(".")
+                or not label.lower().endswith((".png",".jpg",".jpeg"))
+                or label in seen):
+            raise ValueError("Invalid or duplicate reference filename")
+        seen.add(label)
+        total+=_upload_size(reference)
+    if total>8*1048576:
+        raise ValueError("Combined image upload exceeds limit")
+    return advanced.recognize_image_template(
+        _upload_bytes(query),[(r.name,_upload_bytes(r)) for r in references],
+        threshold,polarity,max_distance_pct,min_margin_pct)
+
+
+def render_reference_upload(st,colony,selected,*,owner_key=None):
+    if not isinstance(owner_key,str) or not owner_key.strip():
+        return
+    scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
+    key="cano_reference_"+scope
+    st.caption("Bir sorgu ve 1–16 referans PNG/JPEG yükle; referans adları etiket olur. Her dosya en fazla 1 MiB, toplam 8 MiB, 512×512 piksel. Silüet eşleştirme; genel nesne tanıma değildir.")
+    with st.form(key):
+        query=st.file_uploader("Sorgu görseli",type=["png","jpg","jpeg"],key=key+"_query")
+        refs=st.file_uploader("Referans görselleri",type=["png","jpg","jpeg"],accept_multiple_files=True,key=key+"_refs")
+        threshold=st.number_input("Parlaklık eşiği",min_value=0,max_value=255,value=128,step=1,key=key+"_threshold")
+        polarity=st.selectbox("Ön plan",["bright","dark"],key=key+"_polarity")
+        distance=st.number_input("En büyük uzaklık (%)",min_value=0,max_value=100,value=5,step=1,key=key+"_distance")
+        margin=st.number_input("En küçük ayrım (%)",min_value=1,max_value=100,value=5,step=1,key=key+"_margin")
+        submit=st.form_submit_button("Referanslarla eşleştir")
+    if not submit:
+        return
+    try:
+        result=recognize_uploaded_templates(query,refs,threshold,polarity,distance,margin)
+    except (ValueError,TypeError,OSError,AttributeError):
+        st.error("Görseller okunamadı veya dosya/biçim sınırı aşıldı.")
+        return
+    st.json(result)
 
 
 def render_image_upload(st,colony,selected,*,owner_key=None):
