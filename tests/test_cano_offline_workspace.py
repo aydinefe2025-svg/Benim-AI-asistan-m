@@ -89,6 +89,12 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 ("plan_resources",[[["a",2,3],["b",2,3]],3,4],[["a"],["b"]]),
                 ("rank_inventions",[[["a",3,4,5]]],[["a",12]]),
                 ("record_failure",[{"motor:timeout":1},"motor","timeout"],{"motor:timeout":2}),
+                ("audit_evidence_intervals",[[["x","a","mm",1,3],["x","b","mm",2,4]]],
+                 {"x":{"unit":"mm","status":"compatible","intersection":[2,3],"sources":[["a",1,3],["b",2,4]]}}),
+                ("interval_difference",[[10,12],[3,5]],{"difference":[5,9],"relation":"above"}),
+                ("causal_hypothesis_path",[[["a","b","s1"],["b","c","s2"]],"a","c"],
+                 {"status":"hypothesis_path","causation_verified":False,"path":["a","b","c"],"links":[["a","b",["s1"]],["b","c",["s2"]]]}),
+                ("pareto_front",[[["a",3,9,4],["b",5,11,2],["c",4,8,5]],6,5],["a","b"]),
             ]
             def choose(label):
                 app.selectbox[1].select(label).run()
@@ -101,7 +107,7 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 app.run()
                 app.selectbox[0].select("Gelişmiş motorlar").run()
                 self.assertFalse(app.exception,app.exception)
-                self.assertEqual(len(app.selectbox[1].options),13)
+                self.assertEqual(len(app.selectbox[1].options),17)
                 for action,args,expected in cases:
                     choose(action)
                     submit(json.dumps(args))
