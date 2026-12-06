@@ -258,6 +258,66 @@ def audit_evidence_intervals(records):
     return result
 
 
+def audit_hypotheses(observations, predictions):
+    """Compare supplied closed intervals; never establish independent truth.
+
+    Conflicting sources and missing predictions remain unresolved. A
+    discriminating test is an unobserved case where two surviving hypotheses
+    have disjoint predictions. No experiment is started or cause inferred.
+    """
+    evidence = audit_evidence_intervals(observations)
+    units = {case: item["unit"] for case, item in evidence.items()}
+    for case in units:
+        _ident(case)
+    hypotheses = {}
+    for name, case, unit, lo, hi in _rows(predictions, 5):
+        name, case, unit = _ident(name), _ident(case), _label(unit)
+        bounds = _interval(lo, hi)
+        if case in units and units[case] != unit:
+            raise ValueError("Inconsistent prediction units")
+        units[case] = unit
+        cases = hypotheses.setdefault(name, {})
+        if case in cases:
+            raise ValueError("Duplicate hypothesis prediction")
+        cases[case] = bounds
+    if not 1 <= len(hypotheses) <= 32 or len(units) > 64:
+        raise ValueError("Hypothesis audit exceeds bounds")
+    results = {}
+    for name, predictions_by_case in sorted(hypotheses.items()):
+        overlap, contradicted, unresolved = [], [], []
+        for case in sorted(units):
+            item = evidence.get(case)
+            predicted = predictions_by_case.get(case)
+            if item is None or item["intersection"] is None or predicted is None:
+                unresolved.append(case)
+                continue
+            lo, hi = item["intersection"]
+            a, b = predicted
+            (contradicted if b < lo or hi < a else overlap).append(case)
+        status = ("contradicted" if contradicted else
+                  "incomplete" if unresolved else "not_refuted")
+        results[name] = {"status":status,"overlap":overlap,
+                         "contradicted":contradicted,"unresolved":unresolved}
+    survivors = [name for name in results if results[name]["status"] != "contradicted"]
+    discriminating = []
+    for case in sorted(set(units)-set(evidence)):
+        pairs = []
+        for i, name in enumerate(survivors):
+            first = hypotheses[name].get(case)
+            if first is None:
+                continue
+            for other in survivors[i+1:]:
+                second = hypotheses[other].get(case)
+                if second is not None and (first[1] < second[0] or second[1] < first[0]):
+                    pairs.append([name, other])
+        if pairs:
+            discriminating.append({"case":case,"unit":units[case],"pairs":pairs})
+    return {"hypotheses":results,
+            "conflicting_cases":[case for case in sorted(evidence)
+                                 if evidence[case]["intersection"] is None],
+            "discriminating_tests":discriminating,"independently_verified":False}
+
+
 def interval_difference(first, second):
     """Conservative difference for two closed same-unit intervals; no probability."""
     for value in (first, second):
