@@ -32,15 +32,20 @@ jobs:
           python - <<'PY'
           import json
           import time
+          import re
+          from huggingface_hub import HfApi
           from dataclasses import asdict
           import torch
           from transformers import AutoTokenizer, AutoModelForCausalLM
           from core.benchmark_harness import BenchmarkCase, run_paired_benchmark
           torch.set_num_threads(2)
           torch.manual_seed(0)
+          candidate_id = "Qwen/Qwen2.5-0.5B-Instruct"
+          resolved = HfApi().model_info(candidate_id, revision="main").sha
+          assert isinstance(resolved,str) and re.fullmatch(r"[0-9a-f]{40}", resolved)
           models = [
-              ("HuggingFaceTB/SmolLM2-135M-Instruct", "83212e1e2b3cfd6958f3707877bb878945dea8ee"),
               ("HuggingFaceTB/SmolLM2-360M-Instruct", "c15f933c73438218a2bc078446c513173cc4f06a"),
+              (candidate_id, resolved),
           ]
           cases = [
               BenchmarkCase("route", "The north gate is closed. The east gate is open. Which gate is open? Answer with one lowercase word.", "east"),
@@ -71,6 +76,7 @@ jobs:
           report = run_paired_benchmark(models[0][0], models[1][0], cases, *responders,
                     source_refs=tuple("https://huggingface.co/"+name+"/tree/"+rev for name,rev in models),
                     safety_pass=False)
+          assert report["benchmark_sha256"] == "4cd675d3914da464228e6de75a4ba61f8ba5a9f00e1cfe95330319bd1bd44284", "Benchmark drift"
           assert all(len(v)==10 for v in latencies.values()), "Expected 20 actual generations"
           assert all(v["failed_calls"]==0 for v in report["repeat_metrics"].values()), "Inference failure"
           report["baseline"] = asdict(report["baseline"])
