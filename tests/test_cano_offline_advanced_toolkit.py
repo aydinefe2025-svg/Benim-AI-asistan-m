@@ -539,3 +539,59 @@ class HypothesisAuditV1Tests(unittest.TestCase):
                 m.audit_hypotheses(obs,bad)
         self.assertEqual(m.audit_hypotheses([],[
             ["A","y","mm",0,2],["B","y","mm",2,4]])["discriminating_tests"],[])
+
+
+class CompositeHeatV1Tests(unittest.TestCase):
+    def test_interface_harmonic_flux_and_energy_balance(self):
+        self.assertTrue(hasattr(m,"simulate_composite_heat_2d"),"Composite heat solver missing")
+        # 1 and 3 W/(m K): harmonic interface k=1.5.
+        # Volumetric heat capacity differs by factor two.
+        initial=[[100,0],[100,0]]
+        k=[[1000,3000],[1000,3000]]
+        cv=[[1000,2000],[1000,2000]]
+        r=m.simulate_composite_heat_2d(initial,k,cv,10,10,10,1)
+        self.assertEqual(r["temperature"],[[85.0,7.5],[85.0,7.5]])
+        self.assertAlmostEqual(r["initial_energy_j_per_m"],20.0)
+        self.assertAlmostEqual(r["final_energy_j_per_m"],20.0)
+        self.assertLess(r["energy_error_j_per_m"],1e-10)
+        self.assertEqual(r["boundary"],"insulated")
+        self.assertAlmostEqual(r["max_stability_weight"],0.25)
+        self.assertEqual(initial,[[100,0],[100,0]])
+
+    def test_composite_analytic_two_cell_equilibrium_and_uniform_limit(self):
+        import math
+        self.assertTrue(hasattr(m,"simulate_composite_heat_2d"),"Composite heat solver missing")
+        initial=[[100,0],[100,0]]
+        k=[[1000,3000],[1000,3000]]
+        cv=[[1000,2000],[1000,2000]]
+        # Exact two-control-volume transient: temperature difference decays
+        # with rate g(1/C1+1/C2)=22.5 /s; equilibrium is 100/3.
+        exact_delta=100*math.exp(-22.5*0.1)
+        errors=[]
+        for steps in (100,400):
+            r=m.simulate_composite_heat_2d(initial,k,cv,10,10,100,steps)
+            left,right=r["temperature"][0]
+            errors.append(abs((left-right)-exact_delta))
+            self.assertAlmostEqual(left+2*right,100,places=10)
+            self.assertLess(r["energy_error_j_per_m"],1e-9)
+        self.assertLess(errors[1],errors[0])
+        self.assertLess(errors[1],0.1)
+        homogeneous=m.simulate_composite_heat_2d(
+            [[100,0],[0,0]],[[1000,1000],[1000,1000]],
+            [[1000000,1000000],[1000000,1000000]],1,1,100,1)
+        self.assertEqual(homogeneous["temperature"],
+                         m.simulate_heat_field_2d([[100,0],[0,0]],1,1,1000,100,1)["temperature"])
+
+    def test_composite_heat_rejects_invalid_properties_and_unstable_step(self):
+        self.assertTrue(hasattr(m,"simulate_composite_heat_2d"),"Composite heat solver missing")
+        initial=[[100,0],[100,0]]
+        k=[[1000,3000],[1000,3000]]
+        cv=[[1000,2000],[1000,2000]]
+        for args in ((initial,k,cv,10,10,1000,1),
+                     (initial,[[0,3000],[1000,3000]],cv,10,10,10,1),
+                     (initial,k,[[1000,True],[1000,2000]],10,10,10,1),
+                     (initial,[[1000]],cv,10,10,10,1),
+                     (initial,k,cv,0,10,10,1),
+                     (initial,k,cv,10,10,10,0)):
+            with self.subTest(args=args[3:]),self.assertRaises(ValueError):
+                m.simulate_composite_heat_2d(*args)
