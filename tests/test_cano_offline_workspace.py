@@ -95,6 +95,14 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 ("causal_hypothesis_path",[[["a","b","s1"],["b","c","s2"]],"a","c"],
                  {"status":"hypothesis_path","causation_verified":False,"path":["a","b","c"],"links":[["a","b",["s1"]],["b","c",["s2"]]]}),
                 ("pareto_front",[[["a",3,9,4],["b",5,11,2],["c",4,8,5]],6,5],["a","b"]),
+                ("design_factorial_experiment",[[["x",1,2]],1,42],
+                 [{"block":1,"run":1,"levels":{"x":2}},{"block":1,"run":2,"levels":{"x":1}}]),
+                ("validate_affine_twin",[[["a",0,1],["b",1,3]],[["c",2,5],["d",3,8]],1],
+                 {"slope":"2","intercept":"1","mae":"1/2","max_abs_error":"1","within_tolerance":True,
+                  "holdout":[["c","5","0"],["d","7","1"]]}),
+                ("plan_dependency_resources",[[["a",2,1,1,0],["b",3,1,1,0]],[["a","b"]],2,2,0],
+                 {"estimated_duration":5,"batches":[{"jobs":["a"],"duration":2,"cpu":1,"memory":1,"gpu":0},
+                                                      {"jobs":["b"],"duration":3,"cpu":1,"memory":1,"gpu":0}]}),
             ]
             def choose(label):
                 app.selectbox[1].select(label).run()
@@ -107,7 +115,7 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 app.run()
                 app.selectbox[0].select("Gelişmiş motorlar").run()
                 self.assertFalse(app.exception,app.exception)
-                self.assertEqual(len(app.selectbox[1].options),17)
+                self.assertEqual(len(app.selectbox[1].options),20)
                 for action,args,expected in cases:
                     choose(action)
                     submit(json.dumps(args))
