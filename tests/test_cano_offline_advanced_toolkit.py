@@ -407,3 +407,52 @@ class KnowledgeModelVisionV1Tests(unittest.TestCase):
                         encode(image,save_all=True,append_images=[image.copy()])):
             with self.subTest(payload=payload[:16]),self.assertRaises(ValueError):
                 m.analyze_small_image(payload)
+
+
+class HeatFieldV1Tests(unittest.TestCase):
+    def test_insulated_heat_field_conserves_heat_and_matches_hand_calculation(self):
+        self.assertTrue(hasattr(m,"simulate_heat_field_2d"),"2D heat field solver missing")
+        # One 0.1-second step, alpha=1 mm²/s, square 1 mm cells.
+        out=m.simulate_heat_field_2d([[100,0],[0,0]],1,1,1000,100,1)
+        self.assertEqual(out["temperature"],[[80.0,10.0],[10.0,0.0]])
+        self.assertAlmostEqual(out["initial_mean"],25)
+        self.assertAlmostEqual(out["final_mean"],25)
+        self.assertLess(out["conservation_error"],1e-10)
+        self.assertAlmostEqual(out["stability_sum"],0.2)
+        self.assertEqual(out["boundary"],"insulated")
+        uniform=m.simulate_heat_field_2d([[25,25,25],[25,25,25]],1,2,1000,1000,20)
+        self.assertEqual(uniform["temperature"],[[25.0]*3,[25.0]*3])
+        # Rectangular cells have distinct diffusion weights.
+        anis=m.simulate_heat_field_2d([[100,0],[0,0]],1,2,1000,100,1)
+        self.assertEqual(anis["temperature"],[[87.5,10.0],[2.5,0.0]])
+
+    def test_heat_field_analytic_cosine_mode_and_convergence(self):
+        import math
+        self.assertTrue(hasattr(m,"simulate_heat_field_2d"),"2D heat field solver missing")
+        errors=[]
+        # Insulated length 16 mm, initial cosine mode, alpha=1 mm²/s.
+        # Integer-rounded input at each cell centre; exact continuous decay.
+        for n,dx in ((8,2),(16,1)):
+            initial=[round(1000+1000*math.cos(math.pi*(i+0.5)/n)) for i in range(n)]
+            out=m.simulate_heat_field_2d([initial,initial],dx,dx,1000,10000,1000)
+            expected=[1000+1000*math.exp(-math.pi**2*10/16**2)*math.cos(math.pi*(i+0.5)/n)
+                      for i in range(n)]
+            error=max(abs(a-b) for a,b in zip(out["temperature"][0],expected))
+            errors.append(error)
+            self.assertLess(out["conservation_error"],1e-8)
+            self.assertGreaterEqual(min(map(min,out["temperature"])),min(initial)-1e-8)
+            self.assertLessEqual(max(map(max,out["temperature"])),max(initial)+1e-8)
+        self.assertLess(errors[0],5)
+        self.assertLess(errors[1],2)
+        self.assertLess(errors[1],errors[0])
+
+    def test_heat_field_rejects_unstable_and_excessive_work(self):
+        self.assertTrue(hasattr(m,"simulate_heat_field_2d"),"2D heat field solver missing")
+        for args in (([[0,1],[1,0]],1,1,1000,1000,1),
+                     ([[0,1],[1]],1,1,1000,100,1),
+                     ([[0,True],[1,0]],1,1,1000,100,1),
+                     ([[0,1],[1,0]],0,1,1000,100,1),
+                     ([[0,1],[1,0]],1,1,1000,100,0),
+                     ([[0]*64 for _ in range(64)],1,1,1,1,10000)):
+            with self.subTest(shape=len(args[0])),self.assertRaises(ValueError):
+                m.simulate_heat_field_2d(*args)
