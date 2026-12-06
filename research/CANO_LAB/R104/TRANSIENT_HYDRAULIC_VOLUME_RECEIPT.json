@@ -1,0 +1,77 @@
+{
+  "project": "CANO Lab R104",
+  "upstream": "b33544a4983abe236b99d0fc0c028b0af4a685a9",
+  "status": "TRANSIENT_HYDRAULIC_VOLUME_CAD_SCREEN_PARTIAL_REJECT",
+  "results": {
+    "baseline_transient": [
+      0,
+      72
+    ],
+    "baseline_c_Ns_m": [
+      3184.0616945285087,
+      7744.803043778463
+    ],
+    "max_pressure_difference_MPa": 12.96667722807601,
+    "pulse_ms": 13.548809476573775,
+    "ideal_volume_cases": 360,
+    "volume_pass": {
+      "0.25": 72,
+      "0.35": 48,
+      "0.45": 48,
+      "0.6": 46,
+      "0.8": 16
+    },
+    "thermal_cases": 1701,
+    "uncompensated_thermal_pass": [
+      81,
+      243
+    ],
+    "ideal_common_compliance_1_5_pass": [
+      243,
+      243
+    ],
+    "ideal_compensator_volume_mm3": 4.979518348623855,
+    "thermal_superposition_cases": 23328,
+    "cad": {
+      "solids": 33,
+      "new_parts": 2,
+      "nominal_pairs": 63,
+      "moving_pairs": 66,
+      "insertion_positions": 66,
+      "interferences": 0,
+      "added_mass_g": 0.31815873321996035,
+      "bore_before_mm3": 150.98478585189235,
+      "bore_after_mm3": 33.14821810658997,
+      "min_total_fluid_lower_bound_mm3": 72.27621722232473,
+      "lumped_volumes_mm3": [
+        72.90168589058277,
+        73.70415504065771
+      ],
+      "transient_pass": [
+        48,
+        72
+      ],
+      "c_Ns_m": [
+        4230.170414137141,
+        6466.038074847949
+      ],
+      "pressure_MPa": [
+        5.088643692930736,
+        18.377248146146506
+      ]
+    },
+    "verification_checks": 35,
+    "critical_halfstep_checks": 3
+  },
+  "archive": {
+    "name": "CANO_Lab_R104_Transient_Hydraulic_Volume.zip",
+    "bytes": 276222,
+    "sha256": "a5ecdd5e822d1eb15b2fe92f6a9e2fd24f90c9d82792c03fd1fbb24ede4f3189",
+    "manifest": 24,
+    "crc": true,
+    "library_file_id": "libfile_afc817c9eebc8191af5f04f73b3ab3f9"
+  },
+  "limitations": "Prescribed half-sine motion not full robot or actual measured trace. Reduced hydraulic model, assumed fluid properties and separate ideal common mode thermal compensation; no real compensator, no pressure rating. Initial piston location corrected before final runs; original alternative run timed out, rerun completed with checkpointed results. Unfastened and unindexed CAD sleeves; estimated compliance ignores some passages, wall and trapped gas. 24/72 CAD-derived dynamic failures; no complete hydraulic acceptance. No new valve drive, latch, spring connection, FEA/material, cable, grasp, fatigue, full robot or physical tests. Test-after verification, not TDD. Delta archive requires R102/R103.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
