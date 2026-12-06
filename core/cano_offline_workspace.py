@@ -70,6 +70,12 @@ _ADVANCED_TOOLS = {
         "Önerilen yönlü bağlantılar ve kaynak etiketleri. Çevrim reddedilir; yol, nedensellik kanıtı değildir."),
     "pareto_front": (advanced.pareto_front, [[["a",3,9,4],["b",5,11,2],["c",4,8,5]],6,5],
         "Adaylar: [ad, maliyet, değer, risk]; en yüksek maliyet/risk. Baskın olmayan seçenekler, otomatik seçim veya çalıştırma yok."),
+    "design_factorial_experiment": (advanced.design_factorial_experiment, [[["sicaklik",20,40],["hiz",1,3]],3,42],
+        "Faktörler: [ad, düşük, yüksek], tekrar ve rastgelelik tohumu. En çok 6 faktör/10 blok. Deney planı; deney yürütülmez."),
+    "validate_affine_twin": (advanced.validate_affine_twin, [[["a",0,1],["b",1,3]],[["c",2,5],["d",3,8]],1],
+        "Eğitim ve ayrı doğrulama satırları: [ölçüm kimliği, x, y]; azami mutlak hata sınırı. Kesin doğrusal kalibrasyon; fiziksel dijital ikiz sertifikası değildir."),
+    "plan_dependency_resources": (advanced.plan_dependency_resources, [[["a",2,1,1,0],["b",3,1,1,0]],[["a","b"]],2,2,0],
+        "Görev: [ad, süre, CPU, RAM, GPU]; öncül/ardıl çiftleri ve kaynak sınırları. Bağımlılıklı yaklaşık plan; otomatik çalıştırma veya optimum garantisi yok."),
 }
 
 
