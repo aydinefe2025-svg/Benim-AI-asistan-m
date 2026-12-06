@@ -82,3 +82,31 @@ render_offline_lesson(st,c,{self.a!r},owner_key="fixture" if st.session_state.ge
         self.assertFalse(app.exception)
         self.assertFalse(app.button)
         self.assertFalse(app.text)
+
+
+    def test_approved_graph_persistence_scope_and_withdrawal(self):
+        import core.cano_offline_lesson as module
+        self.assertTrue(hasattr(module,"read_approved_knowledge_graph"),"Approved knowledge graph missing")
+        extra=self.c.feedback(self.a,TASK,"Kalibre edilmiş teraziyi kullan.","second evidence",accepted=True)
+        before=self.path.read_bytes()
+        reopened=AgentColony(self.path)
+        with patch.object(socket,"socket",side_effect=AssertionError("network")),patch.object(
+                reopened,"run",side_effect=AssertionError("provider called")):
+            graph=module.read_approved_knowledge_graph(reopened,self.a,limit=10)
+        self.assertEqual(graph["provider_calls"],0)
+        self.assertFalse(graph["truncated"])
+        self.assertFalse(graph["independently_verified"])
+        self.assertEqual(len(graph["nodes"]),4)
+        self.assertEqual(len(graph["edges"]),4)
+        self.assertEqual({e["feedback_id"] for e in graph["edges"]},{self.item,extra})
+        self.assertEqual({n["kind"] for n in graph["nodes"]},{"task","lesson","evidence"})
+        self.assertNotIn("hidden evidence",str(graph))
+        self.assertEqual(before,self.path.read_bytes())
+        self.assertTrue(module.read_approved_knowledge_graph(reopened,self.a,limit=1)["truncated"])
+        self.c.withdraw_feedback(self.a,self.item,approved=True)
+        new=module.read_approved_knowledge_graph(reopened,self.a,limit=10)
+        self.assertEqual({e["feedback_id"] for e in new["edges"]},{extra})
+        self.assertNotEqual(graph["sha256"],new["sha256"])
+        self.assertEqual(module.read_approved_knowledge_graph(reopened,"missing",limit=10)["nodes"],[])
+        with self.assertRaises(ValueError):
+            module.read_approved_knowledge_graph(reopened,self.a,limit=True)
