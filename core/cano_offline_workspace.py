@@ -21,6 +21,8 @@ def render_offline_workspace(st,colony,selected,*,owner_key=None):
         "İki CSV'yi karşılaştır":(render_measurement_compare,False),
         "Gelişmiş motorlar":(render_advanced_workspace,True),
         "Onaylı bilgi grafiği":(render_approved_knowledge_graph,True),
+        "Motor işlem zinciri":(render_bounded_workflow,True),
+        "Görsel dosya analizi":(render_image_upload,True),
     }
     if _journal_database(owner_key) is not None:
         tools["Kalıcı hata hafızası"]=(render_server_failure_journal,False)
@@ -95,6 +97,123 @@ def _unique_keys(pairs):
 
 def _reject_constant(value):
     raise ValueError("Invalid JSON constant")
+
+
+# Deliberately smaller than the complete UI tool registry. Only pure, bounded
+# calculations; never dynamically import a module or dispatch an unknown name.
+_WORKFLOW_TOOLS = frozenset({
+    "solve_linear", "interval_difference", "audit_evidence_intervals",
+    "optimize_integer", "diagnose", "knowledge_path", "pareto_front", "synthesize",
+})
+_WORKFLOW_EXAMPLE = [
+    {"id":"first","tool":"interval_difference","args":[[10,12],[3,5]]},
+    {"id":"second","tool":"interval_difference","args":[{"ref":"first","field":"difference"},[1,2]]},
+]
+
+
+def run_bounded_workflow(raw):
+    """Evaluate an explicitly supplied chain of pure calculations in memory."""
+    import re
+    if type(raw) is not str or not 1 <= len(raw) <= 16000:
+        raise ValueError("Invalid workflow size")
+    try:
+        steps=json.loads(raw,object_pairs_hook=_unique_keys,parse_constant=_reject_constant)
+    except (ValueError,RecursionError) as exc:
+        raise ValueError("Invalid workflow JSON") from exc
+    if type(steps) is not list or not 1 <= len(steps) <= 8:
+        raise ValueError("Expected one to eight steps")
+    seen=set()
+    for step in steps:
+        if type(step) is not dict or set(step)!={"id","tool","args"}:
+            raise ValueError("Invalid step schema")
+        name,action,args=step["id"],step["tool"],step["args"]
+        if (type(name) is not str or not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}",name)
+                or name in seen or type(action) is not str or action not in _WORKFLOW_TOOLS):
+            raise ValueError("Invalid step or action")
+        if type(args) is not list or len(args)!=len(_ADVANCED_TOOLS[action][1]):
+            raise ValueError("Invalid step arguments")
+        for arg in args:
+            if type(arg) is dict and "ref" in arg:
+                if (set(arg) not in ({"ref"},{"ref","field"})
+                        or type(arg["ref"]) is not str or arg["ref"] not in seen
+                        or ("field" in arg and (type(arg["field"]) is not str
+                            or not 1 <= len(arg["field"]) <= 80))):
+                    raise ValueError("Invalid backward reference")
+        seen.add(name)
+    results={}
+    receipt={"steps":[],"provider_calls":0}
+    for step in steps:
+        args=[]
+        for arg in step["args"]:
+            if type(arg) is dict and "ref" in arg:
+                value=results[arg["ref"]]
+                if "field" in arg:
+                    if type(value) is not dict or arg["field"] not in value:
+                        raise ValueError("Reference field unavailable")
+                    value=value[arg["field"]]
+                args.append(value)
+            else:
+                args.append(arg)
+        try:
+            result=_ADVANCED_TOOLS[step["tool"]][0](*args)
+            # Normalize tuples to JSON lists and reject nonfinite output.
+            result=json.loads(json.dumps(result,allow_nan=False))
+            results[step["id"]]=result
+            receipt["steps"].append({"id":step["id"],"tool":step["tool"],"result":result})
+            if len(json.dumps(receipt,ensure_ascii=False).encode("utf-8"))>64000:
+                raise ValueError("Workflow output exceeds size limit")
+        except (ValueError,TypeError,RecursionError,OverflowError) as exc:
+            raise ValueError("Workflow step rejected") from exc
+    return receipt
+
+
+def render_bounded_workflow(st,colony,selected,*,owner_key=None):
+    if not isinstance(owner_key,str) or not owner_key.strip():
+        return
+    scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
+    key="cano_workflow_"+scope
+    st.caption("En fazla 8 açıkça tanımlanmış salt hesaplama adımı. Önceki sonuçlara ref/field ile eriş. İzinli motorlar: "+", ".join(sorted(_WORKFLOW_TOOLS)))
+    with st.form(key):
+        raw=st.text_area("İşlem zinciri JSON",value=json.dumps(_WORKFLOW_EXAMPLE,ensure_ascii=False,indent=2),max_chars=16000,key=key+"_input")
+        submit=st.form_submit_button("İşlem zincirini çalıştır")
+    if not submit:
+        return
+    try:
+        receipt=run_bounded_workflow(raw)
+    except (ValueError,TypeError,RecursionError,OverflowError):
+        st.error("İşlem zinciri reddedildi. Sonuç yayımlanmadı; motor, girdi ve başvuru sınırlarını kontrol et.")
+        return
+    st.json(receipt)
+
+
+def analyze_uploaded_image(upload):
+    """Trusted upload boundary; validate declared and actual size before decode."""
+    size=getattr(upload,"size",None)
+    if type(size) is not int or not 1 <= size <= 1048576:
+        raise ValueError("Invalid upload size")
+    data=upload.getvalue()
+    if type(data) is not bytes or len(data)!=size:
+        raise ValueError("Upload size mismatch")
+    return advanced.analyze_image_bytes(data)
+
+
+def render_image_upload(st,colony,selected,*,owner_key=None):
+    if not isinstance(owner_key,str) or not owner_key.strip():
+        return
+    scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
+    key="cano_image_"+scope
+    st.caption("En fazla 1 MiB ve 512×512 piksel, tek kare PNG/JPEG. Yalnız piksel parlaklığı; OCR veya nesne tanıma değildir.")
+    with st.form(key):
+        upload=st.file_uploader("Görsel dosyası",type=["png","jpg","jpeg"],key=key+"_file")
+        submit=st.form_submit_button("Görseli modelsiz analiz et")
+    if not submit:
+        return
+    try:
+        result=analyze_uploaded_image(upload)
+    except (ValueError,TypeError,OSError,AttributeError):
+        st.error("Görsel okunamadı veya boyut/biçim sınırı aşıldı.")
+        return
+    st.json(result)
 
 
 def render_advanced_workspace(st,colony,selected,*,owner_key=None):
