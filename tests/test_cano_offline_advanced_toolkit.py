@@ -504,6 +504,46 @@ class GeometryVisionV1Tests(unittest.TestCase):
                 m.analyze_image_geometry(*args)
 
 
+class TemplateVisionTests(unittest.TestCase):
+    def test_translation_scale_and_unknown(self):
+        self.assertTrue(hasattr(m,"recognize_image_template"),"Template recognizer missing")
+        encode=GeometryVisionV1Tests.encode
+        l=encode([[255,0],[255,255]])
+        corner=encode([[255,255],[0,255]])
+        enlarged=encode([[0,0,0,0,0,0],[0,255,255,0,0,0],
+                         [0,255,255,0,0,0],[0,255,255,255,255,0],
+                         [0,255,255,255,255,0],[0,0,0,0,0,0]])
+        out=m.recognize_image_template(enlarged,[("L",l),("corner",corner)],128,"bright",5,5)
+        self.assertEqual(out["status"],"matched")
+        self.assertEqual(out["label"],"L")
+        self.assertEqual(out["distances"][0],["L","0"])
+        self.assertFalse(out["semantic_recognition"])
+        self.assertEqual(out["provider_calls"],0)
+        unknown=m.recognize_image_template(encode([[255,255],[255,255]]),
+                                            [("L",l),("corner",corner)],128,"bright",5,5)
+        self.assertEqual(unknown["status"],"unknown")
+        self.assertIsNone(unknown["label"])
+
+    def test_ambiguous_empty_and_invalid_templates(self):
+        self.assertTrue(hasattr(m,"recognize_image_template"),"Template recognizer missing")
+        encode=GeometryVisionV1Tests.encode
+        a=encode([[255,0],[255,255]])
+        blank=encode([[0,0],[0,0]])
+        out=m.recognize_image_template(a,[("A",a),("B",a)],128,"bright",5,1)
+        self.assertEqual(out["status"],"ambiguous")
+        self.assertIsNone(out["label"])
+        for args in ((blank,[("A",a)],128,"bright",5,1),
+                     (a,[("A",blank)],128,"bright",5,1),
+                     (a,[("A",a),("A",a)],128,"bright",5,1),
+                     (a,[("A",a)]*17,128,"bright",5,1),
+                     (a,[("A",a)],128,"bright",True,1),
+                     (a,[("A",a)],128,"bright",5,0)):
+            with self.subTest(args=args[2:]),self.assertRaises(ValueError):
+                m.recognize_image_template(*args)
+        black=encode([[0,255],[0,0]])
+        self.assertEqual(m.recognize_image_template(black,[("A",black)],128,"dark",0,1)["label"],"A")
+
+
 class HypothesisAuditV1Tests(unittest.TestCase):
     def test_falsification_and_discriminating_measurement(self):
         self.assertTrue(hasattr(m,"audit_hypotheses"),"Hypothesis audit missing")
