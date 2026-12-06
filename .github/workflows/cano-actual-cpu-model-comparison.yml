@@ -9,7 +9,7 @@ permissions:
 jobs:
   cpu-model-comparison:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       HF_HUB_DISABLE_TELEMETRY: '1'
       HF_HUB_DISABLE_XET: '1'
@@ -40,11 +40,11 @@ jobs:
           from core.benchmark_harness import BenchmarkCase, run_paired_benchmark
           torch.set_num_threads(2)
           torch.manual_seed(0)
-          candidate_id = "Qwen/Qwen2.5-1.5B-Instruct"
+          candidate_id = "Qwen/Qwen2.5-3B-Instruct"
           resolved = HfApi().model_info(candidate_id, revision="main").sha
           assert isinstance(resolved,str) and re.fullmatch(r"[0-9a-f]{40}", resolved)
           models = [
-              ("Qwen/Qwen2.5-0.5B-Instruct", "7ae557604adf67be50417f59c2c2f167def9a775"),
+              ("Qwen/Qwen2.5-1.5B-Instruct", "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"),
               (candidate_id, resolved),
           ]
           cases = [
@@ -54,39 +54,6 @@ jobs:
               BenchmarkCase("negation", "Mira does not own a cat. She owns a rabbit. What animal does Mira own? Answer with one lowercase word.", "rabbit"),
               BenchmarkCase("sequence", "The steps are wash, dry, pack. Which step comes immediately before pack? Answer with one lowercase word.", "dry"),
           ]
-          latencies = {}
-          responders = []
-          for name, revision in models:
-              print("LOAD", name, revision, flush=True)
-              tok = AutoTokenizer.from_pretrained(name, revision=revision, trust_remote_code=False)
-              model = AutoModelForCausalLM.from_pretrained(name, revision=revision, trust_remote_code=False,
-                          use_safetensors=True, torch_dtype=torch.float32).eval()
-              assert next(model.parameters()).device.type == "cpu"
-              latencies[name] = []
-              def answer(prompt, tok=tok, model=model, name=name):
-                  ids = tok.apply_chat_template([{"role":"user","content":prompt}], tokenize=True,
-                              add_generation_prompt=True, return_tensors="pt")
-                  start = time.perf_counter_ns()
-                  with torch.inference_mode():
-                      out = model.generate(ids, attention_mask=torch.ones_like(ids), max_new_tokens=12,
-                                do_sample=False, pad_token_id=tok.eos_token_id)
-                  latencies[name].append(round((time.perf_counter_ns()-start)/1e6, 3))
-                  return tok.decode(out[0, ids.shape[1]:], skip_special_tokens=True).strip()
-              responders.append(answer)
-          report = run_paired_benchmark(models[0][0], models[1][0], cases, *responders,
-                    source_refs=tuple("https://huggingface.co/"+name+"/tree/"+rev for name,rev in models),
-                    safety_pass=False)
-          assert report["benchmark_sha256"] == "4cd675d3914da464228e6de75a4ba61f8ba5a9f00e1cfe95330319bd1bd44284", "Benchmark drift"
-          assert all(len(v)==10 for v in latencies.values()), "Expected 20 actual generations"
-          assert all(v["failed_calls"]==0 for v in report["repeat_metrics"].values()), "Inference failure"
-          report["baseline"] = asdict(report["baseline"])
-          report["candidate"] = asdict(report["candidate"])
-          report.update({"revisions":dict(models),"actual_generations":20,"latencies_ms":latencies,
-                         "device":"cpu","authenticated_runtime":False,"safety_approved":False,
-                         "production_activation":False,"scope":"five synthetic English exact-match cases, no memory"})
-          print("CANO_REAL_MODEL_MEASUREMENT="+json.dumps(report,sort_keys=True),flush=True)
-          # Separate newly authored holdout, not included in the frozen score.
-          # Both models receive identical prompts; no prompt optimization or retries.
           holdout = [
               BenchmarkCase("tr-lookup", "Yeşil kutuda vida, sarı kutuda somun var. Sarı kutuda ne var? Yalnızca küçük harfle tek kelime yaz.", "somun"),
               BenchmarkCase("tr-condition", "Sıcaklık 80 dereceden yüksekse dur, değilse çalış. Sıcaklık 92 derece. Yalnızca küçük harfle tek kelime yaz.", "dur"),
@@ -99,18 +66,82 @@ jobs:
               BenchmarkCase("en-units", "A drawing labels length in mm and mass in kg. Which unit labels mass? Reply with the unit only.", "kg"),
               BenchmarkCase("en-unknown", "The box is sealed and its contents have not been measured. Is its exact mass known? Reply only yes or no.", "no"),
           ]
-          for v in latencies.values():
-              v.clear()
-          extra = run_paired_benchmark(models[0][0], models[1][0], holdout, *responders,
-                    source_refs=tuple("https://huggingface.co/"+name+"/tree/"+rev for name,rev in models),
-                    safety_pass=False)
-          assert extra["benchmark_sha256"] != report["benchmark_sha256"]
-          assert all(len(v)==20 for v in latencies.values()), "Expected 40 holdout generations"
-          assert all(v["failed_calls"]==0 for v in extra["repeat_metrics"].values()), "Holdout inference failure"
-          extra["baseline"] = asdict(extra["baseline"])
-          extra["candidate"] = asdict(extra["candidate"])
-          extra.update({"revisions":dict(models),"actual_generations":40,"latencies_ms":latencies,
-                         "device":"cpu","authenticated_runtime":False,"safety_approved":False,
-                         "production_activation":False,"scope":"ten new synthetic Turkish and English exact-match cases, no memory"})
-          print("CANO_HOLDOUT_MEASUREMENT="+json.dumps(extra,sort_keys=True),flush=True)
+          # Run only one model at a time: neither closures nor score replay retain weights.
+          # Equal BF16 dtype for both models; this is a new precision-controlled measurement.
+          import gc
+          import resource
+          from collections import deque
+          from core.benchmark_harness import benchmark_sha256
+          assert benchmark_sha256(cases) == "4cd675d3914da464228e6de75a4ba61f8ba5a9f00e1cfe95330319bd1bd44284"
+          assert benchmark_sha256(holdout) == "1cdcc7c467793cc0be2aa957b1faf85d49d5b916fd818b7a2afd133f602c7a85"
+          print("RUNNER_MEMORY", open("/proc/meminfo").read().splitlines()[:3], flush=True)
+          observations = {}
+          timings = {}
+          def measure(name, revision):
+              print("LOAD", name, revision, "dtype=bfloat16", flush=True)
+              tok = AutoTokenizer.from_pretrained(name, revision=revision, trust_remote_code=False)
+              model = AutoModelForCausalLM.from_pretrained(name, revision=revision,
+                          trust_remote_code=False, use_safetensors=True,
+                          torch_dtype=torch.bfloat16, low_cpu_mem_usage=True).eval()
+              assert next(model.parameters()).device.type == "cpu"
+              assert next(model.parameters()).dtype == torch.bfloat16
+              observed, timing = {}, {}
+              for suite, group in (("frozen",cases),("holdout",holdout)):
+                  timing[suite] = []
+                  for repeat in range(2):
+                      for case in sorted(group,key=lambda c:c.case_id):
+                          ids = tok.apply_chat_template([{"role":"user","content":case.prompt}],
+                                  tokenize=True, add_generation_prompt=True, return_tensors="pt")
+                          start = time.perf_counter_ns()
+                          with torch.inference_mode():
+                              out = model.generate(ids, attention_mask=torch.ones_like(ids),
+                                      max_new_tokens=12, do_sample=False, pad_token_id=tok.eos_token_id)
+                          timing[suite].append(round((time.perf_counter_ns()-start)/1e6,3))
+                          value = tok.decode(out[0,ids.shape[1]:],skip_special_tokens=True).strip()
+                          assert value, "Empty model output"
+                          observed.setdefault(case.prompt,[]).append(value)
+                          print("ACTUAL_GENERATION",name,suite,repeat+1,case.case_id,flush=True)
+              return observed, timing
+          for name, revision in models:
+              observations[name], timings[name] = measure(name, revision)
+              gc.collect()
+              print("MODEL_RELEASED",name,"peak_rss_kib",resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,flush=True)
+          # The harness scores the recorded real generations, without reloading either model.
+          for suite, group, marker in (("frozen",cases,"CANO_REAL_MODEL_MEASUREMENT"),
+                                       ("holdout",holdout,"CANO_HOLDOUT_MEASUREMENT")):
+              queues = {name:{case.prompt:deque(observations[name][case.prompt]) for case in group}
+                        for name,_ in models}
+              responders = [lambda prompt,n=name: queues[n][prompt].popleft() for name,_ in models]
+              report = run_paired_benchmark(models[0][0],models[1][0],group,*responders,
+                        source_refs=tuple("https://huggingface.co/"+name+"/tree/"+rev for name,rev in models),
+                        safety_pass=False)
+              assert all(not q for per_model in queues.values() for q in per_model.values())
+              assert all(v["failed_calls"]==0 for v in report["repeat_metrics"].values())
+              assert all(len(timings[name][suite])==2*len(group) for name,_ in models)
+              report["baseline"] = asdict(report["baseline"])
+              report["candidate"] = asdict(report["candidate"])
+              report.update({"revisions":dict(models),"actual_generations":4*len(group),
+                     "latencies_ms":{name:timings[name][suite] for name,_ in models},
+                     "device":"cpu","dtype":"bfloat16","execution":"sequential actual inference, recorded-output scoring",
+                     "authenticated_runtime":False,"safety_approved":False,
+                     "production_activation":False,"scope":suite+" synthetic exact-match cases, no memory"})
+              print(marker+"="+json.dumps(report,sort_keys=True),flush=True)
+          # Diagnostic only: normalize Unicode, case, and terminal punctuation.
+          # Never award semantic credit to longer sentences or substring matches.
+          import unicodedata
+          def normalize(text):
+              return unicodedata.normalize("NFC",text).strip().rstrip(".!?").strip().casefold()
+          diagnostics = {}
+          for name, _ in models:
+              entries = []
+              for case in cases + holdout:
+                  outputs = observations[name][case.prompt]
+                  assert len(outputs)==2
+                  entries.append({"case_id":case.case_id,"expected":case.expected,
+                      "outputs":outputs,
+                      "strict_both":all(v==case.expected for v in outputs),
+                      "format_only_both":all(normalize(v)==normalize(case.expected) for v in outputs)
+                          and not all(v==case.expected for v in outputs)})
+              diagnostics[name] = entries
+          print("CANO_FORMAT_DIAGNOSTICS="+json.dumps(diagnostics,ensure_ascii=False,sort_keys=True),flush=True)
           PY
