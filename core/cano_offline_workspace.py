@@ -188,7 +188,7 @@ def render_bounded_workflow(st,colony,selected,*,owner_key=None):
     st.json(receipt)
 
 
-def analyze_uploaded_image(upload):
+def analyze_uploaded_image(upload, *, geometry=False, threshold=128, polarity="bright", min_area=1):
     """Trusted upload boundary; validate declared and actual size before decode."""
     size=getattr(upload,"size",None)
     if type(size) is not int or not 1 <= size <= 1048576:
@@ -196,6 +196,8 @@ def analyze_uploaded_image(upload):
     data=upload.getvalue()
     if type(data) is not bytes or len(data)!=size:
         raise ValueError("Upload size mismatch")
+    if geometry:
+        return advanced.analyze_image_geometry(data, threshold, polarity, min_area)
     return advanced.analyze_image_bytes(data)
 
 
@@ -204,14 +206,18 @@ def render_image_upload(st,colony,selected,*,owner_key=None):
         return
     scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
     key="cano_image_"+scope
-    st.caption("En fazla 1 MiB ve 512×512 piksel, tek kare PNG/JPEG. Yalnız piksel parlaklığı; OCR veya nesne tanıma değildir.")
+    st.caption("En fazla 1 MiB ve 512×512 piksel, tek kare PNG/JPEG. Piksel parlaklığı ve isteğe bağlı eşik tabanlı geometri; OCR veya anlamsal nesne tanıma değildir.")
     with st.form(key):
         upload=st.file_uploader("Görsel dosyası",type=["png","jpg","jpeg"],key=key+"_file")
+        geometry=st.checkbox("Geometrik bölgeleri ölç",value=False,key=key+"_geometry")
+        threshold=st.number_input("Parlaklık eşiği",min_value=0,max_value=255,value=128,step=1,key=key+"_threshold")
+        polarity=st.selectbox("Ön plan",["bright","dark"],key=key+"_polarity")
+        min_area=st.number_input("En küçük bölge (piksel)",min_value=1,max_value=262144,value=1,step=1,key=key+"_min_area")
         submit=st.form_submit_button("Görseli modelsiz analiz et")
     if not submit:
         return
     try:
-        result=analyze_uploaded_image(upload)
+        result=analyze_uploaded_image(upload,geometry=geometry,threshold=threshold,polarity=polarity,min_area=min_area)
     except (ValueError,TypeError,OSError,AttributeError):
         st.error("Görsel okunamadı veya boyut/biçim sınırı aşıldı.")
         return
