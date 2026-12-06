@@ -1,0 +1,50 @@
+{
+  "project": "CANO Lab R98",
+  "upstream": "3f14bbceb3c2f8cface5319d2bfcc672da96bc6c",
+  "status": "PRESCRIBED_MASS_LOAD_SCREEN_PASS_FREE_DYNAMICS_PARTIAL",
+  "results": {
+    "mass_per_caliper_g": [
+      15,
+      20,
+      25,
+      30,
+      35,
+      40,
+      50,
+      60,
+      75,
+      100
+    ],
+    "prescribed_pass": 50,
+    "prescribed_total": 50,
+    "new_mass_cases": 45,
+    "new_load_samples": 164205,
+    "all_load_samples": 182450,
+    "peak_Nm": {
+      "15": 0.6630153716570449,
+      "25": 0.6648838054203215,
+      "50": 0.6706432833859041,
+      "100": 0.686512400692857
+    },
+    "torque_limit_Nm": 0.85,
+    "free_baseline_pass": 5,
+    "free_baseline_steps": 18250,
+    "free_extra_mass_completed": 0,
+    "free_extra_mass_planned": 10,
+    "verification_checks": 72,
+    "static_gradient_axes_checked": 6,
+    "static_gradient_configurations": 64,
+    "illustrative_25g_remaining_g": 10.359670680545223
+  },
+  "archive": {
+    "name": "CANO_Lab_R98_Mass_Budget_Screen.zip",
+    "bytes": 6147356,
+    "sha256": "b65930b4aef14c033eef4883d2a20c9bc87a9747703469e56e180223353ea8ab",
+    "manifest": 38,
+    "crc": true,
+    "library_file_id": "libfile_e113aa586acc819180260195a76d779d"
+  },
+  "limitations": "Prescribed R86 motion with incremental inverse dynamics, four R83 point mass locations, finite difference acceleration, unchanged nominal controller. Free-motion 15g baselines completed and matched; command timed out before 25g/50g results. No new CAD or real mass distribution, no axial/combined brake qualification, actual components, FEA, cable, grasp, fatigue or hardware tests. 25g is a research candidate only. Test-after verification, not TDD.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
