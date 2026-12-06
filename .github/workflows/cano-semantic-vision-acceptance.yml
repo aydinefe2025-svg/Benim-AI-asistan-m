@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'core/cano_semantic_vision.py'
+      - 'core/cano_offline_workspace.py'
       - '.github/workflows/cano-semantic-vision-acceptance.yml'
   workflow_dispatch:
 permissions:
@@ -27,26 +28,27 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
           python -m pip install --disable-pip-version-check transformers==4.57.3 safetensors==0.6.2 pillow==13.0.0
+          python -m pip install --disable-pip-version-check -r requirements.txt
       - name: Provision pinned public assets only
         run: |
           python - <<'PY'
           import hashlib, json, os, re
           from pathlib import Path
-          from huggingface_hub import HfApi, snapshot_download, hf_hub_download
+          from huggingface_hub import snapshot_download, hf_hub_download
           from core.cano_semantic_vision import MODEL_ID, REVISION
           root=Path(os.environ["RUNNER_TEMP"])/"cano-vision"
           root.mkdir()
           model=snapshot_download(MODEL_ID,revision=REVISION,allow_patterns=["config.json","model.safetensors"])
           fixtures=[
-              ("cat","hf-internal-testing/fixtures-coco","val2017/000000039769.jpg"),
-              ("parrot","huggingface/documentation-images","hub/parrots.png"),
+              ("cat","hf-internal-testing/fixtures-coco","val2017/000000039769.jpg","96e8eefb106c94c2e915e64729b553c610207d50","dea9e7ef97386345f7cff32f9055da4982da5471c48d575146c796ab4563b04e"),
+              ("parrot","huggingface/documentation-images","hub/parrots.png","05ef26afe80deeea0ab951901e11c5274fcaf677","d14e9adf584087f478dc9231c64caf6631d363dfd2188b10a4bd1c0a4020d082"),
           ]
           evidence={}
-          for name,repo,filename in fixtures:
-              revision=HfApi().dataset_info(repo).sha
+          for name,repo,filename,revision,expected_sha in fixtures:
               assert re.fullmatch(r"[0-9a-f]{40}",revision)
               file=Path(hf_hub_download(repo,filename,repo_type="dataset",revision=revision))
               assert 0<file.stat().st_size<=10*1024*1024
+              assert hashlib.sha256(file.read_bytes()).hexdigest()==expected_sha
               evidence[name]={"repo":repo,"revision":revision,"filename":filename,
                   "sha256":hashlib.sha256(file.read_bytes()).hexdigest(),"path":str(file)}
           (root/"assets.json").write_text(json.dumps({"model":model,"fixtures":evidence}))
@@ -85,6 +87,44 @@ jobs:
               results[name]={"source":{k:v for k,v in fixture.items() if k!="path"},
                              "input_sha256":hashlib.sha256(raw).hexdigest(),"result":a}
               print("LOCAL_VISION_CASE="+json.dumps({name:results[name]},sort_keys=True),flush=True)
+          # Exercise the real owner UI with the same pinned local weights, without mocking inference.
+          from tempfile import TemporaryDirectory
+          from streamlit.testing.v1 import AppTest
+          from core.agent_colony import AgentColony
+          from unittest.mock import patch
+          os.environ["CANO_OWNER_PROOF_MODE"]="required"
+          os.environ["CANO_LOCAL_VISION_ENABLED"]="1"
+          os.environ["CANO_LOCAL_VISION_MODEL_DIR"]=assets["model"]
+          owner="oidc_"+"a"*64
+          with TemporaryDirectory() as tmp:
+              path=Path(tmp)/"ui-fixture.sqlite3"
+              colony=AgentColony(path)
+              agent=colony.create_founder("Fixture","isolated")
+              before=path.read_bytes()
+              source=(
+                  "import streamlit as st\n"
+                  "from core.agent_colony import AgentColony\n"
+                  "from core.cano_offline_workspace import render_offline_workspace\n"
+                  f"c=AgentColony({str(path)!r})\n"
+                  f"render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get('owner',{owner!r}))\n"
+              )
+              with patch.object(AgentColony,"run",side_effect=AssertionError("remote provider called")) as provider:
+                  app=AppTest.from_string(source,default_timeout=90).run()
+                  app.selectbox[0].select("Yerel nesne sınıflandırma").run()
+                  assert not app.exception and not app.json
+                  app.file_uploader[0].set_value(("public-fixture.jpg",raw,"image/jpeg"))
+                  app.button[0].click().run()
+                  assert not app.exception and not app.error and len(app.json)==1
+                  assert json.loads(app.json[0].value)==results[name]["result"]
+                  app.session_state["owner"]="oidc_"+"b"*64
+                  app.run()
+                  assert not app.json
+                  app.selectbox[0].select("Yerel nesne sınıflandırma").run()
+                  app.button[0].click().run()
+                  assert app.error and not app.json
+                  provider.assert_not_called()
+              assert before==path.read_bytes()
+          print("CANO_REAL_OWNER_VISION_UI_PASS: actual local inference through explicit owner-scoped upload; owner switch isolation; no remote provider calls",flush=True)
           assert len(results)==2
           print("CANO_LOCAL_SEMANTIC_VISION_PASS: four real offline inferences; two public photos; top-five category checks; not broad visual certification",flush=True)
           PY
