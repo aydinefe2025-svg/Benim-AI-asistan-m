@@ -1,0 +1,56 @@
+{
+  "project": "CANO Lab R96",
+  "upstream": "30e20c28865f93d2e2345d2e4d6b42200a967b86",
+  "status": "LOCAL_15MS_RAMP_INDEPENDENT_FORCE_DELAY_SCREEN_PASS",
+  "results": {
+    "initial": {
+      "total": 256,
+      "pass": 232,
+      "rejected": 24
+    },
+    "equal_endpoint": {
+      "total": 320,
+      "pass": 320
+    },
+    "independent_endpoint": {
+      "total": 960,
+      "pass": 960
+    },
+    "selected_total": 1280,
+    "selected_pass": 1280,
+    "unique_main": 1504,
+    "main_recorded": 1536,
+    "main_steps": 614400000,
+    "force_N": [
+      275.6303544303797,
+      282.64650351544134
+    ],
+    "ramp_ms": 15,
+    "preferred_delay_ms": 4,
+    "tested_delay_ms": [
+      4,
+      6
+    ],
+    "selected_max_angle_rad": 0.05924741400118502,
+    "both_4ms_max_angle_rad": 0.053282271147394096,
+    "max_rotor_um": 35.53797468354434,
+    "max_frame_um": 526.6934653213716,
+    "max_support_N": 26.909995476361956,
+    "min_capacity_Nm": 1.9185650662413916,
+    "halfstep_count": 6,
+    "halfstep_angle_maxdiff_rad": 4.879998363876981e-7,
+    "verification_checks": 21,
+    "original_solver_bitwise_parity_cases": 4
+  },
+  "archive": {
+    "name": "CANO_Lab_R96_Actuator_Ramp_Fault_Dynamics.zip",
+    "bytes": 90406,
+    "sha256": "86b9aea504c886e9ee81fabbf6a71cce76cf4f38d6e9ec9fc1e46b5ab394919b",
+    "manifest": 16,
+    "crc": true,
+    "library_file_id": "libfile_17d4b7ce6b808191b3fb61947f6e0f26"
+  },
+  "limitations": "R95 prescribed-motion force extrema used as ideal linear ramp amplitudes; not the time-resolved physical actuator force or a coupled actuator solver. R91 local shared-angle model, two selected caliper pairs, five matched ring corners, single largest recorded speed. Old 15g mass proxy retained. No actual latch, damper, bearings friction measurement, CAD change, full robot dynamics, FEA, material, cable, grasp or fatigue qualification. 32 duplicate replays retained and not counted as unique; test-after verification, no TDD claim. Delta archive needs prior sources.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
