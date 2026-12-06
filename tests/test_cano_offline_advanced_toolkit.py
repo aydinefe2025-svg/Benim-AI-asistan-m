@@ -502,3 +502,40 @@ class GeometryVisionV1Tests(unittest.TestCase):
                      (b"invalid",128,"bright",1)):
             with self.subTest(args=args[1:]),self.assertRaises(ValueError):
                 m.analyze_image_geometry(*args)
+
+
+class HypothesisAuditV1Tests(unittest.TestCase):
+    def test_falsification_and_discriminating_measurement(self):
+        self.assertTrue(hasattr(m,"audit_hypotheses"),"Hypothesis audit missing")
+        obs=[["x","s1","Pa",10,12],["x","s2","Pa",11,13]]
+        preds=[["A","x","Pa",10,12],["A","y","Pa",1,3],
+               ["B","x","Pa",0,5],["B","y","Pa",1,3],
+               ["C","x","Pa",11,15],["C","y","Pa",7,9]]
+        r=m.audit_hypotheses(obs,preds)
+        self.assertEqual(r["hypotheses"],{
+            "A":{"status":"incomplete","overlap":["x"],"contradicted":[],"unresolved":["y"]},
+            "B":{"status":"contradicted","overlap":[],"contradicted":["x"],"unresolved":["y"]},
+            "C":{"status":"incomplete","overlap":["x"],"contradicted":[],"unresolved":["y"]}})
+        self.assertEqual(r["discriminating_tests"],[{"case":"y","unit":"Pa","pairs":[["A","C"]]}])
+        self.assertFalse(r["independently_verified"])
+        self.assertEqual(r,m.audit_hypotheses(obs[::-1],preds[::-1]))
+        final=m.audit_hypotheses(obs+[["y","s3","Pa",8,8]],preds)
+        self.assertEqual(final["hypotheses"]["C"]["status"],"not_refuted")
+        self.assertEqual(final["hypotheses"]["A"]["status"],"contradicted")
+        self.assertEqual(final["discriminating_tests"],[])
+
+    def test_conflicting_evidence_missing_predictions_and_units(self):
+        self.assertTrue(hasattr(m,"audit_hypotheses"),"Hypothesis audit missing")
+        obs=[["x","s1","mm",0,1],["x","s2","mm",4,5],["z","s3","mm",1,2]]
+        preds=[["A","x","mm",10,11],["B","x","mm",2,3]]
+        out=m.audit_hypotheses(obs,preds)
+        self.assertEqual(out["conflicting_cases"],["x"])
+        self.assertEqual(out["hypotheses"]["A"],{
+            "status":"incomplete","overlap":[],"contradicted":[],"unresolved":["x","z"]})
+        self.assertEqual(out["discriminating_tests"],[])
+        for bad in ([],preds+[preds[0]],preds+[["C","x","cm",1,2]],
+                    preds+[["C","y","mm",3,1]],preds+[["C","y","mm",True,1]]):
+            with self.subTest(bad=bad),self.assertRaises(ValueError):
+                m.audit_hypotheses(obs,bad)
+        self.assertEqual(m.audit_hypotheses([],[
+            ["A","y","mm",0,2],["B","y","mm",2,4]])["discriminating_tests"],[])
