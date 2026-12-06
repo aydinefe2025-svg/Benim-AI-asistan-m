@@ -1,0 +1,52 @@
+{
+  "project": "CANO Lab R86",
+  "upstream": "351839a6fd18457307092d71d7a0d15b07cec10c",
+  "status": "UPDATED_REDUCED_DYNAMICS_AND_LOWER_FRICTION_BRAKE_PASS",
+  "results": {
+    "added_CAD_mass_g": 0.7353879,
+    "forward_pass": 5,
+    "forward_steps": 18250,
+    "base_angular_pass": 80,
+    "candidate_angular_pass": 80,
+    "angular_steps": 160000,
+    "new_axial_pass": 640,
+    "axial_steps": 256000000,
+    "old_force_N": [
+      256.5,
+      283.5
+    ],
+    "new_force_N": [
+      275,
+      283.5
+    ],
+    "pad_mu": 0.1425,
+    "old_capacity_at_mu_Nm": 0.6733885919047161,
+    "new_capacity_Nm": 0.7238340114826975,
+    "max_rotor_um": 45.05936501251098,
+    "max_dual_N": 80.68912556959444,
+    "max_tracking_rad": 0.05297194883285917,
+    "candidate_max_drift_rad": 0.03658881146871218,
+    "candidate_min_margin_Nm": 0.07666716641750976,
+    "cable_peak_N": [
+      51.20222937271678,
+      13.959891135771525
+    ],
+    "cable_cycle_records": 222,
+    "cable_range_N": [
+      9.403211789006342,
+      4.9978928039706485
+    ],
+    "verification_checks": 29
+  },
+  "archive": {
+    "name": "CANO_Lab_R86_Friction_Robust_Dynamics.zip",
+    "bytes": 5055064,
+    "sha256": "5ffd08c555ac63995ba87149c45699eef635b0883b35a2b8cbdcf5a898adcf5e",
+    "manifest": 47,
+    "crc": true,
+    "library_file_id": "libfile_acf63a0efca48191bac0988b27813373"
+  },
+  "limitations": "Nominal CAD densities and 30g actuator proxies. Discrete force endpoints, constant reduced pad friction; one-way capacity profile, no bidirectional contact. Candidate-specific axial half-step convergence not rerun. Cable cycle counts not life prediction. No new CAD, actual actuator/damper, materials, FEA, grasp, physical tests or hardware approval. Angular summaries retained, not raw angular traces. Test-after independent verification, no TDD claim.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
