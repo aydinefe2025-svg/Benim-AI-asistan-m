@@ -33,6 +33,60 @@ def find_offline_lesson(colony,selected,query):
                        evidence_excerpt=len(rows[0]["evidence"])>MAX_SHOWN)
     return outcome
 
+def read_approved_knowledge_graph(colony, selected, *, limit=50):
+    """Read provenance graph of selected active agent's persisted approved lessons.
+
+    The trusted owner-bound colony is supplied by the caller. This projection
+    never writes, traverses other agents, or treats approval as verified truth.
+    """
+    if type(limit) is not int or not 1 <= limit <= 100:
+        raise ValueError("Invalid graph row limit")
+    with colony._db() as db:
+        rows=db.execute(
+            "SELECT f.id,substr(f.task,1,?),substr(f.lesson,1,?),substr(f.evidence,1,?) "
+            "FROM colony_feedback f JOIN colony_agents a ON a.id=f.agent_id "
+            "WHERE f.agent_id=? AND a.state='active' AND f.accepted=1 "
+            "AND TRIM(f.evidence)<>'' ORDER BY f.id DESC LIMIT ?",
+            (MAX_SHOWN+1,MAX_SHOWN+1,MAX_SHOWN+1,selected,limit+1)).fetchall()
+    truncated=len(rows)>limit
+    nodes,edges={},[]
+    def node(kind,text):
+        if len(text)>MAX_SHOWN:
+            raise ValueError("Graph record exceeds text limit")
+        key=hashlib.sha256(json.dumps([kind,text],ensure_ascii=False).encode("utf-8")).hexdigest()
+        nodes[key]={"id":key,"kind":kind,"label":text}
+        return key
+    for fid,task,lesson,evidence in reversed(rows[:limit]):
+        task_id=node("task",task)
+        lesson_id=node("lesson",lesson)
+        evidence_id=node("evidence",evidence)
+        edges.extend([
+            {"from":task_id,"to":lesson_id,"relation":"approved_lesson","feedback_id":fid},
+            {"from":lesson_id,"to":evidence_id,"relation":"stored_evidence","feedback_id":fid},
+        ])
+    graph={"nodes":[nodes[key] for key in sorted(nodes)],"edges":edges,"truncated":truncated}
+    digest=hashlib.sha256(json.dumps(graph,sort_keys=True,ensure_ascii=False,
+                                     separators=(",",":")).encode("utf-8")).hexdigest()
+    return {**graph,"sha256":digest,"independently_verified":False,"provider_calls":0}
+
+
+def render_approved_knowledge_graph(st,colony,selected,*,owner_key=None):
+    if not isinstance(owner_key,str) or not owner_key.strip():
+        return
+    scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
+    st.caption("Seçili uzmanın kalıcı onaylı derslerinden görev, ders ve kanıt bağlantıları. Bağımsız doğrulama değildir.")
+    if not st.button("Onaylı bilgi grafiğini oku",key="cano_knowledge_graph_"+scope):
+        return
+    try:
+        graph=read_approved_knowledge_graph(colony,selected)
+    except (OSError,ValueError,KeyError,sqlite3.Error):
+        st.warning("Bilgi grafiği okunamadı veya kayıt boyutu sınırı aşıldı.")
+        return
+    if graph["truncated"]:
+        st.caption("En yeni 50 kayıt gösteriliyor; grafik tüm geçmişi kapsamıyor.")
+    st.json(graph)
+
+
 def render_offline_lesson(st,colony,selected,*,owner_key=None):
     if not isinstance(owner_key,str) or not owner_key.strip():
         return
