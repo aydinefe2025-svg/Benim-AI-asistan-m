@@ -159,6 +159,34 @@ class OwnerP0AcceptanceTests(unittest.TestCase):
             gate._connect_database(TARGET)
             self.assertEqual(fake.connect.call_args.kwargs["sslmode"], "prefer")
 
+    def test_connection_overrides_rejected_before_any_database_probe(self):
+        for suffix in ("?host=other.example", "?hostaddr=127.0.0.1",
+                       "?dbname=other", "?service=other", "?port=5433",
+                       "?sslmode=disable", "?sslmode=require&sslmode=verify-full"):
+            with self.subTest(suffix=suffix), patch.dict(os.environ, {"DATABASE_URL": SOURCE + suffix}):
+                with self.assertRaises(gate.AcceptanceBlocked):
+                    gate.accept(receipt=self.receipt)
+        self.mocks[0].assert_not_called()
+        self.mocks[4].assert_not_called()
+
+    def test_ambient_host_override_rejected_before_any_database_probe(self):
+        with patch.dict(os.environ, {"PGHOSTADDR": "127.0.0.1"}):
+            with self.assertRaises(gate.AcceptanceBlocked):
+                gate.accept(receipt=self.receipt)
+        self.mocks[0].assert_not_called()
+
+    def test_explicit_stronger_tls_is_not_downgraded(self):
+        import sys
+        from types import ModuleType
+        from unittest.mock import Mock
+        fake = ModuleType("psycopg")
+        fake.connect = Mock()
+        with patch.dict(sys.modules, {"psycopg": fake}):
+            for mode in ("verify-ca", "verify-full"):
+                with self.subTest(mode=mode):
+                    gate._connect_database(SOURCE + "?sslmode=" + mode)
+                    self.assertEqual(fake.connect.call_args.kwargs["sslmode"], mode)
+
     def test_source_record_count_below_119_refused(self):
         tiny = {k: (1, v[1]) for k, v in INVENTORY.items()}
         with patch.object(gate, "_inventory", return_value=tiny):
