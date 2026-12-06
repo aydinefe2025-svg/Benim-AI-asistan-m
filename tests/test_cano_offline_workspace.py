@@ -32,7 +32,7 @@ render_offline_workspace(st,c,{a!r},owner_key="fixture-owner" if st.session_stat
 """).run()
             self.assertFalse(app.exception)
             self.assertEqual(len(app.selectbox),1)
-            self.assertEqual(app.selectbox[0].options,["Ders kuyruğu","Öğrenme makbuzu","Onaylı ders bul","Ölçüm hesabı","İki CSV\'yi karşılaştır","Gelişmiş motorlar","Onaylı bilgi grafiği"])
+            self.assertEqual(app.selectbox[0].options,["Ders kuyruğu","Öğrenme makbuzu","Onaylı ders bul","Ölçüm hesabı","İki CSV\'yi karşılaştır","Gelişmiş motorlar","Onaylı bilgi grafiği","Motor işlem zinciri","Görsel dosya analizi"])
             self.assertEqual(len(app.button),1)
             app.button[0].click().run()
             self.assertIn("0 model",app.success[0].value)
@@ -244,5 +244,102 @@ render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get("owner",{
                 with patch.dict(os.environ,{"MEMORY_DATABASE_URL":"","DATABASE_URL":url}):
                     app.run()
                     self.assertNotIn("Kalıcı hata hafızası",app.selectbox[0].options)
+                provider.assert_not_called()
+            self.assertEqual(path.read_bytes(),before)
+
+
+class BoundedWorkflowAndUploadTests(unittest.TestCase):
+    def test_explicit_workflow_composes_results_and_rejects_unsafe_structure(self):
+        import json
+        from core import cano_offline_workspace as m
+        self.assertTrue(hasattr(m,"run_bounded_workflow"),"Bounded workflow missing")
+        steps=[
+            {"id":"first","tool":"interval_difference","args":[[10,12],[3,5]]},
+            {"id":"second","tool":"interval_difference","args":[{"ref":"first","field":"difference"},[1,2]]}]
+        expected={"steps":[{"id":"first","tool":"interval_difference","result":{"difference":[5,9],"relation":"above"}},
+                           {"id":"second","tool":"interval_difference","result":{"difference":[3,8],"relation":"above"}}],
+                  "provider_calls":0}
+        self.assertEqual(m.run_bounded_workflow(json.dumps(steps)),expected)
+        self.assertEqual(m.run_bounded_workflow(json.dumps(steps)),expected)
+        from unittest.mock import patch
+        first=steps[0]
+        for bad in ([],[first,first],[first,{"id":"x","tool":"PostgresFailureJournal","args":[]}],
+                    [first,{"id":"x","tool":"interval_difference","args":[{"ref":"later"},[1,2]]}],
+                    [first,{"id":"x","tool":"interval_difference","args":[]}],
+                    [first,{"id":"x","tool":"interval_difference","args":[{"ref":"first","field":"difference","extra":1},[1,2]]}],
+                    [dict(first,id=str(i)) for i in range(9)]):
+            with self.subTest(bad=bad),patch.dict(m._ADVANCED_TOOLS,{"interval_difference":(
+                    lambda *_:self.fail("Executed before structural validation"),[[],[]],"fixture")}):
+                with self.assertRaises(ValueError):
+                    m.run_bounded_workflow(json.dumps(bad))
+        for raw in ('[{"id":"x","id":"y","tool":"interval_difference","args":[[0,1],[0,1]]}]',
+                    " "*16001):
+            with self.assertRaises(ValueError):
+                m.run_bounded_workflow(raw)
+        with self.assertRaises(ValueError):
+            m.run_bounded_workflow(json.dumps([first,{"id":"x","tool":"interval_difference","args":[{"ref":"first","field":"missing"},[1,2]]}]))
+
+    def test_direct_image_upload_decodes_real_pixels_with_byte_limit(self):
+        from io import BytesIO
+        from PIL import Image
+        from core import cano_offline_workspace as m
+        self.assertTrue(hasattr(m,"analyze_uploaded_image"),"Direct image upload missing")
+        image=Image.new("RGB",(2,1),(40,40,40))
+        buf=BytesIO()
+        image.save(buf,format="PNG")
+        data=buf.getvalue()
+        class Upload:
+            def __init__(self,raw,size=None):
+                self.raw=raw
+                self.size=len(raw) if size is None else size
+                self.reads=0
+            def getvalue(self):
+                self.reads+=1
+                return self.raw
+        upload=Upload(data)
+        result=m.analyze_uploaded_image(upload)
+        self.assertEqual((result["format"],result["width"],result["height"],result["mean_luma"]),("PNG",2,1,"40"))
+        self.assertEqual(upload.reads,1)
+        self.assertEqual(result["provider_calls"],0)
+        oversized=Upload(data,1048577)
+        with self.assertRaises(ValueError):
+            m.analyze_uploaded_image(oversized)
+        self.assertEqual(oversized.reads,0)
+        for bad in (Upload(b"not image"),Upload(data,size=1),None):
+            with self.assertRaises(ValueError):
+                m.analyze_uploaded_image(bad)
+
+    @unittest.skipUnless(find_spec("streamlit"),"Streamlit not installed")
+    def test_workflow_view_explicit_submit_and_owner_switch(self):
+        import json
+        from streamlit.testing.v1 import AppTest
+        from unittest.mock import patch
+        with TemporaryDirectory() as tmp:
+            path=Path(tmp)/"private.sqlite3"
+            c=AgentColony(path);a=c.create_founder("Fixture","isolated")
+            before=path.read_bytes()
+            app=AppTest.from_string(f"""
+import streamlit as st
+from core.agent_colony import AgentColony
+from core.cano_offline_workspace import render_offline_workspace
+c=AgentColony({str(path)!r})
+render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","owner-a"))
+""").run()
+            with patch.object(AgentColony,"run",side_effect=AssertionError("provider called")) as provider:
+                self.assertIn("Motor işlem zinciri",app.selectbox[0].options)
+                self.assertIn("Görsel dosya analizi",app.selectbox[0].options)
+                app.selectbox[0].select("Motor işlem zinciri").run()
+                self.assertFalse(app.json)
+                app.button[0].click().run()
+                self.assertFalse(app.exception)
+                self.assertEqual(json.loads(app.json[0].value)["steps"][-1]["result"]["difference"],[3,8])
+                app.text_area[0].set_value('[{"id":"bad","tool":"exec","args":[]}]')
+                app.button[0].click().run()
+                self.assertTrue(app.error)
+                self.assertFalse(app.json)
+                app.session_state["owner"]=None
+                app.run()
+                self.assertFalse(app.button)
+                self.assertFalse(app.json)
                 provider.assert_not_called()
             self.assertEqual(path.read_bytes(),before)
