@@ -372,12 +372,18 @@ render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get("owner","
                 app.selectbox[0].select("Görsel dosya analizi").run()
                 self.assertFalse(app.exception)
                 self.assertFalse(app.json)
+                app.file_uploader[0].set_value(("unsubmitted.png",encoded("PNG",37),"image/png"))
+                app.run()
+                self.assertFalse(app.exception)
+                self.assertFalse(app.json)
                 for fmt,ext,mime,value in (("PNG","png","image/png",37),("JPEG","jpg","image/jpeg",82)):
+                    # Forms submit the upload and button in the same rerun.
+                    # AppTest may not retain staged upload bytes across runs.
                     app.file_uploader[0].set_value(("fixture."+ext,encoded(fmt,value),mime))
-                    app.run()
-                    self.assertFalse(app.json)
                     app.button[0].click().run()
-                    self.assertFalse(app.exception)
+                    self.assertFalse(app.exception,app.exception)
+                    self.assertFalse(app.error,app.error)
+                    self.assertEqual(len(app.json),1)
                     result=json.loads(app.json[0].value)
                     self.assertEqual((result["format"],result["width"],result["height"],result["mean_luma"]),(fmt,2,2,str(value)))
                     self.assertEqual(result["histogram"][value],4)
