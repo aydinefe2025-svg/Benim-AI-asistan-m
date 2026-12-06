@@ -25,9 +25,11 @@ def render_offline_workspace(st,colony,selected,*,owner_key=None):
         "Görsel dosya analizi":(render_image_upload,True),
         "Referans görsel eşleştirme":(render_reference_upload,True),
     }
+    if _local_vision_dir(owner_key) is not None:
+        tools["Yerel nesne sınıflandırma"]=(render_local_semantic_vision,True)
     if _journal_database(owner_key) is not None:
         tools["Kalıcı hata hafızası"]=(render_server_failure_journal,False)
-    st.caption("Bu çalışma alanı, seçtiğin işlemi model bağlantısı olmadan yürütür.")
+    st.caption("Bu çalışma alanı, seçtiğin işlemi dış model servisine bağlanmadan yürütür.")
     label=st.selectbox("Modelsiz çalışma alanı",list(tools),key="cano_offline_tool_"+scope)
     if label not in tools:
         return
@@ -366,3 +368,57 @@ def render_server_failure_journal(st,*,owner_key=None):
         st.error("Hafıza işlemi doğrulanamadı. Hesap, yapılandırma veya olay kimliğini kontrol et.")
         return
     st.json({"result":result,"provider_calls":0})
+
+
+# Opt-in server operator configuration only. Never accept a model directory
+# from the upload or from a user-editable widget.
+from threading import Lock
+_LOCAL_VISION_LOCK = Lock()
+
+
+def _local_vision_dir(owner_key):
+    import os
+    import re
+    if (type(owner_key) is not str or not re.fullmatch(r"oidc_[0-9a-f]{64}",owner_key)
+            or os.environ.get("CANO_OWNER_PROOF_MODE")!="required"
+            or os.environ.get("CANO_LOCAL_VISION_ENABLED")!="1"):
+        return None
+    value=os.environ.get("CANO_LOCAL_VISION_MODEL_DIR","")
+    if not value:
+        return None
+    try:
+        directory=Path(value)
+        if not directory.is_absolute() or not directory.is_dir():
+            return None
+        return directory
+    except (ValueError,OSError):
+        return None
+
+
+def render_local_semantic_vision(st,colony,selected,*,owner_key=None):
+    directory=_local_vision_dir(owner_key)
+    if directory is None:
+        return
+    scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
+    key="cano_semantic_vision_"+scope
+    st.caption("Yerel ImageNet sınıflandırıcısı: PNG/JPEG, en fazla 1 MiB ve 512×512 piksel. Skorlar kalibre edilmiş olasılık değildir; genel görsel muhakeme değildir. Görüntü dış model servisine gönderilmez.")
+    with st.form(key):
+        upload=st.file_uploader("Sınıflandırılacak görsel",type=["png","jpg","jpeg"],key=key+"_file")
+        score=st.number_input("En düşük model skoru (%)",min_value=0,max_value=100,value=60,step=1,key=key+"_score")
+        margin=st.number_input("En düşük skor farkı (%)",min_value=1,max_value=100,value=15,step=1,key=key+"_margin")
+        submit=st.form_submit_button("Yerel modeli çalıştır")
+    if not submit:
+        return
+    if not _LOCAL_VISION_LOCK.acquire(blocking=False):
+        st.error("Yerel sınıflandırıcı başka bir işlem yürütüyor.")
+        return
+    try:
+        from core.cano_semantic_vision import classify_image
+        raw=_upload_bytes(upload)
+        result=classify_image(raw,model_dir=directory,min_score_pct=score,min_margin_pct=margin)
+    except Exception:
+        st.error("Yerel sınıflandırma reddedildi. Dosya sınırlarını ve kurulum durumunu kontrol et.")
+        return
+    finally:
+        _LOCAL_VISION_LOCK.release()
+    st.json(result)
