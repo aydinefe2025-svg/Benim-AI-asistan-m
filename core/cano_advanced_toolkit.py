@@ -489,8 +489,8 @@ def analyze_small_image(encoded):
     return analyze_image_bytes(raw)
 
 
-def analyze_image_bytes(raw):
-    """Decode bounded binary image data without writing files or calling models."""
+def _decode_image_luma(raw):
+    """Validate and decode one bounded image into detached grayscale bytes."""
     from io import BytesIO
     import warnings
     from PIL import Image
@@ -509,16 +509,81 @@ def analyze_image_bytes(raw):
                 img.load()
                 fmt, width, height = img.format, img.width, img.height
                 luma = img.convert("L")
-                histogram = luma.histogram()
+                pixels = luma.tobytes()
                 luma.close()
     except (ValueError, OSError, SyntaxError,
             Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
         raise ValueError("Invalid or unsupported image") from exc
+    return fmt, width, height, pixels
+
+
+def analyze_image_bytes(raw):
+    """Decode bounded image bytes and calculate the original brightness metrics."""
+    fmt, width, height, pixels = _decode_image_luma(raw)
+    histogram = [0]*256
+    for value in pixels:
+        histogram[value] += 1
     populated = [i for i,count in enumerate(histogram) if count]
     return {"format":fmt,"width":width,"height":height,
             "min_luma":min(populated),"max_luma":max(populated),
             "mean_luma":str(Fraction(sum(i*n for i,n in enumerate(histogram)),width*height)),
             "histogram":histogram,"semantic_recognition":False,"provider_calls":0}
+
+
+def analyze_image_geometry(raw, threshold, polarity, min_area):
+    """Measure thresholded four-connected pixel regions, not semantic objects.
+
+    Bounding boxes are [left, top, right_exclusive, bottom_exclusive].
+    Perimeter counts exposed unit pixel edges, including hole boundaries.
+    Labels describe exactly filled rectangular bounding boxes only.
+    """
+    threshold = _integer(threshold, 0, 255)
+    min_area = _integer(min_area, 1, 512*512)
+    if type(polarity) is not str or polarity not in ("bright", "dark"):
+        raise ValueError("Unknown foreground polarity")
+    fmt, width, height, pixels = _decode_image_luma(raw)
+    mask = bytearray(v >= threshold if polarity == "bright" else v < threshold
+                     for v in pixels)
+    foreground = sum(mask)
+    regions = []
+    discarded = 0
+    # Keep the original foreground mask for edge counting; visitation is separate.
+    remaining = mask[:]
+    for root in range(len(mask)):
+        if not remaining[root]:
+            continue
+        remaining[root] = 0
+        queue = deque([root])
+        x0 = x1 = root % width
+        y0 = y1 = root // width
+        area = perimeter = 0
+        while queue:
+            i = queue.popleft()
+            x, y = i % width, i // width
+            area += 1
+            x0, x1 = min(x0,x), max(x1,x)
+            y0, y1 = min(y0,y), max(y1,y)
+            for xx, yy in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
+                if not (0 <= xx < width and 0 <= yy < height):
+                    perimeter += 1
+                    continue
+                neighbor = yy*width+xx
+                if not mask[neighbor]:
+                    perimeter += 1
+                elif remaining[neighbor]:
+                    remaining[neighbor] = 0
+                    queue.append(neighbor)
+        if area < min_area:
+            discarded += area
+            continue
+        w, h = x1-x0+1, y1-y0+1
+        shape = ("square" if w == h else "rectangle") if area == w*h else "irregular"
+        regions.append({"area_px":area,"bbox":[x0,y0,x1+1,y1+1],
+                        "perimeter_px":perimeter,"shape":shape})
+    return {"format":fmt,"width":width,"height":height,"threshold":threshold,
+            "polarity":polarity,"foreground_pixels":foreground,
+            "discarded_pixels":discarded,"region_count":len(regions),
+            "regions":regions,"semantic_recognition":False,"provider_calls":0}
 
 
 # Local event journal. Scope is bound by trusted callers; it is not a login
