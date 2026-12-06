@@ -128,6 +128,49 @@ class SourceReadingTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         _xml_excerpt(raw.encode(encoding))
 
+    def test_search_timeout_uses_independent_pmc_full_text(self):
+        calls = []
+        def fetch(url):
+            calls.append(url)
+            if "/search?" in url:
+                raise TimeoutError("Europe PMC unavailable")
+            if "/idconv/" in url:
+                return json.dumps({"records":[{"doi":"10.1234/solar","pmcid":"PMC1234567"}]}).encode()
+            if "/api/oai/" in url:
+                return (b'<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/">'
+                        b'<GetRecord><record><header><identifier>oai:pubmedcentral.nih.gov:1234567</identifier></header>'
+                        b'<metadata><article><front><article-meta>'
+                        b'<article-id pub-id-type="doi">10.1234/solar</article-id>'
+                        b'<article-id pub-id-type="pmc">1234567</article-id>'
+                        b'<title-group><article-title>Solar field study</article-title></title-group>'
+                        b'</article-meta></front><body><p>Measured solar efficiency.</p></body>'
+                        b'</article></metadata></record></GetRecord></OAI-PMH>')
+            raise AssertionError("Unexpected request")
+        result = read_publication_evidence("10.1234/solar", fetch=fetch)
+        self.assertEqual(result["status"], "full_text_excerpt")
+        self.assertEqual(result["title"], "Solar field study")
+        self.assertEqual(result["url"], "https://pmc.ncbi.nlm.nih.gov/articles/PMC1234567/")
+        self.assertIn("Measured solar efficiency", result["excerpt"])
+        self.assertFalse(result["claim_verified"])
+        self.assertEqual(len(calls),3)
+
+    def test_pmc_fallback_rejects_missing_or_wrong_article_doi(self):
+        for article_id in (b'', b'<article-id pub-id-type="doi">10.9999/wrong</article-id>'):
+            with self.subTest(article_id=article_id):
+                def fetch(url):
+                    if "/search?" in url:
+                        raise TimeoutError("Europe PMC unavailable")
+                    if "/idconv/" in url:
+                        return b'{"records":[{"doi":"10.1234/solar","pmcid":"PMC1234567"}]}'
+                    return (b'<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/">'
+                            b'<GetRecord><record><header><identifier>oai:pubmedcentral.nih.gov:1234567</identifier></header>'
+                            b'<metadata><article><front><article-meta>'+article_id+
+                            b'<title-group><article-title>Solar field study</article-title></title-group>'
+                            b'</article-meta></front><body><p>Wrong evidence.</p></body></article>'
+                            b'</metadata></record></GetRecord></OAI-PMH>')
+                with self.assertRaises(ValueError):
+                    read_publication_evidence("10.1234/solar", fetch=fetch)
+
     def test_abstract_only_document_is_not_claim_verified(self):
         calls = []
 
