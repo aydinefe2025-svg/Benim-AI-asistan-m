@@ -1,0 +1,90 @@
+{
+  "project": "CANO Lab R91",
+  "upstream": "7c1f4f978f932a8cc1ec2c755ad9a6e5cb915ab2",
+  "status": "MATCHED_RING_TOLERANCE_SCREEN_PASS_LOCAL_FEA_PARTIAL_COMPONENTS_NOT_QUALIFIED",
+  "results": {
+    "main_dynamic_pass": 320,
+    "main_dynamic_total": 320,
+    "main_max_rotor_um": 45.00000000000002,
+    "main_max_angle_rad": 0.05591294617143258,
+    "main_gap_mm": [
+      0.343,
+      0.457
+    ],
+    "static_corner_cases": 12288,
+    "static_pass": [
+      318,
+      4008,
+      4096
+    ],
+    "matched": {
+      "gap_geometry_mm": [
+        0.398,
+        0.402
+      ],
+      "height_mm": [
+        0.495,
+        0.5
+      ],
+      "stiffness_N_mm": [
+        1023.75,
+        1076.25
+      ],
+      "static_gap_mm": [
+        0.3904240506329114,
+        0.4092407407407408
+      ],
+      "max_static_rotor_um": 10.537974683544338,
+      "dynamic_pass": 80,
+      "dynamic_total": 80,
+      "max_rotor_um": 35.53797468354434,
+      "max_angle_rad": 0.0508111509251891
+    },
+    "wide_negative": {
+      "pass": 0,
+      "total": 16,
+      "max_rotor_um": 103.33333333333331
+    },
+    "total_main_steps": 166400000,
+    "halfsteps": 3,
+    "halfsteps_expected_classification": 3,
+    "FEA": {
+      "cases": 7,
+      "mesh_elements_finest_R85": 9916,
+      "nodes_finest_R85": 12276,
+      "root_p95_MPa": [
+        89.89731739889994,
+        57.177933866194486
+      ],
+      "loaded_displacement_um": [
+        4.975562684449871,
+        3.610572476298426
+      ],
+      "peak_refinement_pct": 28.09594707187284,
+      "peak_converged": false
+    },
+    "component_screen": {
+      "actuators": 4,
+      "qualified": 0,
+      "APA1000XL_mass_g": 600,
+      "proxy_budget_per_caliper_g": 15,
+      "ring_material_candidates": 3,
+      "ring_material_qualified": 0,
+      "cable_candidates": 2,
+      "cable_assembly_qualified": 0
+    },
+    "unit_tests": 7,
+    "verification_checks": 48
+  },
+  "archive": {
+    "name": "CANO_Lab_R91_Tolerance_FEA_Component_Screen.zip",
+    "bytes": 54076,
+    "sha256": "abc93a5810d89a5f57655cbc0e3539b3bdf8be6a07634b71b186e347c8b496d6",
+    "manifest": 22,
+    "crc": true,
+    "library_file_id": "libfile_3f90053103488191a307a5237db5b749"
+  },
+  "limitations": "R90 local shared-angle Kelvin-Voigt model, discrete scenarios, independent static corner screen uses assumed reserves, matched tolerance not measured. Local voxel-hexa linear elastic submodel with assumed material, clamp and traction; peak stress not converged. No new CAD or full robot coupled dynamics. Catalog data are screening, not qualified physical parts. No damper, cable termination, fatigue or grasp qualification. Initial unimplemented test errors not assertion-red TDD; separate verification passed. Initial interactive tool invocation unsupported; regular run completed.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
