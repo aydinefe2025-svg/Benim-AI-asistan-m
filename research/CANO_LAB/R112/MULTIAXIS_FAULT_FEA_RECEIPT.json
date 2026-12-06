@@ -1,0 +1,64 @@
+{
+  "project": "CANO Lab R112",
+  "upstream": "9a5d93b74777570960d0fe4076c6cc366c0345aa",
+  "status": "IDEAL_MULTIAxis_BRAKE_SCREEN_PASS_REAL_HARDWARE_OPEN",
+  "results": {
+    "one_joint": {
+      "runs": 60,
+      "joint3_pass": 60,
+      "all_axes_pass": 0,
+      "max_excursion_rad": 0.43338060231350345,
+      "max_tail_rad_s": 7.8409671114553285
+    },
+    "six_joint": {
+      "runs": 60,
+      "all_axes_pass": 60,
+      "max_excursion_rad": 0.036416449903663696,
+      "max_tail_rad_s": 1.4990976420687946e-17,
+      "max_stop_s": 0.0414,
+      "max_positive_impulse_work_J": 0,
+      "max_kkt_Nms": 9.999058398217804e-13
+    },
+    "time_step_s": 0.0002,
+    "duration_s": 0.1,
+    "halfstep_checks": 4,
+    "brake_assumed_cap_Nm": [
+      0.85,
+      0.85,
+      0.704263,
+      0.85,
+      0.85,
+      0.85
+    ],
+    "delay_s": 0.004,
+    "ramp_s": 0.017,
+    "fea": {
+      "completed_mesh_mm": [
+        0.45,
+        0.32
+      ],
+      "peak_MPa": [
+        174.93598149966712,
+        323.3252008869185
+      ],
+      "root_p95_MPa": [
+        82.89667569962066,
+        118.3844320854194
+      ],
+      "mesh_025_timeout": true,
+      "peak_converged": false
+    },
+    "verification_checks": 138
+  },
+  "archive": {
+    "name": "CANO_Lab_R112_Multiaxis_Fault_FEA.zip",
+    "bytes": 34512,
+    "sha256": "d1641cef57c96224f8a3b60bf8e0e63f102fdfc014f99bcd7b55adf19040cef9",
+    "manifest": 15,
+    "crc": true,
+    "library_file_id": "libfile_8bc83de38c488191a86b08e8cc49d54a"
+  },
+  "limitations": "R99 rigid mass proxies and sampled initial states, two fault modes with zero or frozen remaining motor torques. Ideal brake impulses, assumed capacity, no actual five additional brakes or local mechanical dynamics, no complete fault envelope. Some initial indices duplicated. FEA alternate smooth traction not physical contact; fine run timed out. No new CAD or actual hardware. No spring/latch, valve/thermal, cable fatigue, grasp or integrated qualification. Test-after verification; delta requires upstream sources.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
