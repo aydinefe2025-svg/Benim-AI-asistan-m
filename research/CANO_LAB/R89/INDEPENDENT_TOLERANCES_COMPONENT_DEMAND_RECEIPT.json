@@ -1,0 +1,66 @@
+{
+  "project": "CANO Lab R89",
+  "upstream": "a1fe904bed172fd3b24db240de9ad5dda35fae5c",
+  "status": "INDEPENDENT_PAIR_SCREEN_AND_RESPONSE_MARGIN_PASS",
+  "results": {
+    "unequal_pairs": 4032,
+    "complement_pairs_all_eight_modes": 64,
+    "recorded_peak_speed_rad_s": 1.1211560737106214,
+    "nominal": {
+      "mu": 0.42,
+      "delay_s": 0.006,
+      "pass": 4480,
+      "total": 4480,
+      "max_angle_rad": 0.05302526421531684,
+      "max_rotor_um": 25,
+      "max_frame_um": 528.6164175130403,
+      "max_dual_N": 52.5,
+      "min_capacity_Nm": 2.102990864845902,
+      "halfstep_pass": 5,
+      "negative_rejected": true
+    },
+    "reduced_friction": {
+      "mu": 0.38,
+      "delay_s": 0.006,
+      "pass": 4480,
+      "total": 4480,
+      "max_angle_rad": 0.056882636855871214,
+      "min_capacity_Nm": 1.905268573670103,
+      "halfstep_pass": 5,
+      "max_halfstep_angle_difference_rad": 5.689896744806577e-7
+    },
+    "two_main_sweeps_steps": 3584000000,
+    "response_screen": {
+      "runs": 800,
+      "pass": 432,
+      "rejected": 368,
+      "selected_pairs": 4
+    },
+    "instrumented_replays": 544,
+    "parity_checks": 12,
+    "component_peaks": {
+      "damper_peak_N": 283.5079062997566,
+      "damper_energy_J": 0.12061084437340686,
+      "relative_speed_m_s": 0.059064147145782626,
+      "relative_stroke_mm": 0.5094542576422884,
+      "centering_elastic_peak_N": 26.25,
+      "centering_dissipated_J": 0.00044264793827610325,
+      "absolute_actuation_work_J": 0.12218771199259847
+    },
+    "centering_k_N_mm": 1050,
+    "centering_force_at_50um_N": 52.5,
+    "centering_energy_at_50um_J": 0.0013125,
+    "verification_checks": 30
+  },
+  "archive": {
+    "name": "CANO_Lab_R89_Independent_Tolerances_Component_Demand.zip",
+    "bytes": 273525,
+    "sha256": "342ef8d8206b9a3a6ffe1dcc4c0bee059124060306860ca61c36bbaf22c99ccf",
+    "manifest": 18,
+    "crc": true,
+    "library_file_id": "libfile_b5847e61ab648191844cb477f042584c"
+  },
+  "limitations": "Local R88 common locked angle model unchanged. One mode per unequal pair at highest recorded speed, all eight modes for 64 pairs only; no full Cartesian speed/fault sweep or continuous tolerance proof. Response grid is four selected pairs. Instrumented 544 runs are replays, not unique new conditions; component peak estimates not physical specifications or safety ratings. Both cross-pair runs reached time limit after 2048 recorded rows, checkpoint resumed and completed. No new CAD, actual components, FEA, cable life, grasp, full robot fault dynamics or physical acceptance. Test-after verification, no TDD claim.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
