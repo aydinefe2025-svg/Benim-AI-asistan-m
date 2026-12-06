@@ -1,0 +1,93 @@
+{
+  "project": "CANO Lab R114",
+  "upstream": "0860d2698e4fbb7eb3e724c4d8acd89fd0f37bb7",
+  "status": "MIXED_IDEAL_BRAKE_FAULT_PASS_HARDWARE_MASS_AND_CONTROL_OPEN",
+  "results": {
+    "mixed": 2184,
+    "pass": 2184,
+    "states": 26,
+    "motor_modes": 7,
+    "channel_losses": 12,
+    "excursion_rad": 0.03818718756597461,
+    "stop_s": 0.03,
+    "extended_04s": [
+      6,
+      6
+    ],
+    "half_step": [
+      6,
+      6
+    ],
+    "capacity_vectors_Nm": [
+      [
+        0.25,
+        0.85,
+        0.8451156,
+        0.5,
+        0.025,
+        0.025
+      ],
+      [
+        0.4,
+        0.95,
+        0.8451156,
+        0.7,
+        0.05,
+        0.05
+      ],
+      [
+        0.6,
+        1.02,
+        0.8451156,
+        0.85,
+        0.08,
+        0.08
+      ]
+    ],
+    "single_available_pass": [
+      169,
+      182,
+      182
+    ],
+    "total_each": 182,
+    "heavy_control_pass": [
+      3,
+      5,
+      0,
+      3
+    ],
+    "total_each_control": 10,
+    "grip": {
+      "samples": 1314000,
+      "mu": [
+        0.2,
+        0.3,
+        0.4,
+        0.6
+      ],
+      "jaw_N": [
+        19.431148531896042,
+        13.57922471628249,
+        10.654131148143591,
+        7.729037580004697
+      ]
+    },
+    "mass_proxy": {
+      "subtotal_g": 26.34968189830545,
+      "with_256_gearhead_g": 31.649681898305452,
+      "with_1024_gearhead_g": 32.14968189830545
+    },
+    "verification_checks": 2748
+  },
+  "archive": {
+    "name": "CANO_Lab_R114_Mixed_Brake_Grip_Budget.zip",
+    "bytes": 12323936,
+    "sha256": "c683592baa0a42e3ab59e102e105588cbd5140b9808840a233a7b3353a92a940",
+    "manifest": 41,
+    "crc": true,
+    "library_file_id": "libfile_f97efa75af4c8191b7dafe49d95b3a77"
+  },
+  "limitations": "Discrete R113 mass and motion proxies, ideal impulse brakes, no physical independence or full fault envelope. New reduced capacity vectors only single available channel screen. 40 heavier motion candidates unsuccessful as complete sets, failed raw trajectories not retained. Grip constructed wrench allocation assumed contact and eccentric cube, not minimum force nor physical contact. No new CAD, actual hardware, seal/thermal, spring/latch, FEA convergence, cable fatigue or final integrated acceptance. Test-after verification.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
