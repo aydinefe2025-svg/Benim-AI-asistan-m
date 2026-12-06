@@ -1,0 +1,53 @@
+{
+  "project": "CANO Lab R109",
+  "upstream": "bcdbeab9cecb8486b123333d4ba54bdf5fa5e939",
+  "status": "LOCAL_ANCHOR_GEOMETRY_AND_ARM_CATALOG_ENVELOPE_PASS_ROTOR_OPEN",
+  "results": {
+    "old_end_gaps_mm": [
+      0.095,
+      0.605
+    ],
+    "custom_candidate": {
+      "changed_solids": 8,
+      "valid_readback": 114,
+      "pairs": 876,
+      "exact_boolean": 45,
+      "interferences": 0,
+      "pull_probes": 16,
+      "positive_probes": 16,
+      "rotor_barrel_volume_loss_fraction": [
+        0.4535378581310695,
+        0.45353866032207546
+      ]
+    },
+    "catalog_initial": {
+      "arm_pass": 0,
+      "arm_total": 18,
+      "rotor_pass": 0,
+      "rotor_total": 6
+    },
+    "catalog_arm_revision": {
+      "pass": 18,
+      "total": 18,
+      "pull_positive": 18,
+      "changed_pairs": 446,
+      "interferences": 0,
+      "valid_readback": 114,
+      "ideal_face_pressure_MPa": 86.75645014713199,
+      "previous_ideal_face_pressure_MPa": 189.77973469685122
+    },
+    "verification_checks": 162
+  },
+  "source": "https://www.carlstahl-technocables.com/gb/en/products/assembled-ropes/swaged-terminals/",
+  "archive": {
+    "name": "CANO_Lab_R109_Cable_Anchor_Candidates.zip",
+    "bytes": 1315139,
+    "sha256": "f15eae21673fd3b3a79eafa4f50751929321e5259c72d3a46f60e899d3bd69ea",
+    "manifest": 31,
+    "crc": true,
+    "library_file_id": "libfile_b351e6fde7b4819184be43ac6057f3da"
+  },
+  "limitations": "First sphere-pocket STEP readback invalid; corrected cylindrical pocket. Local nominal CAD and ideal fused terminal envelopes only; no measured swage or tungsten compatibility, bearing/contact/strength/assembly path/flexible cable fatigue. Stock rotor ball does not fit. Material loss 45.35% demands structural redesign. No new FEA, full robot dynamics, valve/thermal, spring/latch, grasp or physical qualification. Test-after verification not TDD. Delta requires upstream. No manufacturing authorization.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
