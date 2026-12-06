@@ -480,13 +480,23 @@ def analyze_small_image(encoded):
     """
     import base64
     import binascii
-    from io import BytesIO
-    import warnings
-    from PIL import Image
     if type(encoded) is not str or not 1 <= len(encoded) <= 15000:
         raise ValueError("Invalid encoded image length")
     try:
         raw = base64.b64decode(encoded, validate=True)
+    except (ValueError, binascii.Error) as exc:
+        raise ValueError("Invalid encoded image") from exc
+    return analyze_image_bytes(raw)
+
+
+def analyze_image_bytes(raw):
+    """Decode bounded binary image data without writing files or calling models."""
+    from io import BytesIO
+    import warnings
+    from PIL import Image
+    if type(raw) is not bytes or not 1 <= len(raw) <= 1048576:
+        raise ValueError("Invalid image byte length")
+    try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(BytesIO(raw), formats=["PNG","JPEG"]) as img:
@@ -501,7 +511,7 @@ def analyze_small_image(encoded):
                 luma = img.convert("L")
                 histogram = luma.histogram()
                 luma.close()
-    except (ValueError, OSError, SyntaxError, binascii.Error,
+    except (ValueError, OSError, SyntaxError,
             Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
         raise ValueError("Invalid or unsupported image") from exc
     populated = [i for i,count in enumerate(histogram) if count]
