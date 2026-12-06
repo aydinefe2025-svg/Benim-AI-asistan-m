@@ -595,3 +595,34 @@ class CompositeHeatV1Tests(unittest.TestCase):
                      (initial,k,cv,10,10,10,0)):
             with self.subTest(args=args[3:]),self.assertRaises(ValueError):
                 m.simulate_composite_heat_2d(*args)
+
+
+class CompositeHeatBoundaryTests(unittest.TestCase):
+    def test_uniform_internal_heating_and_signed_energy_balance(self):
+        grid=[[20,20],[20,20]]
+        k=[[1000,1000],[1000,1000]]
+        cv=[[1000,1000],[1000,1000]]
+        q=[[2000,2000],[2000,2000]]
+        r=m.simulate_composite_heat_2d(grid,k,cv,10,10,1000,100,q,0,20)
+        for row in r["temperature"]:
+            for t in row:
+                self.assertAlmostEqual(t,22.0,places=10)
+        self.assertAlmostEqual(r["source_energy_j_per_m"],0.8,places=10)
+        self.assertAlmostEqual(r["boundary_energy_j_per_m"],0.0,places=10)
+        self.assertLess(r["energy_error_j_per_m"],1e-9)
+
+    def test_convective_cooling_analytic_and_unstable_rejection(self):
+        import math
+        grid=[[100,100],[100,100]]
+        k=[[1,1],[1,1]]
+        cv=[[1000,1000],[1000,1000]]
+        q=[[0,0],[0,0]]
+        r=m.simulate_composite_heat_2d(grid,k,cv,10,10,1000,1000,q,1000,20)
+        exact=20+80*math.exp(-0.2)
+        self.assertAlmostEqual(r["temperature"][0][0],exact,delta=0.002)
+        self.assertLess(r["boundary_energy_j_per_m"],0)
+        self.assertLess(r["energy_error_j_per_m"],1e-8)
+        with self.assertRaises(ValueError):
+            m.simulate_composite_heat_2d(grid,k,cv,10,10,1000,1,q,1000000,20)
+        with self.assertRaises(ValueError):
+            m.simulate_composite_heat_2d(grid,k,cv,10,10,1000,100,[[1]],0,20)
