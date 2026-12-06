@@ -393,6 +393,16 @@ render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get("owner","
                     self.assertEqual((result["format"],result["width"],result["height"],result["mean_luma"]),(fmt,2,2,str(value)))
                     self.assertEqual(result["histogram"][value],4)
                     self.assertEqual(result["provider_calls"],0)
+                # A real uploaded square, measured via the optional geometry mode.
+                app.checkbox[0].check()
+                app.file_uploader[0].set_value(("square.png",encoded("PNG",255),"image/png"))
+                app.button[0].click().run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertFalse(app.error,app.error)
+                geometry=json.loads(app.json[0].value)
+                self.assertEqual(geometry["regions"],[
+                    {"area_px":4,"bbox":[0,0,2,2],"perimeter_px":8,"shape":"square"}])
+                app.checkbox[0].uncheck()
                 for bad in (b"not an image",b"x"*1048577):
                     app.file_uploader[0].set_value(("bad.png",bad,"image/png"))
                     app.button[0].click().run()
