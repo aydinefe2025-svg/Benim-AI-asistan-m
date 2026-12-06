@@ -1,0 +1,59 @@
+{
+  "project": "CANO Lab R99",
+  "upstream": "e0e1b6eb358f912e19a90f2b1db874e9cb63040b",
+  "status": "EXTRA_MASS_FREE_MOTION_AND_LOCAL_BRAKE_PASS_HOUSING_CANDIDATE",
+  "results": {
+    "free_motion_pass": 10,
+    "free_motion_total": 10,
+    "new_forward_steps": 36500,
+    "mass25": {
+      "forward_pass": 5,
+      "max_torque_Nm": 0.6568801545437536,
+      "max_tracking_rad": 0.052908675355442414,
+      "min_cable_N": 8.036204490574931,
+      "local_brake_pass": 192,
+      "max_angle_rad": 0.056165343090242834,
+      "max_frame_um": 533.8000896008181
+    },
+    "mass50": {
+      "forward_pass": 5,
+      "max_torque_Nm": 0.6715807115470204,
+      "max_tracking_rad": 0.05276035634291494,
+      "min_cable_N": 8.037094862067155,
+      "local_brake_pass": 192,
+      "max_angle_rad": 0.05610716018917612,
+      "max_frame_um": 552.1227414735009
+    },
+    "local_brake_pass": 384,
+    "local_brake_steps": 153600000,
+    "halfstep_pass": 3,
+    "halfstep_max_angle_diff_rad": 6.803390143333976e-7,
+    "halfstep_steps": 2400000,
+    "max_rotor_um": 35.53797468354434,
+    "max_stroke_mm": 0.5093269472945967,
+    "housing": {
+      "new_parts": 11,
+      "assembly_solids": 18,
+      "nominal_pairs": 132,
+      "moving_comparisons": 374,
+      "initial_roller_interferences": 17,
+      "final_interferences": 0,
+      "retained_stop_volume_fraction": 0.8533068808044224,
+      "added_mass_g": 2.685556349365954,
+      "partial_mass_g": 17.32588566882073,
+      "remaining_25g": 7.674114331179269
+    },
+    "verification_checks": 73
+  },
+  "archive": {
+    "name": "CANO_Lab_R99_Mass_Dynamics_Housing.zip",
+    "bytes": 10393818,
+    "sha256": "d8c8b6c770d2ae340f662119e1812954e20395de3156f09631ae44ac74be863a",
+    "manifest": 69,
+    "crc": true,
+    "library_file_id": "libfile_13807f26291c81918c371e55a0bf5240"
+  },
+  "limitations": "Free motion with old nominal controller and proxy point masses. Local R97 common angle brake model uses highest recorded peak speed and corresponding M[2,2], two caliper pairs, two matched ring corners, two opposing profile endpoints, equal mass split per pair. CAD is local housing envelope, stop plates unfastened; bearing fits, thread and load strength, full assembly path and OEM connection unqualified. Actual actuator, latch, damper, material, FEA, cable terminations, grasp, fatigue and full multiaxis fault dynamics remain open. Test-after verification; no TDD claim.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
