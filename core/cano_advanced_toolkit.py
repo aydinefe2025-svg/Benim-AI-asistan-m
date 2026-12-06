@@ -1210,3 +1210,62 @@ class PostgresFailureJournal:
 
 if __name__=="__main__":
     _journal_cli()
+
+
+
+def sequence_neighbor(steps, target, direction):
+    """Resolve an explicitly provided ordered sequence, without guessing."""
+    if not 1 <= len(_items(steps)) <= 128:
+        raise ValueError("Expected 1 to 128 ordered steps")
+    values = [_label(v) for v in steps]
+    if len(set(values)) != len(values):
+        raise ValueError("Duplicate step")
+    target = _label(target)
+    if type(direction) is not str or direction not in ("before","after"):
+        raise ValueError("Invalid direction")
+    if target not in values:
+        return {"status":"unknown","answer":None}
+    index = values.index(target) + (-1 if direction == "before" else 1)
+    if not 0 <= index < len(values):
+        return {"status":"boundary","answer":None}
+    return {"status":"resolved","answer":values[index]}
+
+
+def resolve_structured_decision(facts, rules):
+    """Evaluate explicitly supplied single-predicate rules, never execute actions.
+
+    Rules are [outcome, fact_id, comparison, expected]. Missing facts prevent
+    a unique decision, and competing matches are reported as ambiguous.
+    """
+    import operator
+    operations = {"==":operator.eq,"!=":operator.ne,">":operator.gt,
+                  ">=":operator.ge,"<":operator.lt,"<=":operator.le}
+    if len(_mapping(facts)) > 128 or not 1 <= len(_items(rules)) <= 128:
+        raise ValueError("Decision size limit")
+    def scalar(value):
+        if type(value) is int:
+            return _integer(value)
+        return _label(value)
+    checked = {_ident(key):scalar(value) for key,value in facts.items()}
+    matched, unresolved, seen = [], [], set()
+    for outcome,key,op,expected in _rows(rules,4):
+        outcome,key,expected = _label(outcome),_ident(key),scalar(expected)
+        if outcome in seen or type(op) is not str or op not in operations:
+            raise ValueError("Duplicate outcome or invalid comparator")
+        if op not in ("==","!=") and type(expected) is not int:
+            raise ValueError("Ordered comparisons require integers")
+        seen.add(outcome)
+        if key not in checked:
+            unresolved.append(outcome)
+            continue
+        actual = checked[key]
+        if type(actual) is not type(expected):
+            raise ValueError("Fact and comparison operand types differ")
+        if operations[op](actual,expected):
+            matched.append(outcome)
+    matched.sort()
+    unresolved.sort()
+    status = ("ambiguous" if len(matched)>1 else "incomplete" if unresolved
+              else "resolved" if matched else "no_match")
+    return {"status":status,"answer":matched[0] if status=="resolved" else None,
+            "matched":matched,"unresolved":unresolved}
