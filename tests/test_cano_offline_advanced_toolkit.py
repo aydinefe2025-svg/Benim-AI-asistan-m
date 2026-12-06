@@ -666,3 +666,38 @@ class CompositeHeatBoundaryTests(unittest.TestCase):
             m.simulate_composite_heat_2d(grid,k,cv,10,10,1000,1,q,1000000,20)
         with self.assertRaises(ValueError):
             m.simulate_composite_heat_2d(grid,k,cv,10,10,1000,100,[[1]],0,20)
+
+
+
+class StructuredReasoningTests(unittest.TestCase):
+    def test_order_neighbors_and_boundaries(self):
+        self.assertTrue(hasattr(m,"sequence_neighbor"),"Sequence reasoning missing")
+        self.assertEqual(m.sequence_neighbor(["kes","ölç","birleştir"],"birleştir","before"),
+                         {"status":"resolved","answer":"ölç"})
+        self.assertEqual(m.sequence_neighbor(["wash","dry","pack"],"wash","after"),
+                         {"status":"resolved","answer":"dry"})
+        self.assertEqual(m.sequence_neighbor(["a","b"],"a","before"),
+                         {"status":"boundary","answer":None})
+        self.assertEqual(m.sequence_neighbor(["a","b"],"z","after"),
+                         {"status":"unknown","answer":None})
+        for args in ((["a","a"],"a","after"),([],"a","after"),
+                     (["a","b"],"a","invalid"),(["a",1],"a","after")):
+            with self.subTest(args=args),self.assertRaises(ValueError):
+                m.sequence_neighbor(*args)
+
+    def test_conditional_decision_resolves_conflict_and_missing_facts(self):
+        self.assertTrue(hasattr(m,"resolve_structured_decision"),"Conditional reasoning missing")
+        rules=[["dur","temperature",">",80],["çalış","temperature","<=",80]]
+        self.assertEqual(m.resolve_structured_decision({"temperature":92},rules),
+                         {"status":"resolved","answer":"dur","matched":["dur"],"unresolved":[]})
+        self.assertEqual(m.resolve_structured_decision({"temperature":80},rules)["answer"],"çalış")
+        self.assertEqual(m.resolve_structured_decision({},rules)["status"],"incomplete")
+        self.assertEqual(m.resolve_structured_decision({"temperature":92},rules+[["uyar","temperature",">",90]])["status"],"ambiguous")
+        self.assertEqual(m.resolve_structured_decision({"temperature":92},rules+[["uyar","pressure",">",3]])["status"],"incomplete")
+        self.assertEqual(m.resolve_structured_decision({"temperature":80},[rules[0]])["status"],"no_match")
+        self.assertEqual(m.resolve_structured_decision({"sensor":"broken"},[["stop","sensor","==","broken"]])["answer"],"stop")
+        for facts,bad in (({"temperature":True},rules),({"temperature":92},[["dur","temperature","exec",80]]),
+                          ({"temperature":92},[["dur","temperature",">","80"]]),
+                          ({"temperature":92},[["dur","temperature",">",80],["dur","temperature",">",80]])):
+            with self.subTest(facts=facts,bad=bad),self.assertRaises(ValueError):
+                m.resolve_structured_decision(facts,bad)
