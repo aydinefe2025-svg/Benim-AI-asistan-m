@@ -67,6 +67,8 @@ _ADVANCED_TOOLS = {
         "Aday: ad, uygulanabilirlik, değer, güvenlik (0–5). Puanlar kullanıcı girdisidir."),
     "record_failure": (advanced.record_failure, [{"motor:timeout":1},"motor","timeout"],
         "Önceki sayımlar, bileşen, hata türü. Yeni harita döner; kalıcı kayıt oluşturmaz."),
+    "audit_hypotheses": (advanced.audit_hypotheses, [[["x","s1","mm",10,12]],[["A","x","mm",11,13],["B","x","mm",0,2]]],
+        "Ölçümler: [vaka,kaynak,birim,alt,üst]; tahminler: [hipotez,vaka,birim,alt,üst]. Çelişki, belirsizlik ve ayırt edici ölçüm önerisi; bağımsız doğrulama değildir."),
     "audit_evidence_intervals": (advanced.audit_evidence_intervals, [[["basinc","s1","Pa",9,11],["basinc","s2","Pa",10,12]]],
         "İddia, kaynak, birim, alt ve üst tamsayı sınırları. Ortak aralık veya çelişki; kaynak doğruluğunu ve bağımsızlığını kanıtlamaz."),
     "interval_difference": (advanced.interval_difference, [[10,12],[3,5]],
