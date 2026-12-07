@@ -33,6 +33,27 @@ def find_offline_lesson(colony,selected,query):
                        evidence_excerpt=len(rows[0]["evidence"])>MAX_SHOWN)
     return outcome
 
+def audit_approved_lesson_coverage(colony, selected, *, limit=100):
+    """Read exact-task coverage, not measured task success or model learning."""
+    if type(limit) is not int or not 1 <= limit <= 1000:
+        raise ValueError("Invalid coverage task limit")
+    with colony._db() as db:
+        rows = db.execute(
+            "SELECT COUNT(DISTINCT f.lesson COLLATE BINARY) "
+            "FROM colony_feedback f JOIN colony_agents a ON a.id=f.agent_id "
+            "WHERE f.agent_id=? AND a.state='active' AND f.accepted=1 "
+            "AND TRIM(f.evidence)<>'' "
+            "GROUP BY f.task COLLATE BINARY ORDER BY f.task COLLATE BINARY LIMIT ?",
+            (selected, limit + 1)).fetchall()
+    checked = rows[:limit]
+    conflicting = sum(row[0] > 1 for row in checked)
+    return {"tasks_checked": len(checked),
+            "unambiguous_tasks": len(checked) - conflicting,
+            "conflicting_tasks": conflicting,
+            "truncated": len(rows) > limit,
+            "provider_calls": 0}
+
+
 def read_approved_knowledge_graph(colony, selected, *, limit=50):
     """Read provenance graph of selected active agent's persisted approved lessons.
 
@@ -79,11 +100,17 @@ def render_approved_knowledge_graph(st,colony,selected,*,owner_key=None):
         return
     try:
         graph=read_approved_knowledge_graph(colony,selected)
+        coverage=audit_approved_lesson_coverage(colony,selected)
     except (OSError,ValueError,KeyError,sqlite3.Error):
         st.warning("Bilgi grafiği okunamadı veya kayıt boyutu sınırı aşıldı.")
         return
     if graph["truncated"]:
         st.caption("En yeni 50 kayıt gösteriliyor; grafik tüm geçmişi kapsamıyor.")
+    st.caption(f"Modelsiz kapsam denetimi: {coverage['tasks_checked']} görev, "
+               f"{coverage['unambiguous_tasks']} tek anlamlı, "
+               f"{coverage['conflicting_tasks']} çelişkili. "
+               "Görev başarısı veya model eğitimi ölçümü değildir."
+               + (" İlk 100 görevle sınırlı." if coverage["truncated"] else ""))
     st.json(graph)
 
 
