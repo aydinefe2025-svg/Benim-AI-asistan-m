@@ -111,6 +111,10 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 ("validate_affine_twin",[[["a",0,1],["b",1,3]],[["c",2,5],["d",3,8]],1],
                  {"slope":"2","intercept":"1","mae":"1/2","max_abs_error":"1","within_tolerance":True,
                   "holdout":[["c","5","0"],["d","7","1"]]}),
+                ("assess_task_readiness",[[["a","accepted",0,0],["b","pending",5,0]],[["a","b"]],0],
+                 {"ready":["b"],"waiting":{},"blocked":{},"expired":[],"running":[],
+                  "review_pending":[],"accepted":["a"],"failed":[],"cancelled":[],
+                  "provider_calls":0,"execution_authorized":False}),
                 ("plan_dependency_resources",[[["a",2,1,1,0],["b",3,1,1,0]],[["a","b"]],2,2,0],
                  {"estimated_duration":5,"batches":[{"jobs":["a"],"duration":2,"cpu":1,"memory":1,"gpu":0},
                                                       {"jobs":["b"],"duration":3,"cpu":1,"memory":1,"gpu":0}]}),
@@ -126,7 +130,7 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner","fixt
                 app.run()
                 app.selectbox[0].select("Gelişmiş motorlar").run()
                 self.assertFalse(app.exception,app.exception)
-                self.assertEqual(len(app.selectbox[1].options),28)
+                self.assertEqual(len(app.selectbox[1].options),29)
                 for action,args,expected in cases:
                     choose(action)
                     submit(json.dumps(args))
