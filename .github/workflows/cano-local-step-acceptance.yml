@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'core/cano_local_solid.py'
+      - 'core/cano_offline_workspace.py'
       - '.github/workflows/cano-local-step-acceptance.yml'
   workflow_dispatch:
 permissions:
@@ -19,7 +20,9 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install optional local CAD engine
-        run: python -m pip install --disable-pip-version-check cadquery==2.6.1
+        run: |
+          python -m pip install --disable-pip-version-check cadquery==2.6.1
+          python -m pip install --disable-pip-version-check -r requirements.txt
       - name: Actual STEP export and OCCT readback
         run: |
           python - <<'PY'
@@ -62,5 +65,41 @@ jobs:
                              for x,y in zip((box.xlen,box.ylen,box.zlen),dims))
               print("CANO_STEP_CASE="+json.dumps({"kind":kind,"params_mm":params,"volume_mm3":props.Mass(),"solids":n,
                     "bytes":len(raw),"sha256":hashlib.sha256(raw).hexdigest(),"cadquery":cq.__version__}),flush=True)
+          # Drive the actual owner UI with the installed local CAD engine.
+          import os
+          from unittest.mock import patch
+          from streamlit.testing.v1 import AppTest
+          from core.agent_colony import AgentColony
+          os.environ["CANO_OWNER_PROOF_MODE"]="required"
+          os.environ["CANO_LOCAL_STEP_ENABLED"]="1"
+          owner="oidc_"+"a"*64
+          with TemporaryDirectory() as tmp:
+              db=Path(tmp)/"fixture.sqlite"
+              c=AgentColony(db); agent=c.create_founder("Fixture","isolated")
+              before=db.read_bytes()
+              source=("import streamlit as st\n"
+                      "from core.agent_colony import AgentColony\n"
+                      "from core.cano_offline_workspace import render_offline_workspace\n"
+                      f"c=AgentColony({str(db)!r})\n"
+                      f"render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get('owner',{owner!r}))\n")
+              with patch.object(AgentColony,"run",side_effect=AssertionError("remote provider called")) as provider:
+                  app=AppTest.from_string(source,default_timeout=90).run()
+                  app.selectbox[0].select("Yerel STEP katısı").run()
+                  assert not app.json
+                  app.button[0].click().run()
+                  assert not app.exception and not app.error and len(app.get("download_button"))==1
+                  data=json.loads(app.json[0].value)
+                  assert data["kind"]=="box" and data["volume_mm3"]==6000 and data["bytes"]>1000
+                  app.selectbox[1].select("tube").run()
+                  app.button[0].click().run()
+                  assert not app.exception and not app.error and len(app.get("download_button"))==1
+                  data=json.loads(app.json[0].value)
+                  assert data["kind"]=="tube" and math.isclose(data["volume_mm3"],1500*math.pi)
+                  app.session_state["owner"]="oidc_"+"b"*64
+                  app.run()
+                  assert not app.json and not app.get("download_button")
+                  provider.assert_not_called()
+              assert db.read_bytes()==before
+          print("CANO_STEP_OWNER_UI_PASS: two actual owner-scoped CAD exports; no external provider or database mutation",flush=True)
           print("CANO_STEP_READBACK_PASS: 3 real B-rep exports, independent OCCT reader; dimensions, volume and validity; not manufacturing approval",flush=True)
           PY
