@@ -175,3 +175,26 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner",{owne
                     self.assertEqual(m._local_asr_route(owner,"tr"),(tiny,"tiny"))
                 with patch.dict("os.environ",{"CANO_LOCAL_ASR_ENABLED":"0"}):
                     self.assertIsNone(m._local_asr_route(owner,"tr"))
+
+
+    def test_turbo_route_is_explicit_and_missing_model_never_downgrades(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from core import cano_offline_workspace as m
+        owner="oidc_"+"a"*64
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            small=root/"small"; small.mkdir()
+            turbo=root/"turbo"; turbo.mkdir()
+            config={"CANO_OWNER_PROOF_MODE":"required","CANO_LOCAL_ASR_ENABLED":"1",
+                    "CANO_LOCAL_ASR_PROFILE":"turbo_bilingual",
+                    "CANO_LOCAL_ASR_SMALL_DIR":str(small),"CANO_LOCAL_ASR_TURBO_DIR":str(turbo)}
+            with patch.dict("os.environ",config,clear=True):
+                self.assertEqual(m._local_asr_route(owner,"tr"),(turbo,"turbo"))
+                self.assertEqual(m._local_asr_route(owner,"en"),(small,"small"))
+                self.assertIsNone(m._local_asr_route("anonymous","tr"))
+                for bad in (str(root/"missing"),str(small),"relative"):
+                    with patch.dict("os.environ",{"CANO_LOCAL_ASR_TURBO_DIR":bad}):
+                        self.assertIsNone(m._local_asr_route(owner,"tr"))
+                        self.assertIsNone(m._local_asr_route(owner,"en"))
