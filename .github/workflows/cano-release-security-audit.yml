@@ -1,0 +1,126 @@
+name: CANO exact-release independent-tool security audit
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cano-release-security-audit.yml'
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 11e86dcc38ab637cc8461ef282998332134b2a25
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Exact candidate static audit (no secrets, no source snippets printed)
+        run: |
+          test "$(git rev-parse HEAD)" = "11e86dcc38ab637cc8461ef282998332134b2a25"
+          python -m pip install --disable-pip-version-check bandit==1.9.4
+          python - <<'PY'
+          import json, subprocess, tempfile
+          from pathlib import Path
+          with tempfile.TemporaryDirectory() as tmp:
+              out=Path(tmp)/"bandit.json"
+              files=[p for p in ["core","scripts","pages","app.py","streamlit_app.py"] if Path(p).exists()]
+              assert "core" in files and "scripts" in files
+              run=subprocess.run(["bandit","-r",*files,"--ignore-nosec","-f","json","-o",str(out)],capture_output=True)
+              assert run.returncode in (0,1) and out.is_file(), "Scanner execution failed"
+              data=json.loads(out.read_text())
+              assert not data["errors"], "Scanner could not parse all inputs"
+              metrics=data["metrics"]["_totals"]
+              issues=data["results"]
+              high=[{"file":v["filename"],"line":v["line_number"],"rule":v["test_id"],"confidence":v["issue_confidence"]} for v in issues if v["issue_severity"]=="HIGH"]
+              print("CANO_STATIC_AUDIT="+json.dumps({"head":"11e86dcc38ab637cc8461ef282998332134b2a25","files":len(data["metrics"])-1,"metrics":metrics,"high_findings":high},sort_keys=True),flush=True)
+              medium=[{"file":v["filename"],"line":v["line_number"],"rule":v["test_id"],"confidence":v["issue_confidence"]} for v in issues if v["issue_severity"]=="MEDIUM"]
+              print("CANO_MEDIUM_CANDIDATES="+json.dumps(medium,sort_keys=True),flush=True)
+              # Narrow disposition only for the RFC 6455-required public handshake in
+              # the frozen, loopback-only synthetic ingress probe. No general B324 waiver.
+              if high != [{"file":"scripts/probe_render_ingress.py","line":33,"rule":"B324","confidence":"HIGH"}]:
+                  raise SystemExit("Unexpected high findings; review required")
+              source=Path("scripts/probe_render_ingress.py").read_text().splitlines()
+              assert 'hashlib.sha1((key+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode())' in source[32]
+              assert 'ThreadingHTTPServer(("127.0.0.1",0),UI)' in "\n".join(source)
+              print("CANO_HIGH_TRIAGE: RFC 6455 handshake in test-only probe; raw finding retained; medium findings and independent reviewer still open",flush=True)
+          PY
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 11e86dcc38ab637cc8461ef282998332134b2a25
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Audit production requirements resolution, separate from scanner dependencies
+        run: |
+          test "$(git rev-parse HEAD)" = "11e86dcc38ab637cc8461ef282998332134b2a25"
+          python -m pip install --disable-pip-version-check pip-audit==2.9.0
+          python - <<'PY'
+          import json, subprocess, tempfile
+          from pathlib import Path
+          with tempfile.TemporaryDirectory() as tmp:
+              out=Path(tmp)/"audit.json"
+              files=[p for p in ["requirements.txt","requirements-persistence.txt"] if Path(p).is_file()]
+              assert len(files)==2
+              args=["pip-audit","--strict","--format","json","--output",str(out)]
+              for path in files: args+=["-r",path]
+              result=subprocess.run(args,capture_output=True)
+              assert result.returncode in (0,1) and out.is_file(),"Advisory scanner failed"
+              data=json.loads(out.read_text())
+              deps=data["dependencies"]
+              assert deps and all("vulns" in v for v in deps),"Incomplete dependency audit"
+              issues=[{"name":v["name"],"version":v["version"],"advisories":[{"id":a["id"],"fix_versions":a["fix_versions"]} for a in v["vulns"]]} for v in deps if v["vulns"]]
+              print("CANO_DEPENDENCY_AUDIT="+json.dumps({"head":"11e86dcc38ab637cc8461ef282998332134b2a25","packages":len(deps),"vulnerable_packages":issues,"scope":"current resolution of production requirement files, not deployed environment or optional torch stack"},sort_keys=True),flush=True)
+              if result.returncode or issues: raise SystemExit("Dependency findings require review")
+          PY
+  websocket:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 11e86dcc38ab637cc8461ef282998332134b2a25
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Verify exact WebSocket handshake on real loopback HTTP server
+        run: |
+          test "$(git rev-parse HEAD)" = "11e86dcc38ab637cc8461ef282998332134b2a25"
+          python -m pip install --disable-pip-version-check -r requirements.txt
+          python - <<'PY'
+          import socket, threading
+          from http.server import ThreadingHTTPServer
+          from scripts.probe_render_ingress import UI
+          server=ThreadingHTTPServer(("127.0.0.1",0),UI)
+          thread=threading.Thread(target=server.serve_forever,daemon=True)
+          thread.start()
+          try:
+              with socket.create_connection(("127.0.0.1",server.server_port),timeout=5) as conn:
+                  conn.sendall(b"GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
+                  data=b""
+                  while b"\r\n\r\n" not in data:
+                      block=conn.recv(4096)
+                      assert block and len(data)<16384
+                      data+=block
+                  header,frame=data.split(b"\r\n\r\n",1)
+                  assert b"101 Switching Protocols" in header
+                  assert b"Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=" in header
+                  while len(frame)<4:
+                      block=conn.recv(4096)
+                      assert block
+                      frame+=block
+                  assert frame[:4]==b"\x81\x02OK"
+              print("CANO_RFC6455_LOOPBACK_PASS: exact standardized challenge response and real WebSocket frame",flush=True)
+          finally:
+              server.shutdown()
+              server.server_close()
+              thread.join(timeout=5)
+          PY
