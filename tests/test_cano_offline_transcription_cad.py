@@ -143,3 +143,35 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner",{owne
                 self.assertNotIn(asr,app.selectbox[0].options)
                 provider.assert_not_called()
             self.assertEqual(db.read_bytes(),before)
+
+
+    def test_operator_language_route_has_no_silent_fallback(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from core import cano_offline_workspace as m
+        owner="oidc_"+"a"*64
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            tiny=root/"tiny"; tiny.mkdir()
+            small=root/"small"; small.mkdir()
+            medium=root/"medium"; medium.mkdir()
+            config={"CANO_OWNER_PROOF_MODE":"required","CANO_LOCAL_ASR_ENABLED":"1",
+                    "CANO_LOCAL_ASR_MODEL_DIR":str(tiny),
+                    "CANO_LOCAL_ASR_PROFILE":"bilingual",
+                    "CANO_LOCAL_ASR_SMALL_DIR":str(small),
+                    "CANO_LOCAL_ASR_MEDIUM_DIR":str(medium)}
+            self.assertTrue(hasattr(m,"_local_asr_route"),"Owner ASR route missing")
+            with patch.dict("os.environ",config,clear=True):
+                self.assertEqual(m._local_asr_route(owner,"tr"),(medium,"medium"))
+                self.assertEqual(m._local_asr_route(owner,"en"),(small,"small"))
+                self.assertIsNone(m._local_asr_route("anonymous","tr"))
+                with patch.dict("os.environ",{"CANO_LOCAL_ASR_MEDIUM_DIR":str(root/"missing")}):
+                    self.assertIsNone(m._local_asr_route(owner,"tr"))
+                    self.assertIsNone(m._local_asr_route(owner,"en"))
+                with patch.dict("os.environ",{"CANO_LOCAL_ASR_PROFILE":"invalid"}):
+                    self.assertIsNone(m._local_asr_route(owner,"tr"))
+                with patch.dict("os.environ",{"CANO_LOCAL_ASR_PROFILE":"tiny"}):
+                    self.assertEqual(m._local_asr_route(owner,"tr"),(tiny,"tiny"))
+                with patch.dict("os.environ",{"CANO_LOCAL_ASR_ENABLED":"0"}):
+                    self.assertIsNone(m._local_asr_route(owner,"tr"))
