@@ -263,7 +263,7 @@ def _xml_excerpt(raw, query="", *, expected_doi=None):
     return text
 
 
-def _ncbi_full_text(doi, get, query, base):
+def _ncbi_full_text(doi, get, query, base, *, expected_pmcid=None):
     """Independent DOI-to-PMC mapping and licensed JATS, never a cached pass."""
     mapping = get(NCBI_ID + urlencode({"ids": doi, "idtype": "doi", "format": "json"}))
     if not isinstance(mapping, (bytes, bytearray)) or len(mapping) > MAX_BYTES:
@@ -277,6 +277,8 @@ def _ncbi_full_text(doi, get, query, base):
             or not PMC_ID.fullmatch(record["pmcid"])):
         raise ValueError("NCBI DOI mapping mismatch")
     pmcid = record["pmcid"]
+    if expected_pmcid is not None and pmcid != expected_pmcid:
+        raise ValueError("Independent PMC identifier conflicts with primary metadata")
     identifier = "oai:pubmedcentral.nih.gov:" + pmcid[3:]
     raw = get(NCBI_OAI + urlencode({"verb": "GetRecord", "identifier": identifier,
                                    "metadataPrefix": "pmc"}))
@@ -355,6 +357,15 @@ def read_publication_evidence(doi, *, fetch=None, query=""):
         url = BASE + pmcid + "/fullTextXML"
         try:
             excerpt = _xml_excerpt(get(url), query=query, expected_doi=doi)
+        except (TimeoutError, URLError) as exc:
+            timed_out = isinstance(exc, TimeoutError) or (
+                isinstance(exc, URLError) and isinstance(exc.reason, TimeoutError))
+            if timed_out:
+                try:
+                    return _ncbi_full_text(doi, get, query, base, expected_pmcid=pmcid)
+                except (OSError, ValueError, ET.ParseError):
+                    # Do not promote an abstract or conflicting identity to full text.
+                    pass
         except (OSError, ValueError, ET.ParseError):
             # The abstract is a separate, weaker form of evidence.
             pass
