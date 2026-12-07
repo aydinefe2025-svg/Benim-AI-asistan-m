@@ -603,11 +603,18 @@ def render_local_step(st,colony,selected,*,owner_key=None):
         return
     scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
     key="cano_local_step_"+scope
-    st.caption("Gerçek CAD katısı: kutu veya içi boş silindir; ölçüler mm. STEP dışa aktarımı ve geometrik geri okuma, fiziksel üretim onayı değildir.")
+    st.caption("Gerçek CAD katısı: kutu, içi boş veya dolu silindir, küre, koni ve kesik koni; ölçüler mm. STEP dışa aktarımı ve geometrik geri okuma, fiziksel üretim onayı değildir.")
     # Outside the form so geometry-specific labels and defaults update before submit.
-    kind=st.selectbox("Katı türü",["box","tube"],format_func=lambda v:{"box":"Kutu","tube":"İçi boş silindir"}[v],key=key+"_kind")
-    labels=("X (mm)","Y (mm)","Z (mm)") if kind=="box" else ("Dış yarıçap (mm)","İç yarıçap (mm)","Boy (mm)")
-    defaults=(10.0,20.0,30.0) if kind=="box" else (10.0,5.0,20.0)
+    specs={
+        "box":("Kutu",("X (mm)","Y (mm)","Z (mm)"),(10.0,20.0,30.0)),
+        "tube":("İçi boş silindir",("Dış yarıçap (mm)","İç yarıçap (mm)","Boy (mm)"),(10.0,5.0,20.0)),
+        "cylinder":("Dolu silindir",("Yarıçap (mm)","Boy (mm)"),(5.0,20.0)),
+        "sphere":("Küre",("Yarıçap (mm)",),(5.0,)),
+        "cone":("Koni",("Taban yarıçapı (mm)","Boy (mm)"),(5.0,20.0)),
+        "frustum":("Kesik koni",("Taban yarıçapı (mm)","Üst yarıçap (mm)","Boy (mm)"),(10.0,5.0,20.0)),
+    }
+    kind=st.selectbox("Katı türü",list(specs),format_func=lambda v:specs[v][0],key=key+"_kind")
+    _,labels,defaults=specs[kind]
     with st.form(key+"_"+kind):
         params=[st.number_input(label,min_value=0.001,max_value=10000.0,value=default,key=key+"_"+kind+str(i))
                 for i,(label,default) in enumerate(zip(labels,defaults))]
