@@ -154,6 +154,48 @@ class SourceReadingTests(unittest.TestCase):
         self.assertFalse(result["claim_verified"])
         self.assertEqual(len(calls),3)
 
+    def test_full_text_timeout_uses_independent_pmc_and_preserves_abstract_on_failure(self):
+        from urllib.error import URLError
+        for mode in ("direct","wrapped","conflict","unavailable"):
+            with self.subTest(mode=mode):
+                calls=[]
+                def fetch(url):
+                    calls.append(url)
+                    if "/search?" in url:
+                        return json.dumps({"resultList":{"result":[{
+                            "doi":"10.1234/solar","title":"Solar","pmcid":"PMC1234567",
+                            "isOpenAccess":"Y","inEPMC":"Y","abstractText":"Abstract only."
+                        }]}}).encode()
+                    if url.endswith("/fullTextXML"):
+                        if mode=="wrapped":
+                            raise URLError(TimeoutError("read timed out"))
+                        raise TimeoutError("read timed out")
+                    if "/idconv/" in url:
+                        if mode=="unavailable":
+                            raise TimeoutError("NCBI unavailable")
+                        pmcid="PMC7654321" if mode=="conflict" else "PMC1234567"
+                        return json.dumps({"records":[{"doi":"10.1234/solar","pmcid":pmcid}]}).encode()
+                    if "/api/oai/" in url:
+                        return (b'<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/">'
+                                b'<GetRecord><record><header><identifier>oai:pubmedcentral.nih.gov:1234567</identifier></header>'
+                                b'<metadata><article><front><article-meta>'
+                                b'<article-id pub-id-type="doi">10.1234/solar</article-id>'
+                                b'<title-group><article-title>Solar field study</article-title></title-group>'
+                                b'</article-meta></front><body><p>Measured solar efficiency.</p></body>'
+                                b'</article></metadata></record></GetRecord></OAI-PMH>')
+                    raise AssertionError("Unexpected request")
+                result=read_publication_evidence("10.1234/solar",fetch=fetch)
+                self.assertFalse(result["claim_verified"])
+                if mode in ("direct","wrapped"):
+                    self.assertEqual(result["status"],"full_text_excerpt")
+                    self.assertEqual(result["url"],"https://pmc.ncbi.nlm.nih.gov/articles/PMC1234567/")
+                    self.assertIn("Measured solar efficiency",result["excerpt"])
+                    self.assertEqual(len(calls),4)
+                else:
+                    self.assertEqual(result["status"],"abstract_excerpt")
+                    self.assertEqual(result["excerpt"],"Abstract only.")
+                    self.assertEqual(len(calls),3)
+
     def test_pmc_fallback_rejects_missing_or_wrong_article_doi(self):
         for article_id in (b'', b'<article-id pub-id-type="doi">10.9999/wrong</article-id>'):
             with self.subTest(article_id=article_id):
