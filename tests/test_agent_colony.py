@@ -252,6 +252,28 @@ class ColonyStrictConsentTests(unittest.TestCase):
                                      ["Candidate lesson"])
 
 
+class ColonyOutputFormatRelevanceTests(unittest.TestCase):
+    def test_only_output_format_does_not_retrieve_unrelated_lesson(self):
+        with tempfile.TemporaryDirectory() as folder:
+            colony = AgentColony(Path(folder) / "fixture.sqlite3")
+            founder = colony.create_founder("evaluation", "Use relevant lessons")
+            lesson = "For synthetic laboratory protocol ZETA only: VETA means independent agreement."
+            colony.feedback(founder, "Synthetic laboratory protocol ZETA", lesson,
+                            "fixture:relevance", accepted=True)
+            colony.feedback(founder, "*", "Check evidence", "fixture:global", accepted=True)
+            client = FakeClient()
+            result = colony.run(founder,
+                "Which planet is commonly called the Red Planet? Return its English name only.",
+                client=client, model="mock")
+            self.assertEqual(result["lessons_used"], 1)
+            self.assertNotIn(lesson, client.prompts[-1])
+            self.assertIn("Check evidence", client.prompts[-1])
+            result = colony.run(founder, "Synthetic laboratory protocol ZETA status?",
+                                client=client, model="mock")
+            self.assertEqual(result["lessons_used"], 2)
+            self.assertIn(lesson, client.prompts[-1])
+
+
 if __name__ == "__main__":
     unittest.main()
 

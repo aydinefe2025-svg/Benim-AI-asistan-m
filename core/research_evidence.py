@@ -15,6 +15,7 @@ API_BY_HOST = {
 MAX_EXCERPT_CHARS = 1800
 MAX_RESPONSE_BYTES = 100_000
 MAX_PAGES = 3
+MAX_FETCH_ATTEMPTS = 2 * MAX_PAGES
 
 
 def _fetch(url):
@@ -32,7 +33,10 @@ def _fetch(url):
 def _wikipedia_title(url):
     if not isinstance(url, str):
         return None
-    parsed = urlsplit(url)
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return None
     if (parsed.scheme != "https" or parsed.netloc.lower() not in API_BY_HOST
             or not parsed.path.startswith("/wiki/") or parsed.query or parsed.fragment):
         return None
@@ -50,8 +54,10 @@ def retrieve_research_excerpts(sources, *, fetch=None, limit=MAX_PAGES):
     limit = max(0, min(int(limit), MAX_PAGES))
     results = []
     seen = set()
+    seen_canonical = set()
+    attempts = 0
     for item in sources:
-        if len(results) >= limit:
+        if len(results) >= limit or attempts >= min(MAX_FETCH_ATTEMPTS, 2 * limit):
             break
         if not isinstance(item, dict):
             continue
@@ -67,17 +73,30 @@ def retrieve_research_excerpts(sources, *, fetch=None, limit=MAX_PAGES):
             "action": "query", "prop": "extracts", "explaintext": 1,
             "exintro": 1, "redirects": 1, "format": "json", "titles": title,
         }
+        attempts += 1
         try:
             data = fetch(API_BY_HOST[host] + "?" + urlencode(params))
             pages = data.get("query", {}).get("pages", {})
-            page = next(iter(pages.values()), {})
-            if not isinstance(page, dict):
+            if not isinstance(pages, dict) or len(pages) != 1:
+                continue
+            page = next(iter(pages.values()))
+            if not isinstance(page, dict) or "missing" in page or "invalid" in page:
                 continue
             extract = page.get("extract", "")
         except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration):
             continue
         if not isinstance(extract, str) or not extract.strip():
             continue
+        canonical = page.get("title")
+        if not isinstance(canonical, str) or not canonical.strip():
+            continue
+        # Multiple requested titles may redirect to the same returned page.
+        # Deduplicate the full returned title within the source host, without
+        # claiming distinct hosts constitute independent evidence.
+        canonical_key = (host, " ".join(canonical.replace("_", " ").split()).casefold())
+        if canonical_key in seen_canonical:
+            continue
+        seen_canonical.add(canonical_key)
         results.append({
             "id": "W" + str(len(results) + 1),
             "title": str(page.get("title") or item.get("title") or title)[:200],

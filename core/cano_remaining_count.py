@@ -14,7 +14,7 @@ _NOUNS = {
     "örneğin": "örnek", "ölçümün": "ölçüm", "cihazın": "cihaz",
     "parçanın": "parça", "elemanın": "eleman", "bileşenin": "bileşen",
 }
-_WORD = r"[a-zçğıöşü]+(?: [a-zçğıöşü]+)?"
+_WORD = r"[a-zçğıöşü]+(?: [a-zçğıöşü]+){0,3}"
 _PATTERN = re.compile(
     rf"(?P<total>[0-9]{{1,9}}|{_WORD}) (?P<genitive>{'|'.join(_NOUNS)}) "
     rf"(?P<part>[0-9]{{1,9}}['’](?:s)?[ıiuü]|{_WORD}) eksik\. "
@@ -23,12 +23,7 @@ _PATTERN = re.compile(
 )
 
 
-def _number(text, *, part=False):
-    if not part and re.fullmatch(r"[0-9]{1,9}", text):
-        return int(text)
-    if part and re.fullmatch(r"[0-9]{1,9}['’](?:s)?[ıiuü]", text):
-        return int(re.split(r"['’]", text)[0])
-    words = text.split(" ")
+def _under_hundred(words, *, part=False):
     ones = _ONES_PART if part else _ONES
     tens = _TENS_PART if part else _TENS
     if len(words) == 1:
@@ -39,6 +34,29 @@ def _number(text, *, part=False):
     elif len(words) == 2 and words[0] in _TENS[1:] and words[1] in ones[1:]:
         return 10 * _TENS.index(words[0]) + ones.index(words[1])
     return None
+
+
+def _number(text, *, part=False):
+    if not part and re.fullmatch(r"[0-9]{1,9}", text):
+        return int(text)
+    if part and re.fullmatch(r"[0-9]{1,9}['’](?:s)?[ıiuü]", text):
+        return int(re.split(r"['’]", text)[0])
+    words = text.split(" ")
+    if words[0] in ("yüz", "yüzü"):
+        hundreds, pos = 1, 0
+    elif len(words) >= 2 and words[0] in _ONES[2:] and words[1] in ("yüz", "yüzü"):
+        hundreds, pos = _ONES.index(words[0]), 1
+    else:
+        return _under_hundred(words, part=part)
+    rest = words[pos + 1:]
+    if not rest:
+        return hundreds * 100 if words[pos] == ("yüzü" if part else "yüz") else None
+    if words[pos] != "yüz":
+        return None
+    remainder = _under_hundred(rest, part=part)
+    if remainder is None or remainder == 0:
+        return None
+    return hundreds * 100 + remainder
 
 
 def remaining_count(task):
@@ -52,3 +70,32 @@ def remaining_count(task):
     if total is None or missing is None or missing > total:
         return None
     return total - missing
+
+_INTEGER_OPERATION = re.compile(
+    r"(?P<a>[+-]?[0-9]{1,9}) (?P<op>[+−*×/÷-]) (?P<b>[+-]?[0-9]{1,9}) "
+    r"işleminin sonucunu (?:yalnız|yalnızca|sadece) tam sayı olarak yaz\.?"
+)
+
+
+def solve_integer_task(task):
+    """Route complete supported count or binary integer tasks without a model."""
+    count = remaining_count(task)
+    if count is not None:
+        return count
+    normalized = " ".join(task.strip().translate(str.maketrans({"İ": "i", "I": "ı"})).lower().split())
+    match = _INTEGER_OPERATION.fullmatch(normalized)
+    if match is None:
+        return None
+    a, b = int(match["a"]), int(match["b"])
+    op = match["op"]
+    if op == "+":
+        return a + b
+    if op in ("-", "−"):
+        return a - b
+    if op in ("*", "×"):
+        return a * b
+    if b != 0:
+        quotient, remainder = divmod(a, b)
+        if remainder == 0:
+            return quotient
+    return None
