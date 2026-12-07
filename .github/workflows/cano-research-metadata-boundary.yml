@@ -1,0 +1,30 @@
+name: CANO research metadata boundary acceptance
+on:
+  pull_request:
+    paths:
+      - 'core/public_research.py'
+      - 'core/research_evidence.py'
+      - 'core/scientific_sources.py'
+      - 'core/research_http.py'
+      - 'tests/test_public_research.py'
+      - 'tests/test_research_evidence.py'
+      - 'tests/test_scientific_sources.py'
+      - '.github/workflows/cano-research-metadata-boundary.yml'
+permissions:
+  contents: read
+jobs:
+  boundary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Execute bounded metadata reader contracts
+        run: |
+          python -m unittest discover -s tests -p test_public_research.py -v
+          python -m unittest discover -s tests -p test_scientific_sources.py -v
+          python -m unittest discover -s tests -p test_research_evidence.py -v
