@@ -25,6 +25,8 @@ def render_offline_workspace(st,colony,selected,*,owner_key=None):
         "Görsel dosya analizi":(render_image_upload,True),
         "Referans görsel eşleştirme":(render_reference_upload,True),
     }
+    if _local_voice_executable(owner_key) is not None:
+        tools["Yerel ses üretimi"]=(render_local_voice,True)
     if _local_vision_dir(owner_key) is not None:
         tools["Yerel nesne sınıflandırma"]=(render_local_semantic_vision,True)
     if _journal_database(owner_key) is not None:
@@ -422,3 +424,56 @@ def render_local_semantic_vision(st,colony,selected,*,owner_key=None):
     finally:
         _LOCAL_VISION_LOCK.release()
     st.json(result)
+
+
+_LOCAL_VOICE_LOCK=Lock()
+
+
+def _local_voice_executable(owner_key):
+    import os
+    import re
+    if (type(owner_key) is not str or not re.fullmatch(r"oidc_[0-9a-f]{64}",owner_key)
+            or os.environ.get("CANO_OWNER_PROOF_MODE")!="required"
+            or os.environ.get("CANO_LOCAL_VOICE_ENABLED")!="1"):
+        return None
+    value=os.environ.get("CANO_LOCAL_VOICE_EXECUTABLE","")
+    if not value:
+        return None
+    try:
+        path=Path(value)
+        if (not path.is_absolute() or not path.is_file()
+                or path.name.lower() not in {"espeak-ng","espeak-ng.exe","espeak","espeak.exe"}):
+            return None
+        return path
+    except (ValueError,OSError):
+        return None
+
+
+def render_local_voice(st,colony,selected,*,owner_key=None):
+    executable=_local_voice_executable(owner_key)
+    if executable is None:
+        return
+    scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
+    key="cano_local_voice_"+scope
+    st.caption("Yerel Türkçe/İngilizce ses sentezi; en fazla 500 karakter. Metin dış model servisine gönderilmez. Konuşma tanıma değildir.")
+    with st.form(key):
+        text=st.text_area("Seslendirilecek metin",max_chars=500,key=key+"_text")
+        language=st.selectbox("Dil",["tr","en"],key=key+"_lang")
+        speed=st.number_input("Konuşma hızı",min_value=100,max_value=220,value=160,step=10,key=key+"_speed")
+        submit=st.form_submit_button("Yerel sesi üret")
+    if not submit:
+        return
+    if not _LOCAL_VOICE_LOCK.acquire(blocking=False):
+        st.error("Ses motoru başka bir işlem yürütüyor.")
+        return
+    try:
+        from core.cano_local_voice import synthesize,inspect_wav
+        raw=synthesize(text,language,speed,executable=executable)
+        metadata=inspect_wav(raw)
+    except Exception:
+        st.error("Yerel ses üretilemedi. Metin sınırlarını ve motor kurulumunu kontrol et.")
+        return
+    finally:
+        _LOCAL_VOICE_LOCK.release()
+    st.audio(raw,format="audio/wav")
+    st.json(metadata)
