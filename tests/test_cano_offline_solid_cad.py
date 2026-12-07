@@ -19,9 +19,28 @@ class SolidCADContracts(unittest.TestCase):
         tube=m.validate_solid("tube",[10,5,20])
         self.assertAlmostEqual(tube["volume_mm3"],1500*math.pi)
         self.assertEqual(tube["dimensions_mm"],[10,5,20])
-        for kind,params in (("sphere",[5]),("box",[True,2,3]),("box",[0,2,3]),
+        for kind,params in (("unknown",[5]),("sphere",[0]),("box",[True,2,3]),("box",[0,2,3]),
             ("box",[math.inf,2,3]),("tube",[5,5,20]),("tube",[5,6,20]),
             ("tube",[5,4.99999,20]),("tube",[5,-1,20]),("tube",[5,1,10001])):
+            with self.subTest(kind=kind,params=params),self.assertRaises(ValueError):
+                m.validate_solid(kind,params)
+
+    def test_additional_analytic_solids_and_parameter_bounds(self):
+        m=self.module()
+        for kind,params,volume in (
+            ("cylinder",[5,12],300*math.pi),
+            ("sphere",[3],36*math.pi),
+            ("cone",[3,12],36*math.pi),
+            ("frustum",[6,3,12],252*math.pi)):
+            with self.subTest(kind=kind):
+                result=m.validate_solid(kind,params)
+                self.assertAlmostEqual(result["volume_mm3"],volume)
+                self.assertEqual(result["dimensions_mm"],params)
+                self.assertFalse(result["manufacturing_certified"])
+        for kind,params in (
+            ("cylinder",[3]),("sphere",[3,4]),("sphere",[True]),
+            ("cone",[3,0]),("frustum",[3,3,12]),
+            ("frustum",[3,6,12]),("frustum",[3,2.9999,12])):
             with self.subTest(kind=kind,params=params),self.assertRaises(ValueError):
                 m.validate_solid(kind,params)
 
