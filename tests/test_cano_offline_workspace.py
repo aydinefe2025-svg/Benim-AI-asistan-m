@@ -376,6 +376,49 @@ class BoundedWorkflowAndUploadTests(unittest.TestCase):
         self.assertEqual(len(result["experiment"]),4)
         self.assertEqual(receipt,run_bounded_workflow(json.dumps(steps)))
 
+    def test_bounded_workflow_composes_eight_more_pure_engines(self):
+        import json
+        from core.cano_offline_workspace import run_bounded_workflow
+        steps=[
+            {"id":"cool","tool":"simulate_cooling","args":[100,20,50,3]},
+            {"id":"model","tool":"select_model","args":[[["A",9,10,20,1],["B",10,10,50,2]],1,80]},
+            {"id":"budget","tool":"optimize_portfolio","args":[[["a",6,9],["b",5,8],["c",5,8]],10]},
+            {"id":"resources","tool":"plan_resources","args":[[["a",2,3],["b",2,3]],3,4]},
+            {"id":"rank","tool":"rank_inventions","args":[[["a",3,4,5],["b",5,4,4]]]},
+            {"id":"failure","tool":"record_failure","args":[{},"motor","timeout"]},
+            {"id":"hypotheses","tool":"audit_hypotheses","args":[[["x","s1","mm",10,12]],[["A","x","mm",11,13],["B","x","mm",0,2]]]},
+            {"id":"causal","tool":"causal_hypothesis_path","args":[[["x","y","s1"],["y","z","s2"]],"x","z"]},
+        ]
+        receipt=run_bounded_workflow(json.dumps(steps))
+        r={s["id"]:s["result"] for s in receipt["steps"]}
+        self.assertEqual(r["cool"],["100","60","40","30"])
+        self.assertEqual(r["model"],"A")
+        self.assertEqual(r["budget"],{"selected":["b","c"],"cost":10,"value":16})
+        self.assertEqual(r["resources"],[["a"],["b"]])
+        self.assertEqual(r["rank"],[["b",13],["a",12]])
+        self.assertEqual(r["failure"],{"motor:timeout":1})
+        self.assertEqual(r["hypotheses"]["hypotheses"]["B"]["status"],"contradicted")
+        self.assertFalse(r["hypotheses"]["independently_verified"])
+        self.assertEqual(r["causal"]["path"],["x","y","z"])
+        self.assertFalse(r["causal"]["causation_verified"])
+        self.assertEqual(receipt["provider_calls"],0)
+
+    def test_workflow_supports_stable_thermal_benchmarks_and_rejects_unstable(self):
+        import json
+        from core.cano_offline_workspace import run_bounded_workflow
+        steps=[
+            {"id":"heat1","tool":"simulate_heat_1d","args":[40,400,100,100]},
+            {"id":"heat2","tool":"simulate_heat_field_2d","args":[[[100,0],[0,0]],1,1,1000,100,1]},
+            {"id":"composite","tool":"simulate_composite_heat_2d","args":[[[100,0],[100,0]],[[1000,3000],[1000,3000]],[[1000,2000],[1000,2000]],10,10,10,1]},
+        ]
+        r={s["id"]:s["result"] for s in run_bounded_workflow(json.dumps(steps))["steps"]}
+        self.assertLess(r["heat1"]["max_abs_error"],0.001)
+        self.assertAlmostEqual(r["heat2"]["final_mean"],25)
+        self.assertLess(r["composite"]["energy_error_j_per_m"],1e-9)
+        steps[0]["args"]=[40,1,100,100]
+        with self.assertRaises(ValueError):
+            run_bounded_workflow(json.dumps(steps))
+
     def test_bounded_workflow_rejects_nonfinite_and_deep_json_before_dispatch(self):
         from unittest.mock import patch
         from core import cano_offline_workspace as m
