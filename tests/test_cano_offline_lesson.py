@@ -166,3 +166,34 @@ render_offline_lesson(st,c,{self.a!r},owner_key="fixture" if st.session_state.ge
                         [{"task":"x","expected_status":"no_match","expected_lesson":"x"}]):
             with self.assertRaises(ValueError):
                 module.benchmark_offline_retrieval(self.c,self.a,invalid)
+
+
+    def test_retrieval_benchmark_panel_explicit_request_and_signout(self):
+        import json
+        from importlib.util import find_spec
+        if not find_spec("streamlit"): self.skipTest("Streamlit not installed")
+        from streamlit.testing.v1 import AppTest
+        app=AppTest.from_string(f"""
+import streamlit as st
+from core.agent_colony import AgentColony
+from core.cano_offline_workspace import render_offline_retrieval_benchmark
+c=AgentColony({str(self.path)!r})
+def no_model(*a,**k): raise AssertionError("called model")
+c.run=no_model
+render_offline_retrieval_benchmark(st,c,{self.a!r},owner_key="fixture" if st.session_state.get("signed_in",True) else None)
+""").run()
+        self.assertFalse(app.exception)
+        self.assertFalse(app.json)
+        raw=json.dumps([{"task":TASK,"expected_status":"found","expected_lesson":"Kalibre edilmiş teraziyi kullan."}])
+        app.text_area[0].set_value(raw);app.button[0].click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(json.loads(app.json[0].value)["passed"],1)
+        app.text_area[0].set_value('[{"task":"x","task":"y","expected_status":"no_match"}]')
+        app.button[0].click().run()
+        self.assertTrue(app.error)
+        self.assertFalse(app.json)
+        app.session_state["signed_in"]=False
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertFalse(app.button)
+        self.assertFalse(app.json)
