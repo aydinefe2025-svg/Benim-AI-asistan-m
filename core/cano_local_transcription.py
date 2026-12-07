@@ -11,7 +11,19 @@ WEIGHT_SHA256="7ebd0e69e78190ffe1438491fa05cc1f5c1aa3a4c4db3bc1723adbb551ea2395"
 MODEL_FILES=("config.json","generation_config.json","preprocessor_config.json",
              "tokenizer.json","tokenizer_config.json","special_tokens_map.json",
              "added_tokens.json","merges.txt","vocab.json","normalizer.json","model.safetensors")
+# Immutable, explicitly allowed candidate; the existing default is unchanged.
+SMALL_MODEL_ID="openai/whisper-small"
+SMALL_REVISION="59deef86e24136770a848f1c22f4bd17af422e39"
+SMALL_WEIGHT_SHA256="1d7734884874f1a1513ed9aa760a4f8e97aaa02fd6d93a3a85d27b2ae9ca596b"
 MAX_AUDIO_BYTES=1_000_000
+
+
+def model_spec(profile):
+    if type(profile) is not str or profile not in ("tiny","small"):
+        raise ValueError("Unsupported local model profile")
+    if profile=="tiny":
+        return MODEL_ID,REVISION,WEIGHT_SHA256,160_000_000
+    return SMALL_MODEL_ID,SMALL_REVISION,SMALL_WEIGHT_SHA256,1_000_000_000
 
 
 def validate_language(language):
@@ -48,17 +60,18 @@ def decode_pcm(raw):
     return np.frombuffer(data,dtype="<i2").astype(np.float32)/32768.0
 
 
-def transcribe(raw,language,*,model_dir):
+def transcribe(raw,language,*,model_dir,profile="tiny"):
+    model_id,revision,weight_sha256,max_weights=model_spec(profile)
     language=validate_language(language)
     audio=decode_pcm(raw)
     root=validate_model_dir(model_dir)
     for name in MODEL_FILES:
         p=root/name
-        if not p.is_file() or not 1<=p.stat().st_size<=(160_000_000 if name=="model.safetensors" else 4_000_000):
+        if not p.is_file() or not 1<=p.stat().st_size<=(max_weights if name=="model.safetensors" else 4_000_000):
             raise ValueError("Missing or oversized local model file")
     with (root/"model.safetensors").open("rb") as f:
         digest=hashlib.file_digest(f,"sha256").hexdigest()
-    if digest!=WEIGHT_SHA256:
+    if digest!=weight_sha256:
         raise ValueError("Pinned Whisper weight mismatch")
     # Explicit local architecture and processor; no dynamic repository code.
     import torch
@@ -73,6 +86,6 @@ def transcribe(raw,language,*,model_dir):
     text=processor.batch_decode(ids,skip_special_tokens=True)[0].strip()
     if not text or len(text)>2000:
         raise ValueError("No usable bounded transcription")
-    return {"text":text,"language":language,"model":MODEL_ID,"revision":REVISION,
+    return {"text":text,"language":language,"model":model_id,"revision":revision,
             "weight_sha256":digest,"duration_seconds":len(audio)/16000,"provider_calls":0,
             "audio_transmitted":False,"transcription_verified":False}
