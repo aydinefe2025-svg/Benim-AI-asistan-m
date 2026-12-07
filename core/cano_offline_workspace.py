@@ -94,6 +94,8 @@ _ADVANCED_TOOLS = {
         "Faktörler: [ad, düşük, yüksek], tekrar ve rastgelelik tohumu. En çok 6 faktör/10 blok. Deney planı; deney yürütülmez."),
     "validate_affine_twin": (advanced.validate_affine_twin, [[["a",0,1],["b",1,3]],[["c",2,5],["d",3,8]],1],
         "Eğitim ve ayrı doğrulama satırları: [ölçüm kimliği, x, y]; azami mutlak hata sınırı. Kesin doğrusal kalibrasyon; fiziksel dijital ikiz sertifikası değildir."),
+    "assess_task_readiness": (advanced.assess_task_readiness, [[["a","accepted",0,0],["b","pending",5,0]],[["a","b"]],0],
+        "Görevler [kimlik,durum,öncelik 0–100,son tarih Unix saniyesi veya 0], öncül/ardıl çiftleri, gözlem zamanı. Yalnız accepted öncül açar; başarısız/iptal/süresi dolan öncüller engel olur. En çok 64 görev/256 kenar. Plan incelemesi; yürütme izni veya gerçek durum doğrulaması değildir."),
     "plan_dependency_resources": (advanced.plan_dependency_resources, [[["a",2,1,1,0],["b",3,1,1,0]],[["a","b"]],2,2,0],
         "Görev: [ad, süre, CPU, RAM, GPU]; öncül/ardıl çiftleri ve kaynak sınırları. Bağımlılıklı yaklaşık plan; otomatik çalıştırma veya optimum garantisi yok."),
     "compare_model_measurements": (advanced.compare_model_measurements, [["c"],[["A","c",1,True,2,1],["A","c",2,True,4,1]],2,100],
