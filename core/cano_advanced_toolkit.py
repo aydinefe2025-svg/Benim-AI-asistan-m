@@ -1269,3 +1269,68 @@ def resolve_structured_decision(facts, rules):
               else "resolved" if matched else "no_match")
     return {"status":status,"answer":matched[0] if status=="resolved" else None,
             "matched":matched,"unresolved":unresolved}
+
+
+def assess_task_readiness(tasks, dependencies, now):
+    """Classify a supplied task snapshot; only accepted predecessors unlock work.
+
+    Deadlines use the caller's integer timestamp (0 means no deadline).
+    Priority 0–100 is advisory. No permission, dispatch, or state mutation.
+    """
+    now = _integer(now, 0, 10**10)
+    if not 1 <= len(_items(tasks)) <= 64 or len(_items(dependencies)) > 256:
+        raise ValueError("Task snapshot exceeds bounds")
+    jobs, needs = {}, {}
+    states = ("pending", "running", "review_pending", "accepted", "failed", "cancelled")
+    for name, state, priority, deadline in _rows(tasks, 4):
+        name = _ident(name)
+        if name in jobs or type(state) is not str or state not in states:
+            raise ValueError("Invalid task identity or state")
+        jobs[name] = (state, _integer(priority, 0, 100), _integer(deadline, 0, 10**10))
+        needs[name] = set()
+    for before, after in _rows(dependencies, 2):
+        before, after = _ident(before), _ident(after)
+        if before not in jobs or after not in jobs or before == after or before in needs[after]:
+            raise ValueError("Invalid or duplicate dependency")
+        needs[after].add(before)
+    remaining, visited, order = set(jobs), set(), []
+    while remaining:
+        wave = sorted(n for n in remaining if needs[n] <= visited)
+        if not wave:
+            raise ValueError("Dependency cycle")
+        order.extend(wave)
+        visited.update(wave)
+        remaining.difference_update(wave)
+    result = {"ready": [], "waiting": {}, "blocked": {}, "expired": [],
+              "running": [], "review_pending": [], "accepted": [], "failed": [],
+              "cancelled": [], "provider_calls": 0, "execution_authorized": False}
+    causes = {}
+    for name in order:
+        state, priority, deadline = jobs[name]
+        unmet = {n for n in needs[name] if jobs[n][0] != "accepted"}
+        if state in ("running", "review_pending", "accepted") and unmet:
+            raise ValueError("Task state contradicts unaccepted prerequisites")
+        if state in ("failed", "cancelled"):
+            result[state].append(name)
+            causes[name] = {name}
+        elif state != "pending":
+            result[state].append(name)
+            causes[name] = set()
+        elif deadline and deadline <= now:
+            result["expired"].append(name)
+            causes[name] = {name}
+        else:
+            roots = set().union(*(causes[n] for n in needs[name]))
+            causes[name] = roots
+            if roots:
+                result["blocked"][name] = sorted(roots)
+            elif unmet:
+                result["waiting"][name] = sorted(unmet)
+            else:
+                result["ready"].append(name)
+    result["ready"].sort(key=lambda n: (-jobs[n][1], jobs[n][2] or 10**10+1, n))
+    for key in ("expired", "running", "review_pending", "accepted", "failed", "cancelled"):
+        result[key].sort()
+    for key in ("waiting", "blocked"):
+        result[key] = dict(sorted(result[key].items()))
+    return result
