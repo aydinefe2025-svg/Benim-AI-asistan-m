@@ -201,7 +201,10 @@ def _snapshot(colony):
             exists = db.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
                 (table,)).fetchone()
-            result[key] = [dict(row) for row in db.execute("SELECT * FROM " + table)] if exists else []
+            if key == "benchmarks" and exists:
+                result[key] = colony._benchmark_rows(db)
+            else:
+                result[key] = [dict(row) for row in db.execute("SELECT * FROM " + table)] if exists else []
     return result
 
 

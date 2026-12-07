@@ -206,5 +206,118 @@ class BenchmarkHarnessTests(unittest.TestCase):
             self.assertEqual(provider.calls, 0)
 
 
+
+    def test_paired_repeat_metrics_expose_first_pass_overstatement(self):
+        cases = (BenchmarkCase("A", "Check source A", "yes"),
+                 BenchmarkCase("B", "Check source B", "yes"))
+        baseline_answers = iter(("yes", "no", "yes", "no"))
+        candidate_answers = iter(("yes", "yes", "no", "yes"))
+        result = run_paired_benchmark(
+            "baseline", "candidate", cases,
+            lambda _: next(baseline_answers), lambda _: next(candidate_answers),
+            source_refs=("fixture:two-pass",), safety_pass=True)
+        self.assertEqual(result["delta"], 0.5)  # Existing receipt semantics remain unchanged.
+        self.assertEqual(result.get("repeat_metrics"), {
+            "baseline": {"first_pass_passed": 1, "second_pass_passed": 1,
+                         "both_passes_passed": 1, "failed_calls": 0, "total_calls": 4},
+            "candidate": {"first_pass_passed": 2, "second_pass_passed": 1,
+                          "both_passes_passed": 1, "failed_calls": 0, "total_calls": 4},
+        })
+        self.assertEqual(result.get("repeat_delta"), 0.0)
+        self.assertIs(result.get("comparison_reliable"), False)
+
+    def test_paired_repeat_metrics_count_failed_calls_without_raw_error_text(self):
+        cases = (BenchmarkCase("A", "Check source A", "yes"),)
+        calls = []
+        def candidate(prompt):
+            calls.append(prompt)
+            if len(calls) == 2:
+                raise RuntimeError("private provider diagnostic")
+            return "yes"
+        result = run_paired_benchmark(
+            "baseline", "candidate", cases, lambda _: "no", candidate,
+            source_refs=("fixture:retry",), safety_pass=True)
+        self.assertEqual(result.get("repeat_metrics", {}).get("candidate"), {
+            "first_pass_passed": 1, "second_pass_passed": 0,
+            "both_passes_passed": 0, "failed_calls": 1, "total_calls": 2})
+        self.assertEqual(result.get("repeat_delta"), 0.0)
+        self.assertIs(result.get("comparison_reliable"), False)
+        self.assertEqual(len(calls), 2)
+        self.assertNotIn("private provider diagnostic", repr(result))
+
+    def test_paired_repeat_metrics_preserve_stable_improvement(self):
+        result = run_paired_benchmark(
+            "baseline", "candidate", (BenchmarkCase("A", "Check source A", "yes"),),
+            lambda _: "no", lambda _: "yes",
+            source_refs=("fixture:stable",), safety_pass=True)
+        self.assertEqual(result.get("repeat_delta"), 1.0)
+        self.assertIs(result.get("comparison_reliable"), True)
+
+
+
+    def test_repeat_receipt_survives_reopen_and_restore_without_rewriting_legacy(self):
+        import tempfile
+        from pathlib import Path
+        from copy import deepcopy
+        from core.agent_colony import AgentColony
+        from core.colony_restore import restore_empty_colony
+        from core.cano_command_center import _snapshot
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "original.sqlite3"
+            source = AgentColony(path)
+            founder = source.create_founder("research", "Check references")
+            result = run_paired_benchmark(
+                "baseline", "candidate", (BenchmarkCase("one", "private question", "private answer"),),
+                lambda _: "miss", lambda _: "private answer",
+                source_refs=("fixture:repeat",), safety_pass=True)
+            result.update(comparison="accepted_feedback_retrieval_only",
+                          model_weights_updated=False)
+            legacy = {k: v for k, v in result.items()
+                      if k not in ("repeat_metrics", "repeat_delta", "comparison_reliable")}
+            old = source.record_benchmark(founder, "old", legacy)
+            new = source.record_benchmark(founder, "new", result)
+            self.assertNotIn("repeat_metrics_json", old)
+            self.assertIn("repeat_metrics_json", new)
+            import json
+            self.assertEqual(json.loads(new["repeat_metrics_json"]), result["repeat_metrics"])
+            reopened = AgentColony(path)
+            self.assertEqual(reopened.list_benchmarks(founder), [new, old])
+            snapshot = _snapshot(reopened)
+            self.assertNotIn("private question", repr(snapshot["benchmarks"]))
+            self.assertNotIn("private answer", repr(snapshot["benchmarks"]))
+            target = AgentColony(Path(directory) / "restored.sqlite3")
+            restore_empty_colony(target, snapshot)
+            self.assertEqual(_snapshot(target), snapshot)
+            bad = deepcopy(snapshot)
+            for row in bad["benchmarks"]:
+                if row["id"] == new["id"]:
+                    row["repeat_metrics_json"] = '{"unexpected":"private text"}'
+            rejected = AgentColony(Path(directory) / "rejected.sqlite3")
+            with self.assertRaises(ValueError):
+                restore_empty_colony(rejected, bad)
+            self.assertEqual(_snapshot(rejected)["agents"], [])
+            inconsistent = deepcopy(result)
+            inconsistent["repeat_metrics"]["candidate"]["both_passes_passed"] = 2
+            with self.assertRaises(ValueError):
+                source.record_benchmark(founder, "invalid", inconsistent)
+            self.assertEqual(source.list_benchmarks(founder), [new, old])
+
+
+
+    def test_blank_responses_are_failed_calls_not_reproducible_evidence(self):
+        cases = (self.cases[0],)
+        for blank in ("", " \t\n"):
+            with self.subTest(blank=repr(blank)):
+                one = run_benchmark("blank", cases, lambda _: blank,
+                                    source_refs=("fixture:blank",), safety_pass=True)
+                self.assertFalse(one.reproducible)
+                pair = run_paired_benchmark(
+                    "baseline", "candidate", cases, lambda _: blank, lambda _: "4",
+                    source_refs=("fixture:blank",), safety_pass=True)
+                self.assertEqual(pair["repeat_metrics"]["baseline"]["failed_calls"], 2)
+                self.assertFalse(pair["comparison_reliable"])
+
+
 if __name__ == "__main__":
     unittest.main()
