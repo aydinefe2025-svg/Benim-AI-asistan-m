@@ -64,6 +64,60 @@ class OpenRouterFreeClientTests(unittest.TestCase):
             OpenRouterFreeClient("key", max_output_tokens=0)
 
 
+class TransportSafetyTests(unittest.TestCase):
+    def test_real_redirect_does_not_forward_authorization(self):
+        # Real HTTP transport, loopback-only fixtures, never a real credential.
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+        seen=[]
+        class Destination(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append(self.headers.get("Authorization"))
+                self.send_response(200); self.end_headers()
+                self.wfile.write(b'{"choices":[{"message":{"content":"redirected"}}]}')
+            def log_message(self,*args): pass
+        destination=ThreadingHTTPServer(("127.0.0.1",0),Destination)
+        class Source(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.send_response(302)
+                self.send_header("Location",f"http://127.0.0.1:{destination.server_port}/destination")
+                self.end_headers()
+            def log_message(self,*args): pass
+        source=ThreadingHTTPServer(("127.0.0.1",0),Source)
+        for server in (destination,source):
+            Thread(target=server.serve_forever,daemon=True).start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+        client=OpenRouterFreeClient("fixture-not-a-secret")
+        client.endpoint=f"http://127.0.0.1:{source.server_port}/redirect"
+        with self.assertRaises(OpenRouterError) as result:
+            client.chat("ignored","system","question")
+        self.assertEqual(seen,[])
+        self.assertEqual(result.exception.status_code,302)
+
+    def test_response_body_size_is_bounded(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+        payload=json.dumps({"choices":[{"message":{"content":"x"*1048577}}]}).encode()
+        class Source(BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.send_response(200)
+                self.send_header("Content-Length",str(len(payload)))
+                self.end_headers()
+                try: self.wfile.write(payload)
+                except (BrokenPipeError,ConnectionResetError): pass
+            def log_message(self,*args): pass
+        server=ThreadingHTTPServer(("127.0.0.1",0),Source)
+        Thread(target=server.serve_forever,daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        client=OpenRouterFreeClient("fixture")
+        client.endpoint=f"http://127.0.0.1:{server.server_port}/oversized"
+        with self.assertRaises(OpenRouterError) as result:
+            client.chat("ignored","system","question")
+        self.assertEqual(result.exception.failure_kind,"response")
+
+
 if __name__ == "__main__":
     unittest.main()
 
