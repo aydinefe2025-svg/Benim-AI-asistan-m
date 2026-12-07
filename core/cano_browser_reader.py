@@ -1,4 +1,4 @@
-"""Explicit read-only public page inspection. No arbitrary URLs or browser actions.
+"""Explicit read-only public page inspection. No arbitrary URLs or external browser actions.
 
 Optional Chromium runtime. Use only in an isolated, credential-free worker with
 a functioning browser sandbox. Source HTML is fetched once by a bounded client;
@@ -14,6 +14,7 @@ SOURCES={"iana":"https://www.iana.org/domains/reserved",
 MAX_HTML=1_048_576
 MAX_TEXT=12000
 MAX_LINKS=40
+MAX_DETAILS=20
 
 
 def source_url(source):
@@ -45,7 +46,7 @@ def _fetch(url):
         return raw
 
 
-def _render(raw):
+def _render(raw, *, expand_details=False):
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         browser=p.chromium.launch(headless=True,chromium_sandbox=True,timeout=20000)
@@ -70,6 +71,13 @@ def _render(raw):
             html=('<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
                   'style-src \'unsafe-inline\'; form-action \'none\'; base-uri \'none\'">')
             page.set_content(html+raw.decode("utf-8",errors="replace"),wait_until="domcontentloaded",timeout=10000)
+            counts["details_opened"]=0
+            if expand_details:
+                # Only native local disclosure state; no page script, click,
+                # navigation, form submission or user-supplied selector.
+                counts["details_opened"]=page.locator("details:not([open])").evaluate_all(
+                    "(nodes, cap) => { const chosen = nodes.slice(0, cap); "
+                    "for (const node of chosen) node.open = true; return chosen.length; }", MAX_DETAILS)
             title=page.title()[:300]
             body=page.locator("body").inner_text(timeout=5000)[:MAX_TEXT]
             hrefs=page.locator("a[href]").evaluate_all("(nodes) => nodes.slice(0,200).map(n => n.getAttribute('href'))")
@@ -96,12 +104,14 @@ def _safe_link(base,href):
         return None
 
 
-def read_public_page(source):
+def read_public_page(source, *, expand_details=False):
+    if type(expand_details) is not bool:
+        raise ValueError("Invalid disclosure option")
     url=source_url(source)
     raw=_fetch(url)
     if type(raw) is not bytes or not 1<=len(raw)<=MAX_HTML:
         raise ValueError("Invalid bounded HTML")
-    title,body,hrefs,counts=_render(raw)
+    title,body,hrefs,counts=_render(raw,expand_details=expand_details)
     links=[]
     for href in hrefs:
         link=_safe_link(url,href)
@@ -111,6 +121,7 @@ def read_public_page(source):
             break
     return {"source":source,"url":url,"title":title,"text":body,"links":links,
             "html_sha256":hashlib.sha256(raw).hexdigest(),"html_bytes":len(raw),
+            "details_opened":counts["details_opened"],
             # Counts describe observed Chromium HTTP(S) context events,
             # not the separate bounded source fetch or OS-level traffic.
             "browser_network_requests":counts["finished"],
