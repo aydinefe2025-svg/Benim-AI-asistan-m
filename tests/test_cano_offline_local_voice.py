@@ -51,6 +51,7 @@ class LocalVoiceTests(unittest.TestCase):
 
 
 class LocalVoicePanelTests(unittest.TestCase):
+    @unittest.skipUnless(find_spec("streamlit"),"Streamlit not installed; required in dedicated offline and actual voice acceptance")
     def test_explicit_owner_opt_in_and_no_automatic_synthesis(self):
         import os
         from unittest.mock import patch
