@@ -645,6 +645,7 @@ def render_browser_reader(st,colony,selected,*,owner_key=None):
     st.caption("Yalnızca izinli herkese açık kaynaklar. İçerik dış ağ erişimi ve sayfa betikleri kapalı tarayıcıda okunur; hesap işlemi, form gönderme veya kaynak iddiası doğrulaması değildir.")
     with st.form(key):
         source=st.selectbox("Kaynak",["iana","rfc6455"],format_func=lambda x:{"iana":"IANA ayrılmış alan adları","rfc6455":"RFC 6455 WebSocket standardı"}[x],key=key+"_source")
+        expand_details=st.checkbox("Açılır bölümleri oku (en fazla 20)",value=False,key=key+"_details")
         submit=st.form_submit_button("Sayfayı oku")
     if not submit or not _browser_reader_enabled(owner_key):
         return
@@ -653,7 +654,7 @@ def render_browser_reader(st,colony,selected,*,owner_key=None):
         return
     try:
         from core.cano_browser_reader import read_public_page
-        result=read_public_page(source)
+        result=read_public_page(source,expand_details=True) if expand_details else read_public_page(source)
     except Exception:
         st.error("Sayfa okunamadı. Yerel izole tarayıcı ve kaynak erişimini kontrol et.")
         return
