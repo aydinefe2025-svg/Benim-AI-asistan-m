@@ -25,6 +25,8 @@ def render_offline_workspace(st,colony,selected,*,owner_key=None):
         "Görsel dosya analizi":(render_image_upload,True),
         "Referans görsel eşleştirme":(render_reference_upload,True),
     }
+    if _owner_tool_enabled(owner_key,"CANO_LOCAL_STEP_ENABLED"):
+        tools["Yerel STEP katısı"]=(render_local_step,True)
     if _owner_tool_enabled(owner_key,"CANO_LOCAL_CAD_ENABLED"):
         tools["Yerel STL üretimi"]=(render_local_cad,True)
     if _local_asr_dir(owner_key) is not None:
@@ -584,3 +586,38 @@ def render_local_transcription(st,colony,selected,*,owner_key=None):
     finally:
         _LOCAL_ASR_LOCK.release()
     st.json(result)
+
+
+_LOCAL_STEP_LOCK=Lock()
+
+
+def render_local_step(st,colony,selected,*,owner_key=None):
+    if not _owner_tool_enabled(owner_key,"CANO_LOCAL_STEP_ENABLED"):
+        return
+    scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
+    key="cano_local_step_"+scope
+    st.caption("Gerçek CAD katısı: kutu veya içi boş silindir; ölçüler mm. STEP dışa aktarımı ve geometrik geri okuma, fiziksel üretim onayı değildir.")
+    # Outside the form so geometry-specific labels and defaults update before submit.
+    kind=st.selectbox("Katı türü",["box","tube"],format_func=lambda v:{"box":"Kutu","tube":"İçi boş silindir"}[v],key=key+"_kind")
+    labels=("X (mm)","Y (mm)","Z (mm)") if kind=="box" else ("Dış yarıçap (mm)","İç yarıçap (mm)","Boy (mm)")
+    defaults=(10.0,20.0,30.0) if kind=="box" else (10.0,5.0,20.0)
+    with st.form(key+"_"+kind):
+        params=[st.number_input(label,min_value=0.001,max_value=10000.0,value=default,key=key+"_"+kind+str(i))
+                for i,(label,default) in enumerate(zip(labels,defaults))]
+        submit=st.form_submit_button("STEP üret")
+    if not submit:
+        return
+    if not _LOCAL_STEP_LOCK.acquire(blocking=False):
+        st.error("Yerel CAD motoru meşgul.")
+        return
+    try:
+        from core.cano_local_solid import validate_solid,export_step
+        metadata=validate_solid(kind,params)
+        raw=export_step(kind,params)
+    except Exception:
+        st.error("STEP üretimi reddedildi. Ölçüleri ve yerel CAD motoru kurulumunu kontrol et.")
+        return
+    finally:
+        _LOCAL_STEP_LOCK.release()
+    st.json(dict(metadata,sha256=hashlib.sha256(raw).hexdigest(),bytes=len(raw),provider_calls=0))
+    st.download_button("STEP indir",data=raw,file_name="cano-solid.step",mime="model/step",key=key+"_download",on_click="ignore")
