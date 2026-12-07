@@ -467,7 +467,8 @@ def render_local_voice(st,colony,selected,*,owner_key=None):
         st.error("Ses motoru başka bir işlem yürütüyor.")
         return
     try:
-        from core.cano_local_voice import synthesize,inspect_wav
+        from core.cano_local_voice import synthesize,inspect_wav,validate_request
+        text,language,speed=validate_request(text,language,speed)
         raw=synthesize(text,language,speed,executable=executable)
         metadata=inspect_wav(raw)
     except Exception:
