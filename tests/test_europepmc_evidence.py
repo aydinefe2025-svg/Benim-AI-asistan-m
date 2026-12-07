@@ -15,6 +15,22 @@ class FakeModel:
 
 
 class SourceReadingTests(unittest.TestCase):
+
+    def test_publication_json_rejects_ambiguous_and_nonfinite_values(self):
+        for raw in (b'{"resultList":{"result":[],"result":[]}}',
+                    b'{"resultList":{"result":[]},"score":NaN}',
+                    b'{"resultList":{"result":[]},"score":1e999}',
+                    b'{"resultList":' + b'['*2000 + b'0' + b']'*2000 + b'}'):
+            with self.subTest(raw=raw[:100]), self.assertRaises(ValueError):
+                read_publication_evidence("10.1234/solar",fetch=lambda _:raw)
+
+    def test_xml_nesting_limit_rejects_overdeep_documents(self):
+        from core.europepmc_evidence import _parse_source_xml
+        raw=b'<article>'+b'<sec>'*130+b'<p>Text</p>'+b'</sec>'*130+b'</article>'
+        with self.assertRaises(ValueError):
+            _parse_source_xml(raw)
+        self.assertEqual(_parse_source_xml(b'<article><body><p>Text</p></body></article>').tag,"article")
+
     def test_europepmc_oa_full_text_excerpt_with_fixed_hosts(self):
         urls = []
 
