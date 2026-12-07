@@ -16,8 +16,8 @@ class FakeResponse:
     def __exit__(self, *args):
         return False
 
-    def read(self):
-        return self.payload
+    def read(self, size=-1):
+        return self.payload if size<0 else self.payload[:size]
 
 
 class OpenRouterFreeClientTests(unittest.TestCase):
@@ -27,7 +27,7 @@ class OpenRouterFreeClientTests(unittest.TestCase):
             "choices": [{"message": {"content": "Merhaba"}}],
         }).encode()
         client = OpenRouterFreeClient("secret-test-key", max_output_tokens=320)
-        with patch("urllib.request.urlopen", return_value=FakeResponse(body)) as call:
+        with patch("core.openrouter_free_client._open", return_value=FakeResponse(body)) as call:
             answer = client.chat("paid/model-name", "system", "question")
         request = call.call_args.args[0]
         payload = json.loads(request.data.decode())
@@ -42,7 +42,7 @@ class OpenRouterFreeClientTests(unittest.TestCase):
         error = urllib.error.HTTPError(
             client.endpoint, 401, "unauthorized", {}, None
         )
-        with patch("urllib.request.urlopen", side_effect=error):
+        with patch("core.openrouter_free_client._open", side_effect=error):
             with self.assertRaises(OpenRouterError) as result:
                 client.chat("openrouter/free", "system", "prompt")
         self.assertNotIn("secret-test-key", str(result.exception))
@@ -51,7 +51,7 @@ class OpenRouterFreeClientTests(unittest.TestCase):
 
     def test_invalid_provider_response_is_classified_without_details(self):
         client = OpenRouterFreeClient("secret-test-key")
-        with patch("urllib.request.urlopen", return_value=FakeResponse(b"{}")):
+        with patch("core.openrouter_free_client._open", return_value=FakeResponse(b"{}")):
             with self.assertRaises(OpenRouterError) as result:
                 client.chat("openrouter/free", "system", "prompt")
         self.assertEqual(result.exception.failure_kind, "response")
