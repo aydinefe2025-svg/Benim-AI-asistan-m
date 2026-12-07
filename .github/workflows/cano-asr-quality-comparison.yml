@@ -1,0 +1,111 @@
+name: CANO actual bilingual ASR quality comparison
+on:
+  pull_request:
+    paths:
+      - 'core/cano_asr_quality.py'
+      - 'core/cano_local_transcription.py'
+      - '.github/workflows/cano-asr-quality-comparison.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    env:
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_XET: '1'
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Provision CPU model dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends espeak-ng
+          python -m pip install --disable-pip-version-check torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --disable-pip-version-check transformers==4.57.3 safetensors==0.6.2
+      - name: Provision fixed public weights
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          from huggingface_hub import snapshot_download
+          from core.cano_local_transcription import model_spec,MODEL_FILES
+          roots={}
+          for profile in ("tiny","small"):
+              model,revision,digest,_=model_spec(profile)
+              roots[profile]=snapshot_download(model,revision=revision,allow_patterns=list(MODEL_FILES))
+          (Path(os.environ["RUNNER_TEMP"])/"cano-asr-roots.json").write_text(json.dumps(roots))
+          PY
+      - name: Compare identical speech with actual offline inference
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          python - <<'PY'
+          import gc,hashlib,io,json,os,shutil,wave
+          from pathlib import Path
+          import numpy as np
+          import torch
+          from core.cano_local_voice import synthesize
+          from core.cano_local_transcription import transcribe,model_spec
+          from core.cano_asr_quality import evaluate_pairs,word_error_counts
+          torch.set_num_threads(2)
+          roots=json.loads((Path(os.environ["RUNNER_TEMP"])/"cano-asr-roots.json").read_text())
+          exe=Path(shutil.which("espeak-ng"))
+          fixtures=[
+              ("tr","Bugün hava çok güzel."),
+              ("en","The weather is very nice today."),
+              ("tr","Kitap masanın üzerinde duruyor."),
+              ("en","Please measure the length of the wooden table."),
+              ("tr","Önce ölçüm yap sonra sonucu kaydet."),
+              ("en","The machine stops when the temperature rises."),
+          ]
+          cases=[]
+          for language,reference in fixtures:
+              raw=synthesize(reference,language,150,executable=exe)
+              with wave.open(io.BytesIO(raw),"rb") as w:
+                  rate=w.getframerate()
+                  samples=np.frombuffer(w.readframes(w.getnframes()),dtype="<i2")
+              n=round(len(samples)*16000/rate)
+              samples=np.interp(np.arange(n)*rate/16000,np.arange(len(samples)),samples).round().astype("<i2")
+              out=io.BytesIO()
+              with wave.open(out,"wb") as w:
+                  w.setnchannels(1);w.setsampwidth(2);w.setframerate(16000);w.writeframes(samples.tobytes())
+              cases.append((language,reference,out.getvalue()))
+          # Identical two original bytes were previously logged on #1252.
+          assert hashlib.sha256(cases[0][2]).hexdigest()=="bf41620d5f5faad6fa6d166f7614ab81dbbb302bf034d0c487c36efa860d7b6d"
+          assert hashlib.sha256(cases[1][2]).hexdigest()=="ee93fb1dbb7e7c8715c339e61904d2fe5319f6d33cb6b1b1d184e8f2b747a49b"
+          results={}
+          for profile in ("tiny","small"):
+              values=[]
+              for language,reference,raw in cases:
+                  first=transcribe(raw,language,model_dir=Path(roots[profile]),profile=profile)
+                  gc.collect()
+                  second=transcribe(raw,language,model_dir=Path(roots[profile]),profile=profile)
+                  gc.collect()
+                  assert first==second and first["provider_calls"]==0 and first["audio_transmitted"] is False
+                  assert first["model"]==model_spec(profile)[0] and first["weight_sha256"]==model_spec(profile)[2]
+                  errors,n=word_error_counts(reference,first["text"])
+                  values.append(first["text"])
+                  print("CANO_ASR_QUALITY_CASE="+json.dumps({"profile":profile,"language":language,
+                        "reference":reference,"output":first["text"],"word_errors":errors,
+                        "reference_words":n,"input_sha256":hashlib.sha256(raw).hexdigest()},ensure_ascii=False,sort_keys=True),flush=True)
+              results[profile]=values
+          rows=[{"language":language,"reference":reference,
+                 "baseline":results["tiny"][i],"candidate":results["small"][i]}
+                for i,(language,reference,_) in enumerate(cases)]
+          report=evaluate_pairs(rows)
+          report.update({"actual_inferences":24,"synthetic_audio_only":True,
+                         "human_speech_verified":False,"production_activation":False,
+                         "revisions":{p:model_spec(p)[1] for p in results}})
+          print("CANO_ASR_QUALITY_REPORT="+json.dumps(report,sort_keys=True),flush=True)
+          if not report["quality_gate"]:
+              raise SystemExit("Measured quality gate not met: candidate must not be promoted")
+          PY
