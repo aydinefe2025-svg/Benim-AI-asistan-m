@@ -1,0 +1,50 @@
+{
+  "project": "CANO Lab R115",
+  "upstream": "377a4d6efc6f5453c78004a68ed4b62ab2576960",
+  "status": "LOCAL_LIGHT_WRIST_BRAKE_CANDIDATES_CONDITIONAL_NOT_RELEASED",
+  "results": {
+    "source_manifest": 41,
+    "local_pairs": 7104,
+    "exact_boolean": 264,
+    "interferences": 0,
+    "two_face": {
+      "solids": 45,
+      "mass_proxy_g": 6.864389164679902,
+      "initial_min_Nm": 0.07978287002253945,
+      "selected_min_Nm": 0.08493015195947747,
+      "selected_active_pass": [
+        128,
+        128
+      ],
+      "release_N": 133.51080698124545,
+      "shear_MPa": 867.7326149830186
+    },
+    "four_face": {
+      "solids": 53,
+      "mass_proxy_g": 9.07603104418789,
+      "budget_remaining_g": 5.923968955812111,
+      "selected_preload_mm": 0.34,
+      "selected_min_Nm": 0.08254882487986542,
+      "selected_active_pass": [
+        2187,
+        2187
+      ],
+      "release_N": 68.84782244006827,
+      "shear_MPa": 666.7122796677531,
+      "ideal_each_release_gap_mm": 0.0375
+    },
+    "analytic_condition_records": 40646,
+    "verification_checks": 177
+  },
+  "archive": {
+    "name": "CANO_Lab_R115_Light_Dual_Wrist_Brake.zip",
+    "bytes": 1000610,
+    "sha256": "93d3ee5d7f9c1fae9f1609aa260022cdf4927351cb1f0818c9db79bb1f1dca9f",
+    "manifest": 116,
+    "crc": true,
+    "library_file_id": "libfile_26b805dc82fc8191bcd1bde563f3416d"
+  },
+  "limitations": "Axes 5/6 only. Nominal local CAD, three imposed poses, cylindrical spring envelopes with wire mass proxy. Friction and spring constants assumed, no material qualification. Four-face plate separation prescribed, not actual mechanism. Release actuator, spring seating, friction attachment, axial retention, mounting, common shaft failure, measured response, FEA, fatigue, thermal, other axes, valve and grip remain open. No new full robot simulations or physical acceptance. Test-after checks.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
