@@ -1,0 +1,27 @@
+name: CANO real bounded Chromium reader
+on:
+  pull_request:
+    paths:
+      - 'core/cano_browser_reader.py'
+      - 'core/cano_offline_workspace.py'
+      - 'tests/test_cano_offline_browser_reader.py'
+      - '.github/workflows/cano-browser-reader.yml'
+permissions:
+  contents: read
+jobs:
+  reader:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Provision isolated browser
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+      - name: Execute actual browser acceptance
+        run: python -m unittest discover -s tests -p test_cano_offline_browser_reader.py -v
