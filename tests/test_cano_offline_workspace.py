@@ -347,6 +347,46 @@ class BoundedWorkflowAndUploadTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             m.run_bounded_workflow(json.dumps([first,{"id":"x","tool":"interval_difference","args":[{"ref":"first","field":"missing"},[1,2]]}]))
 
+    def test_bounded_workflow_combines_existing_pure_engines(self):
+        import json
+        from core.cano_offline_workspace import run_bounded_workflow
+        steps=[
+            {"id":"linear","tool":"solve_linear_system","args":[[[2,1],[1,-1]],[7,2]]},
+            {"id":"calibration","tool":"validate_affine_twin","args":[[["a",0,1],["b",1,3]],[["c",2,5],["d",3,7]],0]},
+            {"id":"measure","tool":"compare_model_measurements","args":[["case"],[["A","case",1,True,2,1],["A","case",2,True,4,1]],2,100]},
+            {"id":"ready","tool":"assess_task_readiness","args":[[["a","pending",8,0],["b","pending",4,0]],[],0]},
+            {"id":"order","tool":"sequence_neighbor","args":[{"ref":"ready","field":"ready"},"b","before"]},
+            {"id":"rules","tool":"resolve_structured_decision","args":[{"temperature":92},[["stop","temperature",">",80]]]},
+            {"id":"resources","tool":"plan_dependency_resources","args":[[["a",2,1,1,0],["b",3,1,1,0]],[["a","b"]],2,2,0]},
+            {"id":"experiment","tool":"design_factorial_experiment","args":[[["temperature",20,40]],2,42]},
+        ]
+        receipt=run_bounded_workflow(json.dumps(steps))
+        self.assertEqual(receipt["provider_calls"],0)
+        result={s["id"]:s["result"] for s in receipt["steps"]}
+        self.assertEqual(result["linear"],{"status":"unique","solution":["3","1"]})
+        self.assertEqual(result["calibration"]["max_abs_error"],"0")
+        self.assertTrue(result["calibration"]["within_tolerance"])
+        self.assertEqual(result["measure"]["ranked"],["A"])
+        self.assertFalse(result["measure"]["measurements_verified"])
+        self.assertEqual(result["ready"]["ready"],["a","b"])
+        self.assertFalse(result["ready"]["execution_authorized"])
+        self.assertEqual(result["order"],{"status":"resolved","answer":"a"})
+        self.assertEqual(result["rules"]["answer"],"stop")
+        self.assertEqual(result["resources"]["estimated_duration"],5)
+        self.assertEqual(len(result["experiment"]),4)
+        self.assertEqual(receipt,run_bounded_workflow(json.dumps(steps)))
+
+    def test_bounded_workflow_rejects_nonfinite_and_deep_json_before_dispatch(self):
+        from unittest.mock import patch
+        from core import cano_offline_workspace as m
+        first='{"id":"first","tool":"interval_difference","args":[[10,12],[3,5]]}'
+        for invalid in ('1e999','['*80+'0'+']'*80):
+            raw='['+first+',{"id":"second","tool":"interval_difference","args":['+invalid+',[1,2]]}]'
+            with self.subTest(invalid=invalid),patch.dict(m._ADVANCED_TOOLS,{"interval_difference":(
+                    lambda *_:self.fail("Executed before JSON validation"),[[],[]],"fixture")}):
+                with self.assertRaises(ValueError):
+                    m.run_bounded_workflow(raw)
+
     def test_direct_image_upload_decodes_real_pixels_with_byte_limit(self):
         from io import BytesIO
         from PIL import Image
