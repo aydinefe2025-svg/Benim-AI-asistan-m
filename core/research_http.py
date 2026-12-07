@@ -68,10 +68,15 @@ def read_json(url, *, max_bytes, timeout, user_agent, open_request=urlopen):
             raise ValueError("Incomplete metadata response")
         if response.geturl()!=url:
             raise ValueError("Unexpected metadata endpoint")
-        try:
-            data = json.loads(raw, object_pairs_hook=_unique_object,
-                              parse_constant=_reject_constant, parse_float=_finite_float)
-        except RecursionError as exc:
-            raise ValueError("Metadata JSON exceeds nesting limit") from exc
-        _validate_depth(data)
-        return data
+        return parse_bounded_json(raw)
+
+
+def parse_bounded_json(raw):
+    """Strict decoding for already byte-bounded public metadata."""
+    try:
+        data = json.loads(raw, object_pairs_hook=_unique_object,
+                          parse_constant=_reject_constant, parse_float=_finite_float)
+    except RecursionError as exc:
+        raise ValueError("Metadata JSON exceeds nesting limit") from exc
+    _validate_depth(data)
+    return data
