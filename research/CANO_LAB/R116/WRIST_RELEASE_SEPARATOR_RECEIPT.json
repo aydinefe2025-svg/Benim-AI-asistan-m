@@ -1,0 +1,64 @@
+{
+  "project": "CANO Lab R116",
+  "upstream": "bffd9c516d8ab58cb476399a2d06cf054981bdc4",
+  "status": "LOCAL_WRIST_RELEASE_LINKAGE_AND_SEPARATOR_CAD_CONDITIONAL",
+  "results": {
+    "source_manifest": 116,
+    "interchannel_extension_mm": 1.8,
+    "linkage": {
+      "solids": 63,
+      "initial_interference_records": 24,
+      "corrected_pairs": 5859,
+      "interferences": 0
+    },
+    "separator": {
+      "solids": 99,
+      "independent_pose_pairs": 43659,
+      "poses": 9,
+      "interferences": 0,
+      "positive_probes": 28,
+      "force_cases": 59049,
+      "min_torque_Nm": 0.08164882487986543,
+      "mass_proxy_upper_g": 11.298974917524282,
+      "budget_remaining_g": 3.701025082475718
+    },
+    "strength_screen_MPa": {
+      "equal_rod": 34.24209769515619,
+      "single_rod": 136.96839078062476,
+      "tab_equal_bending": 74.70466844625463,
+      "tab_single_bending": 298.8186737850185,
+      "tie_net_section": 19.504220830277642,
+      "shaft_nominal_core_shear_max": 232.89337119803264
+    },
+    "catalog": {
+      "source": "https://www.tds-pp.com/en/product/small-push-pull-solenoids/",
+      "models": 11,
+      "cases": 198,
+      "direct_pass": 0,
+      "table_pass": 34,
+      "ratio12_eta07_required_N": 13.187111150012193,
+      "travel_mm": 1.8,
+      "margin": 1.5,
+      "extra_output_loss_N": 5,
+      "candidates": [
+        "194C",
+        "224C",
+        "251C",
+        "300C",
+        "304C"
+      ]
+    },
+    "verification_checks": 238
+  },
+  "archive": {
+    "name": "CANO_Lab_R116_Wrist_Release_Separator.zip",
+    "bytes": 2396378,
+    "sha256": "5804cda42c5d114ab89165dad87f904f4c55cebd7aad6614630105d17aba64ae",
+    "manifest": 37,
+    "crc": true,
+    "library_file_id": "libfile_82cba81cdbf88191812ccd3d6fb3379f"
+  },
+  "limitations": "Axes 5/6 only, nominal local geometry with imposed poses. Separator spring envelopes and assumed forces, clip/groove retention geometry only, no snap insertion or real strength. Mass proxy excludes actuator, mounting and sensors. Force and stroke product table not simultaneous qualified, actuator not selected. Nominal analytical stress, no contact FEA or fatigue. Actual separation/stiction, response, thermal, friction attachment, shaft common failure, other axes, hydraulic, cable, grasp, full robot and physical acceptance open. Portable path error fixed and checks rerun. Test-after checks, no independent team or TDD claim.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
