@@ -65,6 +65,28 @@ class OpenRouterFreeClientTests(unittest.TestCase):
 
 
 class TransportSafetyTests(unittest.TestCase):
+    def test_declared_oversize_rejected_before_read_and_network_errors_redacted(self):
+        import http.client
+        from unittest.mock import Mock
+        client=OpenRouterFreeClient("fixture")
+        response=FakeResponse(b"")
+        response.headers={"Content-Length":"1048577"}
+        response.read=Mock(side_effect=ConnectionResetError("private diagnostic"))
+        with patch("core.openrouter_free_client._open",return_value=response):
+            with self.assertRaises(OpenRouterError) as outcome:
+                client.chat("ignored","system","question")
+        self.assertEqual(outcome.exception.failure_kind,"response")
+        response.read.assert_not_called()
+        for error in (ConnectionResetError("private diagnostic"),http.client.IncompleteRead(b"private",12)):
+            response.headers={}
+            response.read=Mock(side_effect=error)
+            with patch("core.openrouter_free_client._open",return_value=response):
+                with self.assertRaises(OpenRouterError) as outcome:
+                    client.chat("ignored","system","question")
+            self.assertEqual(outcome.exception.failure_kind,"network")
+            self.assertNotIn("private",str(outcome.exception))
+
+
     def test_real_redirect_does_not_forward_authorization(self):
         # Real HTTP transport, loopback-only fixtures, never a real credential.
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
