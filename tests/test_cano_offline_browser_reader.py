@@ -21,6 +21,10 @@ class BrowserReaderTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 m.read_public_page("iana")
             render.assert_not_called()
+        with patch.object(m,"_fetch") as fetch:
+            with self.assertRaises(ValueError):
+                m.read_public_page("iana",expand_details=1)
+            fetch.assert_not_called()
 
 
 
