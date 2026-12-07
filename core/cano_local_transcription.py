@@ -66,8 +66,10 @@ def decode_pcm(raw):
                 raise ValueError("Truncated or silent audio")
     except (EOFError,wave.Error) as exc:
         raise ValueError("Invalid PCM") from exc
-    import numpy as np
-    return np.frombuffer(data,dtype="<i2").astype(np.float32)/32768.0
+    # PCM validation and scaling require no optional ML dependency.
+    from array import array
+    from struct import iter_unpack
+    return array("f",(sample/32768.0 for (sample,) in iter_unpack("<h",data)))
 
 
 def transcribe(raw,language,*,model_dir,profile="tiny"):
@@ -84,12 +86,13 @@ def transcribe(raw,language,*,model_dir,profile="tiny"):
     if digest!=weight_sha256:
         raise ValueError("Pinned Whisper weight mismatch")
     # Explicit local architecture and processor; no dynamic repository code.
+    import numpy as np
     import torch
     from transformers import WhisperProcessor,WhisperForConditionalGeneration
     processor=WhisperProcessor.from_pretrained(str(root),local_files_only=True)
     model=WhisperForConditionalGeneration.from_pretrained(str(root),local_files_only=True,
             use_safetensors=True,torch_dtype=torch.float32).eval()
-    inputs=processor(audio,sampling_rate=16000,return_tensors="pt",return_attention_mask=True)
+    inputs=processor(np.asarray(audio,dtype=np.float32),sampling_rate=16000,return_tensors="pt",return_attention_mask=True)
     with torch.inference_mode():
         ids=model.generate(input_features=inputs.input_features,attention_mask=inputs.attention_mask,
             language=language,task="transcribe",do_sample=False,max_new_tokens=96,
