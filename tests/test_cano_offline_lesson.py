@@ -110,3 +110,26 @@ render_offline_lesson(st,c,{self.a!r},owner_key="fixture" if st.session_state.ge
         self.assertEqual(module.read_approved_knowledge_graph(reopened,"missing",limit=10)["nodes"],[])
         with self.assertRaises(ValueError):
             module.read_approved_knowledge_graph(reopened,self.a,limit=True)
+
+
+    def test_model_free_coverage_counts_conflicts_and_withdrawals(self):
+        from core.cano_offline_lesson import audit_approved_lesson_coverage
+        self.c.feedback(self.a,TASK,"Kalibre edilmiş teraziyi kullan.","second evidence",accepted=True)
+        conflict=self.c.feedback(self.a,TASK,"Different approved instruction","fresh evidence",accepted=True)
+        self.c.feedback(self.a,"Other task","Independent lesson","evidence",accepted=True)
+        before=self.path.read_bytes()
+        with patch.object(socket,"socket",side_effect=AssertionError("network")), patch.object(
+                self.c,"run",side_effect=AssertionError("model called")):
+            result=audit_approved_lesson_coverage(self.c,self.a,limit=10)
+        self.assertEqual(result,{"tasks_checked":2,"unambiguous_tasks":1,"conflicting_tasks":1,
+                                 "truncated":False,"provider_calls":0})
+        self.assertEqual(before,self.path.read_bytes())
+        self.c.withdraw_feedback(self.a,conflict,approved=True)
+        result=audit_approved_lesson_coverage(self.c,self.a,limit=10)
+        self.assertEqual((result["unambiguous_tasks"],result["conflicting_tasks"]),(2,0))
+        self.assertEqual(audit_approved_lesson_coverage(self.c,"missing")["tasks_checked"],0)
+        bounded=audit_approved_lesson_coverage(self.c,self.a,limit=1)
+        self.assertTrue(bounded["truncated"])
+        self.assertEqual(bounded["tasks_checked"],1)
+        with self.assertRaises(ValueError):
+            audit_approved_lesson_coverage(self.c,self.a,limit=True)
