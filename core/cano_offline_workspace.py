@@ -25,6 +25,10 @@ def render_offline_workspace(st,colony,selected,*,owner_key=None):
         "Görsel dosya analizi":(render_image_upload,True),
         "Referans görsel eşleştirme":(render_reference_upload,True),
     }
+    if _owner_tool_enabled(owner_key,"CANO_LOCAL_CAD_ENABLED"):
+        tools["Yerel STL üretimi"]=(render_local_cad,True)
+    if _local_asr_dir(owner_key) is not None:
+        tools["Yerel konuşma tanıma"]=(render_local_transcription,True)
     if _local_voice_executable(owner_key) is not None:
         tools["Yerel ses üretimi"]=(render_local_voice,True)
     if _local_vision_dir(owner_key) is not None:
@@ -478,3 +482,79 @@ def render_local_voice(st,colony,selected,*,owner_key=None):
         _LOCAL_VOICE_LOCK.release()
     st.audio(raw,format="audio/wav")
     st.json(metadata)
+
+
+_LOCAL_ASR_LOCK=Lock()
+
+
+def _owner_tool_enabled(owner_key,setting):
+    import os
+    import re
+    return (type(owner_key) is str and re.fullmatch(r"oidc_[0-9a-f]{64}",owner_key) is not None
+            and os.environ.get("CANO_OWNER_PROOF_MODE")=="required"
+            and os.environ.get(setting)=="1")
+
+
+def _local_asr_dir(owner_key):
+    import os
+    if not _owner_tool_enabled(owner_key,"CANO_LOCAL_ASR_ENABLED"):
+        return None
+    try:
+        p=Path(os.environ.get("CANO_LOCAL_ASR_MODEL_DIR",""))
+        return p if p.is_absolute() and p.is_dir() else None
+    except (ValueError,OSError):
+        return None
+
+
+def render_local_cad(st,colony,selected,*,owner_key=None):
+    if not _owner_tool_enabled(owner_key,"CANO_LOCAL_CAD_ENABLED"):
+        return
+    scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
+    key="cano_local_cad_"+scope
+    st.caption("Milimetre cinsinden dikdörtgen kutu katısı. Kapalı üçgen ağ; genel CAD tasarımı veya üretim onayı değildir.")
+    with st.form(key):
+        x=st.number_input("X (mm)",min_value=0.001,max_value=10000.0,value=10.0,key=key+"_x")
+        y=st.number_input("Y (mm)",min_value=0.001,max_value=10000.0,value=20.0,key=key+"_y")
+        z=st.number_input("Z (mm)",min_value=0.001,max_value=10000.0,value=30.0,key=key+"_z")
+        submit=st.form_submit_button("STL üret")
+    if not submit:
+        return
+    try:
+        from core.cano_local_cad import export_box_stl
+        raw=export_box_stl(x,y,z)
+    except (ValueError,TypeError,OverflowError):
+        st.error("Geçersiz katı ölçüsü.")
+        return
+    st.json({"triangles":12,"dimensions_mm":[x,y,z],"analytic_volume_mm3":x*y*z,
+             "sha256":hashlib.sha256(raw).hexdigest(),"manufacturing_certified":False})
+    st.download_button("STL indir",data=raw,file_name="cano-box.stl",mime="model/stl",key=key+"_download",on_click="ignore")
+
+
+def render_local_transcription(st,colony,selected,*,owner_key=None):
+    directory=_local_asr_dir(owner_key)
+    if directory is None:
+        return
+    scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
+    key="cano_local_asr_"+scope
+    st.caption("Yalnızca 0,1–30 saniye, mono 16 kHz 16 bit PCM WAV; yerel Türkçe/İngilizce tahmini transkripsiyon. Çıktı doğrulanmış alıntı değildir.")
+    with st.form(key):
+        upload=st.file_uploader("WAV dosyası",type=["wav"],key=key+"_audio")
+        language=st.selectbox("Dil",["tr","en"],key=key+"_language")
+        submit=st.form_submit_button("Konuşmayı yazıya çevir")
+    if not submit:
+        return
+    if not _LOCAL_ASR_LOCK.acquire(blocking=False):
+        st.error("Konuşma tanıma motoru meşgul.")
+        return
+    try:
+        from core.cano_local_transcription import decode_pcm,transcribe,validate_language
+        raw=_upload_bytes(upload)
+        decode_pcm(raw)
+        validate_language(language)
+        result=transcribe(raw,language,model_dir=directory)
+    except Exception:
+        st.error("Yerel transkripsiyon reddedildi. WAV biçimi ve kurulum durumunu kontrol et.")
+        return
+    finally:
+        _LOCAL_ASR_LOCK.release()
+    st.json(result)
