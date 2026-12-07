@@ -12,14 +12,14 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 7d25af7e500e0e2fcc305dcdfda048b1d013fd8d
+          ref: dfc3d43bdff186452c8e9af6721d22b307fe0d3d
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.12'
       - name: Exact candidate static audit (no secrets, no source snippets printed)
         run: |
-          test "$(git rev-parse HEAD)" = "7d25af7e500e0e2fcc305dcdfda048b1d013fd8d"
+          test "$(git rev-parse HEAD)" = "dfc3d43bdff186452c8e9af6721d22b307fe0d3d"
           python -m pip install --disable-pip-version-check bandit==1.9.4
           python - <<'PY'
           import json, subprocess, tempfile
@@ -35,7 +35,7 @@ jobs:
               metrics=data["metrics"]["_totals"]
               issues=data["results"]
               high=[{"file":v["filename"],"line":v["line_number"],"rule":v["test_id"],"confidence":v["issue_confidence"]} for v in issues if v["issue_severity"]=="HIGH"]
-              print("CANO_STATIC_AUDIT="+json.dumps({"head":"7d25af7e500e0e2fcc305dcdfda048b1d013fd8d","files":len(data["metrics"])-1,"metrics":metrics,"high_findings":high},sort_keys=True),flush=True)
+              print("CANO_STATIC_AUDIT="+json.dumps({"head":"dfc3d43bdff186452c8e9af6721d22b307fe0d3d","files":len(data["metrics"])-1,"metrics":metrics,"high_findings":high},sort_keys=True),flush=True)
               medium=[{"file":v["filename"],"line":v["line_number"],"rule":v["test_id"],"confidence":v["issue_confidence"]} for v in issues if v["issue_severity"]=="MEDIUM"]
               print("CANO_MEDIUM_CANDIDATES="+json.dumps(medium,sort_keys=True),flush=True)
               # Narrow disposition only for the RFC 6455-required public handshake in
@@ -53,14 +53,14 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 7d25af7e500e0e2fcc305dcdfda048b1d013fd8d
+          ref: dfc3d43bdff186452c8e9af6721d22b307fe0d3d
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.12'
       - name: Audit production requirements resolution, separate from scanner dependencies
         run: |
-          test "$(git rev-parse HEAD)" = "7d25af7e500e0e2fcc305dcdfda048b1d013fd8d"
+          test "$(git rev-parse HEAD)" = "dfc3d43bdff186452c8e9af6721d22b307fe0d3d"
           python -m pip install --disable-pip-version-check pip-audit==2.9.0
           python - <<'PY'
           import json, subprocess, tempfile
@@ -77,7 +77,7 @@ jobs:
               deps=data["dependencies"]
               assert deps and all("vulns" in v for v in deps),"Incomplete dependency audit"
               issues=[{"name":v["name"],"version":v["version"],"advisories":[{"id":a["id"],"fix_versions":a["fix_versions"]} for a in v["vulns"]]} for v in deps if v["vulns"]]
-              print("CANO_DEPENDENCY_AUDIT="+json.dumps({"head":"7d25af7e500e0e2fcc305dcdfda048b1d013fd8d","packages":len(deps),"vulnerable_packages":issues,"scope":"current resolution of production requirement files, not deployed environment or optional torch stack"},sort_keys=True),flush=True)
+              print("CANO_DEPENDENCY_AUDIT="+json.dumps({"head":"dfc3d43bdff186452c8e9af6721d22b307fe0d3d","packages":len(deps),"vulnerable_packages":issues,"scope":"current resolution of production requirement files, not deployed environment or optional torch stack"},sort_keys=True),flush=True)
               if result.returncode or issues: raise SystemExit("Dependency findings require review")
           PY
   websocket:
@@ -86,14 +86,14 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: 7d25af7e500e0e2fcc305dcdfda048b1d013fd8d
+          ref: dfc3d43bdff186452c8e9af6721d22b307fe0d3d
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.12'
       - name: Verify exact WebSocket handshake on real loopback HTTP server
         run: |
-          test "$(git rev-parse HEAD)" = "7d25af7e500e0e2fcc305dcdfda048b1d013fd8d"
+          test "$(git rev-parse HEAD)" = "dfc3d43bdff186452c8e9af6721d22b307fe0d3d"
           python -m pip install --disable-pip-version-check -r requirements.txt
           python - <<'PY'
           import socket, threading
