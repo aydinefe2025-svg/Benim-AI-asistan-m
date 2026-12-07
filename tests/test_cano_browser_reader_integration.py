@@ -28,6 +28,9 @@ class BrowserIntegrationTests(unittest.TestCase):
         self.assertNotIn("Hidden phrase",result["text"])
         self.assertEqual(result["links"],["https://www.iana.org/domains/example"])
         self.assertEqual(result["browser_network_requests"],0)
+        self.assertEqual(result["browser_http_responses"],0)
+        self.assertGreaterEqual(result["browser_http_attempts"],result["blocked_browser_requests"])
+        self.assertEqual(result["browser_network_measurement"],"chromium_context_events")
         self.assertFalse(result["claim_verified"])
         self.assertFalse(result["execution_authorized"])
 
