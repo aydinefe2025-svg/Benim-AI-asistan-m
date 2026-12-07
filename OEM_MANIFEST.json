@@ -1,0 +1,73 @@
+{
+  "upstream": "TheRobotStudio/SO-ARM100",
+  "revision": "141aea7bcac2744d92998e30268c413202a56f96",
+  "files": [
+    {
+      "path": "STL/SO101/Individual/Base_motor_holder_SO101.stl",
+      "sha": "80045f1052c352af8c4b47ef05643ef169e872dc",
+      "bytes": 340884
+    },
+    {
+      "path": "STL/SO101/Individual/Base_SO101.stl",
+      "sha": "5547cc71c478d34e6bee6973d8b09f9f8cb41292",
+      "bytes": 477984
+    },
+    {
+      "path": "STL/SO101/Individual/Motor_holder_SO101_Base.stl",
+      "sha": "2bdae17b7e53578d578d2866982125c24413986b",
+      "bytes": 292784
+    },
+    {
+      "path": "STL/SO101/Individual/Motor_holder_SO101_Wrist.stl",
+      "sha": "eca7d25d1502895f1a6b252f8ddd79547d27ce7f",
+      "bytes": 400584
+    },
+    {
+      "path": "STL/SO101/Individual/Under_arm_SO101.stl",
+      "sha": "d7852a7804b58c893b26d0258b62f45f50dd8b02",
+      "bytes": 525484
+    },
+    {
+      "path": "STL/SO101/Individual/Upper_arm_SO101.stl",
+      "sha": "2fcfd22d60fdc4055baa003235e3d83ec7754ba2",
+      "bytes": 401984
+    },
+    {
+      "path": "STL/SO101/Individual/Rotation_Pitch_SO101.stl",
+      "sha": "0c994930dbc6df4c8d6d60a803d4ee148599b7bf",
+      "bytes": 334884
+    },
+    {
+      "path": "STL/SO101/Individual/Wrist_Roll_Pitch_SO101.stl",
+      "sha": "076ed76c940ad89820182d2a108f6e151833bdbe",
+      "bytes": 851884
+    },
+    {
+      "path": "STL/SO101/Individual/WaveShare_Mounting_Plate_SO101.stl",
+      "sha": "fcd09913c1b5d70cb7fd22dff93cdb1fe463944b",
+      "bytes": 37684
+    },
+    {
+      "path": "STL/SO101/Individual/Moving_Jaw_SO101.stl",
+      "sha": "78d8cc42fe68b6840390cf60cac09540fecb7bb1",
+      "bytes": 563084
+    },
+    {
+      "path": "STL/SO101/Individual/Wrist_Roll_Follower_SO101.stl",
+      "sha": "5e3ff9095827bb0abace8b29cb7ed9921b21fe32",
+      "bytes": 602884
+    },
+    {
+      "path": "STL/Gauges/Gauge_0.STL",
+      "sha": "cda07f5a727b9782b975627cb6cc1391becf4d7e",
+      "bytes": 88384
+    },
+    {
+      "path": "STL/Gauges/Gauge_tight_1.STL",
+      "sha": "f1c1a0945cfc94c1f85a821ea89eae3b64df4ee9",
+      "bytes": 20884
+    }
+  ],
+  "scope": "OEM reference, not custom CANO arm release",
+  "hardware_authorized": false
+}
