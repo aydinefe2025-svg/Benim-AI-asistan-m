@@ -35,5 +35,23 @@ class BrowserIntegrationTests(unittest.TestCase):
         self.assertFalse(result["execution_authorized"])
 
 
+    def test_explicit_disclosure_expansion_stays_inert_and_bounded(self):
+        m=self.module()
+        html=(b"<title>Fixture</title><details><summary>First</summary>"
+              b"<p>Expanded evidence marker</p><script>fetch('https://example.com')</script>"
+              b"<form action='https://example.com'><input name='q'></form></details>"
+              + b"".join(b"<details><summary>More</summary><p>Extra</p></details>" for _ in range(24)))
+        with patch.object(m,"_fetch",return_value=html) as fetch:
+            closed=m.read_public_page("iana")
+            opened=m.read_public_page("iana",expand_details=True)
+        self.assertNotIn("Expanded evidence marker",closed["text"])
+        self.assertIn("Expanded evidence marker",opened["text"])
+        self.assertEqual(opened["details_opened"],20)
+        self.assertEqual(opened["browser_http_responses"],0)
+        self.assertEqual(opened["browser_network_requests"],0)
+        self.assertFalse(opened["execution_authorized"])
+        self.assertEqual(fetch.call_count,2)
+
+
 if __name__=="__main__":
     unittest.main()
