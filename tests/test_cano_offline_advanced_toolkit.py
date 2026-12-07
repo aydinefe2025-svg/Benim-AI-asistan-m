@@ -701,3 +701,44 @@ class StructuredReasoningTests(unittest.TestCase):
                           ({"temperature":92},[["dur","temperature",">",80],["dur","temperature",">",80]])):
             with self.subTest(facts=facts,bad=bad),self.assertRaises(ValueError):
                 m.resolve_structured_decision(facts,bad)
+
+
+class TaskReadinessTests(unittest.TestCase):
+    def test_dependency_failure_review_deadline_and_priority(self):
+        self.assertTrue(hasattr(m,"assess_task_readiness"),"Task readiness engine missing")
+        tasks=[["a","accepted",0,0],["b","review_pending",3,0],
+               ["c","pending",80,0],["d","failed",0,0],
+               ["e","pending",99,0],["f","pending",99,0],
+               ["g","pending",5,10],["h","pending",99,0],
+               ["i","pending",10,40],["j","pending",10,30],
+               ["k","pending",20,0],["l","running",1,0]]
+        edges=[["a","b"],["b","c"],["d","e"],["e","f"],["g","h"],["a","i"]]
+        result=m.assess_task_readiness(tasks,edges,10)
+        self.assertEqual(result["ready"],["k","j","i"])
+        self.assertEqual(result["waiting"],{"c":["b"]})
+        self.assertEqual(result["blocked"],{"e":["d"],"f":["d"],"h":["g"]})
+        self.assertEqual(result["expired"],["g"])
+        self.assertEqual(result["running"],["l"])
+        self.assertEqual(result["review_pending"],["b"])
+        self.assertEqual(result["accepted"],["a"])
+        self.assertEqual(result["failed"],["d"])
+        self.assertEqual(result["provider_calls"],0)
+        self.assertFalse(result["execution_authorized"])
+        self.assertEqual(result,m.assess_task_readiness(list(reversed(tasks)),list(reversed(edges)),10))
+
+    def test_invalid_graph_and_inconsistent_execution_state_rejected(self):
+        self.assertTrue(hasattr(m,"assess_task_readiness"),"Task readiness engine missing")
+        tasks=[["a","pending",1,0],["b","pending",1,0]]
+        for rows,edges,now in (
+                (tasks,[["a","b"],["b","a"]],0),
+                (tasks,[["missing","b"]],0),
+                (tasks,[["a","b"],["a","b"]],0),
+                (tasks,[["a","a"]],0),
+                (tasks+tasks[:1],[],0),
+                ([["a","running",1,0],["b","pending",1,0]],[["b","a"]],0),
+                ([["a","accepted",1,0],["b","review_pending",1,0]],[["b","a"]],0),
+                ([["a","pending",True,0]],[],0),
+                ([["a","pending",1,-1]],[],0),
+                (tasks,[],True)):
+            with self.subTest(rows=rows,edges=edges,now=now),self.assertRaises(ValueError):
+                m.assess_task_readiness(rows,edges,now)
