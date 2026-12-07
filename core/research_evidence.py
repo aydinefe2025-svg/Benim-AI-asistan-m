@@ -6,7 +6,7 @@ replace review of primary scientific literature or establish independent truth.
 import json
 import re
 from urllib.parse import urlencode, unquote, urlsplit
-from urllib.request import Request, urlopen
+from core.research_http import read_json, urlopen
 
 API_BY_HOST = {
     "en.wikipedia.org": "https://en.wikipedia.org/w/api.php",
@@ -19,15 +19,9 @@ MAX_FETCH_ATTEMPTS = 2 * MAX_PAGES
 
 
 def _fetch(url):
-    request = Request(url, headers={
-        "User-Agent": "CANOResearchAssistant/1.0 (bounded excerpt retrieval)",
-        "Accept": "application/json",
-    })
-    with urlopen(request, timeout=6) as response:
-        raw = response.read(MAX_RESPONSE_BYTES + 1)
-    if len(raw) > MAX_RESPONSE_BYTES:
-        raise ValueError("Wikipedia response exceeds byte limit")
-    return json.loads(raw)
+    return read_json(url,max_bytes=MAX_RESPONSE_BYTES,timeout=6,
+                     user_agent="CANOResearchAssistant/1.0 (bounded excerpt retrieval)",
+                     open_request=urlopen)
 
 
 def _wikipedia_title(url):
@@ -146,9 +140,7 @@ def format_research_bibliography(excerpts):
                 or not isinstance(title, str) or not title.strip()
                 or not isinstance(url, str)):
             continue
-        parsed = urlsplit(url)
-        if (parsed.scheme != "https" or parsed.netloc.lower() not in API_BY_HOST
-                or not parsed.path.startswith("/wiki/") or parsed.query or parsed.fragment):
+        if _wikipedia_title(url) is None:
             continue
         safe_title = " ".join(title.split())[:200]
         lines.append(f'- [{source_id}] {safe_title} — <{url}>')
