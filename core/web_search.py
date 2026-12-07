@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote_plus, urlparse
-from urllib.request import Request, urlopen
+from urllib.request import Request
+from core.research_http import urlopen
 
 
 MAX_RESPONSE_BYTES = 1_048_576

@@ -13,8 +13,17 @@ import re
 import sys
 from datetime import datetime
 from urllib.parse import quote, unquote, urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 from uuid import UUID
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def urlopen(request, *, timeout):
+    return build_opener(_NoRedirect()).open(request, timeout=timeout)
 
 REPO = "aydinefe2025-svg/Benim-AI-asistan-m"
 SERVICE_ID = "srv-dbiulm8473hc73amkjtg"
