@@ -1,9 +1,10 @@
-name: CANO public human speech quality acceptance
+# Historical Medium/Small experiment, retained for exact reproducibility.
+# The automatic successor gate is cano-turbo-human-speech.yml, with the
+# same six fixed public human recordings, unchanged word-error requirements
+# and actual owner UI inference. This manual experiment retains its strict
+# original failure criterion; no result is reclassified.
+name: CANO historical Medium human speech comparison (manual)
 on:
-  pull_request:
-    paths:
-      - 'core/cano_offline_workspace.py'
-      - '.github/workflows/cano-human-speech-acceptance.yml'
   workflow_dispatch:
 permissions:
   contents: read
