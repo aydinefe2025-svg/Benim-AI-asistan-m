@@ -102,6 +102,34 @@ class SourceReadingTests(unittest.TestCase):
                 self.assertEqual(opener.open.call_count, 2)
                 self.assertTrue(all(c.kwargs["timeout"] == 30 for c in opener.open.call_args_list))
 
+    def test_source_transport_rejects_wrong_endpoint_encoding_and_partial_body(self):
+        from unittest.mock import Mock, patch
+        from io import BytesIO
+        from core.europepmc_evidence import BASE, _fixed_host_fetch
+        url=BASE+"PMC1234567/fullTextXML"
+        for target,headers,status,body in (
+            (url,{"Content-Length":"10"},200,b"<article/>"),
+            (url,{"Content-Length":"11"},200,b"<article/>"),
+            (url,{"Content-Length":"0"},200,b""),
+            (url,{"Content-Encoding":"gzip"},200,b"<article/>"),
+            (url,{},206,b"<article/>"),
+            ("https://example.invalid/article",{},200,b"<article/>"),
+        ):
+            with self.subTest(target=target,headers=headers,status=status):
+                response=BytesIO(body)
+                response.headers=headers
+                response.status=status
+                response.geturl=lambda:target
+                opener=Mock()
+                opener.open.return_value=response
+                with patch("core.europepmc_evidence.build_opener",return_value=opener):
+                    if target==url and headers=={"Content-Length":"10"} and status==200:
+                        self.assertEqual(_fixed_host_fetch(url),body)
+                    else:
+                        with self.assertRaises(ValueError):
+                            _fixed_host_fetch(url)
+                self.assertEqual(opener.open.call_count,1)
+
     def test_non_timeout_network_error_is_not_retried(self):
         from unittest.mock import Mock, patch
         from urllib.error import HTTPError
