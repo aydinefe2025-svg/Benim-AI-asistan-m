@@ -495,15 +495,36 @@ def _owner_tool_enabled(owner_key,setting):
             and os.environ.get(setting)=="1")
 
 
-def _local_asr_dir(owner_key):
+def _local_asr_route(owner_key,language):
+    """Only operator-approved directories; never fall back to a weaker model."""
     import os
-    if not _owner_tool_enabled(owner_key,"CANO_LOCAL_ASR_ENABLED"):
+    if not _owner_tool_enabled(owner_key,"CANO_LOCAL_ASR_ENABLED") or language not in ("tr","en"):
         return None
-    try:
-        p=Path(os.environ.get("CANO_LOCAL_ASR_MODEL_DIR",""))
-        return p if p.is_absolute() and p.is_dir() else None
-    except (ValueError,OSError):
-        return None
+    def configured_path(name):
+        value=os.environ.get(name,"")
+        if not value:
+            return None
+        try:
+            p=Path(value)
+            return p if p.is_absolute() and p.is_dir() else None
+        except (ValueError,OSError):
+            return None
+    profile=os.environ.get("CANO_LOCAL_ASR_PROFILE","tiny")
+    if profile=="tiny":
+        p=configured_path("CANO_LOCAL_ASR_MODEL_DIR")
+        return (p,"tiny") if p is not None else None
+    if profile=="bilingual":
+        small=configured_path("CANO_LOCAL_ASR_SMALL_DIR")
+        medium=configured_path("CANO_LOCAL_ASR_MEDIUM_DIR")
+        if small is None or medium is None or small.resolve()==medium.resolve():
+            return None
+        return (medium,"medium") if language=="tr" else (small,"small")
+    return None
+
+
+def _local_asr_dir(owner_key):
+    route=_local_asr_route(owner_key,"tr")
+    return route[0] if route else None
 
 
 def render_local_cad(st,colony,selected,*,owner_key=None):
@@ -536,7 +557,7 @@ def render_local_transcription(st,colony,selected,*,owner_key=None):
         return
     scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
     key="cano_local_asr_"+scope
-    st.caption("Yalnızca 0,1–30 saniye, mono 16 kHz 16 bit PCM WAV; yerel Türkçe/İngilizce tahmini transkripsiyon. Çıktı doğrulanmış alıntı değildir.")
+    st.caption("Yalnızca 0,1–30 saniye, mono 16 kHz 16 bit PCM WAV; yerel Türkçe/İngilizce tahmini transkripsiyon. Çıktı doğrulanmış alıntı veya çalıştırılacak komut değildir. Kritik sözcükleri insan doğrulamalıdır.")
     with st.form(key):
         upload=st.file_uploader("WAV dosyası",type=["wav"],key=key+"_audio")
         language=st.selectbox("Dil",["tr","en"],key=key+"_language")
@@ -551,7 +572,12 @@ def render_local_transcription(st,colony,selected,*,owner_key=None):
         raw=_upload_bytes(upload)
         decode_pcm(raw)
         validate_language(language)
-        result=transcribe(raw,language,model_dir=directory)
+        route=_local_asr_route(owner_key,language)
+        if route is None:
+            raise ValueError("Local ASR route unavailable")
+        model_dir,profile=route
+        result=(transcribe(raw,language,model_dir=model_dir) if profile=="tiny"
+                else transcribe(raw,language,model_dir=model_dir,profile=profile))
     except Exception:
         st.error("Yerel transkripsiyon reddedildi. WAV biçimi ve kurulum durumunu kontrol et.")
         return
