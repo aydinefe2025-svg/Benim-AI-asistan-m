@@ -133,6 +133,9 @@ def _reject_constant(value):
 _WORKFLOW_TOOLS = frozenset({
     "solve_linear", "interval_difference", "audit_evidence_intervals",
     "optimize_integer", "diagnose", "knowledge_path", "pareto_front", "synthesize",
+    "solve_linear_system", "validate_affine_twin", "compare_model_measurements",
+    "assess_task_readiness", "sequence_neighbor", "resolve_structured_decision",
+    "plan_dependency_resources", "design_factorial_experiment",
 })
 _WORKFLOW_EXAMPLE = [
     {"id":"first","tool":"interval_difference","args":[[10,12],[3,5]]},
@@ -146,7 +149,8 @@ def run_bounded_workflow(raw):
     if type(raw) is not str or not 1 <= len(raw) <= 16000:
         raise ValueError("Invalid workflow size")
     try:
-        steps=json.loads(raw,object_pairs_hook=_unique_keys,parse_constant=_reject_constant)
+        from core.research_http import parse_bounded_json
+        steps=parse_bounded_json(raw)
     except (ValueError,RecursionError) as exc:
         raise ValueError("Invalid workflow JSON") from exc
     if type(steps) is not list or not 1 <= len(steps) <= 8:
