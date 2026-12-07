@@ -50,5 +50,24 @@ class ResearchTests(unittest.TestCase):
             fetch=mock,
         )
 
+
+    def test_public_metadata_rejects_oversized_body_and_skips_malformed_rows(self):
+        from unittest.mock import patch
+        from io import BytesIO
+        class Response(BytesIO):
+            headers={}
+            def geturl(self):
+                return self.url
+        raw=b'{"query":{"pages":{}}}'+b' '*1000001
+        response=Response(raw)
+        with patch("core.public_research.urlopen",return_value=response) as opened:
+            with self.assertRaises(ValueError):
+                research_sources("stellar evolution")
+        pages={"1":None,"2":{"title":"Malformed rank","index":"bad","fullurl":"https://en.wikipedia.org/wiki/Bad"},
+               "3":{"title":"Star","index":1,"fullurl":"https://en.wikipedia.org/wiki/Star"},
+               "4":{"title":"Invalid URL","index":2,"fullurl":"https://en.wikipedia.org/wiki/Star?redirect=1"}}
+        self.assertEqual(research_sources("stellar evolution",fetch=lambda _:{"query":{"pages":pages}}),
+                         [{"title":"Star","url":"https://en.wikipedia.org/wiki/Star"}])
+
 if __name__ == "__main__":
     unittest.main()
