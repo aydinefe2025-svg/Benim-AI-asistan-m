@@ -32,7 +32,7 @@ render_offline_workspace(st,c,{a!r},owner_key="fixture-owner" if st.session_stat
 """).run()
             self.assertFalse(app.exception)
             self.assertEqual(len(app.selectbox),1)
-            self.assertEqual(app.selectbox[0].options,["Ders kuyruğu","Öğrenme makbuzu","Onaylı ders bul","Ölçüm hesabı","İki CSV\'yi karşılaştır","Gelişmiş motorlar","Onaylı bilgi grafiği","Motor işlem zinciri","Görsel dosya analizi","Referans görsel eşleştirme"])
+            self.assertEqual(app.selectbox[0].options,["Ders kuyruğu","Öğrenme makbuzu","Onaylı ders bul","Ölçüm hesabı","İki CSV\'yi karşılaştır","Gelişmiş motorlar","Onaylı bilgi grafiği","Modelsiz başarı ölçümü","Motor işlem zinciri","Görsel dosya analizi","Referans görsel eşleştirme"])
             self.assertEqual(len(app.button),1)
             app.button[0].click().run()
             self.assertIn("0 model",app.success[0].value)
@@ -59,6 +59,18 @@ render_offline_workspace(st,c,{a!r},owner_key="fixture-owner" if st.session_stat
             self.assertEqual(len(graph["edges"]),4)
             self.assertNotIn("not available",str(graph))
             self.assertEqual(graph["provider_calls"],0)
+            app.selectbox[0].select("Modelsiz başarı ölçümü").run()
+            self.assertFalse(app.json)
+            app.text_area[0].set_value(json.dumps([
+                {"task":"first","expected_status":"found","expected_lesson":"read the scale"},
+                {"task":"waiting","expected_status":"no_match"},
+            ]))
+            app.button[0].click().run()
+            self.assertFalse(app.exception)
+            self.assertFalse(app.error)
+            measured=json.loads(app.json[0].value)
+            self.assertEqual((measured["passed"],measured["total"],measured["baseline_passed"]),(2,2,1))
+            self.assertEqual(measured["provider_calls"],0)
             app.selectbox[0].select("Ders kuyruğu").run()
             self.assertIn("0 model",app.success[0].value)
             self.assertEqual(before,path.read_bytes())
