@@ -515,12 +515,13 @@ def _local_asr_route(owner_key,language):
     if profile=="tiny":
         p=configured_path("CANO_LOCAL_ASR_MODEL_DIR")
         return (p,"tiny") if p is not None else None
-    if profile=="bilingual":
+    if profile in ("bilingual","turbo_bilingual"):
         small=configured_path("CANO_LOCAL_ASR_SMALL_DIR")
-        medium=configured_path("CANO_LOCAL_ASR_MEDIUM_DIR")
-        if small is None or medium is None or small.resolve()==medium.resolve():
+        turkish_profile="turbo" if profile=="turbo_bilingual" else "medium"
+        turkish=configured_path("CANO_LOCAL_ASR_TURBO_DIR" if turkish_profile=="turbo" else "CANO_LOCAL_ASR_MEDIUM_DIR")
+        if small is None or turkish is None or small.resolve()==turkish.resolve():
             return None
-        return (medium,"medium") if language=="tr" else (small,"small")
+        return (turkish,turkish_profile) if language=="tr" else (small,"small")
     return None
 
 
