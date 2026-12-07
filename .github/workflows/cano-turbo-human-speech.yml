@@ -1,7 +1,8 @@
-name: CANO Turbo human speech quality experiment
+name: CANO Turbo human speech and owner acceptance
 on:
   pull_request:
     paths:
+      - 'core/cano_offline_workspace.py'
       - '.github/workflows/cano-turbo-human-speech.yml'
   workflow_dispatch:
 permissions:
@@ -167,7 +168,35 @@ jobs:
           report.update({"dataset":"google/fleurs","revision":cases[0]["revision"],"split":"test",
               "actual_inferences":12,"human_read_speech":True,"general_accuracy_certified":False})
           print("CANO_HUMAN_QUALITY_REPORT="+json.dumps(report,sort_keys=True),flush=True)
-          print("CANO_TURBO_EXPERIMENT: same six frozen human clips, unchanged strict gate, candidate not activated",flush=True)
+          os.environ.update({"CANO_OWNER_PROOF_MODE":"required","CANO_LOCAL_ASR_ENABLED":"1",
+              "CANO_LOCAL_ASR_PROFILE":"turbo_bilingual","CANO_LOCAL_ASR_SMALL_DIR":models["small"],
+              "CANO_LOCAL_ASR_TURBO_DIR":models["turbo"]})
+          owner="oidc_"+"a"*64
+          with TemporaryDirectory() as tmp:
+              db=Path(tmp)/"fixture.sqlite"
+              c=AgentColony(db); agent=c.create_founder("Fixture","isolated")
+              before=db.read_bytes()
+              source=("import streamlit as st\n"
+                      "from core.agent_colony import AgentColony\n"
+                      "from core.cano_offline_workspace import render_offline_workspace\n"
+                      f"c=AgentColony({str(db)!r})\n"
+                      f"render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get('owner',{owner!r}))\n")
+              with patch.object(AgentColony,"run",side_effect=AssertionError("remote provider called")) as provider:
+                  app=AppTest.from_string(source,default_timeout=120).run()
+                  app.selectbox[0].select("Yerel konuşma tanıma").run()
+                  for language in ("tr","en"):
+                      raw,expected=last[language]
+                      app.selectbox[1].select(language)
+                      app.file_uploader[0].set_value(("public.wav",raw,"audio/wav"))
+                      app.button[0].click().run()
+                      assert not app.exception and not app.error
+                      assert json.loads(app.json[0].value)==expected
+                  app.session_state["owner"]="oidc_"+"b"*64
+                  app.run()
+                  assert not app.json
+                  provider.assert_not_called()
+              assert db.read_bytes()==before
+          print("CANO_TURBO_OWNER_ROUTE_PASS: two actual UI inferences equal direct results; owner isolation; no live activation",flush=True)
           if not report["quality_gate"]:
               raise SystemExit("Human-read sample quality gate not met; no promotion")
           PY
