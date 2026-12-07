@@ -80,6 +80,30 @@ class LocalHandoffTests(unittest.TestCase):
             self.bridge.accept_result(self.queue,private,result,approved=True)
         self.assertEqual(self.queue.get(self.job["id"])["state"],"blocked")
 
+    def test_expiry_during_local_reservation_never_invokes_provider(self):
+        from unittest.mock import patch
+        import sqlite3
+        from contextlib import closing
+        private=self.bridge.claim_ticket(self.queue,approved=True)
+        ticket=private["ticket"]
+        expiry=ticket["expires_at"]
+        calls=[]
+        # Deterministic clock at entry and after the committed reservation,
+        # representing time spent waiting for the SQLite write lock.
+        with patch("core.local_task_handoff.time.time",side_effect=[expiry-1,expiry]):
+            with self.assertRaises(PermissionError):
+                self.bridge.run_ticket(ticket,self.ledger,lambda goal:calls.append(goal) or "Draft",approved=True)
+        self.assertEqual(calls,[])
+        with closing(sqlite3.connect(self.ledger)) as db:
+            row=db.execute("SELECT result FROM handoff_attempts WHERE nonce=?",(ticket["nonce"],)).fetchone()
+        self.assertEqual(row,(None,))
+        # No replay even if the local clock later moves backwards.
+        with patch("core.local_task_handoff.time.time",return_value=expiry-1):
+            with self.assertRaises(RuntimeError):
+                self.bridge.run_ticket(ticket,self.ledger,lambda goal:calls.append(goal) or "Draft",approved=True)
+        self.assertEqual(calls,[])
+        self.assertEqual(self.queue.get(self.job["id"])["state"],"running")
+
     def test_transfer_rejects_ambiguous_or_nonfinite_json_before_store(self):
         import io
         from core.local_grant_http import make_app
