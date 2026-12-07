@@ -1,0 +1,107 @@
+{
+  "project": "CANO Lab R121",
+  "upstream": "bbe1184bbc0551436640313e0fb545cbfec6bbef",
+  "status": "R120_FULL_FAULT_GRID_CORRECTED_AND_ALIGNED_RELEASE_CAD_RETESTED",
+  "results": {
+    "upstream_manifest": 49,
+    "resumed_faults": [
+      2076,
+      2100
+    ],
+    "baseline_with_R120_power_loss": [
+      2426,
+      2450
+    ],
+    "baseline_max_exc_rad": 0.07905664976792984,
+    "timing_cases": 1024,
+    "additional_delays_axes_1_2_4_ms": [
+      6,
+      6,
+      0
+    ],
+    "corrected_original_geometry": {
+      "pass": 2450,
+      "total": 2450,
+      "max_exc_rad": 0.03992270845409772,
+      "max_first_stop_s": 0.0388,
+      "extended_and_halfstep_pass": 26
+    },
+    "aligned_cad": {
+      "axes": [
+        1,
+        2,
+        4
+      ],
+      "solids_each": 57,
+      "poses": 27,
+      "pairs": 43092,
+      "exact_pairs": 2970,
+      "interferences": 0,
+      "positive_probes": 36,
+      "step_readback_solids": 342,
+      "mass_delta_g": [
+        -0.735015070083648,
+        -0.733229365920721,
+        -0.7342052834217938
+      ],
+      "five_added_brakes_mass_g": 97.39496165722657
+    },
+    "cap_fea": {
+      "R_mm": 28,
+      "force_N": 181.0601667731463,
+      "total_solves": 10,
+      "old_release_h_mm": 0.7,
+      "old_release_peak_MPa": 906.7966190067729,
+      "old_release_disp_mm": 15.86771425173088,
+      "new_release_mesh_mm": [
+        1,
+        0.7,
+        0.5,
+        0.4
+      ],
+      "new_release_peak_MPa": [
+        93.05097324901328,
+        137.38529482520644,
+        114.9517135120604,
+        132.62385879471051
+      ],
+      "new_release_fine_disp_mm": 0.021428256202304638,
+      "peak_converged": false
+    },
+    "aligned_local": {
+      "pass": 2304,
+      "total": 2304,
+      "min_torque_Nm": [
+        0.6871017020360862,
+        1.1045682027741033,
+        0.8773062387162318
+      ]
+    },
+    "aligned_forward": {
+      "pass": 10,
+      "total": 10,
+      "steps": 36500,
+      "max_torque_Nm": 0.7503023278152193,
+      "max_error_rad": 0.04534922268352321
+    },
+    "aligned_faults": {
+      "pass": 2548,
+      "total": 2548,
+      "states": 26,
+      "max_exc_rad": 0.0408546511029077,
+      "max_first_stop_s": 0.0394
+    },
+    "verification_checks": 16189
+  },
+  "archive": {
+    "name": "CANO_Lab_R121_Aligned_Brake_Load_Path.zip",
+    "bytes": 13553312,
+    "sha256": "95eb8d9459ae72722a15529bc1f74f633fdc8f70fe9464c9c7ba87e0cb83c702",
+    "manifest": 74,
+    "crc": true,
+    "library_file_id": "libfile_3ec25d67a9b08191ae131c79fae42c54"
+  },
+  "limitations": "R120 sampled motion and ideal impulses, axes 3/5/6 still ideal profiles, others use assumed mechanical envelopes. Real delay and fail-safe implementation unqualified. Nominal local CAD, prescribed separation, no OEM mounting or full robot collision certificate. Cap FEA uses ideal symmetric loading and assumed linear elastic material and support; old deformation invalidates small-deformation model, new peak not converged. New aligned grid has no new long-duration repeats; 26 repeats refer to previous geometry. No real actuators, channel independence, material/fatigue, hydraulic/seals/thermal, cable anchor qualification, actual grasp or physical qualification. Delta depends on upstream archives. Test-after record verification, not TDD.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
