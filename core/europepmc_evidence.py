@@ -6,7 +6,7 @@ the paper's truth or verifies the model's specific claims.
 """
 from __future__ import annotations
 
-import json
+from core.research_http import parse_bounded_json
 from html.parser import HTMLParser
 import re
 import xml.etree.ElementTree as ET
@@ -136,6 +136,17 @@ def _parse_source_xml(raw, *, allow_jats_doctype=True):
     # XML syntax (including UTF-16) before building a tree; never load that
     # DTD or permit internal subsets/entity declarations.
     parser = expat.ParserCreate()
+    depth = 0
+    def start_element(name, attrs):
+        nonlocal depth
+        depth += 1
+        if depth > 128:
+            raise ValueError("Source XML exceeds nesting limit")
+    def end_element(name):
+        nonlocal depth
+        depth -= 1
+    parser.StartElementHandler = start_element
+    parser.EndElementHandler = end_element
     def check_doctype(name, system_id, public_id, has_internal_subset):
         if not allow_jats_doctype or name != "article" or not system_id or has_internal_subset:
             raise ValueError("Unsupported XML document type")
@@ -268,7 +279,10 @@ def _ncbi_full_text(doi, get, query, base, *, expected_pmcid=None):
     mapping = get(NCBI_ID + urlencode({"ids": doi, "idtype": "doi", "format": "json"}))
     if not isinstance(mapping, (bytes, bytearray)) or len(mapping) > MAX_BYTES:
         raise ValueError("Invalid NCBI identifier response")
-    records = json.loads(mapping).get("records")
+    decoded = parse_bounded_json(mapping)
+    if not isinstance(decoded, dict):
+        raise ValueError("Invalid NCBI identifier response")
+    records = decoded.get("records")
     if not isinstance(records, list) or len(records) != 1:
         raise ValueError("Unverified PMC identifier")
     record = records[0]
@@ -347,7 +361,9 @@ def read_publication_evidence(doi, *, fetch=None, query=""):
         return _ncbi_full_text(doi, get, query, base)
     if not isinstance(raw, (bytes, bytearray)) or len(raw) > MAX_BYTES:
         raise ValueError("Invalid API response")
-    result = json.loads(raw)
+    result = parse_bounded_json(raw)
+    if not isinstance(result, dict) or not isinstance(result.get("resultList", {}), dict):
+        raise ValueError("Unexpected Europe PMC data")
     hits = result.get("resultList", {}).get("result", [])
     if not isinstance(hits, list):
         raise ValueError("Unexpected Europe PMC data")
