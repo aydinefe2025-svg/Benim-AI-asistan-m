@@ -1,0 +1,74 @@
+name: CANO exact-release independent-tool security audit
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cano-release-security-audit.yml'
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 93169e859b5c7cff8ea727e64bb940d675b19666
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Exact candidate static audit (no secrets, no source snippets printed)
+        run: |
+          test "$(git rev-parse HEAD)" = "93169e859b5c7cff8ea727e64bb940d675b19666"
+          python -m pip install --disable-pip-version-check bandit==1.9.4
+          python - <<'PY'
+          import json, subprocess, tempfile
+          from pathlib import Path
+          with tempfile.TemporaryDirectory() as tmp:
+              out=Path(tmp)/"bandit.json"
+              files=[p for p in ["core","scripts","pages","app.py","streamlit_app.py"] if Path(p).exists()]
+              assert "core" in files and "scripts" in files
+              run=subprocess.run(["bandit","-r",*files,"--ignore-nosec","-f","json","-o",str(out)],capture_output=True)
+              assert run.returncode in (0,1) and out.is_file(), "Scanner execution failed"
+              data=json.loads(out.read_text())
+              assert not data["errors"], "Scanner could not parse all inputs"
+              metrics=data["metrics"]["_totals"]
+              issues=data["results"]
+              high=[{"file":v["filename"],"line":v["line_number"],"rule":v["test_id"],"confidence":v["issue_confidence"]} for v in issues if v["issue_severity"]=="HIGH"]
+              print("CANO_STATIC_AUDIT="+json.dumps({"head":"93169e859b5c7cff8ea727e64bb940d675b19666","files":len(data["metrics"])-1,"metrics":metrics,"high_findings":high},sort_keys=True),flush=True)
+              if high:
+                  raise SystemExit("High severity candidates require review; no automatic waiver")
+          PY
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: 93169e859b5c7cff8ea727e64bb940d675b19666
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Audit production requirements resolution, separate from scanner dependencies
+        run: |
+          test "$(git rev-parse HEAD)" = "93169e859b5c7cff8ea727e64bb940d675b19666"
+          python -m pip install --disable-pip-version-check pip-audit==2.9.0
+          python - <<'PY'
+          import json, subprocess, tempfile
+          from pathlib import Path
+          with tempfile.TemporaryDirectory() as tmp:
+              out=Path(tmp)/"audit.json"
+              files=[p for p in ["requirements.txt","requirements-persistence.txt"] if Path(p).is_file()]
+              assert len(files)==2
+              args=["pip-audit","--strict","--format","json","--output",str(out)]
+              for path in files: args+=["-r",path]
+              result=subprocess.run(args,capture_output=True)
+              assert result.returncode in (0,1) and out.is_file(),"Advisory scanner failed"
+              data=json.loads(out.read_text())
+              deps=data["dependencies"]
+              assert deps and all("vulns" in v for v in deps),"Incomplete dependency audit"
+              issues=[{"name":v["name"],"version":v["version"],"advisories":[{"id":a["id"],"fix_versions":a["fix_versions"]} for a in v["vulns"]]} for v in deps if v["vulns"]]
+              print("CANO_DEPENDENCY_AUDIT="+json.dumps({"head":"93169e859b5c7cff8ea727e64bb940d675b19666","packages":len(deps),"vulnerable_packages":issues,"scope":"current resolution of production requirement files, not deployed environment or optional torch stack"},sort_keys=True),flush=True)
+              if result.returncode or issues: raise SystemExit("Dependency findings require review")
+          PY
