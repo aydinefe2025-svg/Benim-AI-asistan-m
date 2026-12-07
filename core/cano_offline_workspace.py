@@ -336,7 +336,8 @@ def render_advanced_workspace(st,colony,selected,*,owner_key=None):
     try:
         if type(raw) is not str or not raw.strip() or len(raw)>16000:
             raise ValueError("Invalid input size")
-        args=json.loads(raw,object_pairs_hook=_unique_keys,parse_constant=_reject_constant)
+        from core.research_http import parse_bounded_json
+        args=parse_bounded_json(raw)
         if type(args) is not list or (len(args)!=len(example) and not
                 (action=="simulate_composite_heat_2d" and len(args)==7)):
             raise ValueError("Invalid argument list")
@@ -395,7 +396,10 @@ def render_server_failure_journal(st,*,owner_key=None):
 # Opt-in server operator configuration only. Never accept a model directory
 # from the upload or from a user-editable widget.
 from threading import Lock
-_LOCAL_VISION_LOCK = Lock()
+# Process-local admission gate for RAM-intensive optional engines.
+# This is not a cross-process or distributed resource quota.
+_HEAVY_LOCAL_RUNTIME_LOCK = Lock()
+_LOCAL_VISION_LOCK = _HEAVY_LOCAL_RUNTIME_LOCK
 
 
 def _local_vision_dir(owner_key):
@@ -500,7 +504,7 @@ def render_local_voice(st,colony,selected,*,owner_key=None):
     st.json(metadata)
 
 
-_LOCAL_ASR_LOCK=Lock()
+_LOCAL_ASR_LOCK=_HEAVY_LOCAL_RUNTIME_LOCK
 
 
 def _owner_tool_enabled(owner_key,setting):
@@ -603,7 +607,7 @@ def render_local_transcription(st,colony,selected,*,owner_key=None):
     st.json(result)
 
 
-_LOCAL_STEP_LOCK=Lock()
+_LOCAL_STEP_LOCK=_HEAVY_LOCAL_RUNTIME_LOCK
 
 
 def render_local_step(st,colony,selected,*,owner_key=None):
@@ -645,7 +649,7 @@ def render_local_step(st,colony,selected,*,owner_key=None):
     st.download_button("STEP indir",data=raw,file_name="cano-solid.step",mime="model/step",key=key+"_download",on_click="ignore")
 
 
-_BROWSER_READER_LOCK=Lock()
+_BROWSER_READER_LOCK=_HEAVY_LOCAL_RUNTIME_LOCK
 
 
 def _browser_reader_enabled(owner_key):

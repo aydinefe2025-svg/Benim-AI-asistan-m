@@ -8,7 +8,7 @@ def validate_solid(kind,params):
     arities={"box":3,"tube":3,"cylinder":2,"sphere":1,"cone":2,"frustum":3}
     if type(kind) is not str or kind not in arities or type(params) not in (list,tuple) or len(params)!=arities[kind]:
         raise ValueError("Unsupported solid or parameter count")
-    if any(type(v) not in (int,float) or not math.isfinite(v) or not .001<=v<=10000 for v in params):
+    if any(type(v) not in (int,float) or not .001<=v<=10000 or not math.isfinite(v) for v in params):
         raise ValueError("Dimensions must be bounded finite millimetres")
     a=params[0]
     if kind=="box":
