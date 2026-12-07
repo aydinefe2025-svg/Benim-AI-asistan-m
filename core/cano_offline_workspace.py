@@ -1,3 +1,4 @@
+import sqlite3
 """One explicitly selected provider-free tool at a time in the verified owner panel."""
 import hashlib
 import json
@@ -21,6 +22,7 @@ def render_offline_workspace(st,colony,selected,*,owner_key=None):
         "İki CSV'yi karşılaştır":(render_measurement_compare,False),
         "Gelişmiş motorlar":(render_advanced_workspace,True),
         "Onaylı bilgi grafiği":(render_approved_knowledge_graph,True),
+        "Modelsiz başarı ölçümü":(render_offline_retrieval_benchmark,True),
         "Motor işlem zinciri":(render_bounded_workflow,True),
         "Görsel dosya analizi":(render_image_upload,True),
         "Referans görsel eşleştirme":(render_reference_upload,True),
@@ -660,4 +662,28 @@ def render_browser_reader(st,colony,selected,*,owner_key=None):
         return
     finally:
         _BROWSER_READER_LOCK.release()
+    st.json(result)
+
+
+def render_offline_retrieval_benchmark(st,colony,selected,*,owner_key=None):
+    if not isinstance(owner_key,str) or not owner_key.strip():
+        return
+    scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
+    st.caption("Kendi etiketlediğin görevlerde tam eşleşme ve doğru çekimserliği ölçer. "
+               "Genel zekâ, model eğitimi veya bağımsız doğruluk kanıtı değildir.")
+    with st.form("cano_retrieval_benchmark_"+scope):
+        raw=st.text_area("JSON test listesi (1–100 görev)",max_chars=65536,
+            placeholder='[{"task":"Örnek görev","expected_status":"no_match"}]')
+        submit=st.form_submit_button("Modelsiz başarıyı ölç")
+    if not submit:
+        return
+    try:
+        from core.research_http import parse_bounded_json
+        from core.cano_offline_lesson import benchmark_offline_retrieval
+        if len(raw.encode("utf-8"))>65536:
+            raise ValueError("Benchmark byte limit")
+        result=benchmark_offline_retrieval(colony,selected,parse_bounded_json(raw))
+    except (OSError,ValueError,TypeError,RuntimeError,sqlite3.Error):
+        st.error("Geçerli, tekrarsız ve etiketli bir JSON test listesi gerekli.")
+        return
     st.json(result)
