@@ -1,0 +1,23 @@
+name: CANO provider transport safety
+on:
+  pull_request:
+    paths:
+      - 'core/openrouter_free_client.py'
+      - 'tests/test_openrouter_free_client.py'
+      - '.github/workflows/cano-provider-transport-safety.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  transport:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Loopback-only provider transport tests
+        run: python -m unittest discover -s tests -p test_openrouter_free_client.py -v
