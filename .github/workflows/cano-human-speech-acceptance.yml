@@ -33,6 +33,7 @@ jobs:
           python - <<'PY'
           import hashlib,io,json,os,re,wave
           from pathlib import Path
+          import numpy as np
           import soundfile as sf
           import pyarrow.parquet as pq
           from huggingface_hub import HfApi,hf_hub_download,snapshot_download
@@ -43,13 +44,30 @@ jobs:
           for profile in ("tiny","small","medium"):
               model,revision,_,_=model_spec(profile)
               models[profile]=snapshot_download(model,revision=revision,allow_patterns=list(MODEL_FILES))
-          # Read immutable converted parquet revision resolved once before evaluation.
-          # No example is selected using model predictions or reference content.
+          # Freeze the exact original six inputs, including the rejected recording.
           api=HfApi()
           dataset="google/fleurs"
-          revision=api.dataset_info(dataset,revision="refs/convert/parquet").sha
+          revision="168de341b3db6859a9bac1c50a2ef5e3b47647e0"
           assert re.fullmatch(r"[0-9a-f]{40}",revision)
           files=api.list_repo_files(dataset,repo_type="dataset",revision=revision)
+          expected={
+              "tr":["e2efd9f3ce2fcc9e191126dcded8e674233a9ce83a9c2132541700e8f1bd57c3",
+                    "8d49d9d174794b25da72852685120ff5dd1d7319ca629256fafd1e25c635fc9a",
+                    "0d35468a6dec8161711e470404f64471ceed7d7197adcd2e7638a4fc3182620d"],
+              "en":["33aca50159ec2e3cbcc894eb26faa916d6badb1b49fb75994973561540a7f012",
+                    "7603cae3294309ef70d234180cefccc3b13865ee525262228a636069b9b62841",
+                    "260bdd1a15e1d35bcc5d91667516ca3bc659285e10f94872182715bcd7880398"]}
+          expected_parquet={"tr":"ced63953ed29a51ae618fffb03125c04bdf2b14ea461ccea503406cc61f94d3d",
+                            "en":"6428a4d04d3aac29e16b45e039bb1470a8bd7aa334cf92f7984c9c520d1f234d"}
+          # Reproduce float-WAV rounding loss using a known non-silent waveform.
+          fixture=io.BytesIO()
+          sf.write(fixture,np.array([0.125,-0.25,0.5],dtype=np.float32),16000,format="WAV",subtype="FLOAT")
+          fixture.seek(0)
+          legacy,_=sf.read(fixture,dtype="int16")
+          fixture.seek(0)
+          fixed,_=sf.read(fixture,dtype="float32")
+          assert np.array_equal(np.rint(fixed*32768).astype(np.int16),[4096,-8192,16384])
+          print("CANO_FLOAT_PCM_FIXTURE: legacy="+str(legacy.tolist())+" corrected="+str(np.rint(fixed*32768).astype(np.int16).tolist()),flush=True)
           cases=[]
           for language,config in (("tr","tr_tr"),("en","en_us")):
               candidates=sorted(p for p in files if p.startswith(config+"/test/") and p.endswith(".parquet"))
@@ -59,6 +77,7 @@ jobs:
               assert 0<source.stat().st_size<600*1024*1024
               with source.open("rb") as handle:
                   parquet_sha=hashlib.file_digest(handle,"sha256").hexdigest()
+              assert parquet_sha==expected_parquet[language]
               pf=pq.ParquetFile(source)
               count=0
               for batch in pf.iter_batches(batch_size=8,columns=["id","audio","raw_transcription"]):
@@ -66,9 +85,26 @@ jobs:
                       audio=row["audio"]
                       if not audio.get("bytes"):
                           raise ValueError("Missing original audio bytes")
-                      data,rate=sf.read(io.BytesIO(audio["bytes"]),dtype="int16",always_2d=True)
-                      if rate!=16000 or data.shape[1]!=1 or not 1600<=len(data)<=480000:
+                      source_digest=hashlib.sha256(audio["bytes"]).hexdigest()
+                      if source_digest not in expected[language]:
                           continue
+                      # libsndfile integer reads do not scale floating-point WAV.
+                      # Decode normalized float and quantize explicitly.
+                      info=sf.info(io.BytesIO(audio["bytes"]))
+                      data,rate=sf.read(io.BytesIO(audio["bytes"]),dtype="float32",always_2d=True)
+                      legacy,_=sf.read(io.BytesIO(audio["bytes"]),dtype="int16",always_2d=True)
+                      assert rate==16000 and data.shape[1]==1 and 1600<=len(data)<=480000
+                      assert np.isfinite(data).all()
+                      peak=float(np.max(np.abs(data)))
+                      assert peak>0 and peak<=1.0001,"Original audio is silent or out of PCM bounds"
+                      quantized=np.clip(np.rint(data.astype(np.float64)*32768),-32768,32767).astype("<i2")
+                      assert np.any(quantized),"Audio vanished during PCM conversion"
+                      print("CANO_PCM_SIGNAL="+json.dumps({"language":language,"id":row["id"],
+                           "source_sha256":source_digest,"subtype":info.subtype,"peak_float":peak,
+                           "legacy_nonzero":int(np.count_nonzero(legacy)),
+                           "corrected_nonzero":int(np.count_nonzero(quantized)),
+                           "corrected_peak":int(np.max(np.abs(quantized.astype(np.int32))))},sort_keys=True),flush=True)
+                      data=quantized
                       out=io.BytesIO()
                       with wave.open(out,"wb") as w:
                           w.setnchannels(1);w.setsampwidth(2);w.setframerate(16000)
@@ -84,6 +120,7 @@ jobs:
                       if count==3: break
                   if count==3: break
               assert count==3
+              assert [c["source_audio_sha256"] for c in cases if c["language"]==language]==expected[language]
           assert len(cases)==6
           (root/"manifest.json").write_text(json.dumps({"models":models,"cases":cases},ensure_ascii=False))
           print("CANO_HUMAN_FIXTURE_MANIFEST="+json.dumps([{k:v for k,v in c.items() if k!="local"} for c in cases],ensure_ascii=False),flush=True)
