@@ -23,6 +23,19 @@ weights are loaded or hashed by this command. Real acceptance still requires
 the pinned model identity checks, inference, independent security review and
 operator-confirmed environment isolation.
 
+## Require explicit motors and check pinned model weights
+
+```
+python -m core.cano_runtime_preflight --require stl step voice asr vision --verify-assets
+```
+
+Required disabled motors now return exit 2. Optional asset verification streams
+the enabled ASR/vision weight files in bounded chunks and compares their pinned
+SHA-256 values; it does not download, load or execute models. Include browser
+only in the separate operator-validated isolated browser environment. This
+check does not prove model configuration identity, inference quality, independent
+release approval or live acceptance.
+
 ## Reproduce the existing acceptance environments
 
 Use a dedicated Python 3.12 environment with the repository requirements installed.

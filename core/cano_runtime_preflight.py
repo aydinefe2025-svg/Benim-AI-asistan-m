@@ -1,11 +1,13 @@
 """Read-only configuration inventory, not runtime or deployment certification."""
 from importlib.metadata import PackageNotFoundError, version
+import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 
 from core.cano_local_transcription import MODEL_FILES, model_spec
-from core.cano_semantic_vision import WEIGHT_BYTES
+from core.cano_semantic_vision import WEIGHT_BYTES, WEIGHT_SHA256
 
 _MOTORS = {
     "stl": ("CANO_LOCAL_CAD_ENABLED", ()),
@@ -40,7 +42,23 @@ def _files(root, limits):
         return False
 
 
-def _asr_assets(env):
+def _weight_matches(root, expected, max_bytes):
+    try:
+        path = root / "model.safetensors"
+        with path.open("rb") as stream:
+            digest = hashlib.sha256()
+            total = 0
+            while block := stream.read(1024 * 1024):
+                total += len(block)
+                if total > max_bytes:
+                    return False
+                digest.update(block)
+            return total > 0 and digest.hexdigest() == expected
+    except (OSError, ValueError):
+        return False
+
+
+def _asr_assets(env, *, verify_assets=False):
     profile = env.get("CANO_LOCAL_ASR_PROFILE", "tiny")
     if profile == "tiny":
         specs = (("CANO_LOCAL_ASR_MODEL_DIR", "tiny"),)
@@ -53,18 +71,20 @@ def _asr_assets(env):
     roots = []
     for setting, selected in specs:
         root = _path(env, setting, directory=True)
-        _, _, _, max_weights = model_spec(selected)
+        _, _, expected, max_weights = model_spec(selected)
         limits = [(name, 1, max_weights if name == "model.safetensors" else 4_000_000)
                   for name in MODEL_FILES]
         if not _files(root, limits):
             return ["model_files_missing"]
+        if verify_assets and not _weight_matches(root, expected, max_weights):
+            return ["model_weight_identity_mismatch"]
         roots.append(root)
     if len(set(roots)) != len(roots):
         return ["asr_model_dirs_not_distinct"]
     return []
 
 
-def inspect_runtime(env):
+def inspect_runtime(env, *, verify_assets=False):
     """Report operator configuration only; never import optional packages or load models.
 
     No network calls, installation, execution, env mutation, path disclosure or
@@ -97,8 +117,10 @@ def inspect_runtime(env):
             if not _files(root, (("config.json", 1, 131072),
                                  ("model.safetensors", WEIGHT_BYTES, WEIGHT_BYTES))):
                 issues.append("model_files_missing")
+            elif verify_assets and not _weight_matches(root, WEIGHT_SHA256, WEIGHT_BYTES):
+                issues.append("model_weight_identity_mismatch")
         elif motor == "asr":
-            issues.extend(_asr_assets(env))
+            issues.extend(_asr_assets(env, verify_assets=verify_assets))
         elif motor == "browser":
             if env.get("CANO_BROWSER_ISOLATED_RUNTIME") != "1":
                 issues.append("browser_isolation_required")
@@ -107,8 +129,16 @@ def inspect_runtime(env):
             "provider_calls": 0, "live_tested": False, "release_ready": False}
 
 
-def main():
-    result = inspect_runtime(os.environ)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Read-only CANO optional runtime preflight")
+    parser.add_argument("--require", nargs="+", choices=sorted(_MOTORS), default=[])
+    parser.add_argument("--verify-assets", action="store_true",
+                        help="Stream SHA-256 of enabled pinned model weights; no model loading")
+    args = parser.parse_args(argv)
+    result = inspect_runtime(os.environ, verify_assets=args.verify_assets)
+    for motor in args.require:
+        if result["motors"][motor]["status"] == "disabled":
+            result["motors"][motor] = {"status": "blocked", "issues": ["required_motor_disabled"]}
     print(json.dumps(result, sort_keys=True))
     return 2 if any(m["status"] == "blocked" for m in result["motors"].values()) else 0
 
