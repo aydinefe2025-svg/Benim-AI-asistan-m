@@ -25,6 +25,8 @@ def render_offline_workspace(st,colony,selected,*,owner_key=None):
         "Görsel dosya analizi":(render_image_upload,True),
         "Referans görsel eşleştirme":(render_reference_upload,True),
     }
+    if _browser_reader_enabled(owner_key):
+        tools["Salt okunur tarayıcı"]=(render_browser_reader,True)
     if _owner_tool_enabled(owner_key,"CANO_LOCAL_STEP_ENABLED"):
         tools["Yerel STEP katısı"]=(render_local_step,True)
     if _owner_tool_enabled(owner_key,"CANO_LOCAL_CAD_ENABLED"):
@@ -624,3 +626,37 @@ def render_local_step(st,colony,selected,*,owner_key=None):
         _LOCAL_STEP_LOCK.release()
     st.json(dict(metadata,sha256=hashlib.sha256(raw).hexdigest(),bytes=len(raw),provider_calls=0))
     st.download_button("STEP indir",data=raw,file_name="cano-solid.step",mime="model/step",key=key+"_download",on_click="ignore")
+
+
+_BROWSER_READER_LOCK=Lock()
+
+
+def _browser_reader_enabled(owner_key):
+    import os
+    return (_owner_tool_enabled(owner_key,"CANO_BROWSER_READER_ENABLED")
+            and os.environ.get("CANO_BROWSER_ISOLATED_RUNTIME")=="1")
+
+
+def render_browser_reader(st,colony,selected,*,owner_key=None):
+    if not _browser_reader_enabled(owner_key):
+        return
+    scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
+    key="cano_browser_reader_"+scope
+    st.caption("Yalnızca izinli herkese açık kaynaklar. İçerik dış ağ erişimi ve sayfa betikleri kapalı tarayıcıda okunur; hesap işlemi, form gönderme veya kaynak iddiası doğrulaması değildir.")
+    with st.form(key):
+        source=st.selectbox("Kaynak",["iana","rfc6455"],format_func=lambda x:{"iana":"IANA ayrılmış alan adları","rfc6455":"RFC 6455 WebSocket standardı"}[x],key=key+"_source")
+        submit=st.form_submit_button("Sayfayı oku")
+    if not submit or not _browser_reader_enabled(owner_key):
+        return
+    if not _BROWSER_READER_LOCK.acquire(blocking=False):
+        st.error("Yerel tarayıcı meşgul.")
+        return
+    try:
+        from core.cano_browser_reader import read_public_page
+        result=read_public_page(source)
+    except Exception:
+        st.error("Sayfa okunamadı. Yerel izole tarayıcı ve kaynak erişimini kontrol et.")
+        return
+    finally:
+        _BROWSER_READER_LOCK.release()
+    st.json(result)
