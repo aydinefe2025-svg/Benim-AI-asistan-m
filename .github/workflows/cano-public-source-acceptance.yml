@@ -69,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phase: [search, full_text]
+        phase: [search, full_text, full_text_503]
     env:
       CANO_TEST_TIMEOUT_PHASE: ${{ matrix.phase }}
     steps:
@@ -79,7 +79,7 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.12'
-      - name: Prove actual NCBI fallback after injected primary timeout
+      - name: Prove actual NCBI fallback after injected primary timeout or HTTP 503
         shell: bash
         run: |
           python - <<'PY'
@@ -87,13 +87,17 @@ jobs:
           import os
           import time
           from core import europepmc_evidence as reader
+          from urllib.error import HTTPError
           phase = os.environ['CANO_TEST_TIMEOUT_PHASE']
           calls = []
           def fetch(url):
               if url.startswith(reader.BASE):
-                  if phase == "full_text" and "/search?" in url:
+                  if phase.startswith("full_text") and "/search?" in url:
                       calls.append("synthetic_matching_metadata")
                       return json.dumps({"resultList":{"result":[{"doi":"10.1371/journal.pone.0303005","title":"Enabling preprint discovery, evaluation, and analysis with Europe PMC","pmcid":"PMC11426508","isOpenAccess":"Y","inEPMC":"Y"}]}}).encode()
+                  if phase == "full_text_503":
+                      calls.append("primary_503")
+                      raise HTTPError(url,503,"Controlled temporary outage",None,None)
                   calls.append("primary_timeout")
                   raise TimeoutError("Controlled primary timeout; not a real Europe PMC outage")
               if url.startswith(reader.NCBI_ID):
@@ -109,7 +113,7 @@ jobs:
               return raw
           doi = "10.1371/journal.pone.0303005"
           result = reader.read_publication_evidence(doi, fetch=fetch, query="preprint discovery evaluation analysis")
-          expected = (["synthetic_matching_metadata"] if phase == "full_text" else []) + ["primary_timeout", "ncbi_id", "ncbi_oai"]
+          expected = (["synthetic_matching_metadata"] if phase.startswith("full_text") else []) + ["primary_503" if phase=="full_text_503" else "primary_timeout", "ncbi_id", "ncbi_oai"]
           assert calls == expected, calls
           assert result["doi"] == doi
           assert result["title"].rstrip(".").casefold() == "Enabling preprint discovery, evaluation, and analysis with Europe PMC".casefold()
