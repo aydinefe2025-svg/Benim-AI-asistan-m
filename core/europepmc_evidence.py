@@ -43,7 +43,16 @@ def _fixed_host_fetch(url):
     for attempt in range(attempts):
         try:
             with build_opener(_NoRedirect).open(req, timeout=timeout) as response:
+                if response.geturl() != url or response.status != 200:
+                    raise ValueError("Unexpected evidence response")
+                if response.headers.get("Content-Encoding", "identity").lower() != "identity":
+                    raise ValueError("Unsupported evidence encoding")
+                declared = response.headers.get("Content-Length")
+                if declared is not None and not 1 <= int(declared) <= MAX_BYTES:
+                    raise ValueError("Invalid evidence content length")
                 data = response.read(MAX_BYTES + 1)
+                if not data or (declared is not None and len(data) != int(declared)):
+                    raise ValueError("Incomplete evidence response")
         except (TimeoutError, URLError) as exc:
             timed_out = isinstance(exc, TimeoutError) or (
                 isinstance(exc, URLError) and isinstance(exc.reason, TimeoutError))

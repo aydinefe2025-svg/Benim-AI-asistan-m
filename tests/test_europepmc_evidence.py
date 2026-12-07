@@ -63,6 +63,9 @@ class SourceReadingTests(unittest.TestCase):
 
         opener = Mock()
         response = BytesIO(b"<article/>")
+        response.headers = {"Content-Length": "10"}
+        response.status = 200
+        response.geturl = lambda: BASE + "PMC1234567/fullTextXML"
         opener.open.side_effect = [TimeoutError("read timed out"), response]
         with patch("core.europepmc_evidence.build_opener", return_value=opener):
             self.assertEqual(_fixed_host_fetch(BASE + "PMC1234567/fullTextXML"),
@@ -96,7 +99,11 @@ class SourceReadingTests(unittest.TestCase):
         for error in (TimeoutError("read timed out"), URLError(TimeoutError("connect timed out"))):
             with self.subTest(error=type(error).__name__):
                 opener = Mock()
-                opener.open.side_effect = [error, BytesIO(b"{}")]
+                response = BytesIO(b"{}")
+                response.headers = {"Content-Length": "2"}
+                response.status = 200
+                response.geturl = lambda: url
+                opener.open.side_effect = [error, response]
                 with patch("core.europepmc_evidence.build_opener", return_value=opener):
                     self.assertEqual(_fixed_host_fetch(url), b"{}")
                 self.assertEqual(opener.open.call_count, 2)
