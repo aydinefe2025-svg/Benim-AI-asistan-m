@@ -155,8 +155,8 @@ class SourceReadingTests(unittest.TestCase):
         self.assertEqual(len(calls),3)
 
     def test_full_text_timeout_uses_independent_pmc_and_preserves_abstract_on_failure(self):
-        from urllib.error import URLError
-        for mode in ("direct","wrapped","conflict","unavailable"):
+        from urllib.error import URLError, HTTPError
+        for mode in ("direct","wrapped","conflict","unavailable","http503","http403"):
             with self.subTest(mode=mode):
                 calls=[]
                 def fetch(url):
@@ -167,6 +167,8 @@ class SourceReadingTests(unittest.TestCase):
                             "isOpenAccess":"Y","inEPMC":"Y","abstractText":"Abstract only."
                         }]}}).encode()
                     if url.endswith("/fullTextXML"):
+                        if mode in ("http503","http403"):
+                            raise HTTPError(url,int(mode[4:]),"fixture",None,None)
                         if mode=="wrapped":
                             raise URLError(TimeoutError("read timed out"))
                         raise TimeoutError("read timed out")
@@ -186,7 +188,7 @@ class SourceReadingTests(unittest.TestCase):
                     raise AssertionError("Unexpected request")
                 result=read_publication_evidence("10.1234/solar",fetch=fetch)
                 self.assertFalse(result["claim_verified"])
-                if mode in ("direct","wrapped"):
+                if mode in ("direct","wrapped","http503"):
                     self.assertEqual(result["status"],"full_text_excerpt")
                     self.assertEqual(result["url"],"https://pmc.ncbi.nlm.nih.gov/articles/PMC1234567/")
                     self.assertIn("Measured solar efficiency",result["excerpt"])
@@ -194,7 +196,7 @@ class SourceReadingTests(unittest.TestCase):
                 else:
                     self.assertEqual(result["status"],"abstract_excerpt")
                     self.assertEqual(result["excerpt"],"Abstract only.")
-                    self.assertEqual(len(calls),3)
+                    self.assertEqual(len(calls),2 if mode=="http403" else 3)
 
     def test_pmc_fallback_rejects_missing_or_wrong_article_doi(self):
         for article_id in (b'', b'<article-id pub-id-type="doi">10.9999/wrong</article-id>'):
