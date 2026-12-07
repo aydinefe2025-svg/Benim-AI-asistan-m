@@ -11,27 +11,79 @@ def find_offline_lesson(colony,selected,query):
     """Return stored text as data. Never executes lessons, invokes providers or guesses."""
     if type(query) is not str or not 1 <= len(query.strip()) <= MAX_QUERY:
         raise ValueError("A bounded task is required")
-    outcome={"status":"no_match","provider_calls":0}
     with colony._db() as db:
-        if db.execute("SELECT 1 FROM colony_agents WHERE id=? AND state='active'",(selected,)).fetchone() is None:
-            return outcome
-        # Two different approved lesson texts for the *same* task are not resolved
-        # based on recency; explicitly abstain. Agreement keeps a stable record ID.
-        rows=db.execute(
-            "SELECT f.id,f.lesson,f.evidence FROM colony_feedback AS f JOIN ("
-            "SELECT MIN(id) AS id FROM colony_feedback "
-            "WHERE agent_id=? AND accepted=1 AND task COLLATE BINARY=? "
-            "AND TRIM(evidence)<>'' GROUP BY lesson COLLATE BINARY ORDER BY id LIMIT 2"
-            ") AS matches ON f.id=matches.id ORDER BY f.id",
-            (selected,query.strip())).fetchall()
+        return _find_in_db(db,selected,query.strip())
+
+
+def _find_in_db(db,selected,query):
+    outcome={"status":"no_match","provider_calls":0}
+    if db.execute("SELECT 1 FROM colony_agents WHERE id=? AND state='active'",(selected,)).fetchone() is None:
+        return outcome
+    rows=db.execute(
+        "SELECT f.id,f.lesson,f.evidence FROM colony_feedback AS f JOIN ("
+        "SELECT MIN(id) AS id FROM colony_feedback "
+        "WHERE agent_id=? AND accepted=1 AND task COLLATE BINARY=? "
+        "AND TRIM(evidence)<>'' GROUP BY lesson COLLATE BINARY ORDER BY id LIMIT 2"
+        ") AS matches ON f.id=matches.id ORDER BY f.id",
+        (selected,query)).fetchall()
     if len(rows)>1:
         outcome["status"]="ambiguous"
     elif rows:
         lesson=rows[0]["lesson"]
         outcome.update(status="found",feedback_id=rows[0]["id"],lesson=lesson[:MAX_SHOWN],
-                       excerpt=len(lesson)>MAX_SHOWN, evidence=rows[0]["evidence"][:MAX_SHOWN],
+                       excerpt=len(lesson)>MAX_SHOWN,evidence=rows[0]["evidence"][:MAX_SHOWN],
                        evidence_excerpt=len(rows[0]["evidence"])>MAX_SHOWN)
     return outcome
+
+
+def benchmark_offline_retrieval(colony,selected,cases):
+    """Measure exact retrieval versus an always-abstain baseline on supplied labels.
+    All cases share one SQLite read snapshot; only aggregate counts are returned.
+    """
+    if type(cases) is not list or not 1<=len(cases)<=100:
+        raise ValueError("Expected 1 to 100 labeled cases")
+    labels=[]
+    seen=set()
+    for case in cases:
+        if type(case) is not dict or type(case.get("task")) is not str:
+            raise ValueError("Invalid benchmark case")
+        task=case["task"].strip()
+        status=case.get("expected_status")
+        if not 1<=len(task)<=MAX_QUERY or task in seen or status not in ("found","no_match","ambiguous"):
+            raise ValueError("Invalid or duplicate benchmark task")
+        keys={"task","expected_status"}|({"expected_lesson"} if status=="found" else set())
+        lesson=case.get("expected_lesson")
+        if set(case)!=keys or (status=="found" and (type(lesson) is not str or not 1<=len(lesson)<=MAX_SHOWN)):
+            raise ValueError("Invalid expected lesson")
+        labels.append((task,status,lesson))
+        seen.add(task)
+    result={"total":len(labels),"passed":0,"baseline_passed":sum(s=="no_match" for _,s,_ in labels),
+            "correct_hits":0,"correct_abstentions":0,"missed_hits":0,"wrong_hits":0,
+            "unexpected_hits":0,"wrong_abstentions":0,"provider_calls":0,
+            "model_weights_updated":False}
+    with colony._db() as db:
+        db.execute("BEGIN")
+        if db.execute("SELECT 1 FROM colony_agents WHERE id=? AND state='active'",(selected,)).fetchone() is None:
+            raise ValueError("Active selected agent required")
+        for task,status,lesson in labels:
+            got=_find_in_db(db,selected,task)
+            actual=got["status"]
+            if status=="found":
+                if actual!="found":
+                    result["missed_hits"]+=1
+                elif got.get("excerpt") or got["lesson"]!=lesson:
+                    result["wrong_hits"]+=1
+                else:
+                    result["correct_hits"]+=1
+            elif actual==status:
+                result["correct_abstentions"]+=1
+            elif actual=="found":
+                result["unexpected_hits"]+=1
+            else:
+                result["wrong_abstentions"]+=1
+    result["passed"]=result["correct_hits"]+result["correct_abstentions"]
+    return result
+
 
 def audit_approved_lesson_coverage(colony, selected, *, limit=100):
     """Read exact-task coverage, not measured task success or model learning."""
