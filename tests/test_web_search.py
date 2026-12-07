@@ -46,5 +46,29 @@ class WebSearchTests(unittest.TestCase):
                 DuckDuckGoSearch().search("some query")
 
 
+class SearchBoundaryTests(unittest.TestCase):
+    def test_oversized_public_search_response_rejected(self):
+        payload=b'<div class="result"><a class="result__a" href="https://example.org/paper">Paper</a></div>'+b'x'*1048577
+        with patch("core.web_search.urlopen",return_value=FakeResponse(payload)):
+            with self.assertRaises(SearchError):
+                DuckDuckGoSearch().search("public topic")
+
+    def test_malformed_and_deceptive_urls_do_not_poison_valid_results(self):
+        from urllib.parse import quote
+        target="https://example.org/paper?q=a%26b"
+        wrapper="https://duckduckgo.com/l/?uddg="+quote(target,safe="")
+        lookalike="https://notduckduckgo.com/l/?uddg="+quote("https://example.org/other",safe="")
+        def row(url,title):
+            return '<div class="result"><a class="result__a" href="'+url+'">'+title+'</a></div>'
+        payload=(row("https://[invalid","Malformed")+
+                 row("https://user:password@example.org/private","Credentials")+
+                 row("https://example.org:99999/bad","Invalid port")+
+                 row(lookalike,"Untrusted wrapper")+
+                 row(wrapper,"Valid wrapped link")+
+                 row("https://example.org/ordinary","Ordinary")).encode()
+        with patch("core.web_search.urlopen",return_value=FakeResponse(payload)):
+            results=DuckDuckGoSearch().search("public topic",max_results=10)
+        self.assertEqual([r.url for r in results],[lookalike,target,"https://example.org/ordinary"])
+
 if __name__ == "__main__":
     unittest.main()
