@@ -18,17 +18,22 @@ SMALL_WEIGHT_SHA256="1d7734884874f1a1513ed9aa760a4f8e97aaa02fd6d93a3a85d27b2ae9c
 MEDIUM_MODEL_ID="openai/whisper-medium"
 MEDIUM_REVISION="bdac110e8578caad542ead4d14ae38f14a939608"
 MEDIUM_WEIGHT_SHA256="62f73550fa6db24b0c6f6c5962bd0dae80fa644e93cde9cd9c3792971b47fd28"
+TURBO_MODEL_ID="openai/whisper-large-v3-turbo"
+TURBO_REVISION="615495ff87debe4710dd5b1510b2b6d592f032b0"
+TURBO_WEIGHT_SHA256="542566a422ae4f3fd23f1ba11add198fca01bbf82e66e6a2857b3f608b1eb9d1"
 MAX_AUDIO_BYTES=1_000_000
 
 
 def model_spec(profile):
-    if type(profile) is not str or profile not in ("tiny","small","medium"):
+    if type(profile) is not str or profile not in ("tiny","small","medium","turbo"):
         raise ValueError("Unsupported local model profile")
     if profile=="tiny":
         return MODEL_ID,REVISION,WEIGHT_SHA256,160_000_000
     if profile=="small":
         return SMALL_MODEL_ID,SMALL_REVISION,SMALL_WEIGHT_SHA256,1_000_000_000
-    return MEDIUM_MODEL_ID,MEDIUM_REVISION,MEDIUM_WEIGHT_SHA256,3_200_000_000
+    if profile=="medium":
+        return MEDIUM_MODEL_ID,MEDIUM_REVISION,MEDIUM_WEIGHT_SHA256,3_200_000_000
+    return TURBO_MODEL_ID,TURBO_REVISION,TURBO_WEIGHT_SHA256,1_700_000_000
 
 
 def validate_language(language):
@@ -88,7 +93,7 @@ def transcribe(raw,language,*,model_dir,profile="tiny"):
     with torch.inference_mode():
         ids=model.generate(input_features=inputs.input_features,attention_mask=inputs.attention_mask,
             language=language,task="transcribe",do_sample=False,max_new_tokens=96,
-            num_beams=5 if profile=="medium" else 1)
+            num_beams=5 if profile in ("medium","turbo") else 1)
     text=processor.batch_decode(ids,skip_special_tokens=True)[0].strip()
     if not text or len(text)>2000:
         raise ValueError("No usable bounded transcription")
