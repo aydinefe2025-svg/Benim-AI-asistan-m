@@ -5,6 +5,7 @@ on:
       - 'core/cano_browser_reader.py'
       - 'core/cano_offline_workspace.py'
       - 'tests/test_cano_offline_browser_reader.py'
+      - 'tests/test_cano_browser_reader_integration.py'
       - '.github/workflows/cano-browser-reader.yml'
 permissions:
   contents: read
@@ -24,4 +25,6 @@ jobs:
           python -m pip install playwright==1.56.0
           python -m playwright install --with-deps chromium
       - name: Execute actual browser acceptance
-        run: python -m unittest discover -s tests -p test_cano_offline_browser_reader.py -v
+        run: |
+          python -m unittest discover -s tests -p test_cano_offline_browser_reader.py -v
+          python -m unittest discover -s tests -p test_cano_browser_reader_integration.py -v
