@@ -1,5 +1,6 @@
 """Fixed public JSON endpoint transport: no redirects or unlimited body reads."""
 import json
+import math
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener, Request
 
@@ -15,6 +16,37 @@ class _NoRedirect(HTTPRedirectHandler):
 
 def urlopen(request, *, timeout):
     return build_opener(_NoRedirect()).open(request, timeout=timeout)
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate metadata JSON key")
+        result[key] = value
+    return result
+
+
+def _reject_constant(value):
+    raise ValueError("Nonfinite metadata JSON number")
+
+
+def _finite_float(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("Nonfinite metadata JSON number")
+    return number
+
+
+def _validate_depth(value, depth=0):
+    if depth > 64:
+        raise ValueError("Metadata JSON exceeds nesting limit")
+    if isinstance(value, dict):
+        for child in value.values():
+            _validate_depth(child, depth + 1)
+    elif isinstance(value, list):
+        for child in value:
+            _validate_depth(child, depth + 1)
+
 
 def read_json(url, *, max_bytes, timeout, user_agent, open_request=urlopen):
     parsed = urlsplit(url)
@@ -36,4 +68,10 @@ def read_json(url, *, max_bytes, timeout, user_agent, open_request=urlopen):
             raise ValueError("Incomplete metadata response")
         if response.geturl()!=url:
             raise ValueError("Unexpected metadata endpoint")
-        return json.loads(raw)
+        try:
+            data = json.loads(raw, object_pairs_hook=_unique_object,
+                              parse_constant=_reject_constant, parse_float=_finite_float)
+        except RecursionError as exc:
+            raise ValueError("Metadata JSON exceeds nesting limit") from exc
+        _validate_depth(data)
+        return data
