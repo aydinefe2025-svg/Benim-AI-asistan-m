@@ -1,0 +1,173 @@
+name: CANO Turbo human speech quality experiment
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cano-turbo-human-speech.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  human-speech:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_XET: '1'
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Install CPU and public fixture readers
+        run: |
+          python -m pip install --disable-pip-version-check torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --disable-pip-version-check transformers==4.57.3 safetensors==0.6.2 pyarrow==21.0.0 soundfile==0.13.1
+          python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Provision fixed model weights and public FLEURS test fixtures
+        run: |
+          python - <<'PY'
+          import hashlib,io,json,os,re,wave
+          from pathlib import Path
+          import numpy as np
+          import soundfile as sf
+          import pyarrow.parquet as pq
+          from huggingface_hub import HfApi,hf_hub_download,snapshot_download
+          from core.cano_local_transcription import model_spec,MODEL_FILES
+          root=Path(os.environ["RUNNER_TEMP"])/"human-speech"
+          root.mkdir()
+          models={}
+          for profile in ("tiny","small","turbo"):
+              model,revision,_,_=model_spec(profile)
+              models[profile]=snapshot_download(model,revision=revision,allow_patterns=list(MODEL_FILES))
+          # Freeze the exact original six inputs, including the rejected recording.
+          api=HfApi()
+          dataset="google/fleurs"
+          revision="168de341b3db6859a9bac1c50a2ef5e3b47647e0"
+          assert re.fullmatch(r"[0-9a-f]{40}",revision)
+          files=api.list_repo_files(dataset,repo_type="dataset",revision=revision)
+          expected={
+              "tr":["e2efd9f3ce2fcc9e191126dcded8e674233a9ce83a9c2132541700e8f1bd57c3",
+                    "8d49d9d174794b25da72852685120ff5dd1d7319ca629256fafd1e25c635fc9a",
+                    "0d35468a6dec8161711e470404f64471ceed7d7197adcd2e7638a4fc3182620d"],
+              "en":["33aca50159ec2e3cbcc894eb26faa916d6badb1b49fb75994973561540a7f012",
+                    "7603cae3294309ef70d234180cefccc3b13865ee525262228a636069b9b62841",
+                    "260bdd1a15e1d35bcc5d91667516ca3bc659285e10f94872182715bcd7880398"]}
+          expected_parquet={"tr":"ced63953ed29a51ae618fffb03125c04bdf2b14ea461ccea503406cc61f94d3d",
+                            "en":"6428a4d04d3aac29e16b45e039bb1470a8bd7aa334cf92f7984c9c520d1f234d"}
+          # Reproduce float-WAV rounding loss using a known non-silent waveform.
+          fixture=io.BytesIO()
+          sf.write(fixture,np.array([0.125,-0.25,0.5],dtype=np.float32),16000,format="WAV",subtype="FLOAT")
+          fixture.seek(0)
+          legacy,_=sf.read(fixture,dtype="int16")
+          fixture.seek(0)
+          fixed,_=sf.read(fixture,dtype="float32")
+          assert np.array_equal(np.rint(fixed*32768).astype(np.int16),[4096,-8192,16384])
+          print("CANO_FLOAT_PCM_FIXTURE: legacy="+str(legacy.tolist())+" corrected="+str(np.rint(fixed*32768).astype(np.int16).tolist()),flush=True)
+          cases=[]
+          for language,config in (("tr","tr_tr"),("en","en_us")):
+              candidates=sorted(p for p in files if p.startswith(config+"/test/") and p.endswith(".parquet"))
+              assert candidates, "Missing public test parquet"
+              filename=candidates[0]
+              source=Path(hf_hub_download(dataset,filename,repo_type="dataset",revision=revision))
+              assert 0<source.stat().st_size<600*1024*1024
+              with source.open("rb") as handle:
+                  parquet_sha=hashlib.file_digest(handle,"sha256").hexdigest()
+              assert parquet_sha==expected_parquet[language]
+              pf=pq.ParquetFile(source)
+              count=0
+              for batch in pf.iter_batches(batch_size=8,columns=["id","audio","raw_transcription"]):
+                  for row in batch.to_pylist():
+                      audio=row["audio"]
+                      if not audio.get("bytes"):
+                          raise ValueError("Missing original audio bytes")
+                      source_digest=hashlib.sha256(audio["bytes"]).hexdigest()
+                      if source_digest not in expected[language]:
+                          continue
+                      # libsndfile integer reads do not scale floating-point WAV.
+                      # Decode normalized float and quantize explicitly.
+                      info=sf.info(io.BytesIO(audio["bytes"]))
+                      data,rate=sf.read(io.BytesIO(audio["bytes"]),dtype="float32",always_2d=True)
+                      legacy,_=sf.read(io.BytesIO(audio["bytes"]),dtype="int16",always_2d=True)
+                      assert rate==16000 and data.shape[1]==1 and 1600<=len(data)<=480000
+                      assert np.isfinite(data).all()
+                      peak=float(np.max(np.abs(data)))
+                      assert peak>0 and peak<=1.0001,"Original audio is silent or out of PCM bounds"
+                      quantized=np.clip(np.rint(data.astype(np.float64)*32768),-32768,32767).astype("<i2")
+                      assert np.any(quantized),"Audio vanished during PCM conversion"
+                      print("CANO_PCM_SIGNAL="+json.dumps({"language":language,"id":row["id"],
+                           "source_sha256":source_digest,"subtype":info.subtype,"peak_float":peak,
+                           "legacy_nonzero":int(np.count_nonzero(legacy)),
+                           "corrected_nonzero":int(np.count_nonzero(quantized)),
+                           "corrected_peak":int(np.max(np.abs(quantized.astype(np.int32))))},sort_keys=True),flush=True)
+                      data=quantized
+                      out=io.BytesIO()
+                      with wave.open(out,"wb") as w:
+                          w.setnchannels(1);w.setsampwidth(2);w.setframerate(16000)
+                          w.writeframes(data.astype("<i2").tobytes())
+                      raw=out.getvalue()
+                      local=root/f"{language}-{count}.wav"
+                      local.write_bytes(raw)
+                      cases.append({"language":language,"reference":row["raw_transcription"],
+                            "id":row["id"],"dataset":dataset,"revision":revision,"file":filename,
+                            "parquet_sha256":parquet_sha,"source_audio_sha256":hashlib.sha256(audio["bytes"]).hexdigest(),
+                            "input_sha256":hashlib.sha256(raw).hexdigest(),"local":str(local)})
+                      count+=1
+                      if count==3: break
+                  if count==3: break
+              assert count==3
+              assert [c["source_audio_sha256"] for c in cases if c["language"]==language]==expected[language]
+          assert len(cases)==6
+          (root/"manifest.json").write_text(json.dumps({"models":models,"cases":cases},ensure_ascii=False))
+          print("CANO_HUMAN_FIXTURE_MANIFEST="+json.dumps([{k:v for k,v in c.items() if k!="local"} for c in cases],ensure_ascii=False),flush=True)
+          PY
+      - name: Actual human-read audio, offline paired inference without activation
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          python - <<'PY'
+          import gc,hashlib,json,os
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from unittest.mock import patch
+          import torch
+          from streamlit.testing.v1 import AppTest
+          from core.agent_colony import AgentColony
+          from core.cano_asr_quality import evaluate_pairs,word_error_counts
+          from core.cano_local_transcription import transcribe
+          torch.set_num_threads(2)
+          root=Path(os.environ["RUNNER_TEMP"])/"human-speech"
+          manifest=json.loads((root/"manifest.json").read_text())
+          models=manifest["models"]
+          cases=manifest["cases"]
+          rows=[]
+          last={}
+          for case in cases:
+              language=case["language"]
+              raw=Path(case["local"]).read_bytes()
+              assert hashlib.sha256(raw).hexdigest()==case["input_sha256"]
+              baseline=transcribe(raw,language,model_dir=Path(models["tiny"]))
+              gc.collect()
+              profile="turbo" if language=="tr" else "small"
+              candidate=transcribe(raw,language,model_dir=Path(models[profile]),profile=profile)
+              gc.collect()
+              assert baseline["provider_calls"]==candidate["provider_calls"]==0
+              assert not candidate["audio_transmitted"] and not candidate["transcription_verified"]
+              rows.append({"language":language,"reference":case["reference"],"baseline":baseline["text"],"candidate":candidate["text"]})
+              last[language]=(raw,candidate)
+              print("CANO_HUMAN_CASE="+json.dumps({"id":case["id"],"language":language,"profile":profile,
+                    "input_sha256":case["input_sha256"],"baseline":baseline["text"],"candidate":candidate["text"],
+                    "baseline_counts":word_error_counts(case["reference"],baseline["text"]),
+                    "candidate_counts":word_error_counts(case["reference"],candidate["text"])},ensure_ascii=False),flush=True)
+          report=evaluate_pairs(rows)
+          report.update({"dataset":"google/fleurs","revision":cases[0]["revision"],"split":"test",
+              "actual_inferences":12,"human_read_speech":True,"general_accuracy_certified":False})
+          print("CANO_HUMAN_QUALITY_REPORT="+json.dumps(report,sort_keys=True),flush=True)
+          print("CANO_TURBO_EXPERIMENT: same six frozen human clips, unchanged strict gate, candidate not activated",flush=True)
+          if not report["quality_gate"]:
+              raise SystemExit("Human-read sample quality gate not met; no promotion")
+          PY
