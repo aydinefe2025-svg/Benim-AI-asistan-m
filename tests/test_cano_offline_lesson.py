@@ -133,3 +133,36 @@ render_offline_lesson(st,c,{self.a!r},owner_key="fixture" if st.session_state.ge
         self.assertEqual(bounded["tasks_checked"],1)
         with self.assertRaises(ValueError):
             audit_approved_lesson_coverage(self.c,self.a,limit=True)
+
+
+    def test_model_free_benchmark_measures_correctness_and_abstention(self):
+        from core import cano_offline_lesson as module
+        self.assertTrue(hasattr(module,"benchmark_offline_retrieval"),"Retrieval benchmark missing")
+        self.c.feedback(self.a,"Conflict","First lesson","evidence",accepted=True)
+        self.c.feedback(self.a,"Conflict","Second lesson","evidence",accepted=True)
+        cases=[
+            {"task":TASK,"expected_status":"found","expected_lesson":"Kalibre edilmiş teraziyi kullan."},
+            {"task":"Missing","expected_status":"no_match"},
+            {"task":"Conflict","expected_status":"ambiguous"},
+            {"task":"Wrong","expected_status":"found","expected_lesson":"Expected lesson"},
+        ]
+        before=self.path.read_bytes()
+        with patch.object(socket,"socket",side_effect=AssertionError("network")),patch.object(
+                self.c,"run",side_effect=AssertionError("model called")):
+            result=module.benchmark_offline_retrieval(self.c,self.a,cases)
+        self.assertEqual(result["total"],4)
+        self.assertEqual(result["passed"],3)
+        self.assertEqual(result["baseline_passed"],1)
+        self.assertEqual(result["correct_hits"],1)
+        self.assertEqual(result["correct_abstentions"],2)
+        self.assertEqual(result["missed_hits"],1)
+        self.assertEqual(result["provider_calls"],0)
+        self.assertNotIn(TASK,str(result))
+        self.assertNotIn("Expected lesson",str(result))
+        self.assertEqual(before,self.path.read_bytes())
+        self.c.withdraw_feedback(self.a,self.item,approved=True)
+        self.assertEqual(module.benchmark_offline_retrieval(self.c,self.a,cases)["passed"],2)
+        for invalid in ([],[cases[0],cases[0]],[{"task":"x","expected_status":"found"}],
+                        [{"task":"x","expected_status":"no_match","expected_lesson":"x"}]):
+            with self.assertRaises(ValueError):
+                module.benchmark_offline_retrieval(self.c,self.a,invalid)
