@@ -54,3 +54,39 @@ class RuntimePreflightTests(unittest.TestCase):
             self.assertIn("model_files_missing",got["motors"]["asr"]["issues"])
             self.assertNotIn(tmp,json.dumps(got))
             self.assertNotIn("not-a-real-secret",json.dumps(got))
+
+    def test_required_motors_cannot_pass_when_disabled(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        m=self.module()
+        with patch.dict("os.environ",{},clear=True),redirect_stdout(StringIO()) as out:
+            self.assertEqual(m.main(["--require","stl","step"]),2)
+        got=json.loads(out.getvalue())
+        self.assertEqual(got["motors"]["stl"]["issues"],["required_motor_disabled"])
+        self.assertEqual(got["motors"]["step"]["issues"],["required_motor_disabled"])
+        self.assertFalse(got["release_ready"])
+        with patch.dict("os.environ",{"CANO_OWNER_PROOF_MODE":"required",
+                     "CANO_LOCAL_CAD_ENABLED":"1"},clear=True),redirect_stdout(StringIO()):
+            self.assertEqual(m.main(["--require","stl"]),0)
+
+    def test_optional_weight_identity_check_rejects_same_size_wrong_bytes(self):
+        import hashlib
+        m=self.module()
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/"config.json").write_text("{}")
+            (root/"model.safetensors").write_bytes(b"bad!")
+            env={"CANO_OWNER_PROOF_MODE":"required","CANO_LOCAL_VISION_ENABLED":"1",
+                 "CANO_LOCAL_VISION_MODEL_DIR":tmp}
+            pinned=hashlib.sha256(b"good").hexdigest()
+            with patch.object(m,"WEIGHT_BYTES",4),patch.object(m,"WEIGHT_SHA256",pinned), \
+                 patch.object(m,"version",side_effect=lambda p:{"torch":"2.8.0","transformers":"4.57.3",
+                     "safetensors":"0.6.2","Pillow":"13.0.0"}[p]):
+                self.assertEqual(m.inspect_runtime(env)["motors"]["vision"]["status"],"configured")
+                got=m.inspect_runtime(env,verify_assets=True)
+                self.assertIn("model_weight_identity_mismatch",got["motors"]["vision"]["issues"])
+                (root/"model.safetensors").write_bytes(b"good")
+                got=m.inspect_runtime(env,verify_assets=True)
+                self.assertEqual(got["motors"]["vision"]["status"],"configured")
+                self.assertFalse(got["release_ready"])
+                self.assertNotIn(tmp,json.dumps(got))
