@@ -204,6 +204,36 @@ def run():
     assert server_queue.recover_expired() == 1
     assert server_queue.get(expired_renewal["id"])["state"] == "blocked"
 
+    # A lease can expire after the locked read but before the final UPDATE.
+    # Delay only on the disposable DB server, not on the owner's machine.
+    from core.postgres_authorized_queue import LeaseLostError
+    write_queue = PostgresAuthorizedQueue(database_url, owner_key=owner+"-write-fence")
+    for operation in ("complete", "fail"):
+        job = write_queue.enqueue("write-fence-"+operation, "Synthetic write boundary", approved=True, max_calls=2)
+        lease = write_queue.claim("synthetic-worker", approved=True, lease_seconds=2)
+        assert lease["id"] == job["id"]
+        original = write_queue._require_lease
+        def after_read(cur, task_id, token, when):
+            row, checked = original(cur, task_id, token, when)
+            cur.execute("SELECT pg_sleep(GREATEST(0.0,%s-EXTRACT(EPOCH FROM clock_timestamp()))+0.05)", (row["lease_until"],))
+            return row, checked
+        with patch.object(write_queue, "_require_lease", side_effect=after_read):
+            try:
+                if operation=="complete":
+                    write_queue.complete(job["id"],lease["lease_token"],"Synthetic late draft")
+                else:
+                    write_queue.fail(job["id"],lease["lease_token"])
+            except LeaseLostError:
+                pass
+            else:
+                raise AssertionError("Expired lease accepted at write boundary: "+operation)
+        row = write_queue.get(job["id"])
+        assert row["state"]=="running" and row["draft"] is None and row["attempts"]==1
+        assert [e["state"] for e in write_queue.events(job["id"])]==["queued","running"]
+        assert write_queue.recover_expired()==1
+        assert write_queue.get(job["id"])["state"]=="blocked"
+        print("CANO_WRITE_EXPIRY_PASS "+operation,flush=True)
+
     # Two independent queue clients race the same authorized task.
     # The winning worker commits one draft; a losing or cross-owner worker
     # cannot write a second result. Real row locks and separate connections.
