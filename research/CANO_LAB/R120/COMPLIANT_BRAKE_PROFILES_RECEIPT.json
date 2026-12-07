@@ -1,0 +1,83 @@
+{
+  "project": "CANO Lab R120",
+  "upstream": "438a011b790ec95400c200c6c10f9ea203ecb7b0",
+  "status": "COMPLIANT_LOCAL_BRAKE_PROFILE_CANDIDATES_POWER_LOSS_SCREEN_PASS_OTHER_MODES_OPEN",
+  "results": {
+    "old_local": {
+      "pass": 1534,
+      "total": 2304,
+      "deadline_ms": 9
+    },
+    "new_local": {
+      "pass": 2304,
+      "total": 2304,
+      "axes": [
+        1,
+        2,
+        4
+      ],
+      "deadline_ms": [
+        17,
+        9,
+        17
+      ],
+      "radius_mm": [
+        16,
+        28,
+        20
+      ],
+      "min_torque_Nm": [
+        0.6871019732878896,
+        1.1045712762982378,
+        0.8773065613286372
+      ],
+      "mass_g": [
+        21.187656225052482,
+        29.238657335437843,
+        23.871025486058215
+      ],
+      "halfstep_longer_pass": 6
+    },
+    "cad": {
+      "poses": 27,
+      "pairs": 43092,
+      "interferences": 0,
+      "step_files": 6,
+      "solids_per_step": 57
+    },
+    "forward": {
+      "pass": 10,
+      "total": 10,
+      "steps": 36500
+    },
+    "fault": {
+      "power_loss_before": [
+        347,
+        350
+      ],
+      "power_loss_after": [
+        350,
+        350
+      ],
+      "unique_states": 25,
+      "sync_delay_ms": 6,
+      "critical_sync": [
+        14,
+        14
+      ],
+      "additional_motor_modes": "not_completed_timeout"
+    },
+    "checks": 5490
+  },
+  "archive": {
+    "name": "CANO_Lab_R120_Compliant_Brake_Profiles.zip",
+    "bytes": 11973034,
+    "sha256": "6116f9c539295725ae4c5ebbc57ea8d7d3bec811bfe6be618242b80ba81e848a",
+    "manifest": 49,
+    "crc": true,
+    "library_file_id": "libfile_dc7a084815f88191ade4685125e649af"
+  },
+  "limitations": "New local deadlines differ from old baseline for axes 1/4. Assumed contact stiffness, friction and exponential tendon unloading; lumped contact and CAD moving masses, not real actuator. Half-step early peak discrepancy up to 1.638 Nm; no impact stress or peak convergence acceptance. Profile lower envelope of sampled corners only, constant after 40 ms. Axes 3/5/6 ideal brakes remain. 6 ms extra timing delay not a safety-approved implementation. Other motor modes incomplete, nominal independent positions and assumed joint origins, no full CAD fit, larger ring cap FEA, actuators, hydraulic/seals/thermal, cable fatigue, grasp or physical qualification. Test-after verification.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
