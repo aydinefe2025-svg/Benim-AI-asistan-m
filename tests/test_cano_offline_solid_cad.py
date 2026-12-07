@@ -44,6 +44,12 @@ class SolidCADContracts(unittest.TestCase):
             with self.subTest(kind=kind,params=params),self.assertRaises(ValueError):
                 m.validate_solid(kind,params)
 
+    def test_huge_integer_geometry_rejected_without_cad_import(self):
+        m=self.module()
+        for value in (10**1000, -(10**1000)):
+            with self.subTest(sign=value>0),self.assertRaises(ValueError):
+                m.export_step("sphere",[value])
+
     def test_invalid_geometry_rejected_before_loading_optional_cad_engine(self):
         m=self.module()
         with patch("builtins.__import__", wraps=__import__) as imports:

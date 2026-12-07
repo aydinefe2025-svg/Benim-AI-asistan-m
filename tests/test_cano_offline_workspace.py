@@ -419,6 +419,36 @@ class BoundedWorkflowAndUploadTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run_bounded_workflow(json.dumps(steps))
 
+    def test_single_motor_rejects_overflow_and_deep_json_before_dispatch(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock,patch
+        from contextlib import nullcontext
+        from core import cano_offline_workspace as m
+        for raw in ('[1e999,2,3]', '['+'['*80+'0'+']'*80+',2,3]'):
+            with self.subTest(raw=raw):
+                st=Mock()
+                st.selectbox.return_value="solve_linear"
+                st.form.return_value=nullcontext()
+                st.text_area.return_value=raw
+                st.form_submit_button.return_value=True
+                fn=Mock(return_value="unexpected")
+                with patch.dict(m._ADVANCED_TOOLS,{"solve_linear":(fn,[3,2,7],"fixture")}):
+                    m.render_advanced_workspace(st,SimpleNamespace(path="fixture.sqlite"),"fixture",owner_key="fixture-owner")
+                fn.assert_not_called()
+                st.error.assert_called_once()
+                st.json.assert_not_called()
+
+    def test_heavy_local_engines_share_nonblocking_admission_gate(self):
+        from core import cano_offline_workspace as m
+        with m._LOCAL_VISION_LOCK:
+            for gate in (m._LOCAL_ASR_LOCK,m._LOCAL_STEP_LOCK,m._BROWSER_READER_LOCK):
+                acquired=gate.acquire(blocking=False)
+                if acquired:
+                    gate.release()
+                self.assertFalse(acquired,"Concurrent heavy runtime admitted")
+        self.assertTrue(m._LOCAL_ASR_LOCK.acquire(blocking=False))
+        m._LOCAL_ASR_LOCK.release()
+
     def test_bounded_workflow_rejects_nonfinite_and_deep_json_before_dispatch(self):
         from unittest.mock import patch
         from core import cano_offline_workspace as m

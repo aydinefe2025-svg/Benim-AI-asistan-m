@@ -50,6 +50,12 @@ class LocalCADTests(unittest.TestCase):
         from core import cano_local_cad
         return cano_local_cad
 
+    def test_huge_integer_stl_dimensions_rejected(self):
+        m=self.module()
+        for value in (10**1000, -(10**1000)):
+            with self.subTest(sign=value>0),self.assertRaises(ValueError):
+                m.export_box_stl(value,2,3)
+
     def test_box_binary_stl_geometry(self):
         m=self.module()
         result=m.export_box_stl(10,20,30)
