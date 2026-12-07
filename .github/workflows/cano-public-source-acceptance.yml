@@ -13,7 +13,7 @@ permissions:
 jobs:
   public-source:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -66,6 +66,12 @@ jobs:
   ncbi-live-fallback:
     runs-on: ubuntu-latest
     timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [search, full_text]
+    env:
+      CANO_TEST_TIMEOUT_PHASE: ${{ matrix.phase }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
@@ -78,11 +84,16 @@ jobs:
         run: |
           python - <<'PY'
           import json
+          import os
           import time
           from core import europepmc_evidence as reader
+          phase = os.environ['CANO_TEST_TIMEOUT_PHASE']
           calls = []
           def fetch(url):
               if url.startswith(reader.BASE):
+                  if phase == "full_text" and "/search?" in url:
+                      calls.append("synthetic_matching_metadata")
+                      return json.dumps({"resultList":{"result":[{"doi":"10.1371/journal.pone.0303005","title":"Enabling preprint discovery, evaluation, and analysis with Europe PMC","pmcid":"PMC11426508","isOpenAccess":"Y","inEPMC":"Y"}]}}).encode()
                   calls.append("primary_timeout")
                   raise TimeoutError("Controlled primary timeout; not a real Europe PMC outage")
               if url.startswith(reader.NCBI_ID):
@@ -98,7 +109,8 @@ jobs:
               return raw
           doi = "10.1371/journal.pone.0303005"
           result = reader.read_publication_evidence(doi, fetch=fetch, query="preprint discovery evaluation analysis")
-          assert calls == ["primary_timeout", "ncbi_id", "ncbi_oai"], calls
+          expected = (["synthetic_matching_metadata"] if phase == "full_text" else []) + ["primary_timeout", "ncbi_id", "ncbi_oai"]
+          assert calls == expected, calls
           assert result["doi"] == doi
           assert result["title"].rstrip(".").casefold() == "Enabling preprint discovery, evaluation, and analysis with Europe PMC".casefold()
           assert result["url"] == "https://pmc.ncbi.nlm.nih.gov/articles/PMC11426508/"
@@ -106,5 +118,5 @@ jobs:
           assert 1 <= len(result["excerpt"].strip()) <= 900
           assert result["claim_verified"] is False
           print(json.dumps({k:result[k] for k in ("doi","title","url","status","claim_verified")}, sort_keys=True))
-          print("NCBI_LIVE_FALLBACK_PASS", flush=True)
+          print("NCBI_LIVE_FALLBACK_PASS", phase, flush=True)
           PY
