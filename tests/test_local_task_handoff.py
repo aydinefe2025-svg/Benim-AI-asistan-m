@@ -80,4 +80,31 @@ class LocalHandoffTests(unittest.TestCase):
             self.bridge.accept_result(self.queue,private,result,approved=True)
         self.assertEqual(self.queue.get(self.job["id"])["state"],"blocked")
 
+    def test_transfer_rejects_ambiguous_or_nonfinite_json_before_store(self):
+        import io
+        from core.local_grant_http import make_app
+        class Store:
+            def __init__(self): self.calls=0
+            def finish(self,*args): self.calls+=1; return {"ok":True}
+        store=Store()
+        app=make_app(store)
+        bad=(b'{"draft":"a","draft":"b"}',
+             b'{"nested":{"x":1,"x":2}}',
+             b'{"x":NaN}',b'{"x":Infinity}',b'{"x":-Infinity}',
+             b'{"x":1e999}',b'["not an object"]',b'null',
+             b'{"x":'+b'['*1200+b'0'+b']'*1200+b'}')
+        for raw in bad:
+            with self.subTest(raw=raw[:80]):
+                with self.assertRaises(ValueError):
+                    self.bridge.parse_file(raw)
+                statuses=[]
+                response=app({"PATH_INFO":"/v1/local-task/finish","REQUEST_METHOD":"POST",
+                    "HTTP_AUTHORIZATION":"Bearer fixture","CONTENT_LENGTH":str(len(raw)),
+                    "CONTENT_TYPE":"application/json","wsgi.input":io.BytesIO(raw)},
+                    lambda status,headers:statuses.append(status))
+                self.assertEqual(statuses,["400 Bad Request"])
+                self.assertEqual(store.calls,0)
+        valid={"draft":"Türkçe","meta":{"n":1,"values":[True,None,0.5]}}
+        self.assertEqual(self.bridge.parse_file(self.bridge.encode_file(valid)),valid)
+
 if __name__=="__main__":unittest.main()
