@@ -136,6 +136,9 @@ _WORKFLOW_TOOLS = frozenset({
     "solve_linear_system", "validate_affine_twin", "compare_model_measurements",
     "assess_task_readiness", "sequence_neighbor", "resolve_structured_decision",
     "plan_dependency_resources", "design_factorial_experiment",
+    "simulate_cooling", "select_model", "optimize_portfolio", "plan_resources",
+    "rank_inventions", "record_failure", "audit_hypotheses", "causal_hypothesis_path",
+    "simulate_heat_1d", "simulate_heat_field_2d", "simulate_composite_heat_2d",
 })
 _WORKFLOW_EXAMPLE = [
     {"id":"first","tool":"interval_difference","args":[[10,12],[3,5]]},
@@ -163,7 +166,8 @@ def run_bounded_workflow(raw):
         if (type(name) is not str or not re.fullmatch(r"[A-Za-z0-9_.-]{1,80}",name)
                 or name in seen or type(action) is not str or action not in _WORKFLOW_TOOLS):
             raise ValueError("Invalid step or action")
-        if type(args) is not list or len(args)!=len(_ADVANCED_TOOLS[action][1]):
+        valid_arities = (7, 10) if action == "simulate_composite_heat_2d" else (len(_ADVANCED_TOOLS[action][1]),)
+        if type(args) is not list or len(args) not in valid_arities:
             raise ValueError("Invalid step arguments")
         for arg in args:
             if type(arg) is dict and "ref" in arg:
