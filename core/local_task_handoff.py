@@ -110,6 +110,11 @@ def run_ticket(ticket, ledger_path, answer, *, approved=False):
         # Commit the attempt before any model call. A crash/failed call cannot
         # automatically run again; the server lease must be reconciled.
         db.execute("INSERT INTO handoff_attempts VALUES(?,?,NULL)", (key, digest))
+    # A SQLite write lock may have delayed the durable attempt reservation.
+    # Recheck expiry before crossing the provider boundary. Retain the
+    # reservation on rejection; never replay an uncertain attempt.
+    if time.time() >= ticket["expires_at"]:
+        raise PermissionError("Local ticket expired during reservation")
     draft = answer(ticket["goal"])
     if not isinstance(draft, str) or not draft.strip() or len(draft.strip()) > 12000:
         raise ValueError("Invalid local draft")
