@@ -1,0 +1,81 @@
+{
+  "project": "CANO Lab R117",
+  "upstream": "1d25ceec6c2fff2344bb0d191d322664c8829de2",
+  "status": "WRIST_SHAFT_TENDON_CAD_AND_CONDITIONAL_REDUCED_BRAKE_SIMULATION",
+  "results": {
+    "shaft": {
+      "diameter_old_mm": 3,
+      "diameter_new_mm": 3.4,
+      "solids": 99,
+      "pose_pairs": 43659,
+      "positive_probes": 4,
+      "interferences": 0,
+      "mass_proxy_g": 11.590974918937466
+    },
+    "tendon": {
+      "solids": 103,
+      "pose_pairs_per_variant": 47277,
+      "variants": 2,
+      "interferences": 0,
+      "positive_probes_per_variant": 4,
+      "ear_thickness_mm": [
+        1.8,
+        2.4
+      ],
+      "net_bending_MPa": [
+        263.74222300024377,
+        148.35500043763716
+      ],
+      "mass_proxy_g": 12.650036165052095,
+      "remaining_15g_g": 2.3499638349479053
+    },
+    "torsion": {
+      "mesh_solves": 12,
+      "finest_mm": 0.01,
+      "assumed_torque_Nmm": 632.150873878032,
+      "peak_old_MPa": 210.93172339614205,
+      "peak_new_MPa": 136.77833146811687,
+      "reduction_pct": 35.15516335528193
+    },
+    "cad_total_pairs": 138213,
+    "step_solids_readback": 610,
+    "fault": {
+      "mixed_pass": 2184,
+      "single_pass": 182,
+      "degraded_wrist_single_pass": 182,
+      "all_pass": 2548,
+      "max_exc_rad": 0.05306700357421366,
+      "max_stop_s": 0.0412,
+      "halfstep_pass": 6,
+      "longer_pass": 6,
+      "assumed_cap_Nm": [
+        0.6,
+        1.02,
+        0.8451156,
+        0.85,
+        0.08164882487986543,
+        0.08164882487986543
+      ]
+    },
+    "compliance": {
+      "cases": 47520,
+      "table_pass": 4277,
+      "representative_length_mm": 100,
+      "stretch_mm": 0.21321081139064774,
+      "required_stroke_mm": 4.9585297366877725,
+      "required_N": 13.187111150012193
+    },
+    "verification_checks": 3520
+  },
+  "archive": {
+    "name": "CANO_Lab_R117_Wrist_Shaft_Tendon_Dynamics.zip",
+    "bytes": 3374445,
+    "sha256": "539531e00e7cbf12243af36dd7f2bde9491e070a49e7d9c1965865468335e779",
+    "manifest": 47,
+    "crc": true,
+    "library_file_id": "libfile_ff48850679b48191af901936fd54ac9c"
+  },
+  "limitations": "R116 nominal imposed positions and rigid tendon envelopes, no actual cable attachment or sheath/actuator reaction mount. Local 2D prismatic section FEM and simplified bending, no 3D notch/contact/fatigue or material qualification. R113 mass proxies and ideal brake impulses retained, no new forward trajectories or complete robot CAD. Table screen does not establish simultaneous force/stroke or dynamic response. Other four axes, real actuator, separator, valve/thermal/sealing, cable fatigue, grasp and integrated physical acceptance remain open. Test-after checks. Delta requires R99/R113/R114/R116.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
