@@ -1,0 +1,84 @@
+{
+  "project": "CANO Lab R119",
+  "upstream": "9d09e9ecd0b63fcd626d886e48cef97838ae973f",
+  "status": "R118_RESTART_REGRESSION_RESOLVED_IN_IDEAL_MODEL_AND_HIGH_TORQUE_RELEASE_CAD",
+  "results": {
+    "diagnosis": {
+      "old_cases_failed": 2,
+      "first_stop_s": 0.0122,
+      "required_axis2_Nm": 0.683,
+      "available_axis2_Nm": [
+        0.37220979,
+        0.49627972
+      ],
+      "old_ramp_s": 0.017,
+      "new_axis2_ramp_s": 0.009,
+      "timing_cases": 72,
+      "timing_pass": 58
+    },
+    "old_mass_grid": {
+      "pass": 2548,
+      "total": 2548,
+      "states": 26,
+      "max_exc_rad": 0.05940102177280426,
+      "max_first_stop_s": 0.0716,
+      "extended_pass": 18
+    },
+    "high_torque_release": {
+      "axes": [
+        1,
+        2,
+        4
+      ],
+      "solids_each": 57,
+      "independent_poses": 27,
+      "pairs": 43092,
+      "exact_pairs": 2790,
+      "interferences": 0,
+      "positive_probes": 36,
+      "step_readback_solids": 342,
+      "mass_g": [
+        18.504903172578643,
+        22.54915332637416,
+        21.187656225052482
+      ],
+      "total_five_added_brakes_g": 87.54178505410947,
+      "extra_mount_proxy_g": 16
+    },
+    "new_mass_grid": {
+      "forward_pass": 10,
+      "forward_total": 10,
+      "forward_steps": 36500,
+      "forward_max_torque_Nm": 0.7500411422579374,
+      "forward_max_error_rad": 0.046120539365020204,
+      "pass": 2548,
+      "total": 2548,
+      "states": 26,
+      "max_exc_rad": 0.052765597244704046,
+      "max_first_stop_s": 0.037,
+      "extended_pass": 16
+    },
+    "force_screen": {
+      "cases": 972,
+      "example_axis2_input_force_N": 40.47932723807855,
+      "example_input_stroke_mm": 3.84311664514631,
+      "example_net_bending_MPa": 180.6946639308794
+    },
+    "verification": {
+      "checks": 5494,
+      "source_manifest": 287,
+      "local_source_matches": 287
+    }
+  },
+  "archive": {
+    "name": "CANO_Lab_R119_Axis2_Brake_Release_Dynamics.zip",
+    "bytes": 13251454,
+    "sha256": "987ee3ebb2a343c992acb007f106c7e213683c258e4bea2af1074ffbe9ae6591",
+    "manifest": 60,
+    "crc": true,
+    "library_file_id": "libfile_757cae9fa2fc8191959ead5bc22680fb"
+  },
+  "limitations": "Ideal impulse friction brakes, sampled states, specified axis2 torque ramp not demonstrated physically. Both old and updated mass sets, no complete continuous state coverage or actual channel independence. Local rigid tendon/ferrule envelopes and prescribed poses only; CAD batch timed out at end; saved outputs and 6 STEP readbacks independently checked. Added CAD masses/inertia assume shaft-centered placement; residual mounting masses remain proxies. No actual actuator, full flexible routing, attachment qualification, material/contact FEA, spring/separator/lining qualification, common shaft failure, OEM mounting, hydraulic/valve/seals/thermal, cable fatigue, grasp contact or complete integrated robot acceptance. Test-after verification, not TDD.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
