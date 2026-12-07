@@ -1,0 +1,89 @@
+{
+  "project": "CANO Lab R118",
+  "upstream": "0b9ad5c72e51dbc6acfdab16fbe62bb33fe44fef",
+  "status": "HIGH_TORQUE_CAD_CAP_FEA_AND_UPDATED_ROBOT_DYNAMICS_PARTIAL",
+  "results": {
+    "designs": 160,
+    "analytical_cases": 116640,
+    "target_axes": [
+      1,
+      2,
+      4
+    ],
+    "minimum_torque_Nm": [
+      0.6203576269727887,
+      1.054594395249734,
+      0.8578150918427557
+    ],
+    "release_N": [
+      181.0601667731463,
+      221.68423253323982,
+      181.0601667731463
+    ],
+    "local_solids_per_candidate": 45,
+    "pairs": 59400,
+    "interferences": 0,
+    "reinforced_mass_g": [
+      15.600023199098365,
+      19.645985508011815,
+      18.284043388186017,
+      12.650036165052093,
+      12.650036165052093
+    ],
+    "total_mass_g": 78.83012442540038,
+    "forward_initial": [
+      30,
+      30
+    ],
+    "forward_reinforced": [
+      10,
+      10
+    ],
+    "forward_steps": 146000,
+    "reinforced_5g_reserve_peak_Nm": 0.7536208645705283,
+    "reinforced_error_rad": 0.04602628631371985,
+    "cap_fea": {
+      "mesh_mm": [
+        0.8,
+        0.6,
+        0.4
+      ],
+      "force_N": 221.68423253323982,
+      "old_peak_MPa": 1246.5008186990055,
+      "old_displacement_mm": 4.815186863855373,
+      "new_peak_MPa": 118.43118017156922,
+      "new_displacement_mm": 0.016502367628913547
+    },
+    "fault": {
+      "unique_states": 26,
+      "all_or_one_channel": [
+        364,
+        364
+      ],
+      "mixed_complete_motor_power_loss": [
+        310,
+        312
+      ],
+      "overall": [
+        674,
+        676
+      ],
+      "max_excursion_rad": 0.05663850559231076,
+      "max_first_stop_s": 0.0716,
+      "timing_grid": 20,
+      "robust_timing_found": false
+    },
+    "verification_checks": 1074
+  },
+  "archive": {
+    "name": "CANO_Lab_R118_High_Torque_Brakes_CAD_Dynamics.zip",
+    "bytes": 41785152,
+    "sha256": "cae2b2386b691c211944b6526f76fa719792e6c1f0c33af0115e56d4f6083864",
+    "manifest": 89,
+    "crc": true,
+    "library_file_id": "libfile_4b243c88ea3c819191c84938ff6bb8e5"
+  },
+  "limitations": "Local nominal CAD with prescribed separation, assumed material/friction/spring properties, no actuators, attachment, actual fit, axial retention or true independent shaft. CAD inertia assigned to links with assumed centered placement; spring envelopes and axis 3 prior proxies remain; mounting allowance not actual mass. Thin cap linear result invalid for large deflection; new cap displacement not converged, fixed washer proxy, base and pressure plate not analyzed. Two fault cases exhibit restart; timing scan did not solve robustly. Mixed loss tested only full motor power loss. No hydraulic/seal/thermal/cable/grasp qualification. One command timed out and missing 4 runs resumed. Test-after verification, not TDD. Delta depends on prior archives. No hardware authorization.",
+  "integrated_virtual_acceptance": false,
+  "hardware_authorized": false
+}
