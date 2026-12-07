@@ -1,0 +1,164 @@
+name: CANO public human speech quality acceptance
+on:
+  pull_request:
+    paths:
+      - 'core/cano_offline_workspace.py'
+      - '.github/workflows/cano-human-speech-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  human-speech:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_XET: '1'
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Install CPU and public fixture readers
+        run: |
+          python -m pip install --disable-pip-version-check torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --disable-pip-version-check transformers==4.57.3 safetensors==0.6.2 pyarrow==21.0.0 soundfile==0.13.1
+          python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Provision fixed model weights and public FLEURS test fixtures
+        run: |
+          python - <<'PY'
+          import hashlib,io,json,os,re,wave
+          from pathlib import Path
+          import soundfile as sf
+          import pyarrow.parquet as pq
+          from huggingface_hub import HfApi,hf_hub_download,snapshot_download
+          from core.cano_local_transcription import model_spec,MODEL_FILES
+          root=Path(os.environ["RUNNER_TEMP"])/"human-speech"
+          root.mkdir()
+          models={}
+          for profile in ("tiny","small","medium"):
+              model,revision,_,_=model_spec(profile)
+              models[profile]=snapshot_download(model,revision=revision,allow_patterns=list(MODEL_FILES))
+          # Read immutable converted parquet revision resolved once before evaluation.
+          # No example is selected using model predictions or reference content.
+          api=HfApi()
+          dataset="google/fleurs"
+          revision=api.dataset_info(dataset,revision="refs/convert/parquet").sha
+          assert re.fullmatch(r"[0-9a-f]{40}",revision)
+          files=api.list_repo_files(dataset,repo_type="dataset",revision=revision)
+          cases=[]
+          for language,config in (("tr","tr_tr"),("en","en_us")):
+              candidates=sorted(p for p in files if p.startswith(config+"/test/") and p.endswith(".parquet"))
+              assert candidates, "Missing public test parquet"
+              filename=candidates[0]
+              source=Path(hf_hub_download(dataset,filename,repo_type="dataset",revision=revision))
+              assert 0<source.stat().st_size<600*1024*1024
+              with source.open("rb") as handle:
+                  parquet_sha=hashlib.file_digest(handle,"sha256").hexdigest()
+              pf=pq.ParquetFile(source)
+              count=0
+              for batch in pf.iter_batches(batch_size=8,columns=["id","audio","raw_transcription"]):
+                  for row in batch.to_pylist():
+                      audio=row["audio"]
+                      if not audio.get("bytes"):
+                          raise ValueError("Missing original audio bytes")
+                      data,rate=sf.read(io.BytesIO(audio["bytes"]),dtype="int16",always_2d=True)
+                      if rate!=16000 or data.shape[1]!=1 or not 1600<=len(data)<=480000:
+                          continue
+                      out=io.BytesIO()
+                      with wave.open(out,"wb") as w:
+                          w.setnchannels(1);w.setsampwidth(2);w.setframerate(16000)
+                          w.writeframes(data.astype("<i2").tobytes())
+                      raw=out.getvalue()
+                      local=root/f"{language}-{count}.wav"
+                      local.write_bytes(raw)
+                      cases.append({"language":language,"reference":row["raw_transcription"],
+                            "id":row["id"],"dataset":dataset,"revision":revision,"file":filename,
+                            "parquet_sha256":parquet_sha,"source_audio_sha256":hashlib.sha256(audio["bytes"]).hexdigest(),
+                            "input_sha256":hashlib.sha256(raw).hexdigest(),"local":str(local)})
+                      count+=1
+                      if count==3: break
+                  if count==3: break
+              assert count==3
+          assert len(cases)==6
+          (root/"manifest.json").write_text(json.dumps({"models":models,"cases":cases},ensure_ascii=False))
+          print("CANO_HUMAN_FIXTURE_MANIFEST="+json.dumps([{k:v for k,v in c.items() if k!="local"} for c in cases],ensure_ascii=False),flush=True)
+          PY
+      - name: Actual human-read audio, offline paired inference and real owner route
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          python - <<'PY'
+          import gc,hashlib,json,os
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from unittest.mock import patch
+          import torch
+          from streamlit.testing.v1 import AppTest
+          from core.agent_colony import AgentColony
+          from core.cano_asr_quality import evaluate_pairs,word_error_counts
+          from core.cano_local_transcription import transcribe
+          torch.set_num_threads(2)
+          root=Path(os.environ["RUNNER_TEMP"])/"human-speech"
+          manifest=json.loads((root/"manifest.json").read_text())
+          models=manifest["models"]
+          cases=manifest["cases"]
+          rows=[]
+          last={}
+          for case in cases:
+              language=case["language"]
+              raw=Path(case["local"]).read_bytes()
+              assert hashlib.sha256(raw).hexdigest()==case["input_sha256"]
+              baseline=transcribe(raw,language,model_dir=Path(models["tiny"]))
+              gc.collect()
+              profile="medium" if language=="tr" else "small"
+              candidate=transcribe(raw,language,model_dir=Path(models[profile]),profile=profile)
+              gc.collect()
+              assert baseline["provider_calls"]==candidate["provider_calls"]==0
+              assert not candidate["audio_transmitted"] and not candidate["transcription_verified"]
+              rows.append({"language":language,"reference":case["reference"],"baseline":baseline["text"],"candidate":candidate["text"]})
+              last[language]=(raw,candidate)
+              print("CANO_HUMAN_CASE="+json.dumps({"id":case["id"],"language":language,"profile":profile,
+                    "input_sha256":case["input_sha256"],"baseline":baseline["text"],"candidate":candidate["text"],
+                    "baseline_counts":word_error_counts(case["reference"],baseline["text"]),
+                    "candidate_counts":word_error_counts(case["reference"],candidate["text"])},ensure_ascii=False),flush=True)
+          report=evaluate_pairs(rows)
+          report.update({"dataset":"google/fleurs","revision":cases[0]["revision"],"split":"test",
+              "actual_inferences":12,"human_read_speech":True,"general_accuracy_certified":False})
+          print("CANO_HUMAN_QUALITY_REPORT="+json.dumps(report,sort_keys=True),flush=True)
+          os.environ.update({"CANO_OWNER_PROOF_MODE":"required","CANO_LOCAL_ASR_ENABLED":"1","CANO_LOCAL_ASR_PROFILE":"bilingual",
+              "CANO_LOCAL_ASR_SMALL_DIR":models["small"],"CANO_LOCAL_ASR_MEDIUM_DIR":models["medium"]})
+          owner="oidc_"+"a"*64
+          with TemporaryDirectory() as tmp:
+              db=Path(tmp)/"fixture.sqlite"
+              c=AgentColony(db); agent=c.create_founder("Fixture","isolated")
+              before=db.read_bytes()
+              source=("import streamlit as st\n"
+                      "from core.agent_colony import AgentColony\n"
+                      "from core.cano_offline_workspace import render_offline_workspace\n"
+                      f"c=AgentColony({str(db)!r})\n"
+                      f"render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get('owner',{owner!r}))\n")
+              with patch.object(AgentColony,"run",side_effect=AssertionError("remote provider called")) as provider:
+                  app=AppTest.from_string(source,default_timeout=120).run()
+                  app.selectbox[0].select("Yerel konuşma tanıma").run()
+                  for language in ("tr","en"):
+                      raw,expected=last[language]
+                      app.selectbox[1].select(language)
+                      app.file_uploader[0].set_value(("public.wav",raw,"audio/wav"))
+                      app.button[0].click().run()
+                      assert not app.exception and not app.error
+                      assert json.loads(app.json[0].value)==expected
+                  app.session_state["owner"]="oidc_"+"b"*64
+                  app.run()
+                  assert not app.json
+                  provider.assert_not_called()
+              assert db.read_bytes()==before
+          print("CANO_HUMAN_OWNER_ROUTE_PASS: two actual UI inferences equal direct results; owner isolation",flush=True)
+          if not report["quality_gate"]:
+              raise SystemExit("Human-read sample quality gate not met; no promotion")
+          PY
