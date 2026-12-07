@@ -48,3 +48,58 @@ class LocalVoiceTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     m.synthesize("Merhaba","tr",160,executable=exe)
             run.assert_not_called()
+
+
+class LocalVoicePanelTests(unittest.TestCase):
+    def test_explicit_owner_opt_in_and_no_automatic_synthesis(self):
+        import os
+        from unittest.mock import patch
+        from streamlit.testing.v1 import AppTest
+        from core.agent_colony import AgentColony
+        with TemporaryDirectory() as tmp:
+            db=Path(tmp)/"fixture.sqlite"
+            executable=Path(tmp)/"espeak-ng"
+            executable.write_bytes(b"fixture")
+            c=AgentColony(db); a=c.create_founder("Fixture","isolated")
+            before=db.read_bytes()
+            owner="oidc_"+"a"*64
+            app=AppTest.from_string(f"""
+import streamlit as st
+from core.agent_colony import AgentColony
+from core.cano_offline_workspace import render_offline_workspace
+c=AgentColony({str(db)!r})
+render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner",{owner!r}))
+""")
+            label="Yerel ses üretimi"
+            with patch.dict(os.environ,{"CANO_OWNER_PROOF_MODE":"required",
+                           "CANO_LOCAL_VOICE_ENABLED":"1","CANO_LOCAL_VOICE_EXECUTABLE":str(executable)}), \
+                 patch("core.cano_local_voice.synthesize",return_value=b"fixture-audio") as synth, \
+                 patch("core.cano_local_voice.inspect_wav",return_value={"provider_calls":0,"frames":100}), \
+                 patch.object(AgentColony,"run",side_effect=AssertionError("provider called")) as provider:
+                app.run()
+                self.assertIn(label,app.selectbox[0].options)
+                app.selectbox[0].select(label).run()
+                self.assertFalse(app.exception)
+                synth.assert_not_called()
+                app.text_area[0].set_value("Merhaba CANO")
+                app.button[0].click().run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertFalse(app.error)
+                synth.assert_called_once_with("Merhaba CANO","tr",160,executable=executable)
+                self.assertEqual(len(app.get("audio")),1)
+                app.session_state["owner"]="oidc_"+"b"*64
+                app.run()
+                self.assertFalse(app.get("audio"))
+                app.selectbox[0].select(label).run()
+                app.button[0].click().run()
+                self.assertTrue(app.error)
+                self.assertEqual(synth.call_count,1)
+                app.session_state["owner"]="unverified"
+                app.run()
+                self.assertNotIn(label,app.selectbox[0].options)
+                app.session_state["owner"]=owner
+                with patch.dict(os.environ,{"CANO_LOCAL_VOICE_ENABLED":"0"}):
+                    app.run()
+                    self.assertNotIn(label,app.selectbox[0].options)
+                provider.assert_not_called()
+            self.assertEqual(db.read_bytes(),before)
