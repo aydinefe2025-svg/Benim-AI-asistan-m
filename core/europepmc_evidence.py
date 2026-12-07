@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from xml.parsers import expat
 from datetime import datetime, timezone
 from urllib.parse import urlencode
-from urllib.error import URLError
+from urllib.error import URLError, HTTPError
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 
@@ -315,6 +315,15 @@ def _ncbi_full_text(doi, get, query, base, *, expected_pmcid=None):
                 status="full_text_excerpt", excerpt=excerpt)
 
 
+def _fallback_eligible(exc):
+    # Temporary upstream service failures permit an independently checked
+    # public source. Authentication/authorization and not-found do not.
+    if isinstance(exc, HTTPError):
+        return exc.code in (429, 500, 502, 503, 504)
+    return isinstance(exc, TimeoutError) or (
+        isinstance(exc, URLError) and isinstance(exc.reason, TimeoutError))
+
+
 def read_publication_evidence(doi, *, fetch=None, query=""):
     """Return a bounded source excerpt with evidence type and non-verified flag."""
     if (not isinstance(doi, str) or doi != doi.strip()
@@ -333,8 +342,7 @@ def read_publication_evidence(doi, *, fetch=None, query=""):
     try:
         raw = get(search)
     except (TimeoutError, URLError) as exc:
-        if not (isinstance(exc, TimeoutError) or
-                isinstance(exc, URLError) and isinstance(exc.reason, TimeoutError)):
+        if not _fallback_eligible(exc):
             raise
         return _ncbi_full_text(doi, get, query, base)
     if not isinstance(raw, (bytes, bytearray)) or len(raw) > MAX_BYTES:
@@ -358,9 +366,7 @@ def read_publication_evidence(doi, *, fetch=None, query=""):
         try:
             excerpt = _xml_excerpt(get(url), query=query, expected_doi=doi)
         except (TimeoutError, URLError) as exc:
-            timed_out = isinstance(exc, TimeoutError) or (
-                isinstance(exc, URLError) and isinstance(exc.reason, TimeoutError))
-            if timed_out:
+            if _fallback_eligible(exc):
                 try:
                     return _ncbi_full_text(doi, get, query, base, expected_pmcid=pmcid)
                 except (OSError, ValueError, ET.ParseError):
