@@ -11,7 +11,7 @@ permissions:
 jobs:
   real-comparison:
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 20
     env:
       HF_HUB_DISABLE_TELEMETRY: '1'
       HF_HUB_DISABLE_XET: '1'
@@ -38,7 +38,7 @@ jobs:
           from huggingface_hub import snapshot_download
           from core.cano_local_transcription import model_spec,MODEL_FILES
           roots={}
-          for profile in ("tiny","small"):
+          for profile in ("tiny","small","medium"):
               model,revision,digest,_=model_spec(profile)
               roots[profile]=snapshot_download(model,revision=revision,allow_patterns=list(MODEL_FILES))
           (Path(os.environ["RUNNER_TEMP"])/"cano-asr-roots.json").write_text(json.dumps(roots))
@@ -83,7 +83,7 @@ jobs:
           assert hashlib.sha256(cases[0][2]).hexdigest()=="bf41620d5f5faad6fa6d166f7614ab81dbbb302bf034d0c487c36efa860d7b6d"
           assert hashlib.sha256(cases[1][2]).hexdigest()=="ee93fb1dbb7e7c8715c339e61904d2fe5319f6d33cb6b1b1d184e8f2b747a49b"
           results={}
-          for profile in ("tiny","small"):
+          for profile in ("tiny","small","medium"):
               values=[]
               for language,reference,raw in cases:
                   first=transcribe(raw,language,model_dir=Path(roots[profile]),profile=profile)
@@ -98,11 +98,15 @@ jobs:
                         "reference":reference,"output":first["text"],"word_errors":errors,
                         "reference_words":n,"input_sha256":hashlib.sha256(raw).hexdigest()},ensure_ascii=False,sort_keys=True),flush=True)
               results[profile]=values
+          # Predeclared routing: English Small, Turkish Medium; no per-case oracle.
           rows=[{"language":language,"reference":reference,
-                 "baseline":results["tiny"][i],"candidate":results["small"][i]}
+                 "baseline":results["tiny"][i],"candidate":results["medium" if language=="tr" else "small"][i]}
                 for i,(language,reference,_) in enumerate(cases)]
           report=evaluate_pairs(rows)
-          report.update({"actual_inferences":24,"synthetic_audio_only":True,
+          report["all_medium"]=evaluate_pairs([{"language":language,"reference":reference,
+               "baseline":results["tiny"][i],"candidate":results["medium"][i]}
+              for i,(language,reference,_) in enumerate(cases)])
+          report.update({"actual_inferences":36,"language_route":{"tr":"medium","en":"small"},"synthetic_audio_only":True,
                          "human_speech_verified":False,"production_activation":False,
                          "revisions":{p:model_spec(p)[1] for p in results}})
           print("CANO_ASR_QUALITY_REPORT="+json.dumps(report,sort_keys=True),flush=True)
