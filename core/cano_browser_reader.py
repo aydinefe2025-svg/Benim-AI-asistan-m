@@ -52,9 +52,15 @@ def _render(raw):
         try:
             context=browser.new_context(java_script_enabled=False,offline=True,
                 service_workers="block",accept_downloads=False)
-            blocked=[]
+            counts={"attempts":0,"responses":0,"finished":0,"blocked":0}
+            def count_http(key,url):
+                if url.lower().startswith(("http://","https://")):
+                    counts[key]+=1
+            context.on("request",lambda request:count_http("attempts",request.url))
+            context.on("response",lambda response:count_http("responses",response.url))
+            context.on("requestfinished",lambda request:count_http("finished",request.url))
             def deny(route):
-                blocked.append(1)
+                count_http("blocked",route.request.url)
                 route.abort()
             context.route("**/*",deny)
             page=context.new_page()
@@ -67,7 +73,10 @@ def _render(raw):
             title=page.title()[:300]
             body=page.locator("body").inner_text(timeout=5000)[:MAX_TEXT]
             hrefs=page.locator("a[href]").evaluate_all("(nodes) => nodes.slice(0,200).map(n => n.getAttribute('href'))")
-            return title,body,hrefs,len(blocked)
+            context.close()
+            if counts["responses"] or counts["finished"]:
+                raise ValueError("Browser isolation HTTP event detected")
+            return title,body,hrefs,counts
         finally:
             browser.close()
 
@@ -92,7 +101,7 @@ def read_public_page(source):
     raw=_fetch(url)
     if type(raw) is not bytes or not 1<=len(raw)<=MAX_HTML:
         raise ValueError("Invalid bounded HTML")
-    title,body,hrefs,blocked=_render(raw)
+    title,body,hrefs,counts=_render(raw)
     links=[]
     for href in hrefs:
         link=_safe_link(url,href)
@@ -102,5 +111,11 @@ def read_public_page(source):
             break
     return {"source":source,"url":url,"title":title,"text":body,"links":links,
             "html_sha256":hashlib.sha256(raw).hexdigest(),"html_bytes":len(raw),
-            "browser_network_requests":0,"blocked_browser_requests":blocked,
+            # Counts describe observed Chromium HTTP(S) context events,
+            # not the separate bounded source fetch or OS-level traffic.
+            "browser_network_requests":counts["finished"],
+            "browser_http_attempts":counts["attempts"],
+            "browser_http_responses":counts["responses"],
+            "blocked_browser_requests":counts["blocked"],
+            "browser_network_measurement":"chromium_context_events",
             "claim_verified":False,"execution_authorized":False}
