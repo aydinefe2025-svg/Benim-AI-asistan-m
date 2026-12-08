@@ -40,6 +40,26 @@ class LocalVoiceTests(unittest.TestCase):
             with self.subTest(length=len(bad)),self.assertRaises(ValueError):
                 m.inspect_wav(bad)
 
+    def test_windows_portable_voice_uses_trusted_sibling_data(self):
+        m=self.module()
+        from unittest.mock import patch
+        with TemporaryDirectory() as tmp:
+            executable=Path(tmp)/"espeak-ng.exe"
+            executable.write_bytes(b"fixture")
+            (Path(tmp)/"espeak-ng-data").mkdir()
+            def run(argv, **kwargs):
+                self.assertIn("--path="+tmp,argv)
+                self.assertEqual(kwargs["input"],b"Hello CANO")
+                self.assertFalse(kwargs["shell"])
+                with wave.open(argv[argv.index("-w")+1],"wb") as stream:
+                    stream.setnchannels(1)
+                    stream.setsampwidth(2)
+                    stream.setframerate(22050)
+                    stream.writeframes(b"\x01\x00"*200)
+            with patch("subprocess.run",side_effect=run):
+                audio=m.synthesize("Hello CANO","en",150,executable=executable)
+                self.assertEqual(m.inspect_wav(audio)["frames"],200)
+
     def test_invalid_binary_path_never_runs(self):
         m=self.module()
         from unittest.mock import patch
