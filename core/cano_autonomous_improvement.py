@@ -2,7 +2,8 @@
 
 The cycle generates one reusable lesson, tests it beside current approved memory
 on a fixed human-labeled suite, and records only a pending proposal when it
-improves every measured case set. It never changes model weights or activates
+improves both sets, or improves one while preserving a saturated perfect control.
+It never changes model weights or activates
 the candidate automatically.
 """
 from __future__ import annotations
@@ -168,9 +169,19 @@ def evaluate_lesson_candidate(
         and measured["delta"] > 0
         and not measured["regressed_case_ids"]
     )
+    ceiling_preserved = (
+        measured["comparison_reliable"]
+        and measured["reproducible"]["baseline"]
+        and measured["reproducible"]["candidate"]
+        and measured["baseline"].passed == measured["baseline"].total
+        and measured["candidate"].passed == measured["candidate"].total
+        and all(metrics["failed_calls"] == 0 for metrics in measured["repeat_metrics"].values())
+        and not measured["regressed_case_ids"]
+    )
     return {
         **measured,
         "eligible": eligible,
+        "ceiling_preserved": ceiling_preserved,
         "model_weights_updated": False,
         "candidate_activated": False,
     }
@@ -236,6 +247,7 @@ def run_bounded_improvement_cycle(
             "failure_type": _safe_failure_type(exc), "failure_stage": "review",
         }
     feedback_id = None
+    learning_gate = "no_gain"
     failure_stage = "candidate_or_benchmark"
     try:
         lesson = generate_lesson_candidate(review, client=client, model=model)
@@ -245,12 +257,18 @@ def run_bounded_improvement_cycle(
                 dataset_ref=dataset_ref, candidate_task=task,
             )
             check()
-            if measured["eligible"] and holdout is not None:
+            if (measured["eligible"] or measured["ceiling_preserved"]) and holdout is not None:
                 held = evaluate_lesson_candidate(
                     colony, author_id, lesson, holdout, client=client, model=model,
                     dataset_ref=holdout_dataset_ref, candidate_task=task,
                 )
-            if measured["eligible"] and held is not None and held["eligible"]:
+            if held is not None:
+                if measured["eligible"] and held["eligible"]:
+                    learning_gate = "two_suite_gain_v1"
+                elif ((measured["eligible"] and held["ceiling_preserved"])
+                      or (measured["ceiling_preserved"] and held["eligible"])):
+                    learning_gate = "gain_with_saturated_control_v2"
+            if learning_gate != "no_gain":
                 evidence = (
                     f"benchmark_sha256={measured['benchmark_sha256']}; "
                     f"candidate={measured['candidate'].passed}/{measured['candidate'].total}; "
@@ -262,7 +280,7 @@ def run_bounded_improvement_cycle(
                     f"candidate_both_passes={measured['repeat_metrics']['candidate']['both_passes_passed']}/{measured['candidate'].total}; "
                     f"holdout_baseline_both_passes={held['repeat_metrics']['baseline']['both_passes_passed']}/{held['baseline'].total}; "
                     f"holdout_candidate_both_passes={held['repeat_metrics']['candidate']['both_passes_passed']}/{held['candidate'].total}; "
-                    f"regressions=0; model={model}; review={review['id']}"
+                    f"regressions=0; learning_gate={learning_gate}; model={model}; review={review['id']}"
                 )
                 failure_stage = "proposal_save"
                 feedback_id = colony.feedback(
@@ -288,6 +306,7 @@ def run_bounded_improvement_cycle(
         "status": ("review_pending" if feedback_id else
                    "holdout_required" if measured["eligible"] and holdout is None else
                    "not_improved"),
+        "learning_gate": learning_gate,
         "review_id": review["id"],
         "lesson": lesson,
         "feedback_id": feedback_id,
@@ -304,6 +323,7 @@ def run_bounded_improvement_cycle(
             "repeat_metrics": measured["repeat_metrics"],
             "repeat_delta": measured["repeat_delta"],
             "comparison_reliable": measured["comparison_reliable"],
+            "ceiling_preserved": measured["ceiling_preserved"],
         },
         "provider_calls_max": call_cap,
         "model_weights_updated": False,
@@ -321,6 +341,7 @@ def run_bounded_improvement_cycle(
         "repeat_metrics": held["repeat_metrics"],
         "repeat_delta": held["repeat_delta"],
         "comparison_reliable": held["comparison_reliable"],
+        "ceiling_preserved": held["ceiling_preserved"],
     } if held is not None else None)
     return safe_result
 
