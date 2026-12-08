@@ -168,7 +168,7 @@ class AgentColony:
                         role.strip(), instructions.strip(), "active", now()))
         return child_id
 
-    def grow_specialists(self, *, approved=False, batch_size=3):
+    def grow_specialists(self, *, approved=False, batch_size=3, roles=None):
         """Create missing bounded specialist roles; never spawn unrestricted processes.
 
         Repeat calls are idempotent by role. Growth requires an explicit
@@ -186,6 +186,13 @@ class AgentColony:
             ("risk-auditor", "Identify security, cost, privacy and reliability risks."),
             ("quality-editor", "Improve clarity without changing factual meaning."),
         )
+        if roles is not None:
+            available = dict(specs)
+            if (type(roles) is not tuple or not roles
+                    or any(type(role) is not str or role not in available for role in roles)
+                    or len(set(roles)) != len(roles)):
+                raise ValueError("Invalid specialist role selection")
+            specs = tuple((role, available[role]) for role in roles)
         created = []
         # One write transaction covers detection, quota and inserts. Without it,
         # concurrent UI sessions could each observe a missing specialist and
