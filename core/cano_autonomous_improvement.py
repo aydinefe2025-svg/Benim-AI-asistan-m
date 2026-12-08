@@ -385,7 +385,9 @@ def run_owner_colony_cycle(
     if founder is None:
         raise RuntimeError("Active research founder required")
     author_id = founder["id"]
-    created = colony.grow_specialists(approved=True, batch_size=3)
+    created = colony.grow_specialists(
+        approved=True, batch_size=3,
+        roles=("evidence-reviewer", "research-planner", "quality-editor"))
     checkpoint()
     with colony._db() as db:
         reviewer = db.execute(
