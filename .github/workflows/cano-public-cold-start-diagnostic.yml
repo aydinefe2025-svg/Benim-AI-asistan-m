@@ -1,0 +1,35 @@
+name: CANO public cold-start diagnostic
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/cano-public-cold-start-diagnostic.yml']
+permissions: {}
+jobs:
+  public-health:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Bounded HTTPS readiness and root probe (no credentials)
+        shell: bash
+        run: |
+          set -eu
+          base=https://benim-ai-asistan-streamlit.onrender.com
+          started=$SECONDS
+          ready=0
+          for attempt in 1 2 3 4 5 6; do
+            code=$(curl --silent --show-error --proto '=https' --connect-timeout 5 --max-time 20 -o /tmp/cano-health-body -w '%{http_code}' "$base/_stcore/health" 2>/dev/null) || code=000
+            printf 'attempt=%s elapsed_seconds=%s http=%s\n' "$attempt" "$((SECONDS-started))" "$code"
+            if [ "$code" = 200 ] && [ "$(cat /tmp/cano-health-body)" = ok ]; then
+              ready=1
+              break
+            fi
+            if [ "$attempt" != 6 ]; then sleep 5; fi
+          done
+          if [ "$ready" != 1 ]; then
+            echo CANO_PUBLIC_HEALTH_FAILED
+            exit 1
+          fi
+          code=$(curl --silent --show-error --proto '=https' --connect-timeout 5 --max-time 20 -o /dev/null -w '%{http_code}' "$base/" 2>/dev/null) || code=000
+          printf 'root_http=%s\n' "$code"
+          test "$code" = 200
+          echo CANO_PUBLIC_HEALTH_OK
