@@ -59,10 +59,15 @@ def synthesize(text, language, speed, *, executable):
     # The operator controls the executable path; no user widget can change it.
     # Avoid passing service credentials to the child process.
     env={k:os.environ[k] for k in ("SystemRoot","WINDIR","LANG","LC_ALL","TMP","TEMP") if k in os.environ}
+    # Portable Windows eSpeak builds can default to a Unix data directory.
+    # Only the trusted executable's own sibling data directory is eligible.
+    data_args = []
+    if path.name.lower() == "espeak-ng.exe" and (path.parent / "espeak-ng-data").is_dir():
+        data_args = ["--path=" + str(path.parent)]
     with TemporaryDirectory(prefix="cano-voice-") as tmp:
         output=Path(tmp)/"speech.wav"
         try:
-            subprocess.run([str(path),"-v",VOICES[language],"-s",str(speed),"-b","1","-w",str(output),"--stdin"],
+            subprocess.run([str(path),*data_args,"-v",VOICES[language],"-s",str(speed),"-b","1","-w",str(output),"--stdin"],
                            input=text.encode("utf-8"),stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
                            shell=False,timeout=20,check=True,env=env,cwd=tmp)
             if not output.is_file() or output.stat().st_size > MAX_WAV:
