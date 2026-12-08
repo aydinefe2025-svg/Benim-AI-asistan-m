@@ -32,6 +32,8 @@ jobs:
                   print('WORKER_DB_TLS_REQUIRED')
                   raise SystemExit(1)
               with psycopg.connect(dsn, connect_timeout=10,
+                                   sslmode='verify-full',
+                                   sslrootcert='/etc/ssl/certs/ca-certificates.crt',
                                    options='-c default_transaction_read_only=on') as conn:
                   row = conn.execute("SELECT current_user, current_database(), current_setting('transaction_read_only'), 1").fetchone()
                   if row != ('cano_autodev_worker', 'assistant_pg', 'on', 1):
