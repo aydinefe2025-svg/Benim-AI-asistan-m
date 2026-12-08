@@ -697,9 +697,14 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
                             AgentReviewLoop(colony).get(result["review_id"])
                             if result.get("review_id") else None)
                         if result["status"] == "review_pending":
-                            st.success(
-                                "Aday her iki test takımında iyileşme gösterdi; yalnızca inceleme "
-                                "bekleyen ders olarak kaydedildi.")
+                            if result.get("learning_gate") == "gain_with_saturated_control_v2":
+                                st.info("Bir test takımında ölçülen iyileşme, diğerinde tam puan "
+                                        "korundu; iki takımda ayrı ayrı kazanç kanıtlanmadı. "
+                                        "Ders yalnızca inceleme için kaydedildi.")
+                            else:
+                                st.success(
+                                    "Aday her iki test takımında iyileşme gösterdi; yalnızca inceleme "
+                                    "bekleyen ders olarak kaydedildi.")
                         elif result["status"] == "blocked":
                             if result.get("review_id"):
                                 message = ("Döngü tamamlanamadı; biten inceleme arşivlendi, "
