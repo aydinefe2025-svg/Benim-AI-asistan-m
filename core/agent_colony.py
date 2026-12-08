@@ -693,6 +693,21 @@ class AgentColony:
             raise RuntimeError("Empty model response")
         if len(output) > 12000:
             raise RuntimeError("Model response exceeds review storage limit")
+        # Honor an explicitly requested lowercase binary output contract.
+        # Formatting only: never infer a verdict, extract one from prose,
+        # translate a token, or change its truth value.
+        if not internal_review:
+            english = re.search(r"(?i:\\b(?:return|write|answer)\\s+only\\s+)(yes or no|no or yes)\\s*[.!]?\\s*$", task)
+            turkish = re.search(r"(?i:\\b(?:yalnızca|yalnız|sadece)\\s+)(evet veya hayır|hayır veya evet)(?i:\\s+yaz)\\s*[.!]?\\s*$", task)
+            token = re.fullmatch(r"\\s*([^\\s.!?]+)\\.?\\s*", output)
+            if token and english:
+                value = token.group(1).lower()
+                if value in ("yes", "no"):
+                    output = value
+            elif token and turkish:
+                value = token.group(1).replace("I", "ı").replace("İ", "i").lower()
+                if value in ("evet", "hayır"):
+                    output = value
         # Only render a fully matched, arithmetically consistent integer
         # equation for an explicit integer-only request. This checks the
         # equation, not the truth or relevance of its operands to the task.
