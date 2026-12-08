@@ -155,7 +155,8 @@ class CollaborativeMission:
         if "research" not in roles or "evidence-reviewer" not in roles:
             raise RuntimeError("Founder and evidence-reviewer are required")
         return (roles.get("research-planner", roles["research"]),
-                roles["research"], roles["evidence-reviewer"])
+                roles["research"], roles["evidence-reviewer"],
+                roles.get("quality-editor", roles["research"]))
 
     def execute(self, task, *, client, model, source_lookup=None, on_checkpoint=None,
                 mission_id=None):
@@ -235,7 +236,7 @@ class CollaborativeMission:
         if not synthesis_needs_repair(original):
             raise RuntimeError("Synthesis is not eligible for a single-stage repair")
         stages = original["stages"]
-        researcher_id = self._agents()[1]
+        researcher_id = self._agents()[3]
         prompt = (
             "Kesilen yalnızca dördüncü (synthesis) model metnini yeniden yaz. "
             "Planlama, araştırma ve eleştiri aşamalarını tekrar çalışma. "
@@ -384,7 +385,7 @@ class CollaborativeMission:
         self.last_failure = None
         self.last_failure_checkpoint_verified = None
         try:
-            planner, researcher, reviewer = self._agents()
+            planner, researcher, reviewer, synthesizer = self._agents()
             record = self.get(mission_id)
             if record["status"] != "running":
                 raise RuntimeError("Mission is not running")
@@ -431,7 +432,7 @@ class CollaborativeMission:
                               "bir öneridir. Hedef: " + task
                               + "\nDraft:\n" + stages[1]["output"][:6000])
                 else:
-                    agent_id = researcher
+                    agent_id = synthesizer
                     prompt = ("Kullanıcıya verilecek nihai taslağı üret. İlk paragraf doğrudan "
                               "sonucu söylesin. Ardından görev için gereken somut bulguları ve "
                               "uygulanabilir adımları ver; her adımın doğrulama ölçütünü yaz. "
