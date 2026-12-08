@@ -323,3 +323,86 @@ def run_bounded_improvement_cycle(
         "comparison_reliable": held["comparison_reliable"],
     } if held is not None else None)
     return safe_result
+
+
+def run_owner_colony_cycle(
+    colony, task, cases_json, dataset_ref, *, holdout_cases_json,
+    holdout_dataset_ref, client, model, checkpoint, approved=False,
+):
+    """One owner-authorized growth, collaborative mission and measured learning run.
+
+    The caller must supply an authenticated, verified persistence checkpoint.
+    No process spawning, scheduled repetition, tool grants, code changes, or
+    automatic promotion of a candidate lesson. At most 3 specialist records
+    and 48 logical model invocations per explicitly authorized cycle.
+    """
+    if approved is not True:
+        raise PermissionError("Explicit owner cycle authorization required")
+    if not callable(checkpoint) or not callable(getattr(client, "chat", None)):
+        raise ValueError("Verified checkpoint and configured model client required")
+    # Validate both independent fixed suites before any mutation or model calls.
+    if not isinstance(task, str) or not task.strip() or len(task) > 1200:
+        raise ValueError("Task must contain 1 to 1,200 characters")
+    for label in (dataset_ref, holdout_dataset_ref):
+        if not isinstance(label, str) or not label.strip() or len(label) > 120:
+            raise ValueError("Benchmark label/version is required")
+        _reject_obvious_sensitive_text(label)
+    if dataset_ref.strip() == holdout_dataset_ref.strip():
+        raise ValueError("Distinct holdout dataset label required")
+    if not isinstance(model, str) or not model.strip():
+        raise ValueError("Model identifier required")
+    _reject_obvious_sensitive_text(task)
+    _reject_obvious_sensitive_text(model)
+    primary = parse_memory_benchmark_cases(cases_json, max_cases=5)
+    held = parse_memory_benchmark_cases(holdout_cases_json, max_cases=5)
+    if len(primary) != 5 or len(held) != 5:
+        raise ValueError("Two distinct five-case suites required")
+    if ({benchmark_prompt_identity(c.prompt) for c in primary}
+            & {benchmark_prompt_identity(c.prompt) for c in held}):
+        raise ValueError("Holdout prompts overlap primary suite")
+    for suite in (primary, held):
+        reject_deterministic_memory_cases(suite)
+        for case in suite:
+            _reject_obvious_sensitive_text(case.case_id + "\n" + case.prompt + "\n" + case.expected)
+
+    from core.collaborative_mission import CollaborativeMission
+
+    class BoundedClient:
+        calls = 0
+        def chat(self, model_name, system, prompt):
+            if self.calls >= 48:
+                raise RuntimeError("Owner cycle model invocation budget exhausted")
+            self.calls += 1
+            return client.chat(model_name, system, prompt)
+
+    bounded = BoundedClient()
+    # Refuse stale or missing account persistence before growth or provider use.
+    checkpoint()
+    with colony._db() as db:
+        founder = db.execute(
+            "SELECT id FROM colony_agents WHERE role='research' AND generation=0 AND state='active' ORDER BY id LIMIT 1"
+        ).fetchone()
+    if founder is None:
+        raise RuntimeError("Active research founder required")
+    author_id = founder["id"]
+    created = colony.grow_specialists(approved=True, batch_size=3)
+    checkpoint()
+    with colony._db() as db:
+        reviewer = db.execute(
+            "SELECT id FROM colony_agents WHERE role='evidence-reviewer' AND state='active' ORDER BY generation,id LIMIT 1"
+        ).fetchone()
+    if reviewer is None:
+        raise RuntimeError("Active evidence reviewer required; existing quota preserved")
+    mission = CollaborativeMission(colony).execute(
+        task, client=bounded, model=model, on_checkpoint=checkpoint)
+    checkpoint()
+    if mission.get("status") != "review_pending" or len(mission.get("stages", ())) != 4:
+        return {"status": "blocked", "created": created, "mission": mission,
+                "improvement": None, "model_invocations": bounded.calls}
+    result = run_bounded_improvement_cycle(
+        colony, author_id, reviewer["id"], task, cases_json, dataset_ref,
+        client=bounded, model=model, holdout_cases_json=holdout_cases_json,
+        holdout_dataset_ref=holdout_dataset_ref)
+    checkpoint()
+    return {"status": result["status"], "created": created, "mission": mission,
+            "improvement": result, "model_invocations": bounded.calls}
