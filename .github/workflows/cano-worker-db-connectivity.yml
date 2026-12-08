@@ -1,0 +1,44 @@
+name: CANO read-only worker database connection
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  connectivity:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Install PostgreSQL client
+        run: python -m pip install 'psycopg[binary]>=3.2,<4'
+      - name: Verify worker database identity in read-only transaction
+        env:
+          CANO_AUTODEV_DATABASE_URL: ${{ secrets.CANO_AUTODEV_DATABASE_URL }}
+        shell: bash
+        run: |
+          python - <<'PYTHON'
+          import os
+          import psycopg
+
+          dsn = os.getenv('CANO_AUTODEV_DATABASE_URL', '')
+          if not dsn:
+              print('WORKER_DB_SECRET_MISSING')
+              raise SystemExit(1)
+          try:
+              mode = psycopg.conninfo.conninfo_to_dict(dsn).get('sslmode')
+              if mode not in ('require', 'verify-ca', 'verify-full'):
+                  print('WORKER_DB_TLS_REQUIRED')
+                  raise SystemExit(1)
+              with psycopg.connect(dsn, connect_timeout=10,
+                                   options='-c default_transaction_read_only=on') as conn:
+                  row = conn.execute("SELECT current_user, current_database(), current_setting('transaction_read_only'), 1").fetchone()
+                  if row != ('cano_autodev_worker', 'assistant_pg', 'on', 1):
+                      print('WORKER_DB_IDENTITY_OR_READONLY_MISMATCH')
+                      raise SystemExit(1)
+          except Exception:
+              print('WORKER_DB_CONNECTION_FAILED')
+              raise SystemExit(1) from None
+          print('WORKER_DB_OK')
+          PYTHON
