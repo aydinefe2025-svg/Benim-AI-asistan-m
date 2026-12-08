@@ -51,6 +51,9 @@ class OwnerCycleTests(unittest.TestCase):
         self.assertEqual(len(result["created"]), 3)
         self.assertEqual(result["mission"]["status"], "review_pending")
         self.assertEqual(len(result["mission"]["stages"]), 4)
+        executing = {stage["agent_id"] for stage in result["mission"]["stages"]}
+        self.assertEqual(len(executing), 4)
+        self.assertTrue(set(result["created"]) <= executing)
         self.assertEqual(result["improvement"]["status"], "review_pending")
         self.assertLessEqual(self.client.calls, 48)
         self.assertGreaterEqual(self.checkpoints, 7)
