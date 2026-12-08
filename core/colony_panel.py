@@ -11,7 +11,7 @@ from core.agent_colony import AgentColony, PotentialDuplicateLesson
 from core.agent_review_loop import AgentReviewLoop
 from core.cano_offline_workspace import render_offline_workspace
 from core.cano_remaining_count import solve_integer_task
-from core.cano_autonomous_improvement import run_bounded_improvement_cycle
+from core.cano_autonomous_improvement import run_bounded_improvement_cycle, run_owner_colony_cycle
 from core.collaborative_mission import CollaborativeMission
 from core.scientific_sources import scientific_sources
 from core.claim_evidence_comparison import compare_claim_to_sources
@@ -617,7 +617,7 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
             st.text_area("Son doğrulanmamış taslak",
                          value=st.session_state["colony_last_draft"],
                          height=200, disabled=True)
-        if answer is not None and len(agents) >= 2:
+        if answer is not None and (len(agents) >= 2 or (owner_key and database_url)):
             st.caption(
                 "Sınırlı CANO gelişim döngüsü: 4 inceleme/aday çağrısı + en fazla "
                 "40 kıyas çağrısı (toplam en fazla 44). Sağlayıcı kotası veya ücret doğabilir; yalnızca "
@@ -625,15 +625,23 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
                 "eklenmesi için ayrıca sen onay verirsin. Model çağrısı olmadan çözülen kesin adet "
                 "soruları hafıza ölçümüne dahil edilmez; model gerektiren farklı sorular kullan.")
             with st.form("colony_review_form"):
-                reviewer = st.selectbox("Eleştiren uzman",
-                                        [a["id"] for a in agents if a["id"] != selected],
-                                        format_func=lambda k: labels[k])
+                reviewer_options = [a["id"] for a in agents if a["id"] != selected]
+                reviewer = (st.selectbox("Eleştiren uzman", reviewer_options,
+                                         format_func=lambda k: labels[k])
+                            if reviewer_options else None)
                 review_goal = st.text_area(
                     "Geliştirme görevi", max_chars=1200)
                 run_improvement = st.checkbox(
                     "Bir ders adayı üretip iki ayrı beş vakalık test takımında sınamayı onaylıyorum "
                     "(en fazla 44 model çağrısı; sağlayıcı kotası tüketebilir)",
                     value=False, key="cano_bounded_improvement_opt_in")
+                run_team_first = False
+                if owner_key and database_url:
+                    run_team_first = st.checkbox(
+                        "Bütünleşik CANO döngüsü: en fazla 3 eksik uzman oluştur, ekip görevini "
+                        "çalıştır ve iki test takımında gelişimi ölç (en fazla 48 mantıksal "
+                        "model çağrısı; kota/ücret doğabilir; dersi etkinleştirmek için ayrıca onay gerekir)",
+                        value=False, key="cano_owner_integrated_cycle_opt_in")
                 cold_improvement = False
                 if local_benchmark_route is not None:
                     cold_improvement = st.checkbox(
@@ -652,18 +660,35 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
                     "CANO incelemesini ve sınırlı döngüyü çalıştır")
             if review_run:
                 try:
-                    if run_improvement:
+                    if run_improvement or run_team_first:
+                        if not run_team_first and reviewer is None:
+                            raise ValueError("A distinct reviewer is required")
                         measurement_client, measurement_model = (
                             local_benchmark_route if cold_improvement is True
                             else (AnswerAdapter(answer), "configured-provider"))
-                        saved, result = _persist_mutation(lambda:
-                            run_bounded_improvement_cycle(
-                                colony, selected, reviewer, review_goal, cases_json,
-                                dataset_ref, client=measurement_client,
-                                model=measurement_model, holdout_cases_json=holdout_json,
-                                holdout_dataset_ref=holdout_ref))
-                        if not saved:
-                            return
+                        if run_team_first is True:
+                            outcome = run_owner_colony_cycle(
+                                colony, review_goal, cases_json, dataset_ref,
+                                client=measurement_client, model=measurement_model,
+                                holdout_cases_json=holdout_json, holdout_dataset_ref=holdout_ref,
+                                checkpoint=_stage_checkpoint_callback(), approved=True)
+                            st.session_state["colony_last_mission"] = outcome["mission"]
+                            st.info(f"Hesap yedeği doğrulandı: {len(outcome['created'])} yeni uzman, "
+                                    f"{len(outcome['mission']['stages'])} ekip aşaması, "
+                                    f"{outcome['model_invocations']} mantıksal model çağrısı.")
+                            result = outcome["improvement"]
+                            if result is None:
+                                st.warning("Ekip görevi tamamlanmadı; öğrenme başlatılmadı.")
+                                return
+                        else:
+                            saved, result = _persist_mutation(lambda:
+                                run_bounded_improvement_cycle(
+                                    colony, selected, reviewer, review_goal, cases_json,
+                                    dataset_ref, client=measurement_client,
+                                    model=measurement_model, holdout_cases_json=holdout_json,
+                                    holdout_dataset_ref=holdout_ref))
+                            if not saved:
+                                return
                         result["measurement_profile"] = (
                             "local-cold-load" if cold_improvement is True else "configured-provider")
                         result["measurement_model"] = measurement_model
@@ -694,6 +719,8 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
                                 "Döngü tamamlandı ancak aday sabit testlerde "
                                 "iyileşme eşiğini geçmedi; aktif hafıza değişmedi.")
                     else:
+                        if reviewer is None:
+                            raise ValueError("A distinct reviewer is required")
                         saved, record = _persist_mutation(lambda: AgentReviewLoop(colony).execute(
                             selected, reviewer, review_goal,
                             client=AnswerAdapter(answer), model="configured-provider"))
@@ -701,8 +728,9 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
                             return
                         st.session_state["colony_last_review"] = record
                         st.success("Üç model çağrısı tamamlandı; inceleme kaydı oluşturuldu.")
-                except (ValueError, RuntimeError, OSError, sqlite3.Error) as exc:
-                    st.error("İnceleme döngüsü tamamlanamadı; aktif dersler değişmedi.")
+                except (ValueError, RuntimeError, OSError, sqlite3.Error, PermissionError) as exc:
+                    st.error("İnceleme döngüsü tamamlanamadı; aktif dersler değişmedi. "
+                             "Önceden kaydedilmiş uzmanlar ve görev aşamaları korunur.")
             cycle = st.session_state.get("cano_improvement_cycle")
             if cycle and cycle["status"] == "blocked":
                 if cycle.get("review_id"):
