@@ -84,9 +84,28 @@ class WorkerTests(unittest.TestCase):
 
     def test_canonical_self_development_job_creates_only_bounded_draft(self):
         from core.cano_solution_dispatch import SELF_DEVELOPMENT_GOAL
-        github = FakeGitHub()
+        source_path = "core/cano_development_status.py"
+        original = '_BLOCKED_REASON_LABELS = {\n    "missing_safe_target": "eksik",\n}\n'
+        proposed = original.replace('    "missing_safe_target"',
+                                   '    "non_actionable_goal": "uygulanabilir hedef yok",\n    "missing_safe_target"')
+        tests = ('import unittest\n'
+                 'from core.cano_development_status import summarize_recent_code_jobs\n'
+                 'class CodeJobReceiptLinksTests(unittest.TestCase):\n'
+                 '    def test_existing(self):\n        self.assertEqual(1, 1)\n'
+                 '\n\nif __name__ == "__main__":\n    unittest.main()\n')
+        class Github(FakeGitHub):
+            def fetch(self, path):
+                self.calls.append(("fetch", path))
+                return (original, "a" * 40) if path == source_path else (tests, "b" * 40)
+            def create_draft_pair(self, job_id, source_sha, source, test_sha, regression):
+                self.calls.append(("pair", source, regression))
+                return "cano-autodev-" + job_id, "https://github.com/test/pr/3", "c" * 40
+        github = Github()
         store = FakeDatabase()
-        model = FakeModel()
+        model = FakeModel(proposed)
+        model.regression_case = lambda *args: {
+            "rows": [{"status": "blocked", "reason_code": "non_actionable_goal"}],
+            "field": "blocked_reason_counts", "expected": {"uygulanabilir hedef yok": 1}}
         status = process_job(
             Job("00000000-0000-0000-0000-000000000001", SELF_DEVELOPMENT_GOAL),
             store, github, model,
@@ -141,6 +160,55 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual("blocked", process_job(Job(uid, SELF_DEVELOPMENT_GOAL), db, gh, model))
         self.assertFalse(any(call[0] in ("draft", "pair") for call in gh.calls))
         self.assertEqual([], db.completed)
+
+
+
+    def test_native_pair_uses_one_complete_commit_and_checks_both_base_blobs(self):
+        from scripts.cano_autodev_worker import GitHubDrafts, NATIVE_SOURCE, NATIVE_TEST, REPOSITORY
+        uid = "12345678-1234-4123-8123-123456789abc"
+        branch = "cano-autodev-" + uid.replace("-", "")
+        main, source, test, tree, commit = (x * 40 for x in "abcde")
+        for changed in (False, True):
+            gh = GitHubDrafts.__new__(GitHubDrafts)
+            calls = []
+            def request(method, route, **kwargs):
+                calls.append((method, route, kwargs))
+                if route == "/git/ref/heads/main":
+                    return {"object": {"sha": main}}
+                if route == "/contents/" + NATIVE_SOURCE:
+                    self.assertEqual(main, kwargs["params"]["ref"])
+                    return {"type": "file", "sha": source}
+                if route == "/contents/" + NATIVE_TEST:
+                    self.assertEqual(main, kwargs["params"]["ref"])
+                    return {"type": "file", "sha": "f"*40 if changed else test}
+                if route == "/git/commits/" + main:
+                    return {"tree": {"sha": "f"*40}}
+                if route == "/git/trees":
+                    self.assertEqual([NATIVE_SOURCE, NATIVE_TEST],
+                                     [x["path"] for x in kwargs["json"]["tree"]])
+                    return {"sha": tree}
+                if route == "/git/commits":
+                    self.assertEqual([main], kwargs["json"]["parents"])
+                    self.assertEqual(tree, kwargs["json"]["tree"])
+                    return {"sha": commit, "tree": {"sha": tree}, "parents": [{"sha": main}]}
+                if route == "/git/refs":
+                    self.assertEqual({"ref": "refs/heads/" + branch, "sha": commit}, kwargs["json"])
+                    return {"ref": "refs/heads/" + branch, "object": {"sha": commit}}
+                if route == "/pulls":
+                    return {"state": "open", "draft": True,
+                            "html_url": "https://github.com/" + REPOSITORY + "/pull/9",
+                            "head": {"sha": commit, "ref": branch, "repo": {"full_name": REPOSITORY}},
+                            "base": {"ref": "main"}}
+                self.fail("Unexpected API route")
+            gh._request = request
+            if changed:
+                with self.assertRaisesRegex(ValueError, "Base blob changed"):
+                    gh.create_draft_pair(uid, source, "source", test, "regression")
+                self.assertFalse(any(method == "POST" for method, _, _ in calls))
+            else:
+                self.assertEqual(commit, gh.create_draft_pair(uid, source, "source", test, "regression")[2])
+                self.assertEqual(["/git/trees", "/git/commits", "/git/refs", "/pulls"],
+                                 [route for method, route, _ in calls if method == "POST"])
 
 
     def test_safe_syntax_correct_fix_is_accepted(self):
