@@ -81,5 +81,17 @@ class OwnerCycleTests(unittest.TestCase):
             self.assertEqual(db.execute("SELECT count(*) FROM colony_agents").fetchone()[0], 1)
 
 
+    def test_insufficient_capacity_blocks_before_any_provider_calls(self):
+        # A four-stage mission with founder fallback is not four specialists.
+        # Fail before growth or provider calls rather than claiming success.
+        self.colony.max_agents = 3
+        with self.assertRaisesRegex(RuntimeError, "four distinct active"):
+            self.cycle(approved=True)
+        self.assertEqual(self.client.calls, 0)
+        with self.colony._db() as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM colony_agents").fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT count(*) FROM colony_feedback").fetchone()[0], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
