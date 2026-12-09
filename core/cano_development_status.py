@@ -101,7 +101,7 @@ def summarize_recent_code_jobs(jobs):
         "total": len(records),
         "deployed": len(completed),
         "unverified_deployments": labeled_deployed - len(completed),
-        "active": sum(stage_counts.values()),
+        "active": stage_counts.get("queued", 0) + stage_counts.get("running", 0),
         "stage_counts": stage_counts,
         "blocked": sum(row.get("status") == "blocked" for row in records),
         "blocked_reason_counts": blocked_reason_counts,
