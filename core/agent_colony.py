@@ -168,7 +168,8 @@ class AgentColony:
                         role.strip(), instructions.strip(), "active", now()))
         return child_id
 
-    def grow_specialists(self, *, approved=False, batch_size=3, roles=None):
+    def grow_specialists(self, *, approved=False, batch_size=3, roles=None,
+                         require_all=False):
         """Create missing bounded specialist roles; never spawn unrestricted processes.
 
         Repeat calls are idempotent by role. Growth requires an explicit
@@ -178,6 +179,8 @@ class AgentColony:
             raise PermissionError("Growth needs explicit authorization")
         if type(batch_size) is not int or not 1 <= batch_size <= 5:
             raise ValueError("Invalid growth batch")
+        if type(require_all) is not bool:
+            raise ValueError("require_all must be boolean")
         specs = (
             ("evidence-reviewer", "Check evidence and uncertainty; never invent sources."),
             ("test-engineer", "Design reproducible tests; report failures accurately."),
@@ -211,6 +214,15 @@ class AgentColony:
             if parent["generation"] >= 3:
                 raise RuntimeError("Generation limit reached")
             count = len(agents)
+            if require_all:
+                requested = {role for role, _ in specs}
+                active = {a['role'] for a in agents if a['state'] == 'active'}
+                missing = requested - active
+                # Refuse an incomplete team before any insertion, including
+                # inactive existing roles and quota or batch exhaustion.
+                if (missing & existing or len(missing) > batch_size
+                        or count + len(missing) > self.max_agents):
+                    raise RuntimeError("Owner cycle requires four distinct active agents; specialist capacity unavailable")
             for role, instructions in specs:
                 if len(created) >= batch_size or count >= self.max_agents:
                     break
