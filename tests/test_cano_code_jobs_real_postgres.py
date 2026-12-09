@@ -368,5 +368,74 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
             self.assertEqual(cur.fetchall(), [(owner,"deployed",1),(owner,"running",1),(self.owner_key("f"),"queued",0)])
 
 
+    def test_native_next_cycle_requires_verified_terminal_receipt_and_owner_scope(self):
+        """Actual restricted worker login; no production DB or synthetic completion claim."""
+        from pathlib import Path
+        from core.cano_code_jobs import _CYCLE_SUFFIX, _normalize
+        from core.cano_solution_dispatch import SELF_DEVELOPMENT_GOAL
+        import hashlib
+        migration = Path(__file__).resolve().parents[1] / "scripts/cano_native_next_cycle.sql"
+        self.assertTrue(migration.is_file(), "Bounded native next-cycle RPC is missing")
+        owner = self.owner_key("a")
+        other = self.owner_key("b")
+        first = self.store(owner).enqueue(SELF_DEVELOPMENT_GOAL)
+        self.store(other).enqueue(SELF_DEVELOPMENT_GOAL)
+        with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+            cur.execute("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='cano_autodev_worker')")
+            self.assertFalse(cur.fetchone()[0], "Refuse existing worker role")
+            cur.execute("SELECT to_regnamespace('cano_native_queue')")
+            self.assertIsNone(cur.fetchone()[0], "Refuse existing schema")
+            cur.execute("CREATE ROLE cano_autodev_worker LOGIN PASSWORD 'fixture-next-cycle-only' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE")
+            cur.execute("CREATE POLICY cano_autodev_worker_select ON public.cano_code_jobs FOR SELECT TO cano_autodev_worker USING (owner_key = 'oidc_"+"a"*64+"')")
+            cur.execute(migration.read_text("utf-8"))
+        def cleanup():
+            with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+                cur.execute("DROP SCHEMA cano_native_queue CASCADE")
+                cur.execute("DROP POLICY cano_autodev_worker_select ON public.cano_code_jobs")
+                cur.execute("DROP OWNED BY cano_autodev_worker")
+                cur.execute("DROP ROLE cano_autodev_worker")
+        self.addCleanup(cleanup)
+        url = psycopg.conninfo.make_conninfo(self.admin_url, user="cano_autodev_worker", password="fixture-next-cycle-only")
+        def advance(key):
+            with psycopg.connect(url) as conn, conn.cursor() as cur:
+                cur.execute("SELECT cano_native_queue.enqueue_next_cycle(%s)", (key,))
+                return cur.fetchone()[0]
+        self.assertFalse(advance(owner), "Queued job must not advance")
+        with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+            advance(other)
+        with psycopg.connect(url) as conn, conn.cursor() as cur:
+            cur.execute("SELECT has_any_column_privilege(current_user,'public.cano_code_jobs','INSERT')")
+            self.assertFalse(cur.fetchone()[0])
+        with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+            cur.execute("UPDATE public.cano_code_jobs SET status='deployed', attempts=1, created_at=now()-interval '3 hours', started_at=now()-interval '2 hours', finished_at=now()-interval '1 hour' WHERE id=%s::uuid", (first["id"],))
+        self.assertFalse(advance(owner), "A status label without receipts is not a release")
+        with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+            cur.execute("UPDATE public.cano_code_jobs SET pr_url='https://github.com/aydinefe2025-svg/Benim-AI-asistan-m/pull/123', ci_run_url='https://github.com/aydinefe2025-svg/Benim-AI-asistan-m/actions/runs/456', deploy_id='dep-abcdefghijklmnop', commit_sha=%s, branch_name=%s, finished_at=now()-interval '5 minutes' WHERE id=%s::uuid", ("a"*40, "cano-autodev-"+first["id"].replace("-",""), first["id"]))
+        self.assertFalse(advance(owner), "Respect cooldown")
+        with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+            cur.execute("UPDATE public.cano_code_jobs SET finished_at=now()-interval '1 hour' WHERE id=%s::uuid", (first["id"],))
+        barrier = threading.Barrier(2)
+        results, errors = [], []
+        def concurrent():
+            try:
+                barrier.wait(timeout=10)
+                results.append(advance(owner))
+            except Exception as exc:
+                errors.append(type(exc).__name__)
+        threads = [threading.Thread(target=concurrent) for _ in range(2)]
+        for thread in threads: thread.start()
+        for thread in threads: thread.join(timeout=15)
+        self.assertTrue(all(not thread.is_alive() for thread in threads))
+        self.assertEqual([], errors)
+        self.assertEqual([False, True], sorted(results))
+        expected = SELF_DEVELOPMENT_GOAL + "\nDöngü 2" + _CYCLE_SUFFIX
+        with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+            cur.execute("SELECT goal,goal_hash,status,attempts FROM public.cano_code_jobs WHERE owner_key=%s AND status='queued'", (owner,))
+            self.assertEqual([(expected,hashlib.sha256(_normalize(expected).encode("utf-8")).hexdigest(),"queued",0)], cur.fetchall())
+            cur.execute("SELECT count(*) FROM public.cano_code_jobs WHERE owner_key=%s", (other,))
+            self.assertEqual(1,cur.fetchone()[0])
+        self.assertFalse(advance(owner), "Already queued; no duplicate")
+
+
 if __name__ == "__main__":
     unittest.main()
