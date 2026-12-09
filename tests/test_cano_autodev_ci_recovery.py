@@ -156,6 +156,51 @@ class RealBoundaryChecks(unittest.TestCase):
                     gh.core_ci_run_exists(BRANCH, SHA)
 
 
+
+class ReadyReviewRecoveryTests(unittest.TestCase):
+    def test_review_ready_pr_does_not_get_misclassified_as_lost_draft(self):
+        receipt = worker.OpenCIReceipt(ID, BRANCH, URL, SHA)
+        gh = worker.GitHubDrafts.__new__(worker.GitHubDrafts)
+        pr = {
+            "state": "open", "draft": False, "html_url": URL,
+            "head": {"repo": {"full_name": worker.REPOSITORY},
+                     "ref": BRANCH, "sha": SHA},
+            "base": {"ref": "main"},
+        }
+        calls = []
+        def request(method, route, **options):
+            calls.append((method, route))
+            if (method, route) == ("GET", "/pulls"):
+                return [pr]
+            if (method, route) == ("GET", "/actions/workflows/test.yml/runs"):
+                return {"total_count": 1, "workflow_runs": [{
+                    "head_branch": BRANCH, "head_sha": SHA,
+                    "event": "workflow_dispatch",
+                }]}
+            self.fail("No GitHub write is allowed for an existing CI run")
+        gh._request = request
+        # A stale running job must still require a genuine open draft.
+        self.assertIsNone(gh.find_existing_draft(ID))
+        calls.clear()
+        # A persisted pr_open job, however, may legitimately be ready for review.
+        self.assertEqual("ci_already_started", worker.recover_ci_dispatch(receipt, gh))
+        self.assertEqual([("GET", "/pulls"),
+                          ("GET", "/actions/workflows/test.yml/runs")], calls)
+        # A changed commit or a closed PR must never authorize another dispatch.
+        pr["head"]["sha"] = "b" * 40
+        calls.clear()
+        self.assertEqual("ci_recovery_requires_reconcile",
+                         worker.recover_ci_dispatch(receipt, gh))
+        self.assertEqual([("GET", "/pulls")], calls)
+        pr["head"]["sha"] = SHA
+        pr["state"] = "closed"
+        calls.clear()
+        self.assertEqual("ci_recovery_requires_reconcile",
+                         worker.recover_ci_dispatch(receipt, gh))
+        self.assertEqual([("GET", "/pulls")], calls)
+
+
+
 class NextCycleOptInTests(unittest.TestCase):
     def test_native_worker_advances_only_on_explicitly_enabled_schedule(self):
         for event, flag, expected in (("schedule", "true", 1),
