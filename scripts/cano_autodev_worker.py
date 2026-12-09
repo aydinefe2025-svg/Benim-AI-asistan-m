@@ -414,13 +414,23 @@ class NeonJobStore:
 
     def claim_one(self) -> Job | None:
         with self._connect() as conn, conn.cursor() as cur:
-            # One transactional claim across simultaneous runner instances.
-            # Running jobs never auto-retry, even if a GitHub branch was
-            # partially created. A separate reconciliation is required.
+            # Serialize the owner before obtaining a fresh statement snapshot.
+            # Use the same owner lock as CodeJobStore.enqueue. The lock and
+            # claim are separate statements, so a waiting claimant sees the
+            # committed running job under PostgreSQL READ COMMITTED.
+            cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s)::bigint)",
+                        ("cano-code:" + self.owner_key,))
+            # Never start another job until the current job has a terminal
+            # receipt. Running work is not reexecuted after interruption.
             cur.execute("""
                 WITH next_job AS (
                     SELECT id FROM public.cano_code_jobs
                     WHERE owner_key=%s AND status='queued' AND attempts=0
+                      AND NOT EXISTS (
+                        SELECT 1 FROM public.cano_code_jobs AS active
+                        WHERE active.owner_key=%s
+                          AND active.status IN ('running','pr_open','ci_verified')
+                      )
                     ORDER BY created_at ASC,id ASC
                     LIMIT 1 FOR UPDATE SKIP LOCKED
                 )
@@ -429,7 +439,7 @@ class NeonJobStore:
                     started_at=now(), updated_at=now()
                 FROM next_job AS q WHERE j.id=q.id AND j.owner_key=%s
                 RETURNING j.id::text,j.goal
-            """, (self.owner_key, self.owner_key))
+            """, (self.owner_key, self.owner_key, self.owner_key))
             row = cur.fetchone()
         return Job(row[0], row[1]) if row else None
 
