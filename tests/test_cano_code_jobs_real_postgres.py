@@ -662,5 +662,92 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
                     cur.execute("DROP SCHEMA cano_context_proof")
 
 
+    def test_native_worker_serializes_owner_until_prior_job_is_terminal(self):
+        """Production claim_one over two genuine restricted PostgreSQL connections.
+
+        Use only this disposable database and a real least-privilege worker
+        policy. Two authorized jobs may queue, but only one may be in flight.
+        """
+        from scripts.cano_autodev_worker import NeonJobStore
+        owner = self.owner_key("e")
+        first = self.store(owner).enqueue("Fix core/cano_development_status.py first fixture")
+        second = self.store(owner).enqueue("Fix core/cano_development_status.py second fixture")
+        self.store(self.owner_key("f")).enqueue("Fix core/cano_development_status.py other owner")
+        with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+            cur.execute("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='cano_autodev_worker')")
+            self.assertFalse(cur.fetchone()[0], "Refuse existing worker role")
+            cur.execute("CREATE ROLE cano_autodev_worker LOGIN PASSWORD 'fixture-worker-only' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE")
+            cur.execute("GRANT USAGE ON SCHEMA public TO cano_autodev_worker")
+            cur.execute("GRANT SELECT (id,owner_key,goal,status,attempts,created_at,started_at,pr_url,branch_name,commit_sha,ci_run_url,updated_at) ON public.cano_code_jobs TO cano_autodev_worker")
+            cur.execute("GRANT UPDATE (status,attempts,started_at,updated_at,branch_name,pr_url,commit_sha,reason_code,finished_at) ON public.cano_code_jobs TO cano_autodev_worker")
+            # All owner keys here are fixed synthetic strings.
+            cur.execute("CREATE POLICY cano_autodev_worker_select ON public.cano_code_jobs FOR SELECT TO cano_autodev_worker USING (owner_key = 'oidc_"+"e"*64+"')")
+            cur.execute("CREATE POLICY cano_autodev_worker_update ON public.cano_code_jobs FOR UPDATE TO cano_autodev_worker USING (owner_key = 'oidc_"+"e"*64+"' AND status IN ('queued','running')) WITH CHECK (owner_key = 'oidc_"+"e"*64+"' AND status IN ('running','pr_open','blocked'))")
+
+        def cleanup_worker():
+            with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+                cur.execute("DROP POLICY cano_autodev_worker_select ON public.cano_code_jobs")
+                cur.execute("DROP POLICY cano_autodev_worker_update ON public.cano_code_jobs")
+                cur.execute("DROP OWNED BY cano_autodev_worker")
+                cur.execute("DROP ROLE cano_autodev_worker")
+        self.addCleanup(cleanup_worker)
+
+        worker_url = psycopg.conninfo.make_conninfo(self.admin_url, user="cano_autodev_worker", password="fixture-worker-only")
+        def connect():
+            return psycopg.connect(worker_url, connect_timeout=5)
+        store = NeonJobStore.__new__(NeonJobStore)
+        store.owner_key = owner
+        store._connect = connect
+        store.verify_worker_role()
+        barrier = threading.Barrier(2)
+        outcomes, errors = [], []
+        lock = threading.Lock()
+
+        def claim():
+            worker = NeonJobStore.__new__(NeonJobStore)
+            worker.owner_key = owner
+            def simultaneous_connection():
+                conn = connect()
+                try:
+                    barrier.wait(timeout=10)
+                except Exception:
+                    conn.close()
+                    raise
+                return conn
+            worker._connect = simultaneous_connection
+            try:
+                value = worker.claim_one()
+                with lock:
+                    outcomes.append(value)
+            except Exception as exc:
+                with lock:
+                    errors.append(type(exc).__name__)
+
+        threads = [threading.Thread(target=claim) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=20)
+        self.assertTrue(all(not thread.is_alive() for thread in threads))
+        self.assertEqual(errors, [])
+        self.assertEqual(len(outcomes), 2)
+        claimed = [job for job in outcomes if job is not None]
+        self.assertEqual(len(claimed), 1, "Only one in-flight job per owner")
+        self.assertIn(claimed[0].id, (first["id"], second["id"]))
+        for state in ("running", "pr_open", "ci_verified"):
+            with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+                cur.execute("UPDATE public.cano_code_jobs SET status=%s WHERE id=%s::uuid", (state, claimed[0].id))
+            self.assertIsNone(store.claim_one(), state)
+        with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+            cur.execute("UPDATE public.cano_code_jobs SET status='deployed' WHERE id=%s::uuid", (claimed[0].id,))
+        following = store.claim_one()
+        self.assertIsNotNone(following)
+        self.assertNotEqual(following.id, claimed[0].id)
+        self.assertIsNone(store.claim_one())
+        with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+            cur.execute("SELECT owner_key,status,attempts FROM public.cano_code_jobs ORDER BY owner_key,status")
+            self.assertEqual(cur.fetchall(), [(owner,"deployed",1),(owner,"running",1),(self.owner_key("f"),"queued",0)])
+
+
 if __name__ == "__main__":
     unittest.main()

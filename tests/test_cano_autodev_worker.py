@@ -202,7 +202,12 @@ class IntegrationBoundaryTests(unittest.TestCase):
         store.owner_key = "oidc_" + "a"*64
         job = store.claim_one()
         self.assertEqual(job.id, "example-id")
-        statement = cursor.queries[0][0]
+        self.assertEqual(len(cursor.queries), 2)
+        self.assertIn("pg_advisory_xact_lock", cursor.queries[0][0])
+        self.assertEqual(cursor.queries[0][1], ("cano-code:" + store.owner_key,))
+        statement = cursor.queries[1][0]
+        self.assertIn("NOT EXISTS", statement)
+        self.assertIn("active.status IN ('running','pr_open','ci_verified')", statement)
         self.assertIn("FOR UPDATE SKIP LOCKED", statement)
         self.assertIn("attempts=0", statement)
         self.assertIn("LIMIT 1", statement)
@@ -424,8 +429,10 @@ class OwnerIsolationAndCITests(unittest.TestCase):
         store.owner_key = owner
         store._connect = lambda: FakePGConnection(cursor)
         store.claim_one()
-        self.assertIn("owner_key=%s", cursor.queries[0][0])
-        self.assertIn(owner, cursor.queries[0][1])
+        self.assertIn("pg_advisory_xact_lock", cursor.queries[0][0])
+        self.assertEqual(cursor.queries[0][1], ("cano-code:" + owner,))
+        self.assertIn("owner_key=%s", cursor.queries[1][0])
+        self.assertEqual(cursor.queries[1][1], (owner, owner, owner))
         cursor.queries.clear()
         store.record_pr("example-id", "branch", "https://github.com/example/pr/3", "sha")
         self.assertIn("owner_key=%s", cursor.queries[0][0])
