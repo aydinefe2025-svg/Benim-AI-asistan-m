@@ -78,6 +78,17 @@ BEGIN
        OR previous.reason_code IS NOT NULL THEN
         RETURN false;
     END IF;
+    -- Require the separately approved and consumed finalizer witness.
+    IF NOT EXISTS (
+        SELECT 1 FROM cano_release_gate.approved_receipt AS a
+        WHERE a.job_id = previous.id AND a.owner_key = p_owner_key
+          AND a.pr_url = previous.pr_url AND a.head_sha = previous.commit_sha
+          AND a.ci_url = previous.ci_run_url AND a.deploy_id = previous.deploy_id
+          AND a.deploy_finished_at = previous.finished_at
+          AND a.approved_at >= previous.finished_at
+          AND a.consumed_at BETWEEN a.approved_at AND a.expires_at
+          AND a.consumed_at <= clock_timestamp()
+    ) THEN RETURN false; END IF;
     IF previous.goal = canonical THEN
         prior_number := 1;
     ELSE

@@ -43,4 +43,5 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GH_TOKEN: ${{ github.token }}
           CANO_AUTODEV_MODEL: ${{ vars.CANO_AUTODEV_MODEL }}
+          CANO_AUTODEV_NEXT_CYCLE_ENABLED: ${{ github.event_name == 'schedule' && vars.CANO_AUTODEV_NEXT_CYCLE_ENABLED == 'true' }}
         run: python -m scripts.cano_autodev_worker

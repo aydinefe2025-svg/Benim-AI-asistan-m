@@ -387,19 +387,30 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
             self.assertIsNone(cur.fetchone()[0], "Refuse existing schema")
             cur.execute("CREATE ROLE cano_autodev_worker LOGIN PASSWORD 'fixture-next-cycle-only' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE")
             cur.execute("CREATE POLICY cano_autodev_worker_select ON public.cano_code_jobs FOR SELECT TO cano_autodev_worker USING (owner_key = 'oidc_"+"a"*64+"')")
+            cur.execute("SELECT to_regnamespace('cano_release_gate')")
+            self.assertIsNone(cur.fetchone()[0], "Refuse existing release schema")
+            cur.execute("CREATE SCHEMA cano_release_gate")
+            cur.execute("""CREATE TABLE cano_release_gate.approved_receipt (
+                job_id uuid PRIMARY KEY, owner_key text, pr_url text,
+                head_sha text, ci_url text, deploy_id text,
+                deploy_finished_at timestamptz, approved_at timestamptz,
+                expires_at timestamptz, consumed_at timestamptz)""")
             cur.execute(migration.read_text("utf-8"))
         def cleanup():
             with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
                 cur.execute("DROP SCHEMA cano_native_queue CASCADE")
+                cur.execute("DROP SCHEMA cano_release_gate CASCADE")
                 cur.execute("DROP POLICY cano_autodev_worker_select ON public.cano_code_jobs")
                 cur.execute("DROP OWNED BY cano_autodev_worker")
                 cur.execute("DROP ROLE cano_autodev_worker")
         self.addCleanup(cleanup)
         url = psycopg.conninfo.make_conninfo(self.admin_url, user="cano_autodev_worker", password="fixture-next-cycle-only")
         def advance(key):
-            with psycopg.connect(url) as conn, conn.cursor() as cur:
-                cur.execute("SELECT cano_native_queue.enqueue_next_cycle(%s)", (key,))
-                return cur.fetchone()[0]
+            from scripts.cano_autodev_worker import NeonJobStore
+            worker = NeonJobStore.__new__(NeonJobStore)
+            worker.owner_key = key
+            worker._connect = lambda: psycopg.connect(url, connect_timeout=5)
+            return worker.enqueue_next_cycle()
         self.assertFalse(advance(owner), "Queued job must not advance")
         with self.assertRaises(psycopg.errors.InsufficientPrivilege):
             advance(other)
@@ -414,6 +425,15 @@ class RealPostgresCodeJobConcurrencyTests(unittest.TestCase):
         self.assertFalse(advance(owner), "Respect cooldown")
         with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
             cur.execute("UPDATE public.cano_code_jobs SET finished_at=now()-interval '1 hour' WHERE id=%s::uuid", (first["id"],))
+        self.assertFalse(advance(owner), "Missing independent consumed release receipt")
+        with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+            cur.execute("""INSERT INTO cano_release_gate.approved_receipt
+                SELECT id,owner_key,pr_url,commit_sha,ci_run_url,deploy_id,
+                       finished_at,now()-interval '2 minutes',now()+interval '3 minutes',NULL
+                FROM public.cano_code_jobs WHERE id=%s::uuid""", (first["id"],))
+        self.assertFalse(advance(owner), "Unconsumed approval cannot advance")
+        with psycopg.connect(self.admin_url) as conn, conn.cursor() as cur:
+            cur.execute("UPDATE cano_release_gate.approved_receipt SET consumed_at=now()-interval '1 minute' WHERE job_id=%s::uuid", (first["id"],))
         barrier = threading.Barrier(2)
         results, errors = [], []
         def concurrent():
