@@ -97,6 +97,52 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(len(store.completed), 1)
         self.assertEqual(store.blocked, [])
 
+
+    def test_native_cycle_pairs_source_with_declarative_regression_in_one_draft(self):
+        from core.cano_solution_dispatch import SELF_DEVELOPMENT_GOAL
+        uid = "12345678-1234-4123-8123-123456789abc"
+        source_path = "core/cano_development_status.py"
+        test_path = "tests/test_cano_code_job_receipt_links.py"
+        original = '_BLOCKED_REASON_LABELS = {\n    "missing_safe_target": "eksik",\n}\n'
+        proposed = original.replace('    "missing_safe_target"', '    "non_actionable_goal": "uygulanabilir hedef yok",\n    "missing_safe_target"')
+        tests = ('import unittest\n'
+                 'from core.cano_development_status import summarize_recent_code_jobs\n'
+                 'class CodeJobReceiptLinksTests(unittest.TestCase):\n'
+                 '    def test_existing(self):\n        self.assertEqual(1, 1)\n'
+                 '\n\nif __name__ == "__main__":\n    unittest.main()\n')
+        class Github(FakeGitHub):
+            def fetch(self, path):
+                self.calls.append(("fetch", path))
+                return (original, "a" * 40) if path == source_path else (tests, "b" * 40)
+            def create_draft_pair(self, job_id, source_sha, source, test_sha, regression):
+                self.calls.append(("pair", job_id, source_sha, source, test_sha, regression))
+                return "cano-autodev-" + uid.replace("-", ""), "https://github.com/test/pr/3", "c" * 40
+        class Model(FakeModel):
+            def regression_case(self, goal, path, original, candidate):
+                return {"rows": [{"status": "blocked", "reason_code": "non_actionable_goal"}],
+                        "field": "blocked_reason_counts", "expected": {"uygulanabilir hedef yok": 1}}
+        gh, db, model = Github(), FakeDatabase(), Model(proposed)
+        self.assertEqual("pr_open", process_job(Job(uid, SELF_DEVELOPMENT_GOAL), db, gh, model))
+        pairs = [call for call in gh.calls if call[0] == "pair"]
+        self.assertEqual(1, len(pairs))
+        self.assertEqual((uid, "a" * 40, proposed, "b" * 40), pairs[0][1:5])
+        regression = pairs[0][5]
+        self.assertIn("test_native_autodev_" + uid.replace("-", ""), regression)
+        self.assertIn("summarize_recent_code_jobs", regression)
+        self.assertIn("uygulanabilir hedef yok", regression)
+        self.assertIn("def test_existing(self):", regression)
+        self.assertFalse(any(call[0] == "draft" for call in gh.calls))
+        self.assertEqual(1, len(db.completed))
+        self.assertEqual([], db.blocked)
+        # A malicious or structurally invalid case must not reach either write.
+        model.regression_case = lambda *args: {"rows": [{"status": "blocked", "goal": "private"}],
+                                               "field": "blocked", "expected": 1}
+        gh, db = Github(), FakeDatabase()
+        self.assertEqual("blocked", process_job(Job(uid, SELF_DEVELOPMENT_GOAL), db, gh, model))
+        self.assertFalse(any(call[0] in ("draft", "pair") for call in gh.calls))
+        self.assertEqual([], db.completed)
+
+
     def test_safe_syntax_correct_fix_is_accepted(self):
         self.assertEqual(validate_candidate(SOURCE, REWRITE), REWRITE)
 
