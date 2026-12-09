@@ -22,7 +22,7 @@ class DraftGithub:
         self.run_exists = run_exists
         self.calls = []
 
-    def find_existing_draft(self, job_id):
+    def find_existing_open_pr(self, job_id):
         self.calls.append(("find_draft", job_id))
         return self.existing
 

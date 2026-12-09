@@ -172,7 +172,7 @@ def validate_candidate(original: str, proposed: str) -> str:
 
 
 def recover_ci_dispatch(receipt: OpenCIReceipt, github) -> str:
-    """Restore *only* a missed CI dispatch for the exact existing draft.
+    """Restore *only* a missed CI dispatch for the exact persisted open PR.
 
     Never regenerate code or create a second PR. Uncertain GitHub responses
     preserve the queued receipt for human review; they never trigger a write.
@@ -193,7 +193,7 @@ def recover_ci_dispatch(receipt: OpenCIReceipt, github) -> str:
             )):
         return "ci_recovery_requires_reconcile"
     try:
-        existing = github.find_existing_draft(receipt.id)
+        existing = github.find_existing_open_pr(receipt.id)
         if existing != (receipt.branch, receipt.pr_url, receipt.commit_sha):
             return "ci_recovery_requires_reconcile"
         if github.core_ci_run_exists(receipt.branch, receipt.commit_sha):
@@ -533,7 +533,15 @@ class GitHubDrafts:
         return response.json() if response.content else {}
 
     def find_existing_draft(self, job_id: str) -> tuple[str, str, str] | None:
-        """Accept only a verified, open draft tied to this deterministic job."""
+        """Recover a newly written draft only; never adopt a ready PR."""
+        return self._find_existing_open_pr(job_id, allow_ready=False)
+
+    def find_existing_open_pr(self, job_id: str) -> tuple[str, str, str] | None:
+        """Look up an already recorded open PR, including one ready for review."""
+        return self._find_existing_open_pr(job_id, allow_ready=True)
+
+    def _find_existing_open_pr(self, job_id: str, *, allow_ready: bool) -> tuple[str, str, str] | None:
+        """Accept only an exact, unique open PR tied to this deterministic job."""
         if not isinstance(job_id, str) or not re.fullmatch(r"[0-9a-f-]{36}", job_id):
             return None
         branch = "cano-autodev-" + job_id.replace("-", "")
@@ -548,7 +556,9 @@ class GitHubDrafts:
         if not isinstance(pulls, list) or len(pulls) != 1:
             return None
         pr = pulls[0]
-        if not isinstance(pr, dict) or pr.get("state") != "open" or pr.get("draft") is not True:
+        if (not isinstance(pr, dict) or pr.get("state") != "open"
+                or type(pr.get("draft")) is not bool
+                or (not allow_ready and pr["draft"] is not True)):
             return None
         head, base = pr.get("head"), pr.get("base")
         if not isinstance(head, dict) or not isinstance(base, dict):
