@@ -19,6 +19,7 @@ _STAGES = ("queued", "running", "pr_open", "ci_verified")
 _ACTIVE = frozenset(_STAGES)
 _BLOCKED_REASON_LABELS = {
     "missing_safe_target": "güvenli hedef dosya belirtilmedi",
+    "non_actionable_goal": "uygulanabilir bir geliştirme hedefi bulunamadı",
     "unsafe_candidate": "önerilen kod güvenlik denetimini geçmedi",
     "model_invalid_output": "model yanıtı gerekli biçimde değildi",
     "model_invalid_json": "model yanıtı okunabilir JSON biçiminde değildi",
@@ -101,7 +102,7 @@ def summarize_recent_code_jobs(jobs):
         "total": len(records),
         "deployed": len(completed),
         "unverified_deployments": labeled_deployed - len(completed),
-        "active": stage_counts.get("queued", 0) + stage_counts.get("running", 0),
+        "active": sum(stage_counts.values()),
         "stage_counts": stage_counts,
         "blocked": sum(row.get("status") == "blocked" for row in records),
         "blocked_reason_counts": blocked_reason_counts,
