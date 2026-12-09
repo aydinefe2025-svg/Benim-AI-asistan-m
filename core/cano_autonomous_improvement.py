@@ -408,7 +408,8 @@ def run_owner_colony_cycle(
     author_id = founder["id"]
     created = colony.grow_specialists(
         approved=True, batch_size=3,
-        roles=("evidence-reviewer", "research-planner", "quality-editor"))
+        roles=("evidence-reviewer", "research-planner", "quality-editor"),
+        require_all=True)
     checkpoint()
     with colony._db() as db:
         reviewer = db.execute(
@@ -416,10 +417,15 @@ def run_owner_colony_cycle(
         ).fetchone()
     if reviewer is None:
         raise RuntimeError("Active evidence reviewer required; existing quota preserved")
-    mission = CollaborativeMission(colony).execute(
+    mission_runner = CollaborativeMission(colony)
+    if len(set(mission_runner._agents())) != 4:
+        raise RuntimeError("Owner cycle requires four distinct active agents")
+    mission = mission_runner.execute(
         task, client=bounded, model=model, on_checkpoint=checkpoint)
     checkpoint()
-    if mission.get("status") != "review_pending" or len(mission.get("stages", ())) != 4:
+    stages = mission.get("stages", ())
+    if (mission.get("status") != "review_pending" or len(stages) != 4
+            or len({stage.get("agent_id") for stage in stages if stage.get("agent_id")}) != 4):
         return {"status": "blocked", "created": created, "mission": mission,
                 "improvement": None, "model_invocations": bounded.calls}
     result = run_bounded_improvement_cycle(
