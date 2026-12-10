@@ -47,7 +47,7 @@ jobs:
           # Freeze the exact original six inputs, including the rejected recording.
           api=HfApi()
           dataset="google/fleurs"
-          revision="168de341b3db6859a9bac1c50a2ef5e3b47647e0"
+          revision="70bb2e84b976b7e960aa89f1c648e09c59f894dd"
           assert re.fullmatch(r"[0-9a-f]{40}",revision)
           files=api.list_repo_files(dataset,repo_type="dataset",revision=revision)
           expected={
@@ -70,7 +70,7 @@ jobs:
           print("CANO_FLOAT_PCM_FIXTURE: legacy="+str(legacy.tolist())+" corrected="+str(np.rint(fixed*32768).astype(np.int16).tolist()),flush=True)
           cases=[]
           for language,config in (("tr","tr_tr"),("en","en_us")):
-              candidates=sorted(p for p in files if p.startswith(config+"/test/") and p.endswith(".parquet"))
+              candidates=sorted(p for p in files if p.startswith("parquet-data/"+config+"/test-") and p.endswith(".parquet"))
               assert candidates, "Missing public test parquet"
               filename=candidates[0]
               source=Path(hf_hub_download(dataset,filename,repo_type="dataset",revision=revision))
