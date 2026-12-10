@@ -402,7 +402,7 @@ if _OWNER_KEY and _CODE_JOB_RECEIPTS is not None:
 st.markdown(
     """
     <style>
-    think, .think, [class*="think"], .stChatMessage p:has(code) {
+    think, .think, [class*="think"] {
         display: none !important;
         visibility: hidden !important;
         height: 0px !important;
