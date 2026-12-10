@@ -1,4 +1,4 @@
-name: PUDL real changed table acceptance
+name: PUDL real product gate acceptance
 on:
   pull_request:
     paths:
@@ -19,12 +19,245 @@ jobs:
           source "$RUNNER_TEMP/pudl-venv/bin/activate"
           python -m pip install --disable-pip-version-check 'catalystcoop.pudl-diff==0.1.1'
           python -m pip freeze
-      - name: Compare actual published rows independently
+      - name: Compare actual published rows and exact product gate
         run: |
           source "$RUNNER_TEMP/pudl-venv/bin/activate"
+          mkdir -p "$RUNNER_TEMP/pudl-guard"
+          cat > "$RUNNER_TEMP/pudl-guard/guard_v2.py" <<'END_GUARD_SOURCE'
+          """Conservative acceptance of *serialized* PUDL Diff report contracts.
+          
+          Inspects schema/count and nested pk_diff / non_pk_diff, not the un-serialized
+          TableDiffResult.row_diff_skipped_reason. No Parquet IO and no network calls.
+          """
+          import json
+          import sys
+          from pathlib import Path
+          
+          
+          def _zero_int(value):
+              return type(value) is int and value == 0
+          
+          
+          def _natural_int(value):
+              return type(value) is int and value >= 0
+          
+          
+          def inspect(report):
+              reasons = []
+              def reject(reason): reasons.append(reason)
+              if not isinstance(report, dict):
+                  return {'accepted': False, 'reasons': ['invalid_report']}
+              if report.get('error') is not None or report.get('success') is not True:
+                  reject('dataset_error_or_unconfirmed_success')
+              if report.get('is_identical') is not True:
+                  reject('dataset_not_proven_identical')
+              if not isinstance(report.get('pudl_diff_version'), str) or not report['pudl_diff_version']:
+                  reject('missing_producer_version')
+              if not isinstance(report.get('created'), str) or not report['created']:
+                  reject('missing_created_timestamp')
+              for side in ('left', 'right'):
+                  key = f'tables_only_in_{side}'
+                  missing = report.get(key)
+                  if not isinstance(missing, list) or any(not isinstance(t, str) for t in missing):
+                      reject(f'{key}:invalid_or_missing')
+                  elif missing:
+                      reject(f'{key}:uncompared_tables')
+              tables = report.get('tables')
+              if not isinstance(tables, dict) or not tables:
+                  reject('missing_or_empty_tables')
+                  return {'accepted': False, 'reasons': reasons}
+              for name, table in tables.items():
+                  prefix = str(name)
+                  if not isinstance(table, dict):
+                      reject(f'{prefix}:invalid_table');continue
+                  if table.get('error') is not None or table.get('success') is not True:
+                      reject(f'{prefix}:table_error_or_unconfirmed_success')
+                  if table.get('is_identical') is not True:
+                      reject(f'{prefix}:not_proven_identical')
+                  schema = table.get('schema_diff')
+                  if not isinstance(schema, dict):
+                      reject(f'{prefix}:schema_missing')
+                  elif not (schema.get('is_identical') is True
+                            and schema.get('columns_only_in_left') == []
+                            and schema.get('columns_only_in_right') == []
+                            and schema.get('dtype_changes') == {}
+                            and _natural_int(schema.get('left_column_count'))
+                            and schema.get('right_column_count') == schema.get('left_column_count')):
+                      reject(f'{prefix}:schema_not_proven_identical')
+                  count = table.get('row_count_diff')
+                  if not isinstance(count, dict):
+                      reject(f'{prefix}:row_counts_missing')
+                  elif not (count.get('is_identical') is True
+                            and _natural_int(count.get('left_row_count'))
+                            and count.get('right_row_count') == count.get('left_row_count')
+                            and _zero_int(count.get('row_count_difference'))):
+                      reject(f'{prefix}:row_counts_not_proven_identical')
+                  diff = table.get('row_diff')
+                  if not isinstance(diff, dict):
+                      reject(f'{prefix}:row_diff_missing');continue
+                  pk, nonpk = diff.get('pk_diff'), diff.get('non_pk_diff')
+                  if not isinstance(pk, dict) or not isinstance(nonpk, dict):
+                      reject(f'{prefix}:row_sections_missing');continue
+                  if pk.get('status') == 'compared' and nonpk.get('status') == 'skipped' and nonpk.get('skipped_reason') == 'primary_key_available':
+                      if not (pk.get('is_identical') is True
+                              and pk.get('primary_keys_identical') is True
+                              and isinstance(pk.get('primary_key_columns'), list)
+                              and bool(pk.get('primary_key_columns'))
+                              and all(isinstance(x, str) for x in pk['primary_key_columns'])
+                              and _zero_int(pk.get('only_in_left_count'))
+                              and _zero_int(pk.get('only_in_right_count'))
+                              and _zero_int(pk.get('changed_row_count'))
+                              and pk.get('column_changes') == {}):
+                          reject(f'{prefix}:pk_rows_not_proven_identical')
+                  elif nonpk.get('status') == 'compared' and pk.get('status') == 'skipped' and pk.get('skipped_reason') == 'no_primary_key':
+                      if not (nonpk.get('is_identical') is True
+                              and _zero_int(nonpk.get('only_in_left_count'))
+                              and _zero_int(nonpk.get('only_in_right_count'))
+                              and _zero_int(nonpk.get('symmetric_difference_count'))
+                              and _zero_int(nonpk.get('multiplicity_changed_row_count'))):
+                          reject(f'{prefix}:nonpk_rows_not_proven_identical')
+                  else:
+                      reject(f'{prefix}:row_comparison_skipped_or_invalid')
+              return {'accepted': not reasons, 'reasons': reasons}
+          
+          
+          if __name__ == '__main__':
+              if len(sys.argv) != 2:
+                  print('Usage: python guard_v2.py report.json', file=sys.stderr)
+                  sys.exit(2)
+              try:
+                  result = inspect(json.loads(Path(sys.argv[1]).read_text(encoding='utf-8')))
+              except (OSError, ValueError) as exc:
+                  print(json.dumps({'accepted': False, 'reasons': [f'invalid_json_or_path: {exc}']}))
+                  sys.exit(2)
+              print(json.dumps(result, indent=2, sort_keys=True))
+              sys.exit(0 if result['accepted'] else 1)
+          END_GUARD_SOURCE
+          cat > "$RUNNER_TEMP/pudl-guard/summary_gate.py" <<'END_GUARD_SOURCE'
+          """Source-derived, conservative PUDL Diff summary-vs-table contract gate.
+          No claim to run PUDL Diff itself. See README for provenance and limits.
+          """
+          from guard_v2 import inspect as inspect_v2
+          
+          def inspect(report):
+              result=inspect_v2(report)
+              reasons=list(result['reasons'])
+              if not isinstance(report,dict) or not isinstance(report.get('tables'),dict):
+                  return {'accepted':False,'reasons':reasons}
+              tables=report['tables']
+              summary=report.get('summary')
+              if not isinstance(summary,dict):
+                  reasons.append('missing_summary')
+                  return {'accepted':False,'reasons':reasons}
+              expected={
+                'table_count':len(tables),'identical_table_count':len(tables),
+                'changed_table_count':0,'failed_table_count':0,'failed_tables':[],
+                'schema_changed_tables':[],'rows_added':0,'rows_changed':0,
+                'rows_removed':0,'no_row_diff_table_count':0,'no_row_diff_left_row_count':0,
+                'columns_added':0,'columns_changed':0,'columns_removed':0,
+              }
+              if all(isinstance(t,dict) and isinstance(t.get('row_count_diff'),dict) for t in tables.values()):
+                  expected['left_row_count']=sum(t['row_count_diff'].get('left_row_count',0) for t in tables.values())
+                  expected['right_row_count']=sum(t['row_count_diff'].get('right_row_count',0) for t in tables.values())
+              for key,want in expected.items():
+                  got=summary.get(key)
+                  if type(want) is int:
+                      ok=type(got) is int and got==want
+                  else: ok=got==want
+                  if not ok: reasons.append('summary_mismatch:'+key)
+              return {'accepted':not reasons,'reasons':reasons}
+          END_GUARD_SOURCE
+          cat > "$RUNNER_TEMP/pudl-guard/product_gate.py" <<'END_GUARD_SOURCE'
+          """Fail-closed identical-release gate; independent expected inventory is mandatory.
+          This gate does not establish provenance or execute Parquet comparisons itself.
+          """
+          import argparse
+          import json
+          import math
+          from pathlib import Path
+          from summary_gate import inspect as previous_inspect
+          
+          MAX_BYTES = 32 * 1024 * 1024
+          
+          def parse(text):
+              def unique_pairs(pairs):
+                  result = {}
+                  for key, value in pairs:
+                      if key in result:
+                          raise ValueError('duplicate JSON key: '+key)
+                      result[key] = value
+                  return result
+              def invalid_constant(value):
+                  raise ValueError('nonfinite JSON constant: '+value)
+              def finite_float(value):
+                  parsed = float(value)
+                  if not math.isfinite(parsed):
+                      raise ValueError("nonfinite JSON number")
+                  return parsed
+              return json.loads(text, object_pairs_hook=unique_pairs, parse_constant=invalid_constant, parse_float=finite_float)
+          
+          def inspect(report, expected_tables):
+              def reject(reason):
+                  return {'accepted':False,'reasons':[reason]}
+              if (not isinstance(expected_tables,list) or not expected_tables
+                  or any(not isinstance(t,str) or not t.strip() for t in expected_tables)
+                  or len(set(expected_tables)) != len(expected_tables)):
+                  return reject('invalid_expected_inventory')
+              if not isinstance(report,dict) or not isinstance(report.get('tables'),dict):
+                  return reject('invalid_report_tables')
+              if report.get('schema_version') != '1.1.0':
+                  return reject('unsupported_report_schema')
+              options=report.get('options')
+              if not isinstance(options,dict) or any(type(options.get(k)) not in (int,float) or options[k]!=0 for k in ('rtol','atol')):
+                  return reject('exact_comparison_required')
+              tables=report['tables']
+              if set(tables) != set(expected_tables):
+                  return {'accepted':False,'reasons':['inventory_mismatch'],
+                          'missing':sorted(set(expected_tables)-set(tables)),
+                          'extra':sorted(set(tables)-set(expected_tables),key=str)}
+              for name, table in tables.items():
+                  if not isinstance(table,dict):
+                      return reject(f'{name}:invalid_table')
+                  if table.get('left_table_name')!=name or table.get('right_table_name')!=name:
+                      return reject(f'{name}:table_identity_mismatch')
+                  for section, fields in [('row_count_diff',('left_row_count','right_row_count')),
+                                          ('schema_diff',('left_column_count','right_column_count'))]:
+                      obj=table.get(section)
+                      if not isinstance(obj,dict) or any(type(obj.get(k)) is not int or obj[k]<0 for k in fields):
+                          return reject(f'{name}:{section}:invalid_count')
+              return previous_inspect(report)
+          
+          def load(path):
+              with Path(path).open('rb') as f:
+                  data=f.read(MAX_BYTES+1)
+              if len(data)>MAX_BYTES:
+                  raise ValueError('input exceeds size limit')
+              return parse(data.decode('utf-8'))
+          
+          def main():
+              p=argparse.ArgumentParser(description=__doc__)
+              p.add_argument('report')
+              p.add_argument('--inventory',required=True,help='independently supplied JSON array of expected table names')
+              a=p.parse_args()
+              try:
+                  result=inspect(load(a.report),load(a.inventory))
+              except (OSError,ValueError,RecursionError) as e:
+                  result={'accepted':False,'reasons':['invalid_input:'+str(e)]}
+              print(json.dumps(result,ensure_ascii=False,sort_keys=True))
+              return 0 if result['accepted'] else 2
+          
+          if __name__=='__main__':
+              raise SystemExit(main())
+          END_GUARD_SOURCE
           python - <<'PY'
-          import hashlib, json, math, pathlib, subprocess, tempfile, urllib.request
+          import hashlib, json, math, pathlib, subprocess, tempfile, urllib.request, os, sys
           import polars as pl
+          guard_dir=pathlib.Path(os.environ['RUNNER_TEMP'])/'pudl-guard'
+          expected_hashes={"guard_v2.py":"21129be24b1d8ace980665f70767dfa44a86f3d5f5da5f5f4a971ab6f91e35ea","summary_gate.py":"9ed82caf0855a01a2b24686dd46c3aaed9fd496b41afaa38e674df7f8e522099","product_gate.py":"c6aff9dd7f36f9b6f4f6b8843d492d93bd37af59514db02c75f8ad7e331f0971"}
+          assert all(hashlib.sha256((guard_dir/k).read_bytes()).hexdigest()==v for k,v in expected_hashes.items())
+          sys.path.insert(0,str(guard_dir))
+          from product_gate import load, inspect
+          expected_sources={'v2026.10.0/pudl_parquet_datapackage.json':'83628d24205b12e84ee689fb9f2ad3162f6283ad3c96f08eabd77662a394d11a','v2026.11.0/pudl_parquet_datapackage.json':'bd55b572ef3b86c5597d44477f6bf96e932246c02aa7e1746cbd1777749b6a2a','v2026.10.0/out_eia__yearly_utilities.parquet':'cb8298ee84242808dadeae309bd398b256f64804881ac444230d681ecaf8e276','v2026.11.0/out_eia__yearly_utilities.parquet':'59338eb7cabc887fd2596ff9f3e4076a91db2eee7ec85bf03a1b8a5cec0d3051','v2026.10.0/core_eia860__scd_utilities.parquet':'38882a643b26b37c527939c33a5598c29a2c32338064a768f89f2bf7d96972e3','v2026.11.0/core_eia860__scd_utilities.parquet':'1679a450750e5a0b5da47ee6d8dc2e19fd9f2771398ea616767eb1bd2b759b0b'}
           base='https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop'
           versions=['v2026.10.0','v2026.11.0']
           candidates=['out_eia__yearly_utilities','core_eia860__scd_utilities']
@@ -33,6 +266,7 @@ jobs:
               with urllib.request.urlopen(url,timeout=45) as response:
                   raw=response.read(20_000_001)
               assert 0<len(raw)<=20_000_000
+              assert hashlib.sha256(raw).hexdigest()==expected_sources[version+'/'+name]
               dest.write_bytes(raw)
               print(json.dumps(dict(source=url,bytes=len(raw),sha256=hashlib.sha256(raw).hexdigest())),flush=True)
           def norm(x):
@@ -81,8 +315,30 @@ jobs:
                   assert all(s[k]==v for k,v in expected.items()),(expected,s)
                   assert proc.returncode==int(any(expected.values()))
                   assert s['right_row_count']-s['left_row_count']==s['rows_added']-s['rows_removed']
+                  decision=inspect(load(out/'pudl_diff_report.json'),[table])
+                  assert decision['accepted'] is False and decision['reasons'],decision
+                  print(json.dumps({'gate_case':'actual_changed','table':table,'decision':decision}),flush=True)
+                  if table==candidates[0]:
+                      for label,extra,want in [('identical',[],True),('skipped',['--max-compare-rows','1'],False)]:
+                          output=root/label
+                          control=subprocess.run(['pudl_diff',table,'--left',str(root/versions[0]),'--right',str(root/versions[0]),'--output-path',str(output),'--rtol','0','--atol','0',*extra],capture_output=True,text=True,timeout=120)
+                          assert control.returncode in (0,1),control.stderr
+                          rp=output/'pudl_diff_report.json'
+                          report_control=load(rp)
+                          assert report_control['success'] is True
+                          if label=='identical':
+                              assert report_control['summary']['no_row_diff_table_count']==0
+                          else:
+                              assert report_control['summary']['no_row_diff_table_count']==1
+                          checked=inspect(report_control,[table])
+                          print(json.dumps({'gate_case':label,'decision':checked,'report_sha256':hashlib.sha256(rp.read_bytes()).hexdigest()}),flush=True)
+                          assert checked['accepted'] is want,checked
+                          if label=='identical':
+                              missing=inspect(report_control,[table,candidates[1]])
+                              assert missing['accepted'] is False and 'inventory_mismatch' in missing['reasons']
+                              print(json.dumps({'gate_case':'missing_external_inventory','decision':missing}),flush=True)
                   positives+=int(any(expected.values()))
                   print(json.dumps(dict(table=table,keys=keys[0],left=len(a),right=len(b),independent=expected,cli={k:s[k] for k in expected},exit=proc.returncode,report_sha256=hashlib.sha256(raw).hexdigest())),flush=True)
               assert positives>=1,'no actual change detected; positive control not met'
-              print('REAL_CHANGED_PUDL_ACCEPTANCE_PASS',flush=True)
+              print('REAL_PUDL_PRODUCT_GATE_ACCEPTANCE_PASS',flush=True)
           PY
