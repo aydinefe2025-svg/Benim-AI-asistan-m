@@ -49,6 +49,11 @@ def main():
         src=conn_uri(source);dst=conn_uri(target)
         expected={t:[(1,{'owner':'synthetic-A','secret':'fake-only','table':t}),
                      (2,{'owner':'synthetic-B','stage':'offline','table':t})] for t in TABLES}
+        journal_rows=[
+            ("oidc_"+"a"*64,"event-1","solver","timeout"),
+            ("oidc_"+"a"*64,"event-2","solver","timeout"),
+            ("oidc_"+"b"*64,"event-1","storage","unavailable"),
+        ]
         with psycopg.connect(src) as db:
             # This is a disposable synthetic credential, never a real signing key.
             # Exercise actual pg_dump exclusion rather than only inspecting argv.
@@ -61,6 +66,15 @@ def main():
                 db.execute(sql.SQL('CREATE TABLE {} (id int PRIMARY KEY, data jsonb NOT NULL)').format(sql.Identifier(t)))
                 for id,payload in expected[t]:
                     db.execute(sql.SQL('INSERT INTO {} (id,data) VALUES (%s,%s::jsonb)').format(sql.Identifier(t)),(id,json.dumps(payload)))
+            # Exercise the exact candidate table definition. Signed policy
+            # and role behavior are tested by the separate real-adapter CI.
+            migration=Path(__file__).with_name("cano_failure_journal_candidate.sql").read_text(encoding="utf-8")
+            ddl=migration.split("CREATE TABLE public.cano_failure_events (",1)[1].split("\n);",1)[0]
+            db.execute("CREATE TABLE public.cano_failure_events ("+ddl+"\n);")
+            db.execute("ALTER TABLE public.cano_failure_events ENABLE ROW LEVEL SECURITY")
+            db.execute("ALTER TABLE public.cano_failure_events FORCE ROW LEVEL SECURITY")
+            for row in journal_rows:
+                db.execute("INSERT INTO public.cano_failure_events VALUES (%s,%s,%s,%s)",row)
         with tempfile.TemporaryDirectory(prefix='cano-encrypted-dr-') as tmp:
             root=Path(tmp)
             # The pg_dump/psql/pg_restore binaries are supplied by the exact
@@ -99,10 +113,14 @@ def main():
                     assert db.execute("SELECT to_regclass('cano_context_proof.signing_key') IS NOT NULL").fetchone()[0]
                     assert db.execute("SELECT count(*) FROM cano_context_proof.signing_key").fetchone()[0] == 0
                     tables=db.execute("SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename").fetchall()
-                    assert [x[0] for x in tables]==sorted(TABLES), tables
+                    assert [x[0] for x in tables]==sorted((*TABLES,'cano_failure_events')), tables
                     for t in TABLES:
                         rows=db.execute(sql.SQL('SELECT id,data FROM {} ORDER BY id').format(sql.Identifier(t))).fetchall()
                         assert rows==expected[t], t
+                    restored_journal=db.execute("SELECT owner_key,event_id,component,reason FROM public.cano_failure_events ORDER BY owner_key,event_id").fetchall()
+                    assert restored_journal==journal_rows
+                    assert db.execute("SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid='public.cano_failure_events'::regclass").fetchone()==(True,)
+                    assert db.execute("SELECT count(*) FROM pg_constraint WHERE conrelid='public.cano_failure_events'::regclass AND contype='c'").fetchone()[0]==4
                 try:
                     restore_to_empty_database(Path(result['archive']),confirm=True,
                         psql_bin=psql_bin,restore_bin=restore_bin)
@@ -114,8 +132,10 @@ def main():
                     try:verify_encrypted_backup(Path(result['receipt']))
                     except BackupError:pass
                     else:raise AssertionError('Wrong encryption key was accepted')
-        print(json.dumps({'status':'PASS','major':major,'synthetic_tables':len(TABLES),
-               'synthetic_rows':len(TABLES)*2,'restore_to_distinct_empty_db':True,
+        print(json.dumps({'status':'PASS','major':major,'synthetic_tables':len(TABLES)+1,
+               'synthetic_rows':len(TABLES)*2+len(journal_rows),
+               'failure_journal_rows_restored':len(journal_rows),
+               'failure_journal_constraints_and_rls_flags_restored':True,'restore_to_distinct_empty_db':True,
                'encrypted_only':True,'wrong_key_rejected':True,
                'nonempty_target_rejected':True,'production_data_used':False,
                'offsite_production_backup_created':False,

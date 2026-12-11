@@ -278,9 +278,12 @@ class PostgresAuthorizedQueue:
             cur.execute("UPDATE cano_authorized_jobs "
                         "SET state='review_pending',lease_token=NULL,worker_id=NULL,"
                         "lease_until=NULL,draft=%s,result_digest=%s "
-                        "WHERE owner_key=%s AND id=%s",
+                        "WHERE owner_key=%s AND id=%s AND state='running' AND lease_token=%s "
+                        "AND lease_until>COALESCE(%s::double precision,EXTRACT(EPOCH FROM clock_timestamp())::double precision)",
                         (clean, hashlib.sha256(clean.encode("utf-8")).hexdigest(),
-                         self.owner_key, task_id))
+                         self.owner_key, task_id, lease_token, None if now is None else when))
+            if cur.rowcount != 1:
+                raise LeaseLostError("Job lease expired or lost")
             self._event(cur, task_id, when, "review_pending", "unverified_draft_saved")
         return {"id": task_id, "status": "review_pending",
                 "draft": clean, "verified": False}
@@ -318,8 +321,11 @@ class PostgresAuthorizedQueue:
             cur.execute("UPDATE cano_authorized_jobs "
                         "SET state=%s,eligible_after=%s,lease_token=NULL,"
                         "worker_id=NULL,lease_until=NULL "
-                        "WHERE owner_key=%s AND id=%s",
-                        (state, eligible, self.owner_key, task_id))
+                        "WHERE owner_key=%s AND id=%s AND state='running' AND lease_token=%s "
+                        "AND lease_until>COALESCE(%s::double precision,EXTRACT(EPOCH FROM clock_timestamp())::double precision)",
+                        (state, eligible, self.owner_key, task_id, lease_token, None if now is None else when))
+            if cur.rowcount != 1:
+                raise LeaseLostError("Job lease expired or lost")
             self._event(cur, task_id, when, state, code)
         return {"id": task_id, "status": outcome, "verified": False}
 

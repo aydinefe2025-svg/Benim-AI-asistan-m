@@ -9,7 +9,9 @@ from pathlib import Path
 
 from core.agent_colony import AgentColony, PotentialDuplicateLesson
 from core.agent_review_loop import AgentReviewLoop
-from core.cano_autonomous_improvement import run_bounded_improvement_cycle
+from core.cano_offline_workspace import render_offline_workspace
+from core.cano_remaining_count import solve_integer_task
+from core.cano_autonomous_improvement import run_bounded_improvement_cycle, run_owner_colony_cycle
 from core.collaborative_mission import CollaborativeMission
 from core.scientific_sources import scientific_sources
 from core.claim_evidence_comparison import compare_claim_to_sources
@@ -77,7 +79,8 @@ def mission_failure_message(exc, failure=None):
             "Hassas olabilecek hata metni güvenlik için gösterilmedi.")
 
 
-def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
+def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
+                        local_benchmark_route=None):
     expand_restore = bool(st.session_state.pop("_cano_restore_panel_open_requested", False))
     with st.sidebar.expander("🧬 Öğrenen uzman ajanlar", expanded=expand_restore):
         description = (
@@ -307,6 +310,113 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
             except (ValueError, sqlite3.Error, KeyError):
                 st.warning("Ders kaydedilemedi.")
 
+        page_key = "cano_active_feedback_offset_" + selected
+        offset = st.session_state.get(page_key, 0)
+        if type(offset) is not int or offset < 0:
+            offset = 0
+        active_feedback = colony.list_accepted_feedback(selected, limit=51, offset=offset)
+        if not active_feedback and offset:
+            offset = 0
+            st.session_state[page_key] = 0
+            active_feedback = colony.list_accepted_feedback(selected, limit=51)
+        if active_feedback:
+            with st.expander("Kabul edilmiş dersleri gözden geçir", expanded=False):
+                st.caption("Bu uzmanın kendi dersleri. Geri çekilen ders silinmez, "
+                           "ancak bu uzman ve alt uzmanları tarafından kullanılmaz. "
+                           "Üst uzmandan gelen bir dersi geri çekmek için o uzmanı seçin.")
+                choices = {row["id"]: row for row in active_feedback[:50]}
+                if offset and st.button("Önceki ders sayfası", key="cano_feedback_prev_" + selected):
+                    st.session_state[page_key] = max(0, offset - 50)
+                    st.rerun()
+                    return
+                if len(active_feedback) > 50 and st.button(
+                        "Sonraki ders sayfası", key="cano_feedback_next_" + selected):
+                    st.session_state[page_key] = offset + 50
+                    st.rerun()
+                    return
+                feedback_id = st.selectbox(
+                    "Geri çekilecek ders", list(choices),
+                    format_func=lambda value: f"#{value} · {choices[value]['lesson'][:180]}",
+                    key="cano_active_feedback_choice_" + selected)
+                feedback_item = choices[feedback_id]
+                st.write("Ders:", feedback_item["lesson"])
+                st.write("Görev:", feedback_item["task"])
+                st.write("Kanıt:", feedback_item["evidence"])
+                with st.form("cano_feedback_withdraw_" + selected + "_" + str(feedback_id),
+                             clear_on_submit=True):
+                    confirm = st.checkbox(
+                        "Bu dersi etkin hafızadan çıkarmayı onaylıyorum",
+                        value=False, key="cano_feedback_withdraw_confirm_" + selected + "_" + str(feedback_id))
+                    withdraw = st.form_submit_button("Dersi yeniden incelemeye al")
+                if withdraw:
+                    if confirm is not True:
+                        st.warning("Ders geri çekilmeden önce açık onay gerekli.")
+                    else:
+                        try:
+                            saved, _ = _persist_mutation(lambda:
+                                colony.withdraw_feedback(selected, feedback_id, approved=True))
+                            if not saved:
+                                return
+                            cycle = st.session_state.get("cano_improvement_cycle")
+                            if isinstance(cycle, dict) and cycle.get("feedback_id") == feedback_id:
+                                st.session_state.pop("cano_improvement_cycle", None)
+                            st.success("Ders geri çekildi; özgün kayıt ve kanıt korundu.")
+                            st.rerun()
+                            return
+                        except (KeyError, ValueError, PermissionError, sqlite3.Error):
+                            st.error("Ders geri çekilemedi.")
+        render_offline_workspace(st, colony, selected, owner_key=owner_key)
+        pending_key = "cano_pending_feedback_offset_" + selected
+        pending_offset = st.session_state.get(pending_key, 0)
+        if type(pending_offset) is not int or pending_offset < 0:
+            pending_offset = 0
+        pending_rows = colony.list_pending_feedback(selected, limit=51, offset=pending_offset)
+        if not pending_rows and pending_offset:
+            pending_offset = 0
+            st.session_state[pending_key] = 0
+            pending_rows = colony.list_pending_feedback(selected, limit=51)
+        if pending_rows:
+            with st.expander("İnceleme bekleyen ve geri çekilmiş dersler", expanded=False):
+                st.caption("Dersin doğruluğunu ve özgün kanıtını inceleyin. "
+                           "Onaylanana kadar hiçbir ajan bu dersi etkin hafızasında kullanmaz.")
+                pending_choices = {row["id"]: row for row in pending_rows[:50]}
+                if pending_offset and st.button("Önceki inceleme sayfası", key="cano_pending_prev_" + selected):
+                    st.session_state[pending_key] = max(0, pending_offset - 50)
+                    st.rerun()
+                    return
+                if len(pending_rows) > 50 and st.button("Sonraki inceleme sayfası", key="cano_pending_next_" + selected):
+                    st.session_state[pending_key] = pending_offset + 50
+                    st.rerun()
+                    return
+                pending_id = st.selectbox(
+                    "İncelenecek ders", list(pending_choices),
+                    format_func=lambda value: f"#{value} · {pending_choices[value]['lesson'][:180]}",
+                    key="cano_pending_choice_" + selected)
+                pending_item = pending_choices[pending_id]
+                st.write("Ders:", pending_item["lesson"])
+                st.write("Görev:", pending_item["task"])
+                st.write("Kanıt:", pending_item["evidence"])
+                with st.form("cano_feedback_review_" + selected + "_" + str(pending_id), clear_on_submit=True):
+                    review_confirm = st.checkbox(
+                        "Dersi ve kanıtını inceledim, etkin hafızaya alınmasını onaylıyorum",
+                        value=False, key="cano_pending_approve_confirm_" + selected + "_" + str(pending_id))
+                    review_submit = st.form_submit_button("İncelenen dersi etkinleştir")
+                if review_submit:
+                    if review_confirm is not True:
+                        st.warning("Ders etkinleştirilmeden önce açık onay gerekli.")
+                    else:
+                        try:
+                            saved, _ = _persist_mutation(lambda:
+                                colony.approve_feedback(pending_id, approved=True, agent_id=selected))
+                            if not saved:
+                                return
+                            st.success("İncelenen ders etkinleştirildi; özgün kayıt korundu.")
+                            st.rerun()
+                            return
+                        except PotentialDuplicateLesson:
+                            st.warning("Benzer bir ders zaten onaylı; aday incelemede kalıyor.")
+                        except (KeyError, ValueError, PermissionError, sqlite3.Error):
+                            st.error("Ders etkinleştirilemedi.")
         learning = colony.evaluate_learning(selected)
         st.caption(
             f"Öğrenme kaydı: {learning['accepted_lessons']} kabul edilmiş ders; "
@@ -333,6 +443,12 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                     cases_json = st.text_area(
                         "İnsan tarafından etiketlenmiş testler (JSON)", max_chars=12_000,
                         placeholder='[{"case_id":"vaka-1","prompt":"...","expected":"..."}]')
+                    cold_memory = False
+                    if local_benchmark_route is not None:
+                        cold_memory = st.checkbox(
+                            "Yerel Ollama: her ölçüm çağrısında modeli yeniden yükle "
+                            "(daha yavaş, sabit üretim ayarları; otomatik yedek sağlayıcı yok)",
+                            value=False, key="cano_memory_cold_profile")
                     benchmark_run = st.form_submit_button(
                         "Ders açık/kapalı karşılaştırmasını başlat")
                 if benchmark_run:
@@ -345,9 +461,12 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                         # Persist and read back the current accepted lessons before
                         # making the explicitly requested provider calls.
                         _checkpoint(archive_prior=False)
+                        measurement_client, measurement_model = (
+                            local_benchmark_route if cold_memory is True
+                            else (AnswerAdapter(answer), "configured-provider"))
                         measured = run_colony_memory_benchmark(
-                            colony, selected, cases, client=AnswerAdapter(answer),
-                            model="configured-provider",
+                            colony, selected, cases, client=measurement_client,
+                            model=measurement_model,
                             source_refs=(dataset_ref.strip(),), safety_pass=False)
                         saved, receipt = _persist_mutation(
                             lambda: colony.record_benchmark(
@@ -358,6 +477,8 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                             "agent_id": selected,
                             "dataset_ref": dataset_ref.strip(),
                             "receipt_id": receipt["id"],
+                            "measurement_profile": "local-cold-load" if cold_memory is True else "configured-provider",
+                            "measurement_model": measurement_model,
                             "result": measured,
                         }
                     except (ValueError, RuntimeError, PermissionError, OSError,
@@ -369,10 +490,32 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                     baseline = measured["baseline"]
                     candidate = measured["candidate"]
                     st.write(
-                        f"Dersler kapalı: {baseline.passed}/{baseline.total} "
-                        f"({baseline.score:.0%}); açık: {candidate.passed}/{candidate.total} "
+                        f"İlk deneme (eski ölçüm): dersler kapalı {baseline.passed}/{baseline.total} "
+                        f"({baseline.score:.0%}); açık {candidate.passed}/{candidate.total} "
                         f"({candidate.score:.0%}); fark: {measured['delta']:+.0%}."
                     )
+                    repeat = measured.get("repeat_metrics")
+                    repeat_delta = measured.get("repeat_delta")
+                    reliable = measured.get("comparison_reliable")
+                    if repeat is not None:
+                        off, on = repeat["baseline"], repeat["candidate"]
+                        st.write(
+                            f"İki denemede de başarılı: dersler kapalı "
+                            f"{off['both_passes_passed']}/{baseline.total}; açık "
+                            f"{on['both_passes_passed']}/{candidate.total}; "
+                            f"tekrarlanabilir başarı farkı: {repeat_delta:+.0%}."
+                        )
+                        st.caption(
+                            f"İkinci deneme: kapalı {off['second_pass_passed']}/{baseline.total}; "
+                            f"açık {on['second_pass_passed']}/{candidate.total}. "
+                            f"Başarısız çağrılar: kapalı {off['failed_calls']}/{off['total_calls']}; "
+                            f"açık {on['failed_calls']}/{on['total_calls']}."
+                        )
+                        if reliable is not True:
+                            st.warning("Güvenilir iyileşme kanıtı değil: denemeler tutarsız "
+                                       "veya sağlayıcı çağrısı başarısız. İlk puanı başarı saymayın.")
+                    else:
+                        st.info("Eski oturum ölçümü: iki denemede ortak başarı sayısı mevcut değil.")
                     st.caption(
                         "Tekrar tutarlılığı — kapalı: "
                         f"{measured['reproducible']['baseline']}; açık: "
@@ -385,6 +528,8 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                     safe_report = {
                         "agent_id": selected,
                         "dataset_ref": benchmark["dataset_ref"],
+                        "measurement_profile": benchmark.get("measurement_profile", "unspecified"),
+                        "measurement_model": benchmark.get("measurement_model", "unspecified"),
                         "baseline_passed": baseline.passed,
                         "candidate_passed": candidate.passed,
                         "total_cases": baseline.total,
@@ -393,6 +538,9 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                         "regressed_case_ids": measured["regressed_case_ids"],
                         "improved_case_ids": measured["improved_case_ids"],
                         "case_results": measured["case_results"],
+                        "repeat_metrics": repeat,
+                        "repeat_delta": repeat_delta,
+                        "comparison_reliable": reliable,
                         "benchmark_sha256": measured["benchmark_sha256"],
                         "comparison": measured["comparison"],
                         "model_weights_updated": False,
@@ -411,14 +559,48 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                 st.caption(
                     f"{saved_benchmark['created_at']} · "
                     f"{saved_benchmark['dataset_ref']} · "
-                    f"ders kapalı {saved_benchmark['baseline_passed']}/"
+                    f"ilk deneme: ders kapalı {saved_benchmark['baseline_passed']}/"
                     f"{saved_benchmark['total_cases']} → açık "
                     f"{saved_benchmark['candidate_passed']}/"
                     f"{saved_benchmark['total_cases']} · "
                     f"gerileme {saved_benchmark['regressed_cases']}."
                 )
+                if "repeat_metrics_json" in saved_benchmark:
+                    repeat_saved = json.loads(saved_benchmark["repeat_metrics_json"])
+                    off, on = repeat_saved["baseline"], repeat_saved["candidate"]
+                    total = saved_benchmark["total_cases"]
+                    st.caption(
+                        f"İki denemede de başarılı: {off['both_passes_passed']}/{total} → "
+                        f"{on['both_passes_passed']}/{total}; başarısız çağrılar "
+                        f"{off['failed_calls']} / {on['failed_calls']}."
+                    )
+                    if not (saved_benchmark["baseline_reproducible"]
+                            and saved_benchmark["candidate_reproducible"]):
+                        st.warning("Güvenilir iyileşme kanıtı değil: kayıt tutarsız denemeler içeriyor.")
+                else:
+                    st.caption("Eski kayıt: ikinci deneme ayrıntıları mevcut değil.")
         if answer is None:
-            st.warning("Görev yürütmek için model sağlayıcısı gerekli.")
+            if isinstance(owner_key, str) and owner_key.strip():
+                st.caption("Model bağlantısı yok: desteklenen kesin adet ve tam sayı işlemleri yerelde çalışır.")
+                with st.form("colony_run_form"):
+                    goal = st.text_area("Ajana verilecek görev", max_chars=1200)
+                    run = st.form_submit_button("Uzmanı çalıştır")
+                if run:
+                    expected = solve_integer_task(goal)
+                    if expected is None:
+                        st.warning("Bu görev yerel motor tarafından desteklenmiyor; model çağrısı yapılmadı.")
+                    else:
+                        try:
+                            result = colony.run(selected, goal, client=None, model="local-arithmetic")
+                            if (result.get("execution_mode") != "deterministic_arithmetic"
+                                    or result.get("model_called") is not False
+                                    or result.get("output") != str(expected)):
+                                raise RuntimeError("Local task route mismatch")
+                            st.success(f"Yerel sonuç: {result['output']} · 0 model çağrısı")
+                        except (RuntimeError, ValueError, OSError, KeyError, sqlite3.Error, AttributeError):
+                            st.error("Yerel görev doğrulanamadı; sonuç gösterilmiyor.")
+            else:
+                st.warning("Görev yürütmek için model sağlayıcısı gerekli.")
         else:
             with st.form("colony_run_form"):
                 goal = st.text_area("Ajana verilecek görev", max_chars=1200)
@@ -435,7 +617,7 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
             st.text_area("Son doğrulanmamış taslak",
                          value=st.session_state["colony_last_draft"],
                          height=200, disabled=True)
-        if answer is not None and len(agents) >= 2:
+        if answer is not None and (len(agents) >= 2 or (owner_key and database_url)):
             st.caption(
                 "Sınırlı CANO gelişim döngüsü: 4 inceleme/aday çağrısı + en fazla "
                 "40 kıyas çağrısı (toplam en fazla 44). Sağlayıcı kotası veya ücret doğabilir; yalnızca "
@@ -443,15 +625,29 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                 "eklenmesi için ayrıca sen onay verirsin. Model çağrısı olmadan çözülen kesin adet "
                 "soruları hafıza ölçümüne dahil edilmez; model gerektiren farklı sorular kullan.")
             with st.form("colony_review_form"):
-                reviewer = st.selectbox("Eleştiren uzman",
-                                        [a["id"] for a in agents if a["id"] != selected],
-                                        format_func=lambda k: labels[k])
+                reviewer_options = [a["id"] for a in agents if a["id"] != selected]
+                reviewer = (st.selectbox("Eleştiren uzman", reviewer_options,
+                                         format_func=lambda k: labels[k])
+                            if reviewer_options else None)
                 review_goal = st.text_area(
                     "Geliştirme görevi", max_chars=1200)
                 run_improvement = st.checkbox(
                     "Bir ders adayı üretip iki ayrı beş vakalık test takımında sınamayı onaylıyorum "
                     "(en fazla 44 model çağrısı; sağlayıcı kotası tüketebilir)",
                     value=False, key="cano_bounded_improvement_opt_in")
+                run_team_first = False
+                if owner_key and database_url:
+                    run_team_first = st.checkbox(
+                        "Bütünleşik CANO döngüsü: en fazla 3 eksik uzman oluştur, ekip görevini "
+                        "çalıştır ve iki test takımında gelişimi ölç (en fazla 48 mantıksal "
+                        "model çağrısı; kota/ücret doğabilir; dersi etkinleştirmek için ayrıca onay gerekir)",
+                        value=False, key="cano_owner_integrated_cycle_opt_in")
+                cold_improvement = False
+                if local_benchmark_route is not None:
+                    cold_improvement = st.checkbox(
+                        "Yerel Ollama: gelişim testlerinde modeli her çağrıda yeniden yükle "
+                        "(daha yavaş, sabit ayarlar; başka sağlayıcıya geçmez)",
+                        value=False, key="cano_improvement_cold_profile")
                 dataset_ref = st.text_input(
                     "Beş insan etiketli test için sürüm/etiket", max_chars=120)
                 cases_json = st.text_area(
@@ -464,23 +660,51 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                     "CANO incelemesini ve sınırlı döngüyü çalıştır")
             if review_run:
                 try:
-                    if run_improvement:
-                        saved, result = _persist_mutation(lambda:
-                            run_bounded_improvement_cycle(
-                                colony, selected, reviewer, review_goal, cases_json,
-                                dataset_ref, client=AnswerAdapter(answer),
-                                model="configured-provider", holdout_cases_json=holdout_json,
-                                holdout_dataset_ref=holdout_ref))
-                        if not saved:
-                            return
+                    if run_improvement or run_team_first:
+                        if not run_team_first and reviewer is None:
+                            raise ValueError("A distinct reviewer is required")
+                        measurement_client, measurement_model = (
+                            local_benchmark_route if cold_improvement is True
+                            else (AnswerAdapter(answer), "configured-provider"))
+                        if run_team_first is True:
+                            outcome = run_owner_colony_cycle(
+                                colony, review_goal, cases_json, dataset_ref,
+                                client=measurement_client, model=measurement_model,
+                                holdout_cases_json=holdout_json, holdout_dataset_ref=holdout_ref,
+                                checkpoint=_stage_checkpoint_callback(), approved=True)
+                            st.session_state["colony_last_mission"] = outcome["mission"]
+                            st.info(f"Hesap yedeği doğrulandı: {len(outcome['created'])} yeni uzman, "
+                                    f"{len(outcome['mission']['stages'])} ekip aşaması, "
+                                    f"{outcome['model_invocations']} mantıksal model çağrısı.")
+                            result = outcome["improvement"]
+                            if result is None:
+                                st.warning("Ekip görevi tamamlanmadı; öğrenme başlatılmadı.")
+                                return
+                        else:
+                            saved, result = _persist_mutation(lambda:
+                                run_bounded_improvement_cycle(
+                                    colony, selected, reviewer, review_goal, cases_json,
+                                    dataset_ref, client=measurement_client,
+                                    model=measurement_model, holdout_cases_json=holdout_json,
+                                    holdout_dataset_ref=holdout_ref))
+                            if not saved:
+                                return
+                        result["measurement_profile"] = (
+                            "local-cold-load" if cold_improvement is True else "configured-provider")
+                        result["measurement_model"] = measurement_model
                         st.session_state["cano_improvement_cycle"] = result
                         st.session_state["colony_last_review"] = (
                             AgentReviewLoop(colony).get(result["review_id"])
                             if result.get("review_id") else None)
                         if result["status"] == "review_pending":
-                            st.success(
-                                "Aday her iki test takımında iyileşme gösterdi; yalnızca inceleme "
-                                "bekleyen ders olarak kaydedildi.")
+                            if result.get("learning_gate") == "gain_with_saturated_control_v2":
+                                st.info("Bir test takımında ölçülen iyileşme, diğerinde tam puan "
+                                        "korundu; iki takımda ayrı ayrı kazanç kanıtlanmadı. "
+                                        "Ders yalnızca inceleme için kaydedildi.")
+                            else:
+                                st.success(
+                                    "Aday her iki test takımında iyileşme gösterdi; yalnızca inceleme "
+                                    "bekleyen ders olarak kaydedildi.")
                         elif result["status"] == "blocked":
                             if result.get("review_id"):
                                 message = ("Döngü tamamlanamadı; biten inceleme arşivlendi, "
@@ -500,6 +724,8 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                                 "Döngü tamamlandı ancak aday sabit testlerde "
                                 "iyileşme eşiğini geçmedi; aktif hafıza değişmedi.")
                     else:
+                        if reviewer is None:
+                            raise ValueError("A distinct reviewer is required")
                         saved, record = _persist_mutation(lambda: AgentReviewLoop(colony).execute(
                             selected, reviewer, review_goal,
                             client=AnswerAdapter(answer), model="configured-provider"))
@@ -507,8 +733,9 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                             return
                         st.session_state["colony_last_review"] = record
                         st.success("Üç model çağrısı tamamlandı; inceleme kaydı oluşturuldu.")
-                except (ValueError, RuntimeError, OSError, sqlite3.Error) as exc:
-                    st.error("İnceleme döngüsü tamamlanamadı; aktif dersler değişmedi.")
+                except (ValueError, RuntimeError, OSError, sqlite3.Error, PermissionError) as exc:
+                    st.error("İnceleme döngüsü tamamlanamadı; aktif dersler değişmedi. "
+                             "Önceden kaydedilmiş uzmanlar ve görev aşamaları korunur.")
             cycle = st.session_state.get("cano_improvement_cycle")
             if cycle and cycle["status"] == "blocked":
                 if cycle.get("review_id"):
@@ -720,8 +947,7 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None):
                 "SELECT name FROM sqlite_master WHERE type='table' AND name='colony_reviews'"
             ).fetchone() else []
         with colony._db() as db:
-            data["benchmarks"] = [dict(row) for row in db.execute(
-                "SELECT * FROM colony_benchmarks ORDER BY created_at,id")]
+            data["benchmarks"] = colony._benchmark_rows(db, ordered=True)
         if owner_key and database_url:
             st.caption("PostgreSQL yedeği doğrulanmış kullanıcı hesabına bağlıdır.")
             if st.button("Ajan kayıtlarını kalıcı veritabanına yedekle",

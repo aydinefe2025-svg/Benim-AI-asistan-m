@@ -50,5 +50,52 @@ class ResearchTests(unittest.TestCase):
             fetch=mock,
         )
 
+
+    def test_public_metadata_rejects_oversized_body_and_skips_malformed_rows(self):
+        from unittest.mock import patch
+        from io import BytesIO
+        class Response(BytesIO):
+            headers={}
+            def geturl(self):
+                return self.url
+        raw=b'{"query":{"pages":{}}}'+b' '*1000001
+        response=Response(raw)
+        with patch("core.public_research.urlopen",return_value=response) as opened:
+            with self.assertRaises(ValueError):
+                research_sources("stellar evolution")
+        pages={"1":None,"2":{"title":"Malformed rank","index":"bad","fullurl":"https://en.wikipedia.org/wiki/Bad"},
+               "3":{"title":"Star","index":1,"fullurl":"https://en.wikipedia.org/wiki/Star"},
+               "4":{"title":"Invalid URL","index":2,"fullurl":"https://en.wikipedia.org/wiki/Star?redirect=1"}}
+        self.assertEqual(research_sources("stellar evolution",fetch=lambda _:{"query":{"pages":pages}}),
+                         [{"title":"Star","url":"https://en.wikipedia.org/wiki/Star"}])
+
+
+
+class ResearchJSONBoundaryTests(unittest.TestCase):
+    def read(self, payload):
+        from io import BytesIO
+        from core.research_http import read_json
+        class Response(BytesIO):
+            headers = {}
+            def geturl(self):
+                return 'https://api.crossref.org/works?rows=1'
+        return read_json('https://api.crossref.org/works?rows=1', max_bytes=10000,
+                         timeout=1, user_agent='test',
+                         open_request=lambda request, timeout: Response(payload))
+
+    def test_rejects_ambiguous_and_nonfinite_json(self):
+        for payload in (b'{"message":{"items":[],"items":[1]}}', b'{"score":NaN}',
+                        b'{"score":Infinity}', b'{"score":1e999}'):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                self.read(payload)
+
+    def test_deep_malformed_json_is_controlled_error(self):
+        with self.assertRaises(ValueError):
+            self.read(b'[' * 2000 + b'0' + b']' * 2000)
+
+    def test_normal_json_preserved(self):
+        self.assertEqual(self.read(b'{"message":{"items":[{"score":1.25}]}}'),
+                         {"message":{"items":[{"score":1.25}]}})
+
 if __name__ == "__main__":
     unittest.main()

@@ -418,27 +418,30 @@ def restore_to_empty_database(path:Path,*,target_db_url_env='CANO_RESTORE_DATABA
     """
     if not confirm:raise BackupError('Explicit empty isolated restore confirmation required')
     url=os.getenv(target_db_url_env,'')
-    try: parts=urlsplit(url)
-    except ValueError:raise BackupError('Invalid isolated restore target') from None
-    target=unquote(parts.path[1:])
+    def checked_env(uri, error):
+        try:
+            parsed_env=_libpq_env_from_uri(uri,os.environ)
+            if any(char in parsed_env['PGHOST'] for char in (',','%','\\')):
+                raise ValueError('ambiguous host')
+            return parsed_env
+        except (BackupError,ValueError,TypeError):
+            raise BackupError(error) from None
+
+    target_env=checked_env(url,'Invalid isolated restore target')
+    target=target_env['PGDATABASE']
     if not target.startswith('cano_restore_') or not target.replace('_','').isalnum():
         raise BackupError('Target must be a dedicated cano_restore_* database')
-    # CANO uses CANO_DATABASE_URL for its owner data, while memory and
-    # authorized queue can use separate databases. Protect each live source,
-    # not merely the generic DATABASE_URL fallback.
-    # Normalize the default PostgreSQL port so :5432 cannot bypass this guard.
+    # Compare the same parsed identity that the restore subprocess will use.
+    # A DNS trailing dot and an explicit default port do not make a new target.
+    def identity(env):
+        return (env['PGHOST'].lower().rstrip('.'),env['PGPORT'],env['PGDATABASE'])
+
     for source_env in ('DATABASE_URL', 'CANO_DATABASE_URL', 'MEMORY_DATABASE_URL', 'AGENT_TASK_DATABASE_URL'):
         source_url=os.getenv(source_env,'')
         if not source_url:
             continue
-        try:
-            src=urlsplit(source_url)
-            same_source=(src.hostname==parts.hostname and
-                         (src.port or 5432)==(parts.port or 5432) and
-                         unquote(src.path[1:])==target)
-        except ValueError:
-            raise BackupError('Invalid configured source database URL') from None
-        if same_source:
+        source=checked_env(source_url,'Invalid configured source database URL')
+        if identity(source)==identity(target_env):
             raise BackupError('Isolated restore target must differ from all active source databases')
     # Capture ciphertext in an OS-managed private temporary file. POSIX unlinks
     # its name immediately; Windows deletes it on close. Never spool plaintext.
@@ -453,7 +456,7 @@ def restore_to_empty_database(path:Path,*,target_db_url_env='CANO_RESTORE_DATABA
         # seekable snapshot later, even if the operator archive is replaced during
         # preflight. No unauthenticated second read from the operator's path.
         proof=_decrypt_from_file(snapshot,None)
-        env=_child_env(_libpq_env_from_uri(url,os.environ))
+        env=_child_env(target_env)
         psql=shutil.which(psql_bin);restore=shutil.which(restore_bin)
         if not psql or not restore:raise BackupError('PostgreSQL restore executables unavailable')
         query=("SELECT count(*) FROM pg_catalog.pg_class c "

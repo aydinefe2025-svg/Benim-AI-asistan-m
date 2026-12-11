@@ -110,6 +110,11 @@ def run_ticket(ticket, ledger_path, answer, *, approved=False):
         # Commit the attempt before any model call. A crash/failed call cannot
         # automatically run again; the server lease must be reconciled.
         db.execute("INSERT INTO handoff_attempts VALUES(?,?,NULL)", (key, digest))
+    # A SQLite write lock may have delayed the durable attempt reservation.
+    # Recheck expiry before crossing the provider boundary. Retain the
+    # reservation on rejection; never replay an uncertain attempt.
+    if time.time() >= ticket["expires_at"]:
+        raise PermissionError("Local ticket expired during reservation")
     draft = answer(ticket["goal"])
     if not isinstance(draft, str) or not draft.strip() or len(draft.strip()) > 12000:
         raise ValueError("Invalid local draft")
@@ -150,7 +155,42 @@ def accept_result(queue, private, result, *, approved=False):
 def parse_file(data):
     if not isinstance(data, bytes) or not 1 <= len(data) <= MAX_FILE_BYTES:
         raise ValueError("Local transfer file size invalid")
-    return json.loads(data.decode("utf-8"))
+
+    def unique_fields(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError("Duplicate local transfer field")
+            obj[key] = value
+        return obj
+
+    def finite_float(value):
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError("Nonfinite local transfer number")
+        return number
+
+    def reject_constant(value):
+        raise ValueError("Invalid local transfer constant")
+
+    try:
+        obj = json.loads(data.decode("utf-8"), object_pairs_hook=unique_fields,
+                         parse_float=finite_float, parse_constant=reject_constant)
+    except (UnicodeError, RecursionError) as exc:
+        raise ValueError("Invalid local transfer JSON") from exc
+    if type(obj) is not dict:
+        raise ValueError("Local transfer must be an object")
+    # Iterate rather than recurse. The byte limit bounds the total work.
+    pending = [(obj, 0)]
+    while pending:
+        value, depth = pending.pop()
+        if depth > 32:
+            raise ValueError("Local transfer nesting limit")
+        if type(value) is dict:
+            pending.extend((item, depth + 1) for item in value.values())
+        elif type(value) is list:
+            pending.extend((item, depth + 1) for item in value)
+    return obj
 
 
 def encode_file(value):

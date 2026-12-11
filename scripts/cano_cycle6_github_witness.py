@@ -2,7 +2,16 @@
 import json
 import os
 import re
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def urlopen(request, *, timeout):
+    return build_opener(_NoRedirect()).open(request, timeout=timeout)
 
 REPO='aydinefe2025-svg/Benim-AI-asistan-m'
 HEAD='4f431b10b8c04ee63242642f934da0c284a54cb7'

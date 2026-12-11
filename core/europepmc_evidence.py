@@ -1,21 +1,25 @@
 """Bounded retrieval of *actual* Europe PMC research texts for a known DOI.
 
-Only the configured Europe PMC host is contacted, with no user-derived URL.
+Only fixed Europe PMC and NCBI public API endpoints are contacted, with no user-derived URL.
 The returned excerpt demonstrates that text was retrieved; it never certifies
 the paper's truth or verifies the model's specific claims.
 """
 from __future__ import annotations
 
-import json
+from core.research_http import parse_bounded_json
 from html.parser import HTMLParser
 import re
 import xml.etree.ElementTree as ET
+from xml.parsers import expat
 from datetime import datetime, timezone
 from urllib.parse import urlencode
+from urllib.error import URLError, HTTPError
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 
 BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest/"
+NCBI_ID = "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/?"
+NCBI_OAI = "https://pmc.ncbi.nlm.nih.gov/api/oai/v1/mh/?"
 DOI = re.compile(r"^10\.\d{4,9}/[A-Za-z0-9._;()/:+\-]{1,180}$", re.I)
 PMC_ID = re.compile(r"^PMC[0-9]{1,14}$")
 MAX_BYTES = 1_500_000
@@ -28,15 +32,36 @@ class _NoRedirect(HTTPRedirectHandler):
 
 def _fixed_host_fetch(url):
     """Refuse redirects and limit size; never follow article-supplied links."""
-    if not url.startswith(BASE):
+    ncbi = url.startswith((NCBI_ID, NCBI_OAI))
+    if not url.startswith(BASE) and not ncbi:
         raise ValueError("Unexpected evidence host")
     req = Request(url, headers={"User-Agent": "CANO-Source-Evidence/1.0",
                                 "Accept": "application/json, application/xml"})
-    with build_opener(_NoRedirect).open(req, timeout=20) as response:
-        data = response.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
-        raise ValueError("Remote evidence too large")
-    return data
+    full_text = re.fullmatch(r"PMC[0-9]{1,14}/fullTextXML", url[len(BASE):]) is not None
+    attempts = 1 if ncbi else 2
+    timeout = 20 if ncbi else (45 if full_text else 30)
+    for attempt in range(attempts):
+        try:
+            with build_opener(_NoRedirect).open(req, timeout=timeout) as response:
+                if response.geturl() != url or response.status != 200:
+                    raise ValueError("Unexpected evidence response")
+                if response.headers.get("Content-Encoding", "identity").lower() != "identity":
+                    raise ValueError("Unsupported evidence encoding")
+                declared = response.headers.get("Content-Length")
+                if declared is not None and not 1 <= int(declared) <= MAX_BYTES:
+                    raise ValueError("Invalid evidence content length")
+                data = response.read(MAX_BYTES + 1)
+                if not data or (declared is not None and len(data) != int(declared)):
+                    raise ValueError("Incomplete evidence response")
+        except (TimeoutError, URLError) as exc:
+            timed_out = isinstance(exc, TimeoutError) or (
+                isinstance(exc, URLError) and isinstance(exc.reason, TimeoutError))
+            if not timed_out or attempt + 1 == attempts:
+                raise
+            continue
+        if len(data) > MAX_BYTES:
+            raise ValueError("Remote evidence too large")
+        return data
 
 
 def _localname(tag):
@@ -102,7 +127,7 @@ def _abstract_excerpt(raw):
         (index for index, word in enumerate(priorities)
          if word in item[0].casefold()), len(priorities)))
     if not sections:
-        return " ".join(raw.split())[:900]
+        return ""
     selected = []
     for title, text in sections:
         passage = (title + ": " if title else "") + text
@@ -113,14 +138,57 @@ def _abstract_excerpt(raw):
     return _complete_excerpt(" ".join(selected))
 
 
-def _xml_excerpt(raw, query=""):
+def _parse_source_xml(raw, *, allow_jats_doctype=True):
     if not isinstance(raw, (bytes, bytearray)) or len(raw) > MAX_BYTES:
         raise ValueError("Invalid source document")
-    # Reject DTD/entity directives rather than risking XML entity expansion.
-    upper = raw.upper()
-    if b"<!DOCTYPE" in upper or b"<!ENTITY" in upper:
+    # JATS articles commonly declare an external DTD. Validate the actual
+    # XML syntax (including UTF-16) before building a tree; never load that
+    # DTD or permit internal subsets/entity declarations.
+    parser = expat.ParserCreate()
+    depth = 0
+    def start_element(name, attrs):
+        nonlocal depth
+        depth += 1
+        if depth > 128:
+            raise ValueError("Source XML exceeds nesting limit")
+    def end_element(name):
+        nonlocal depth
+        depth -= 1
+    parser.StartElementHandler = start_element
+    parser.EndElementHandler = end_element
+    def check_doctype(name, system_id, public_id, has_internal_subset):
+        if not allow_jats_doctype or name != "article" or not system_id or has_internal_subset:
+            raise ValueError("Unsupported XML document type")
+    def reject_entity(*args):
         raise ValueError("Unsupported XML entity declaration")
-    document = ET.fromstring(raw)
+    parser.StartDoctypeDeclHandler = check_doctype
+    parser.EntityDeclHandler = reject_entity
+    parser.ExternalEntityRefHandler = reject_entity
+    parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
+    try:
+        parser.Parse(raw, True)
+    except expat.ExpatError as exc:
+        raise ValueError("Invalid source XML") from exc
+    # ElementTree does not resolve external DTDs. Unknown entities still
+    # fail parsing rather than being fetched or silently substituted.
+    return ET.fromstring(raw)
+
+
+def _xml_excerpt(raw, query="", *, expected_doi=None):
+    document = _parse_source_xml(raw)
+    if expected_doi is not None:
+        # Examine the article's own metadata, not DOIs in citations,
+        # related articles, or references. An explicit conflict invalidates
+        # the downloaded full text even when search metadata matched.
+        article_ids = {
+            "".join(node.itertext()).strip().casefold()
+            for front in document if _localname(front.tag) == "front"
+            for meta in front if _localname(meta.tag) == "article-meta"
+            for node in meta if _localname(node.tag) == "article-id"
+            and node.get("pub-id-type", "").casefold() == "doi"
+        }
+        if article_ids and article_ids != {expected_doi.casefold()}:
+            raise ValueError("Full-text DOI conflicts with requested publication")
     budget = 900
     selected = []
 
@@ -215,6 +283,70 @@ def _xml_excerpt(raw, query=""):
     return text
 
 
+def _ncbi_full_text(doi, get, query, base, *, expected_pmcid=None):
+    """Independent DOI-to-PMC mapping and licensed JATS, never a cached pass."""
+    mapping = get(NCBI_ID + urlencode({"ids": doi, "idtype": "doi", "format": "json"}))
+    if not isinstance(mapping, (bytes, bytearray)) or len(mapping) > MAX_BYTES:
+        raise ValueError("Invalid NCBI identifier response")
+    decoded = parse_bounded_json(mapping)
+    if not isinstance(decoded, dict):
+        raise ValueError("Invalid NCBI identifier response")
+    records = decoded.get("records")
+    if not isinstance(records, list) or len(records) != 1:
+        raise ValueError("Unverified PMC identifier")
+    record = records[0]
+    if (not isinstance(record, dict) or not isinstance(record.get("doi"), str)
+            or record["doi"].casefold() != doi or not isinstance(record.get("pmcid"), str)
+            or not PMC_ID.fullmatch(record["pmcid"])):
+        raise ValueError("NCBI DOI mapping mismatch")
+    pmcid = record["pmcid"]
+    if expected_pmcid is not None and pmcid != expected_pmcid:
+        raise ValueError("Independent PMC identifier conflicts with primary metadata")
+    identifier = "oai:pubmedcentral.nih.gov:" + pmcid[3:]
+    raw = get(NCBI_OAI + urlencode({"verb": "GetRecord", "identifier": identifier,
+                                   "metadataPrefix": "pmc"}))
+    envelope = _parse_source_xml(raw, allow_jats_doctype=False)
+    ns = "{http://www.openarchives.org/OAI/2.0/}"
+    if envelope.tag != ns + "OAI-PMH" or envelope.find(ns + "error") is not None:
+        raise ValueError("NCBI full text unavailable")
+    found = envelope.findall(f"{ns}GetRecord/{ns}record")
+    if len(found) != 1:
+        raise ValueError("Unexpected NCBI record count")
+    header = found[0].find(ns + "header")
+    if (header is None or header.get("status") == "deleted"
+            or header.findtext(ns + "identifier") != identifier):
+        raise ValueError("NCBI record identity mismatch")
+    metadata = found[0].find(ns + "metadata")
+    if metadata is None or len(metadata) != 1 or _localname(metadata[0].tag) != "article":
+        raise ValueError("NCBI article unavailable")
+    article = metadata[0]
+    metas = [m for front in article if _localname(front.tag) == "front"
+             for m in front if _localname(m.tag) == "article-meta"]
+    if len(metas) != 1:
+        raise ValueError("NCBI article metadata missing")
+    ids = {"".join(n.itertext()).strip().casefold() for n in metas[0]
+           if _localname(n.tag) == "article-id" and n.get("pub-id-type") == "doi"}
+    if ids != {doi}:
+        raise ValueError("NCBI article DOI mismatch")
+    titles = [" ".join("".join(t.itertext()).split()) for group in metas[0]
+              if _localname(group.tag) == "title-group"
+              for t in group if _localname(t.tag) == "article-title"]
+    if len(titles) != 1 or not titles[0] or not any(_localname(n.tag) == "body" for n in article):
+        raise ValueError("NCBI full article missing")
+    excerpt = _xml_excerpt(ET.tostring(article, encoding="utf-8"), query, expected_doi=doi)
+    return dict(base, title=titles[0][:200], url="https://pmc.ncbi.nlm.nih.gov/articles/" + pmcid + "/",
+                status="full_text_excerpt", excerpt=excerpt)
+
+
+def _fallback_eligible(exc):
+    # Temporary upstream service failures permit an independently checked
+    # public source. Authentication/authorization and not-found do not.
+    if isinstance(exc, HTTPError):
+        return exc.code in (429, 500, 502, 503, 504)
+    return isinstance(exc, TimeoutError) or (
+        isinstance(exc, URLError) and isinstance(exc.reason, TimeoutError))
+
+
 def read_publication_evidence(doi, *, fetch=None, query=""):
     """Return a bounded source excerpt with evidence type and non-verified flag."""
     if (not isinstance(doi, str) or doi != doi.strip()
@@ -230,10 +362,17 @@ def read_publication_evidence(doi, *, fetch=None, query=""):
         "query": "DOI:" + doi, "format": "json", "pageSize": 3,
         "resultType": "core",
     })
-    raw = get(search)
+    try:
+        raw = get(search)
+    except (TimeoutError, URLError) as exc:
+        if not _fallback_eligible(exc):
+            raise
+        return _ncbi_full_text(doi, get, query, base)
     if not isinstance(raw, (bytes, bytearray)) or len(raw) > MAX_BYTES:
         raise ValueError("Invalid API response")
-    result = json.loads(raw)
+    result = parse_bounded_json(raw)
+    if not isinstance(result, dict) or not isinstance(result.get("resultList", {}), dict):
+        raise ValueError("Unexpected Europe PMC data")
     hits = result.get("resultList", {}).get("result", [])
     if not isinstance(hits, list):
         raise ValueError("Unexpected Europe PMC data")
@@ -250,7 +389,14 @@ def read_publication_evidence(doi, *, fetch=None, query=""):
             and isinstance(pmcid, str) and PMC_ID.fullmatch(pmcid)):
         url = BASE + pmcid + "/fullTextXML"
         try:
-            excerpt = _xml_excerpt(get(url), query=query)
+            excerpt = _xml_excerpt(get(url), query=query, expected_doi=doi)
+        except (TimeoutError, URLError) as exc:
+            if _fallback_eligible(exc):
+                try:
+                    return _ncbi_full_text(doi, get, query, base, expected_pmcid=pmcid)
+                except (OSError, ValueError, ET.ParseError):
+                    # Do not promote an abstract or conflicting identity to full text.
+                    pass
         except (OSError, ValueError, ET.ParseError):
             # The abstract is a separate, weaker form of evidence.
             pass
@@ -262,8 +408,9 @@ def read_publication_evidence(doi, *, fetch=None, query=""):
     if isinstance(abstract, str) and abstract.strip():
         cleaned = _abstract_excerpt(abstract)
         # Abstract may contain XML markup, and is never treated as full text.
-        base.update({"status": "abstract_excerpt", "excerpt": cleaned})
-    else:
-        base["status"] = "metadata_only"
+        if cleaned:
+            base.update({"status": "abstract_excerpt", "excerpt": cleaned})
+            return base
+    base["status"] = "metadata_only"
     return base
 

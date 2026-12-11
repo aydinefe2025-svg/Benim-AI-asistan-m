@@ -72,6 +72,95 @@ def check_postgres_to_sqlite_recovery(url, suffix):
         with unrelated._db() as db:
             assert db.execute("SELECT count(*) FROM colony_agents").fetchone()[0] == 0
 
+def _require_disposable_crash_database(url):
+    """Do not perform fault injection against an external or owner database."""
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    if (parts.scheme not in ("postgres", "postgresql")
+            or parts.hostname not in ("localhost", "127.0.0.1")
+            or parts.username != "ci_user" or parts.path != "/ci_persistence"
+            or parts.query or parts.fragment):
+        raise RuntimeError("Crash test requires disposable local CI database")
+
+
+def _crash_child(url, path, owner, revision, phase):
+    """Exit the actual client process at a PostgreSQL transaction boundary."""
+    from contextlib import contextmanager
+    import psycopg
+    _require_disposable_crash_database(url)
+    if not owner.startswith("ci-crash-") or phase not in ("before", "after"):
+        raise ValueError("Invalid synthetic crash case")
+
+    class CrashStore(ColonySnapshotStore):
+        def save_versioned_verified(self, *args, **kwargs):
+            if phase == "before":
+                @contextmanager
+                def crash_before_commit(*connect_args, **connect_kwargs):
+                    with psycopg.connect(*connect_args, **connect_kwargs) as db:
+                        yield db
+                        os._exit(71)
+                self.connect = crash_before_commit
+            super().save_versioned_verified(*args, **kwargs)
+            os._exit(72)
+
+    restore_owner_backup(AgentColony(path), CrashStore(url), owner,
+                         approved=True, revision=revision)
+    raise AssertionError("Expected process termination did not occur")
+
+
+def check_postgres_restore_crash_boundaries(url, suffix):
+    """Real PG current/revision preservation and fresh SQLite recovery."""
+    import subprocess
+    import sys
+    _require_disposable_crash_database(url)
+
+    def snapshot(agent_id):
+        return {"agents": [{"id": agent_id, "parent_id": None,
+                            "generation": 0, "role": "research",
+                            "instructions": "Synthetic", "state": "active",
+                            "created_at": "2026-01-01"}],
+                "feedback": [], "reviews": [], "missions": []}
+
+    store = ColonySnapshotStore(url)
+    other = "ci-crash-other-" + suffix
+    other_snapshot = snapshot("unrelated")
+    assert store.save_versioned_verified(other, other_snapshot)
+    for phase, exit_code in (("before", 71), ("after", 72)):
+        owner = "ci-crash-" + phase + "-" + suffix
+        historical, current = snapshot("historic"), snapshot("current")
+        assert store.save_versioned_verified(owner, historical)
+        assert store.save_versioned_verified(owner, current, expected_prior=historical)
+        revisions = store.list_archived(owner)
+        assert len(revisions) == 1
+        revision = revisions[0]["revision"]
+        with tempfile.TemporaryDirectory(prefix="cano-pg-crash-") as folder:
+            path = Path(folder) / "local.sqlite3"
+            proc = subprocess.run(
+                [sys.executable, "-m", "scripts.check_postgres_colony_snapshot",
+                 "--crash-child", str(path), owner, str(revision), phase],
+                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                timeout=30, check=False)
+            if proc.returncode != exit_code:
+                raise RuntimeError("Unexpected synthetic crash child exit: "
+                                   + str(proc.returncode))
+            local = AgentColony(path)
+            with local._db() as db:
+                assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+                assert db.execute("SELECT COUNT(*) FROM colony_agents").fetchone()[0] == 0
+            reopened = ColonySnapshotStore(url)
+            expected = current if phase == "before" else historical
+            assert reopened.load(owner) == expected
+            assert reopened.load(other) == other_snapshot
+            archived = [reopened.load_archived(owner, item["revision"])
+                        for item in reopened.list_archived(owner)]
+            assert archived == ([historical] if phase == "before"
+                                else [current, historical])
+            assert restore_owner_backup(local, reopened, owner, approved=True) == 1
+            assert AgentColony(path).get(expected["agents"][0]["id"]) == expected["agents"][0]
+        print("PASS: real PostgreSQL restore crash", phase,
+              "commit; local rollback, preserved versions, fresh recovery")
+
+
 def main():
     url = os.environ["TEST_DATABASE_URL"]
     suffix = uuid.uuid4().hex
@@ -101,9 +190,18 @@ def main():
         raise AssertionError("Unauthenticated owner accepted")
     assert reopened.load(owner) == updated, "Failed write damaged existing data"
     check_postgres_to_sqlite_recovery(url, suffix)
+    check_postgres_restore_crash_boundaries(url, suffix)
     print("CANO colony PostgreSQL: verified readback, fresh connection, "
           "owner isolation, update and invalid-owner protection OK")
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if len(sys.argv) == 6 and sys.argv[1] == "--crash-child":
+        _crash_child(os.environ["TEST_DATABASE_URL"], Path(sys.argv[2]),
+                     sys.argv[3], int(sys.argv[4]), sys.argv[5])
+    elif len(sys.argv) == 1:
+        _require_disposable_crash_database(os.environ["TEST_DATABASE_URL"])
+        main()
+    else:
+        raise SystemExit("Invalid test arguments")

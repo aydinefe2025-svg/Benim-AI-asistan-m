@@ -1,0 +1,52 @@
+name: CANO real bounded Chromium reader
+on:
+  pull_request:
+    paths:
+      - 'core/cano_browser_reader.py'
+      - 'core/cano_offline_workspace.py'
+      - 'tests/test_cano_offline_browser_reader.py'
+      - 'tests/test_cano_browser_reader_integration.py'
+      - '.github/workflows/cano-browser-reader.yml'
+permissions:
+  contents: read
+jobs:
+  reader:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Provision isolated browser
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Execute actual browser acceptance
+        run: |
+          python -m unittest discover -s tests -p test_cano_offline_browser_reader.py -v
+          python -m unittest discover -s tests -p test_cano_browser_reader_integration.py -v
+      - name: Actual public source retrieval and isolated rendering
+        run: |
+          python - <<'PY'
+          import json
+          from core.cano_browser_reader import read_public_page,source_url,MAX_HTML,MAX_TEXT,MAX_LINKS
+          for source,marker in (("iana","reserved domains"),("rfc6455","websocket protocol")):
+              result=read_public_page(source)
+              assert result["url"]==source_url(source)
+              assert marker in (result["title"]+" "+result["text"]).casefold()
+              assert 0<result["html_bytes"]<=MAX_HTML and 0<len(result["text"])<=MAX_TEXT
+              assert len(result["links"])<=MAX_LINKS
+              assert result["browser_network_measurement"]=="chromium_context_events"
+              assert result["browser_http_responses"]==result["browser_network_requests"]==0
+              assert result["browser_http_attempts"]>=result["blocked_browser_requests"]
+              assert result["claim_verified"] is False and result["execution_authorized"] is False
+              print("CANO_BROWSER_LIVE_CASE="+json.dumps({k:result[k] for k in (
+                    "source","url","title","html_sha256","html_bytes","browser_network_measurement",
+                    "browser_http_attempts","browser_http_responses","browser_network_requests",
+                    "blocked_browser_requests")},sort_keys=True),flush=True)
+          print("CANO_BROWSER_LIVE_PASS: two exact public HTML sources; actual isolated Chromium rendering",flush=True)
+          PY

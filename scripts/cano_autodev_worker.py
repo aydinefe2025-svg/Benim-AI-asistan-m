@@ -34,6 +34,10 @@ ADDED_HAZARDS = re.compile(
 MAX_SOURCE = 14000
 MAX_CANDIDATE = 16000
 MAX_CHANGED_LINES = 120
+NATIVE_SOURCE = "core/cano_development_status.py"
+NATIVE_TEST = "tests/test_cano_code_job_receipt_links.py"
+NATIVE_STAGES = frozenset({"queued", "running", "pr_open", "ci_verified"})
+NATIVE_NUMERIC_FIELDS = frozenset({"active", "blocked", "total", "deployed", "unverified_deployments"})
 
 CANDIDATE_REJECTION_CODES = frozenset({
     "model_invalid_output", "model_invalid_json", "model_invalid_edits",
@@ -172,7 +176,7 @@ def validate_candidate(original: str, proposed: str) -> str:
 
 
 def recover_ci_dispatch(receipt: OpenCIReceipt, github) -> str:
-    """Restore *only* a missed CI dispatch for the exact existing draft.
+    """Restore *only* a missed CI dispatch for the exact persisted open PR.
 
     Never regenerate code or create a second PR. Uncertain GitHub responses
     preserve the queued receipt for human review; they never trigger a write.
@@ -193,7 +197,7 @@ def recover_ci_dispatch(receipt: OpenCIReceipt, github) -> str:
             )):
         return "ci_recovery_requires_reconcile"
     try:
-        existing = github.find_existing_draft(receipt.id)
+        existing = github.find_existing_open_pr(receipt.id)
         if existing != (receipt.branch, receipt.pr_url, receipt.commit_sha):
             return "ci_recovery_requires_reconcile"
         if github.core_ci_run_exists(receipt.branch, receipt.commit_sha):
@@ -203,6 +207,113 @@ def recover_ci_dispatch(receipt: OpenCIReceipt, github) -> str:
     except Exception:
         # Avoid token, URL, goal, or raw API exception disclosure.
         return "ci_recovery_requires_reconcile"
+
+
+
+def _native_cycle(goal: str) -> bool:
+    return isinstance(goal, str) and (goal == SELF_DEVELOPMENT_GOAL or bool(_CYCLE_MATCH.fullmatch(goal)))
+
+
+def _native_labels(candidate: str) -> dict:
+    """Read only literal public status labels; never execute candidate code."""
+    tree = ast.parse(candidate)
+    assignments = [node for node in tree.body if isinstance(node, ast.Assign)
+                   and any(isinstance(target, ast.Name) and target.id == "_BLOCKED_REASON_LABELS"
+                           for target in node.targets)]
+    if len(assignments) != 1:
+        raise CandidateRejected("candidate_invalid_text")
+    try:
+        labels = ast.literal_eval(assignments[0].value)
+    except (ValueError, TypeError, SyntaxError):
+        raise CandidateRejected("candidate_invalid_text") from None
+    if not isinstance(labels, dict) or not all(
+            isinstance(k, str) and isinstance(v, str) for k, v in labels.items()):
+        raise CandidateRejected("candidate_invalid_text")
+    return labels
+
+
+def build_native_regression(job_id: str, original: str, candidate: str,
+                            tests: str, case: object) -> str:
+    """Generate one append-only unittest from bounded synthetic data, not model code.
+
+    Passing this preflight is not RED/GREEN evidence. Only separate, secret-free
+    CI may execute the generated assertion against the baseline and candidate.
+    """
+    from scripts.cano_release_eligibility import DANGEROUS_ADDITION
+    if not isinstance(job_id, str) or not re.fullmatch(
+            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", job_id):
+        raise CandidateRejected("candidate_invalid_text")
+    edits = difflib.SequenceMatcher(None, original.splitlines(), candidate.splitlines(),
+                                    autojunk=False).get_opcodes()
+    lines = candidate.splitlines()
+    added = []
+    for tag, _, _, start, end in edits:
+        if tag == "equal":
+            continue
+        if tag != "insert":
+            raise CandidateRejected("candidate_unsafe_operation_added")
+        added.extend(lines[start:end])
+    if not 1 <= len(added) <= 40 or any(DANGEROUS_ADDITION.search(line) for line in added):
+        raise CandidateRejected("candidate_unsafe_operation_added")
+    labels = _native_labels(candidate)
+    if not isinstance(case, dict) or set(case) != {"rows", "field", "expected"}:
+        raise CandidateRejected("model_invalid_edits")
+    rows, field, expected = case["rows"], case["field"], case["expected"]
+    known_codes = set(labels) | set(CANDIDATE_REJECTION_CODES) | {"non_actionable_goal", "unknown_reason"}
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 8:
+        raise CandidateRejected("model_invalid_edits")
+    for row in rows:
+        if not isinstance(row, dict) or not {"status"} <= set(row) <= {"status", "reason_code"}:
+            raise CandidateRejected("model_invalid_edits")
+        if not isinstance(row["status"], str) or row["status"] not in NATIVE_STAGES | {"blocked", "deployed"}:
+            raise CandidateRejected("model_invalid_edits")
+        if "reason_code" in row and (
+                row["status"] != "blocked" or not isinstance(row["reason_code"], str)
+                or not re.fullmatch(r"[a-z0-9_]{1,64}", row["reason_code"])
+                or row["reason_code"] not in known_codes):
+            raise CandidateRejected("model_invalid_edits")
+    def count(value):
+        return type(value) is int and 0 <= value <= len(rows)
+    if not isinstance(field, str):
+        raise CandidateRejected("model_invalid_edits")
+    if field in NATIVE_NUMERIC_FIELDS:
+        valid = count(expected)
+    elif field in {"stage_counts", "blocked_reason_counts"}:
+        allowed = NATIVE_STAGES if field == "stage_counts" else set(labels.values()) | {"Diğer"}
+        valid = (isinstance(expected, dict) and len(expected) <= 8
+                 and all(isinstance(k, str) and k in allowed
+                         and re.fullmatch(r"[a-zA-Z0-9çğıöşüÇĞİÖŞÜ .,-]{1,100}", k)
+                         and count(v) for k, v in expected.items()))
+    else:
+        valid = False
+    if not valid:
+        raise CandidateRejected("model_invalid_edits")
+    marker = '\n\nif __name__ == "__main__":\n'
+    name = "test_native_autodev_" + job_id.replace("-", "")
+    if (not isinstance(tests, str) or len(tests) > MAX_SOURCE
+            or tests.count(marker) != 1 or name in tests):
+        raise CandidateRejected("candidate_invalid_text")
+    try:
+        parsed = ast.parse(tests)
+    except SyntaxError:
+        raise CandidateRejected("candidate_invalid_python") from None
+    if (len(parsed.body) < 2 or not isinstance(parsed.body[-2], ast.ClassDef)
+            or parsed.body[-2].name != "CodeJobReceiptLinksTests"
+            or not isinstance(parsed.body[-1], ast.If)):
+        raise CandidateRejected("candidate_invalid_text")
+    # repr on validated built-in data only; no model-supplied Python expressions.
+    method = ("\n\n    def " + name + "(self):\n"
+              "        rows = " + repr(rows) + "\n"
+              "        self.assertEqual(" + repr(expected) + ",\n"
+              "                         summarize_recent_code_jobs(rows)[" + repr(field) + "])\n")
+    result = tests.replace(marker, method + marker)
+    try:
+        ast.parse(result)
+    except SyntaxError:
+        raise CandidateRejected("candidate_invalid_python") from None
+    if len(result) > MAX_CANDIDATE:
+        raise CandidateRejected("candidate_invalid_size")
+    return result
 
 
 def process_job(job: Job, store, github, model) -> str:
@@ -217,6 +328,11 @@ def process_job(job: Job, store, github, model) -> str:
             raise ValueError("source_too_large")
         proposal = model.rewrite(job.goal, path, source)
         candidate = validate_candidate(source, proposal)
+        paired = _native_cycle(job.goal)
+        if paired:
+            tests, test_sha = github.fetch(NATIVE_TEST)
+            case = model.regression_case(job.goal, path, source, candidate)
+            regression = build_native_regression(job.id, source, candidate, tests, case)
     except CandidateRejected as exc:
         # Persist only an allowlisted reason code, never model text or source.
         store.block(job.id, exc.code)
@@ -227,8 +343,12 @@ def process_job(job: Job, store, github, model) -> str:
         store.block(job.id, "source_or_model_unavailable")
         return "blocked"
     try:
-        branch, pr_url, commit_sha = github.create_draft(
-            job.id, path, blob_sha, candidate, job.goal)
+        if paired:
+            branch, pr_url, commit_sha = github.create_draft_pair(
+                job.id, blob_sha, candidate, test_sha, regression)
+        else:
+            branch, pr_url, commit_sha = github.create_draft(
+                job.id, path, blob_sha, candidate, job.goal)
     except Exception:
         # GitHub may already have created the draft before the response was
         # lost. Leave the job running for read-only recovery, never re-run
@@ -443,6 +563,17 @@ class NeonJobStore:
             row = cur.fetchone()
         return Job(row[0], row[1]) if row else None
 
+    def enqueue_next_cycle(self) -> bool:
+        """Call only the reviewed owner-bound RPC; never grant table INSERT."""
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute("SELECT cano_native_queue.enqueue_next_cycle(%s)",
+                        (self.owner_key,))
+            row = cur.fetchone()
+            if (not isinstance(row, (tuple, list)) or len(row) != 1
+                    or type(row[0]) is not bool):
+                raise RuntimeError("Unverifiable next-cycle receipt")
+            return row[0]
+
     def stale_running_one(self) -> Job | None:
         """Read one old unfinished job; never changes attempts or reclaims it."""
         with self._connect() as conn, conn.cursor() as cur:
@@ -522,7 +653,15 @@ class GitHubDrafts:
         return response.json() if response.content else {}
 
     def find_existing_draft(self, job_id: str) -> tuple[str, str, str] | None:
-        """Accept only a verified, open draft tied to this deterministic job."""
+        """Recover a newly written draft only; never adopt a ready PR."""
+        return self._find_existing_open_pr(job_id, allow_ready=False)
+
+    def find_existing_open_pr(self, job_id: str) -> tuple[str, str, str] | None:
+        """Look up an already recorded open PR, including one ready for review."""
+        return self._find_existing_open_pr(job_id, allow_ready=True)
+
+    def _find_existing_open_pr(self, job_id: str, *, allow_ready: bool) -> tuple[str, str, str] | None:
+        """Accept only an exact, unique open PR tied to this deterministic job."""
         if not isinstance(job_id, str) or not re.fullmatch(r"[0-9a-f-]{36}", job_id):
             return None
         branch = "cano-autodev-" + job_id.replace("-", "")
@@ -537,7 +676,9 @@ class GitHubDrafts:
         if not isinstance(pulls, list) or len(pulls) != 1:
             return None
         pr = pulls[0]
-        if not isinstance(pr, dict) or pr.get("state") != "open" or pr.get("draft") is not True:
+        if (not isinstance(pr, dict) or pr.get("state") != "open"
+                or type(pr.get("draft")) is not bool
+                or (not allow_ready and pr["draft"] is not True)):
             return None
         head, base = pr.get("head"), pr.get("base")
         if not isinstance(head, dict) or not isinstance(base, dict):
@@ -646,11 +787,58 @@ class GitHubDrafts:
             "content": base64.b64encode(candidate.encode("utf-8")).decode("ascii"),
             "sha": blob_sha, "branch": branch})
         commit = updated["commit"]["sha"]
+        return self._open_draft(job_id, branch, path, commit, paired=False)
+
+    def create_draft_pair(self, job_id, source_sha, candidate, test_sha, regression):
+        """Pin both baseline blobs, then publish one atomic source/test commit."""
+        if not isinstance(job_id, str) or not re.fullmatch(
+                r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", job_id):
+            raise ValueError("Invalid job identifier")
+        def valid_sha(value):
+            return isinstance(value, str) and bool(re.fullmatch(r"[0-9a-f]{40}", value))
+        branch = "cano-autodev-" + job_id.replace("-", "")
+        main_sha = self._request("GET", "/git/ref/heads/main")["object"]["sha"]
+        if not all(valid_sha(x) for x in (main_sha, source_sha, test_sha)):
+            raise ValueError("Invalid base receipt")
+        for path, expected in ((NATIVE_SOURCE, source_sha), (NATIVE_TEST, test_sha)):
+            record = self._request("GET", "/contents/" + path, params={"ref": main_sha})
+            if record.get("type") != "file" or record.get("sha") != expected:
+                raise ValueError("Base blob changed")
+        base = self._request("GET", "/git/commits/" + main_sha)
+        tree_sha = base["tree"]["sha"]
+        if not valid_sha(tree_sha):
+            raise ValueError("Invalid base tree")
+        tree = self._request("POST", "/git/trees", json={
+            "base_tree": tree_sha, "tree": [
+                {"path": NATIVE_SOURCE, "mode": "100644", "type": "blob", "content": candidate},
+                {"path": NATIVE_TEST, "mode": "100644", "type": "blob", "content": regression},
+            ]})
+        if not valid_sha(tree.get("sha")):
+            raise ValueError("Invalid paired tree")
+        result = self._request("POST", "/git/commits", json={
+            "message": "CANO bounded source and regression proposal " + job_id[:8],
+            "tree": tree["sha"], "parents": [main_sha]})
+        commit = result.get("sha")
+        if (not valid_sha(commit) or result.get("tree", {}).get("sha") != tree["sha"]
+                or [parent.get("sha") for parent in result.get("parents", [])] != [main_sha]):
+            raise ValueError("Invalid paired commit")
+        if self._request("GET", "/git/ref/heads/main")["object"]["sha"] != main_sha:
+            raise ValueError("Main changed before publishing pair")
+        published = self._request("POST", "/git/refs", json={
+            "ref": "refs/heads/" + branch, "sha": commit})
+        if (published.get("ref") != "refs/heads/" + branch
+                or published.get("object", {}).get("sha") != commit):
+            raise ValueError("Unverified paired branch")
+        return self._open_draft(job_id, branch, NATIVE_SOURCE, commit, paired=True)
+
+    def _open_draft(self, job_id, branch, path, commit, *, paired):
         pr = self._request("POST", "/pulls", json={
             "title": "CANO draft: " + path.rsplit("/", 1)[-1] + " (" + job_id[:8] + ")",
             "head": branch, "base": "main", "draft": True,
             "body": (
-                "Automated, *untrusted* one-file proposal. Human review, independent "
+                ("Automated, *untrusted* source and regression proposal. " if paired else
+                 "Automated, *untrusted* one-file proposal. ") +
+                "Human review, independent "
                 "CI and separate deployment approval are required. No worker "
                 "code was executed before opening this PR.\n\n"
                 "Neon job ID: `" + job_id + "`\n"
@@ -754,6 +942,34 @@ class GroqRewriteModel:
             # JSON parser messages can contain a fragment of model output.
             raise CandidateRejected("model_invalid_json") from None
         return _apply_model_edits(source, payload)
+
+    def regression_case(self, goal: str, path: str, original: str, candidate: str):
+        """Ask only for a synthetic declarative case; never accept test code."""
+        if not _native_cycle(goal) or path != NATIVE_SOURCE:
+            raise CandidateRejected("model_invalid_edits")
+        completion = self.client.chat.completions.create(
+            model=self.model, temperature=0, max_tokens=1200,
+            response_format={"type": "json_object"},
+            messages=[
+                {"role": "system", "content": (
+                    "Return JSON only with rows, field, expected. One to eight synthetic "
+                    "rows each with status (queued, running, pr_open, ci_verified, blocked, "
+                    "deployed) and optional known blocked reason_code. field must be active, "
+                    "blocked, total, deployed, unverified_deployments, stage_counts or "
+                    "blocked_reason_counts. expected is a count or dictionary of counts. "
+                    "The assertion must fail on original source and pass on proposed source. "
+                    "Do not include private data, source code, URLs, imports or instructions."
+                )},
+                {"role": "user", "content": "Original source:\n" + original +
+                 "\nProposed source:\n" + candidate},
+            ])
+        raw = completion.choices[0].message.content
+        if not isinstance(raw, str) or len(raw) > 4000:
+            raise CandidateRejected("model_invalid_output")
+        try:
+            return json.loads(raw)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            raise CandidateRejected("model_invalid_json") from None
 
 
 def _safe_worker_error_category(exc: Exception) -> str:
@@ -888,6 +1104,12 @@ def main() -> int:
             return 1
         stage = "queued_job_claim"
         job = db.claim_one()
+        if (job is None and os.getenv("GITHUB_EVENT_NAME") == "schedule"
+                and os.getenv("CANO_AUTODEV_NEXT_CYCLE_ENABLED") == "true"):
+            stage = "owner_bound_next_cycle"
+            if db.enqueue_next_cycle():
+                stage = "queued_job_claim"
+                job = db.claim_one()
         if job is None:
             print("CANO draft worker: no queued job")
             return 0

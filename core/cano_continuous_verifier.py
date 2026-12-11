@@ -22,8 +22,8 @@ _APP = Path(__file__).resolve().parents[1] / "app.py"
 _PUBLIC = "https://benim-ai-asistan-streamlit.onrender.com/"
 _PRIMARY = "wttr.in"
 _ALLOWED_BACKUPS = frozenset({
-    "geocoding-api.open-meteo.com",
-    "api.open-meteo.com",
+    "https://geocoding-api.open-meteo.com/v1/search",
+    "https://api.open-meteo.com/v1/forecast",
 })
 _QUESTION_CURRENT = "İzmir Ödemiş hava durumu"
 _QUESTION_FORECAST = "İzmir Ödemiş hava tahminleri"
@@ -46,7 +46,7 @@ class _WeatherBoundary:
             raise ValueError("Unapproved weather endpoint")
         if address.hostname == _PRIMARY:
             return _NotAvailable()
-        if address.hostname not in _ALLOWED_BACKUPS:
+        if url not in _ALLOWED_BACKUPS:
             raise ValueError("Unapproved weather endpoint")
         if any(k not in {"params", "timeout"} for k in kwargs):
             raise ValueError("Unexpected outbound request options")
@@ -62,7 +62,7 @@ class _WeatherBoundary:
                     or not isinstance(lon, (int, float))
                     or not (37.5 <= lat <= 39.0 and 27.0 <= lon <= 29.0)):
                 raise ValueError("Weather location is not İzmir Ödemiş")
-        return self._real_get(url, **kwargs)
+        return self._real_get(url, allow_redirects=False, **kwargs)
 
 
 def _app_search(boundary, path: Path):
@@ -91,7 +91,7 @@ def _probe_public(get):
     # exactly once only on a recognizable timeout; a 4xx/5xx or connection
     # error must remain a failure, never become a false health PASS.
     try:
-        response = get(_PUBLIC, timeout=20)
+        response = get(_PUBLIC, timeout=20, allow_redirects=False)
     except Exception as exc:
         if (not isinstance(exc, TimeoutError)
                 and type(exc).__name__ not in {
@@ -99,14 +99,14 @@ def _probe_public(get):
                     "ReadTimeoutError",
                 }):
             raise
-        response = get(_PUBLIC, timeout=60)
+        response = get(_PUBLIC, timeout=60, allow_redirects=False)
     status = getattr(response, "status_code", None)
     if status != 200:
         return False, f"root_http_{status}" if isinstance(status, int) else "root_http_unknown"
     # Streamlit's rendered page is white-labelled by st.set_page_config, so
     # its HTML need not contain the literal word "Streamlit". Confirm the
     # application server with Streamlit's public health endpoint instead.
-    health = get(_PUBLIC.rstrip("/") + "/_stcore/health", timeout=10)
+    health = get(_PUBLIC.rstrip("/") + "/_stcore/health", timeout=10, allow_redirects=False)
     health_status = getattr(health, "status_code", None)
     body = getattr(health, "text", "")
     if health_status != 200:

@@ -14,9 +14,10 @@ import json
 import os
 from pathlib import Path
 import tempfile
-from urllib.parse import unquote, urlsplit
+from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler
 
+from scripts.cano_pg_backup import _libpq_env_from_uri
 from scripts.cano_encrypted_backup import (
     BackupError, restore_to_empty_database, verify_encrypted_backup,
 )
@@ -38,6 +39,8 @@ TABLES = tuple(sorted(
 ))
 PROTECTED_TABLE = ("cano_context_proof", "signing_key")
 SCHEMA_TABLES = frozenset(TABLES) | {PROTECTED_TABLE}
+FAILURE_JOURNAL_TABLE = ("public", "cano_failure_events")
+EXPANDED_SCHEMA_TABLES = SCHEMA_TABLES | {FAILURE_JOURNAL_TABLE}
 ALLOWED_SUFFIXES = (".amazonaws.com", ".notion.com", ".notion.so", ".storage.googleapis.com", "storage.googleapis.com")
 EARLIEST_BACKUP = datetime(2026, 11, 22, tzinfo=timezone.utc)
 
@@ -46,17 +49,25 @@ class AcceptanceBlocked(RuntimeError):
     """Safe, nonsecret reason for refusing an incomplete recovery."""
 
 
-def _identity(url: str) -> tuple[str, str, int]:
+def _validated_database_env(url: str) -> dict:
+    # psycopg uses process libpq defaults; the subprocess restore strips them.
+    # Refuse ambient settings rather than let the two paths resolve differently.
+    if any(key.startswith("PG") and key != "PGSSLMODE" and value
+           for key, value in os.environ.items()):
+        raise AcceptanceBlocked("database_identity_unverified")
     try:
-        parsed = urlsplit(url)
-        host = (parsed.hostname or "").lower().rstrip(".")
-        db = unquote(parsed.path[1:])
-        port = parsed.port or 5432
-        if parsed.scheme not in ("postgres", "postgresql") or not host or not db:
-            raise ValueError("incomplete")
-        return host, db, port
-    except (ValueError, TypeError):
+        env = _libpq_env_from_uri(url, os.environ)
+        host = env["PGHOST"]
+        if any(char in host for char in (",", "%", "\\")):
+            raise ValueError("ambiguous host")
+        return env
+    except (BackupError, ValueError, TypeError):
         raise AcceptanceBlocked("database_identity_unverified") from None
+
+
+def _identity(url: str) -> tuple[str, str, int]:
+    env = _validated_database_env(url)
+    return env["PGHOST"].lower().rstrip("."), env["PGDATABASE"], int(env["PGPORT"])
 
 
 def _safe_download_url(raw: str, pinned_host: str) -> str:
@@ -122,10 +133,10 @@ def _download_ciphertext(raw_url: str, pinned_host: str, destination: Path,
 
 def _connect_database(dsn: str):
     import psycopg
-    host, _, _ = _identity(dsn)
-    # A remote source or restore target must never silently downgrade to
-    # an unencrypted PostgreSQL connection (libpq default is sslmode=prefer).
-    mode = "prefer" if host in ("localhost", "127.0.0.1", "::1") else "require"
+    env = _validated_database_env(dsn)
+    host = env["PGHOST"]
+    # Preserve stronger explicitly selected TLS and the existing local default.
+    mode = env.get("PGSSLMODE", "prefer" if host in ("localhost", "127.0.0.1", "::1") else "require")
     return psycopg.connect(dsn, connect_timeout=15, sslmode=mode)
 
 
@@ -141,15 +152,17 @@ def _inventory(dsn: str, *, require_empty_registry: bool = False) -> dict:
               AND table_schema NOT IN ('information_schema', 'pg_catalog')
               AND table_schema NOT LIKE 'pg_%'
         """).fetchall()
-        if set(rows) != SCHEMA_TABLES:
+        catalog = frozenset(rows)
+        if catalog not in (SCHEMA_TABLES, EXPANDED_SCHEMA_TABLES):
             raise AcceptanceBlocked("table_coverage_mismatch")
+        ordinary_tables = sorted(catalog - {PROTECTED_TABLE})
         if require_empty_registry:
             count = connection.execute(
                 'SELECT count(*)::bigint FROM "cano_context_proof"."signing_key"'
             ).fetchone()[0]
             if count != 0:
                 raise AcceptanceBlocked("protected_registry_not_empty")
-        for schema, table in TABLES:
+        for schema, table in ordinary_tables:
             # Identifiers are constants, never taken from users or a receipt.
             statement = (
                 'SELECT count(*)::bigint,md5(coalesce(string_agg('
@@ -245,8 +258,9 @@ def accept(*, receipt: Path, min_rows: int = 119) -> dict:
         "expected_source_project": SOURCE_PROJECT,
         "source_pg_major": _server_major(src),
         "target_pg_major": 18,
-        "table_count": len(TABLES),
-        "schema_table_count": len(SCHEMA_TABLES),
+        "table_count": len(original_inventory),
+        "schema_table_count": len(original_inventory) + 1,
+        "failure_journal_included": "public.cano_failure_events" in original_inventory,
         "row_count": sum(n for n, _ in original_inventory.values()),
         "offsite_redownload_bytes": byte_count,
         "same_ciphertext_sha256": archive_hash,

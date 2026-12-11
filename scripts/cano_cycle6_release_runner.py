@@ -5,10 +5,19 @@ import json
 import os
 import re
 import sys
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 from scripts.cano_cycle6_github_witness import verify as verify_github_witness
 from scripts.cano_release_receipt import verify_release_receipt
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def urlopen(request, *, timeout):
+    return build_opener(_NoRedirect()).open(request, timeout=timeout)
 
 REPO = "aydinefe2025-svg/Benim-AI-asistan-m"
 SERVICE_ID = "srv-dbiulm8473hc73amkjtg"

@@ -159,6 +159,34 @@ class OwnerP0AcceptanceTests(unittest.TestCase):
             gate._connect_database(TARGET)
             self.assertEqual(fake.connect.call_args.kwargs["sslmode"], "prefer")
 
+    def test_connection_overrides_rejected_before_any_database_probe(self):
+        for suffix in ("?host=other.example", "?hostaddr=127.0.0.1",
+                       "?dbname=other", "?service=other", "?port=5433",
+                       "?sslmode=disable", "?sslmode=require&sslmode=verify-full"):
+            with self.subTest(suffix=suffix), patch.dict(os.environ, {"DATABASE_URL": SOURCE + suffix}):
+                with self.assertRaises(gate.AcceptanceBlocked):
+                    gate.accept(receipt=self.receipt)
+        self.mocks[0].assert_not_called()
+        self.mocks[4].assert_not_called()
+
+    def test_ambient_host_override_rejected_before_any_database_probe(self):
+        with patch.dict(os.environ, {"PGHOSTADDR": "127.0.0.1"}):
+            with self.assertRaises(gate.AcceptanceBlocked):
+                gate.accept(receipt=self.receipt)
+        self.mocks[0].assert_not_called()
+
+    def test_explicit_stronger_tls_is_not_downgraded(self):
+        import sys
+        from types import ModuleType
+        from unittest.mock import Mock
+        fake = ModuleType("psycopg")
+        fake.connect = Mock()
+        with patch.dict(sys.modules, {"psycopg": fake}):
+            for mode in ("verify-ca", "verify-full"):
+                with self.subTest(mode=mode):
+                    gate._connect_database(SOURCE + "?sslmode=" + mode)
+                    self.assertEqual(fake.connect.call_args.kwargs["sslmode"], mode)
+
     def test_source_record_count_below_119_refused(self):
         tiny = {k: (1, v[1]) for k, v in INVENTORY.items()}
         with patch.object(gate, "_inventory", return_value=tiny):
@@ -222,6 +250,20 @@ class OwnerP0AcceptanceTests(unittest.TestCase):
                         Path(root) / "different.canoenc", len(b"genuine-ciphertext-fixture"), "0"*64)
 
 
+    def test_failure_journal_required_for_matching_restore(self):
+        expanded = {**INVENTORY, "public.cano_failure_events": (3, "c"*32)}
+        with patch.object(gate, "_inventory", side_effect=(expanded,expanded,expanded)):
+            report = gate.accept(receipt=self.receipt)
+            self.assertEqual(report["table_count"],21)
+            self.assertEqual(report["schema_table_count"],22)
+            self.assertEqual(report["row_count"],143)
+        for restored in (INVENTORY, {**expanded, "public.cano_failure_events": (3,"d"*32)}):
+            with self.subTest(restored=restored):
+                with patch.object(gate,"_inventory",side_effect=(expanded,restored,expanded)):
+                    with self.assertRaisesRegex(gate.AcceptanceBlocked,"source_restore_parity_mismatch"):
+                        gate.accept(receipt=self.receipt)
+
+
 class CurrentCatalogCoverageTests(unittest.TestCase):
     def test_inventory_checks_protected_table_presence_without_hashing_keys(self):
         from unittest.mock import MagicMock
@@ -268,6 +310,33 @@ class CurrentCatalogCoverageTests(unittest.TestCase):
         with patch.object(gate, "_connect_database", return_value=conn):
             with self.assertRaisesRegex(gate.AcceptanceBlocked, "protected_registry_not_empty"):
                 gate._inventory(TARGET, require_empty_registry=True)
+
+
+
+
+    def test_catalog_includes_new_failure_journal_and_rejects_unknown_tables(self):
+        from unittest.mock import MagicMock
+        journal = ("public", "cano_failure_events")
+        catalog = gate.SCHEMA_TABLES | {journal}
+        conn = MagicMock()
+        conn.__enter__.return_value = conn
+        def execute(statement):
+            result = MagicMock()
+            if "information_schema.tables" in statement:
+                result.fetchall.return_value = sorted(catalog)
+            elif 'FROM "public"."cano_failure_events"' in statement:
+                result.fetchone.return_value = (3, "c"*32)
+            else:
+                result.fetchone.return_value = (7, "b"*32)
+            return result
+        conn.execute.side_effect = execute
+        with patch.object(gate, "_connect_database", return_value=conn):
+            actual = gate._inventory(SOURCE)
+            self.assertEqual(len(actual),21)
+            self.assertEqual(actual["public.cano_failure_events"],(3,"c"*32))
+            catalog = catalog | {("public","unreviewed_extra")}
+            with self.assertRaisesRegex(gate.AcceptanceBlocked,"table_coverage_mismatch"):
+                gate._inventory(SOURCE)
 
 
 def hashlib_sha(content):

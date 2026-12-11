@@ -2,10 +2,25 @@
 from __future__ import annotations
 
 import json
+import http.client
 import urllib.error
 import urllib.request
 
 from core.safety_policy import safe_response_for_prompt
+
+
+MAX_RESPONSE_BYTES = 1_048_576
+
+
+class _RejectRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # Do not forward credentials or prompt data to any redirect target.
+        return None
+
+
+def _open(request, *, timeout):
+    # Per-request opener; no process-global urllib configuration changes.
+    return urllib.request.build_opener(_RejectRedirect()).open(request, timeout=timeout)
 
 
 class OpenRouterError(RuntimeError):
@@ -66,15 +81,28 @@ class OpenRouterFreeClient:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                result = json.loads(response.read().decode("utf-8"))
+            with _open(request, timeout=self.timeout) as response:
+                declared = getattr(response, "headers", {}).get("Content-Length")
+                if declared is not None:
+                    try:
+                        size = int(declared)
+                    except (TypeError, ValueError):
+                        raise OpenRouterError("OpenRouter returned an invalid response length", failure_kind="response") from None
+                    if not 0 <= size <= MAX_RESPONSE_BYTES:
+                        raise OpenRouterError("OpenRouter response exceeds size limit", failure_kind="response")
+                raw = response.read(MAX_RESPONSE_BYTES + 1)
+                if declared is not None and len(raw) != size:
+                    raise OpenRouterError("OpenRouter response interrupted", failure_kind="network")
+                if len(raw) > MAX_RESPONSE_BYTES:
+                    raise OpenRouterError("OpenRouter response exceeds size limit", failure_kind="response")
+                result = json.loads(raw.decode("utf-8"))
         except urllib.error.HTTPError as exc:
             raise OpenRouterError(f"OpenRouter request failed (HTTP {exc.code})",
                                   status_code=exc.code) from None
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, UnicodeError) as exc:
+        except (OSError, http.client.HTTPException, json.JSONDecodeError, UnicodeError) as exc:
             raise OpenRouterError(
                 f"OpenRouter request failed ({type(exc).__name__})",
-                failure_kind=("network" if isinstance(exc, (urllib.error.URLError, TimeoutError))
+                failure_kind=("network" if isinstance(exc, (OSError, http.client.HTTPException))
                               else "response" if isinstance(exc, (json.JSONDecodeError, UnicodeError))
                               else "unknown"),
             ) from None
