@@ -162,8 +162,8 @@ jobs:
               last[language]=(raw,candidate)
               print("CANO_HUMAN_CASE="+json.dumps({"id":case["id"],"language":language,"profile":profile,
                     "input_sha256":case["input_sha256"],"baseline":baseline["text"],"candidate":candidate["text"],
-                    "baseline_counts":word_error_counts(case["reference"],baseline["text"]),
-                    "candidate_counts":word_error_counts(case["reference"],candidate["text"])},ensure_ascii=False),flush=True)
+                    "baseline_counts":word_error_counts(case["reference"],baseline["text"],language=language),
+                    "candidate_counts":word_error_counts(case["reference"],candidate["text"],language=language)},ensure_ascii=False),flush=True)
           report=evaluate_pairs(rows)
           report.update({"dataset":"google/fleurs","revision":cases[0]["revision"],"split":"test",
               "actual_inferences":12,"human_read_speech":True,"general_accuracy_certified":False})
