@@ -195,5 +195,17 @@ class CodeJobReceiptLinksTests(unittest.TestCase):
         self.assertNotIn("private-provider-response-123", ui.messages[0])
 
 
+    def test_known_non_actionable_goal_is_explained_without_private_text(self):
+        ui = FakeUI()
+        rows = [{"status": "blocked", "reason_code": "non_actionable_goal",
+                 "goal": "SECRET GOAL", "owner_key": "SECRET OWNER"}]
+        stats = render_owner_code_status(ui, rows)
+        self.assertEqual({"uygulanabilir bir geliştirme hedefi bulunamadı": 1},
+                         stats["blocked_reason_counts"])
+        self.assertIn("Neden: uygulanabilir bir geliştirme hedefi bulunamadı", ui.messages[0])
+        self.assertNotIn("SECRET", ui.messages[0])
+        self.assertEqual([], ui.links)
+
+
 if __name__ == "__main__":
     unittest.main()
