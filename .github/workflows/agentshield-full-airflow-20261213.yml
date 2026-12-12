@@ -1,0 +1,57 @@
+name: AgentShield full Airflow public inventory acceptance
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/agentshield-full-airflow-20261213.yml'
+permissions:
+  contents: read
+jobs:
+  batch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Audit all 755 historical Airflow constraints with bounded read-only queries
+        run: |
+          python - <<'PY'
+          import hashlib,json,pathlib,sys,time,urllib.request
+          code=pathlib.Path('research/agentshield')
+          assert hashlib.sha256((code/'batch_collect.py').read_bytes()).hexdigest()=='16e4d3dc0d1c6e92c08fc7238d8ddc506b03ad49d65ada0a3627ec8251eff767'
+          url='https://raw.githubusercontent.com/apache/airflow/constraints-3.0.0/constraints-3.12.txt'
+          with urllib.request.urlopen(url,timeout=30) as r:
+              raw=r.read(100001)
+          assert len(raw)<100001
+          assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()=='d14e542c1b2e3ff8aa2ae998984e3750f1950715'
+          sys.path.insert(0,str(code))
+          from batch_collect import parse_inventory,collect_inventory
+          from live_collect import fetch
+          from reconcile import reconcile
+          all_pins=parse_inventory(raw)
+          assert len(all_pins)==755
+          pins=all_pins
+          def polite_fetch(url,payload=None):
+              time.sleep(0.15)
+              return fetch(url,payload)
+          start=time.monotonic()
+          r=collect_inventory(pins,polite_fetch)
+          elapsed=time.monotonic()-start
+          assert len(r['rows'])==755 and r['result']==reconcile(pins,r['rows'])
+          assert r['result']==reconcile(list(reversed(pins)),list(reversed(r['rows'])))
+          assert {(row[0],row[1]) for row in r['rows']}==set(pins)
+          osv=[s for s in r['sources'] if s['url']=='https://api.osv.dev/v1/querybatch']
+          pypi=[s for s in r['sources'] if s['url'].startswith('https://pypi.org/pypi/')]
+          assert len(osv)>=8 and len({s['request_sha256'] for s in osv})==len(osv)
+          assert len(pypi)==755 and len({s['url'] for s in pypi})==755
+          assert len(r['sources'])==755+len(osv)
+          assert all(s['bytes']>0 and len(s['sha256'])==64 and len(s['request_sha256'])==64 for s in r['sources'])
+          s=r['result']['stats']
+          assert s['pins']==755 and s['osv']==sum(len(row[2]) for row in r['rows']) and s['pypi']==sum(len(row[3]) for row in r['rows'])
+          report=json.dumps(r,sort_keys=True).encode()
+          print(json.dumps(dict(manifest_sha256=hashlib.sha256(raw).hexdigest(),pins=len(pins),stats=s,decision=r['result']['decision'],osv_requests=len(osv),pypi_requests=len(pypi),source_count=len(r['sources']),source_bytes=sum(s['bytes'] for s in r['sources']),elapsed_seconds=elapsed,report_sha256=hashlib.sha256(report).hexdigest(),customer_inventory=False)),flush=True)
+          print('AGENTSHIELD_FULL_AIRFLOW_PASS',flush=True)
+          PY
