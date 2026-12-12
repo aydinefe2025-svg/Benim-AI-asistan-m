@@ -1,0 +1,57 @@
+name: IB86 public RRD archive inventory
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: ['.github/workflows/ib86-rrd-inventory.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Acquire and validate archives without redistributing data
+        run: |
+          mkdir -p evidence temp
+          python - <<'PY'
+          import urllib.request, json, hashlib, zipfile, time, pathlib, stat
+          from concurrent.futures import ThreadPoolExecutor
+          out=pathlib.Path('evidence')
+          urls={'rgb_depth':'https://simpan.ugm.ac.id/s/9EU8gMckNx7k037/download','mesh':'https://simpan.ugm.ac.id/s/TanB8sjZvyBqReS/download'}
+          def download(item):
+              name,url=item
+              p=pathlib.Path('temp')/(name+'.zip')
+              report={'url':url,'status':'OPEN'}
+              try:
+                  start=time.monotonic(); sha=hashlib.sha256(); size=0
+                  with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 (academic research)'}),timeout=25) as r,p.open('wb') as f:
+                      report['http']=r.status
+                      while True:
+                          b=r.read(1024*1024)
+                          if not b: break
+                          size+=len(b)
+                          if size>1024**3 or time.monotonic()-start>210: raise ValueError('bounded size or time limit')
+                          f.write(b);sha.update(b)
+                  report.update(bytes=size,sha256=sha.hexdigest(),zip_signature=p.open('rb').read(4).hex())
+                  with zipfile.ZipFile(p) as z:
+                      infos=z.infolist()
+                      total=sum(i.file_size for i in infos)
+                      if total>4*1024**3 or len(infos)>10000: raise ValueError('decompressed archive bound')
+                      report['members']=[{'name':i.filename,'bytes':i.file_size,'crc32':format(i.CRC,'08x')} for i in infos]
+                      report['uncompressed_bytes']=total
+                      report['bad_crc']=z.testzip()
+                      if report['bad_crc'] is not None: raise ValueError('CRC failure')
+                      report['status']='ZIP_CRC_PASS'
+              except Exception as e:
+                  report['error']=str(e)
+              return name,report
+          with ThreadPoolExecutor(max_workers=2) as ex: report=dict(ex.map(download,urls.items()))
+          out.joinpath('inventory.json').write_text(json.dumps(report,indent=2,ensure_ascii=False))
+          for name,a in report.items(): print(name,{k:v for k,v in a.items() if k!='members'},'entries',len(a.get('members',[])))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ib86-rrd-inventory
+          path: evidence/
+          retention-days: 7
