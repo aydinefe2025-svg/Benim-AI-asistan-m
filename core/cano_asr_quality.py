@@ -3,18 +3,21 @@ import re
 import unicodedata
 
 
-def _words(text):
+def _words(text, *, language=None):
+    if language not in (None, "tr", "en"):
+        raise ValueError("Unsupported language")
     if type(text) is not str or len(text)>2000:
         raise ValueError("Invalid bounded transcript")
-    # Turkish dotted/dotless I need Turkish casing when present.
+    # Explicit benchmark language governs casing; retain legacy inference only
+    # for callers that do not provide a language.
     text=unicodedata.normalize("NFC",text)
-    if any(c in text for c in "İıŞşĞğÇçÖöÜü"):
+    if language == "tr" or (language is None and any(c in text for c in "İıŞşĞğÇçÖöÜü")):
         text=text.translate(str.maketrans({"I":"ı","İ":"i"}))
     return re.findall(r"\w+",text.casefold())
 
 
-def word_error_counts(reference, hypothesis):
-    a,b=_words(reference),_words(hypothesis)
+def word_error_counts(reference, hypothesis, *, language=None):
+    a,b=_words(reference,language=language),_words(hypothesis,language=language)
     if not a or len(a)>256 or len(b)>512:
         raise ValueError("Invalid bounded word counts")
     previous=list(range(len(b)+1))
@@ -38,12 +41,12 @@ def evaluate_pairs(rows):
         language=row["language"]
         if language not in ("tr","en"):
             raise ValueError("Unsupported language")
-        key=(language,tuple(_words(row["reference"])))
+        key=(language,tuple(_words(row["reference"],language=language)))
         if key in seen:
             raise ValueError("Duplicate reference")
         seen.add(key)
-        base,n=word_error_counts(row["reference"],row["baseline"])
-        candidate,_=word_error_counts(row["reference"],row["candidate"])
+        base,n=word_error_counts(row["reference"],row["baseline"],language=language)
+        candidate,_=word_error_counts(row["reference"],row["candidate"],language=language)
         t=totals.setdefault(language,{"baseline_errors":0,"candidate_errors":0,"reference_words":0,"cases":0})
         t["baseline_errors"]+=base
         t["candidate_errors"]+=candidate
