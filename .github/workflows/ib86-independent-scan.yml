@@ -1,0 +1,51 @@
+name: IB86 independent scan source inspection
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: ['.github/workflows/ib86-independent-scan.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: python -m pip install pymupdf pillow
+      - run: |
+          mkdir -p evidence
+          python - <<'PY'
+          import urllib.request, hashlib, json, io
+          import fitz
+          from PIL import Image
+          from pathlib import Path
+          out=Path('evidence')
+          urls={'review':'https://ritsumei.repo.nii.ac.jp/record/18016/files/aji_4_pan.pdf','paper':'https://www.jstage.jst.go.jp/article/jasse/9/2/9_278/_pdf/-char/en','university':'https://www.ritsumei.ac.jp/image.jsp?id=692617'}
+          results={}
+          for name,url in urls.items():
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 (academic heritage research)'}),timeout=25) as r: data=r.read(60*1024*1024+1)
+                  assert len(data)<=60*1024*1024
+                  results[name]={'url':url,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()}
+                  if name=='university':
+                      im=Image.open(io.BytesIO(data)); im.load(); im.thumbnail((1600,1600)); im.convert('RGB').save(out/'university.jpg')
+                      results[name]['size']=im.size
+                  else:
+                      doc=fitz.open(stream=data,filetype='pdf')
+                      pages=[]
+                      for i,p in enumerate(doc):
+                          t=p.get_text()
+                          if '3,520,688' in t:
+                              p.get_pixmap(matrix=fitz.Matrix(1.7,1.7)).save(out/f'{name}-page{i+1}.png')
+                              pages.append(i+1)
+                      results[name]['pages']=pages
+                      assert pages
+                  results[name]['status']='PASS'
+              except Exception as e: results.setdefault(name,{})['error']=str(e)
+          (out/'receipt.json').write_text(json.dumps(results,indent=2))
+          print(json.dumps(results,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ib86-scan-source-inspection
+          path: evidence/
+          retention-days: 7
