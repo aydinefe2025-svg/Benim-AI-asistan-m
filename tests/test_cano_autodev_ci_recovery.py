@@ -156,5 +156,42 @@ class RealBoundaryChecks(unittest.TestCase):
                     gh.core_ci_run_exists(BRANCH, SHA)
 
 
+class NextCycleOptInTests(unittest.TestCase):
+    def test_native_worker_advances_only_on_explicitly_enabled_schedule(self):
+        for event, flag, expected in (("schedule", "true", 1),
+                                      ("schedule", "false", 0),
+                                      ("workflow_dispatch", "true", 0)):
+            with self.subTest(event=event, flag=flag):
+                class Store:
+                    claims = 0
+                    advances = 0
+                    def verify_worker_role(self): pass
+                    def stale_running_one(self): return None
+                    def unverified_pr_one(self): return None
+                    def enqueue_next_cycle(self):
+                        self.advances += 1
+                        return True
+                    def claim_one(self):
+                        self.claims += 1
+                        return worker.Job(ID, "bounded new cycle") if self.claims == 2 else None
+                store = Store()
+                with patch.dict(os.environ, {
+                    "CANO_AUTODEV_ENABLED": "true",
+                    "CANO_AUTODEV_DATABASE_URL": "postgresql://synthetic.invalid/db",
+                    "CANO_AUTODEV_OWNER_KEY": OWNER,
+                    "GROQ_API_KEY": "synthetic", "GH_TOKEN": "synthetic",
+                    "CANO_AUTODEV_MODEL": "synthetic",
+                    "GITHUB_EVENT_NAME": event,
+                    "CANO_AUTODEV_NEXT_CYCLE_ENABLED": flag,
+                }, clear=True), patch.object(worker, "NeonJobStore", return_value=store), \
+                     patch.object(worker, "GitHubDrafts", return_value=DraftGithub()), \
+                     patch.object(worker, "GroqRewriteModel"), \
+                     patch.object(worker, "process_job", return_value="pr_open") as process:
+                    self.assertEqual(0, worker.main())
+                self.assertEqual(expected, store.advances)
+                self.assertEqual(1 + expected, store.claims)
+                self.assertEqual(expected, process.call_count)
+
+
 if __name__ == "__main__":
     unittest.main()
