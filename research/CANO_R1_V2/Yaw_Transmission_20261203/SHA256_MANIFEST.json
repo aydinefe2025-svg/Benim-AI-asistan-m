@@ -1,0 +1,32 @@
+{
+  "algorithm": "sha256",
+  "sha256": {
+    "README_TR.md": "0043473fc49561f66985a7b4412e20722ded1ce16cbd29637bde77bef7c2eae9",
+    "make_manifest.py": "51befecbe9848f08bff5c8da69f8dbf8069a3d2c697c5e808538a997ccd95687",
+    "orientation_crosscheck.py": "8c57388ad6c701525199eb2c37b8df1c3ac813ee5892fa3490842350214ef176",
+    "output/BELT_SWEEP_ENVELOPE_NO_TEETH.step": "4838eeedb9c09ec1b5fa5012d36ca43310efa76073cfd50318a7f7e5ea46ecc7",
+    "output/BELT_SWEEP_ENVELOPE_NO_TEETH.stl": "68d6b18047c9696d8cf420c4f8385ce0a562dffb68621756d47e2f5f66bafb81",
+    "output/CANO_YAW_GT2_REFERENCE_48_NODE_ASSEMBLY.glb": "9da1ae5bc002c079a59fd325d53061bb565133dfbf7527432977d46a8079753f",
+    "output/DRIVEN_YAW_RING_BLANK_NO_TEETH_NO_MOUNT.step": "88ad832666c305063124e6e93568bff18ef180407bc2b9a78d7bc2ed04ef7eaf",
+    "output/DRIVEN_YAW_RING_BLANK_NO_TEETH_NO_MOUNT.stl": "38e524f53ccf5ca2ec7ad2a465ec1a2b8c22655852ed2a045989cf454be765e2",
+    "output/ENGINEERING_RELEASE_GATE.json": "81bb15eeb60714ad669ceb03543b9ca1b02f9a792cda516be44a9340c0b08d15",
+    "output/MOTOR_PULLEY_BLANK_NO_SHAFT_PROFILE.step": "1b236c057cfe8d344659be5521fef2b9708aa1fe5f413c48d5be11245c30a913",
+    "output/MOTOR_PULLEY_BLANK_NO_SHAFT_PROFILE.stl": "8343e56de2d7f92a0518c0b913965fe66c272eca4beb8bd961aad40f06ef3859",
+    "output/ORIENTATION_CROSSCHECK.json": "95313ecf25010f4c8624a95e2e943dd1f1fab4dedcb8c322c5c0257e63a45bfa",
+    "output/REFERENCE_DATA.json": "e65a266bc30baed81f943bb56a70d2d6a985de5ff954a04d705aecb96cb56e91",
+    "production_gate.py": "a34da831856d75df5ecf1e0268b4c9cb8ef1687d1aa03e5ba885d50171d042f4",
+    "requirements.txt": "88a69e9c684fab505c5758f67e9ce646ef6801dab6ab7a410d636f475856b427",
+    "revH_screen.py": "c3106d712804021fedb85ffb32cb3ea0ad6d046b7b0945a439b18cd04062160e",
+    "revL_4dof.py": "a2763adaadffb91be9b378cdd03319fc9757587170bc16aaa0902a99cf067bfb",
+    "revM_ground_gate.py": "09de63462a78f17c3bc348761023cbc260d947bd8fe9a2f7ac4486ea763e0d98",
+    "revN_collision_gate.py": "b0479d1b7f9c54db94baaeb797250e34ef00dcd801e1c94ce355678c0d7abb9d",
+    "revR_yaw_sidecar.py": "ce4085fef7a3d4245ee931b6d890fd35817f0fe4b0663a9a96bb096e100888cb",
+    "revS_orientation_gate.py": "2dc41b283ece53edce1e105708e889f3054beddf18b7336381b8f7d564079ab3",
+    "source/R1_V2_M2_BOLT_CORRECTED_45PART_DEMO.glb": "d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d",
+    "test_orientation_crosscheck.py": "b9397dc184146b33a45276fb477bf876f3ec4bd0c2ae3b042044cca2174b29a7",
+    "test_production_gate.py": "1e7f37266f3098443b2d62c7d2a78dbb2f44ebb34375de5bfcbe26127d4504bf",
+    "test_yaw_belt_reference.py": "f075103793221089c1e02c45d2c666ea8a4d07c93c213078140198040d20b679",
+    "verify_package.py": "549b8e1eab4fe0f26e9d851fb5118e60e52f72af0d359adaeac8c8cf858fdc67",
+    "yaw_belt_reference.py": "7da1ef2d81e4b673134da0788304c65b3f125e666074ca6e3a09a827a03ef11f"
+  }
+}

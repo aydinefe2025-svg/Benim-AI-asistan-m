@@ -1,0 +1,2143 @@
+{
+  "algorithm": "conservative angle-interval swept 3D AABB and triangle surface distances",
+  "all_210_adjacent_source_part_pairs_model_separated": true,
+  "box_pass": [
+    {
+      "angles_deg": [
+        -120,
+        120
+      ],
+      "key": "base__pin_shoulder",
+      "link_pair": "base--yaw",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -25,
+        32
+      ],
+      "key": "pin_shoulder__pin_elbow",
+      "link_pair": "yaw--upper",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -25,
+        32
+      ],
+      "key": "pin_shoulder__upper_bottom_clamp_revB",
+      "link_pair": "yaw--upper",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -25,
+        32
+      ],
+      "key": "pin_shoulder__upper_minus_M2_bolt_length_corrected",
+      "link_pair": "yaw--upper",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -25,
+        32
+      ],
+      "key": "pin_shoulder__upper_minus_nut_M2",
+      "link_pair": "yaw--upper",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -25,
+        32
+      ],
+      "key": "pin_shoulder__upper_plus_M2_bolt_length_corrected",
+      "link_pair": "yaw--upper",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -25,
+        32
+      ],
+      "key": "pin_shoulder__upper_plus_nut_M2",
+      "link_pair": "yaw--upper",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -25,
+        32
+      ],
+      "key": "pin_shoulder__upper_top_clamp_revB",
+      "link_pair": "yaw--upper",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -25,
+        32
+      ],
+      "key": "yaw__pin_elbow",
+      "link_pair": "yaw--upper",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -25,
+        32
+      ],
+      "key": "yaw__upper",
+      "link_pair": "yaw--upper",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -25,
+        32
+      ],
+      "key": "yaw__upper_bottom_clamp_revB",
+      "link_pair": "yaw--upper",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -25,
+        32
+      ],
+      "key": "yaw__upper_minus_M2_bolt_length_corrected",
+      "link_pair": "yaw--upper",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -25,
+        32
+      ],
+      "key": "yaw__upper_minus_nut_M2",
+      "link_pair": "yaw--upper",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -25,
+        32
+      ],
+      "key": "yaw__upper_plus_M2_bolt_length_corrected",
+      "link_pair": "yaw--upper",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -25,
+        32
+      ],
+      "key": "yaw__upper_plus_nut_M2",
+      "link_pair": "yaw--upper",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -25,
+        32
+      ],
+      "key": "yaw__upper_top_clamp_revB",
+      "link_pair": "yaw--upper",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "pin_elbow__forearm_bottom_clamp_revB",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "pin_elbow__forearm_minus_M2_bolt_length_corrected",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "pin_elbow__forearm_minus_nut_M2",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "pin_elbow__forearm_plus_M2_bolt_length_corrected",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "pin_elbow__forearm_plus_nut_M2",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "pin_elbow__forearm_top_clamp_revB",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "pin_elbow__pin_wrist",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper__forearm",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper__forearm_bottom_clamp_revB",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper__forearm_minus_M2_bolt_length_corrected",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper__forearm_minus_nut_M2",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper__forearm_plus_M2_bolt_length_corrected",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper__forearm_plus_nut_M2",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper__forearm_top_clamp_revB",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper__pin_wrist",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_bottom_clamp_revB__forearm_bottom_clamp_revB",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_bottom_clamp_revB__forearm_minus_M2_bolt_length_corrected",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_bottom_clamp_revB__forearm_minus_nut_M2",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_bottom_clamp_revB__forearm_plus_M2_bolt_length_corrected",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_bottom_clamp_revB__forearm_plus_nut_M2",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_bottom_clamp_revB__forearm_top_clamp_revB",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_bottom_clamp_revB__pin_wrist",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_minus_M2_bolt_length_corrected__forearm",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_minus_M2_bolt_length_corrected__forearm_bottom_clamp_revB",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_minus_M2_bolt_length_corrected__forearm_minus_M2_bolt_length_corrected",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_minus_M2_bolt_length_corrected__forearm_minus_nut_M2",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_minus_M2_bolt_length_corrected__forearm_plus_M2_bolt_length_corrected",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_minus_M2_bolt_length_corrected__forearm_plus_nut_M2",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_minus_M2_bolt_length_corrected__forearm_top_clamp_revB",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_minus_M2_bolt_length_corrected__pin_wrist",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_minus_nut_M2__forearm",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_minus_nut_M2__forearm_bottom_clamp_revB",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_minus_nut_M2__forearm_minus_M2_bolt_length_corrected",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_minus_nut_M2__forearm_minus_nut_M2",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_minus_nut_M2__forearm_plus_M2_bolt_length_corrected",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_minus_nut_M2__forearm_plus_nut_M2",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_minus_nut_M2__forearm_top_clamp_revB",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_minus_nut_M2__pin_wrist",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_plus_M2_bolt_length_corrected__forearm",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_plus_M2_bolt_length_corrected__forearm_bottom_clamp_revB",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_plus_M2_bolt_length_corrected__forearm_minus_M2_bolt_length_corrected",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_plus_M2_bolt_length_corrected__forearm_minus_nut_M2",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_plus_M2_bolt_length_corrected__forearm_plus_M2_bolt_length_corrected",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_plus_M2_bolt_length_corrected__forearm_plus_nut_M2",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_plus_M2_bolt_length_corrected__forearm_top_clamp_revB",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_plus_M2_bolt_length_corrected__pin_wrist",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_plus_nut_M2__forearm",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_plus_nut_M2__forearm_bottom_clamp_revB",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_plus_nut_M2__forearm_minus_M2_bolt_length_corrected",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_plus_nut_M2__forearm_minus_nut_M2",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_plus_nut_M2__forearm_plus_M2_bolt_length_corrected",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_plus_nut_M2__forearm_plus_nut_M2",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_plus_nut_M2__forearm_top_clamp_revB",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_plus_nut_M2__pin_wrist",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_top_clamp_revB__forearm_bottom_clamp_revB",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_top_clamp_revB__forearm_minus_M2_bolt_length_corrected",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_top_clamp_revB__forearm_minus_nut_M2",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_top_clamp_revB__forearm_plus_M2_bolt_length_corrected",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_top_clamp_revB__forearm_plus_nut_M2",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_top_clamp_revB__forearm_top_clamp_revB",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "key": "upper_top_clamp_revB__pin_wrist",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm__gripper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm__gripper_moving_jaw",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm__guide_rod_left",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm__guide_rod_right",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm__nut_keeper_cap",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm__pin_gripper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm__removable_right_shaft_collar_bore",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm__thrust_washer_lower",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm__thrust_washer_upper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm__wrist",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm__wrist_minus_M2_bolt_length_corrected",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm__wrist_minus_nut_M2",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm__wrist_plus_M2_bolt_length_corrected",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm__wrist_plus_nut_M2",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_bottom_clamp_revB__gripper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_bottom_clamp_revB__gripper_moving_jaw",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_bottom_clamp_revB__guide_rod_left",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_bottom_clamp_revB__guide_rod_right",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_bottom_clamp_revB__nut_keeper_cap",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_bottom_clamp_revB__pin_gripper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_bottom_clamp_revB__removable_right_shaft_collar_bore",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_bottom_clamp_revB__thrust_washer_lower",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_bottom_clamp_revB__thrust_washer_upper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_bottom_clamp_revB__wrist_bottom_clamp_revB",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_bottom_clamp_revB__wrist_minus_M2_bolt_length_corrected",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_bottom_clamp_revB__wrist_minus_nut_M2",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_bottom_clamp_revB__wrist_plus_M2_bolt_length_corrected",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_bottom_clamp_revB__wrist_plus_nut_M2",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_bottom_clamp_revB__wrist_top_clamp_revB",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_M2_bolt_length_corrected__gripper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_M2_bolt_length_corrected__gripper_moving_jaw",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_M2_bolt_length_corrected__guide_rod_left",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_M2_bolt_length_corrected__guide_rod_right",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_M2_bolt_length_corrected__nut_keeper_cap",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_M2_bolt_length_corrected__pin_gripper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_M2_bolt_length_corrected__removable_right_shaft_collar_bore",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_M2_bolt_length_corrected__thrust_washer_lower",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_M2_bolt_length_corrected__thrust_washer_upper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_M2_bolt_length_corrected__wrist",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_M2_bolt_length_corrected__wrist_bottom_clamp_revB",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_M2_bolt_length_corrected__wrist_minus_M2_bolt_length_corrected",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_M2_bolt_length_corrected__wrist_minus_nut_M2",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_M2_bolt_length_corrected__wrist_plus_M2_bolt_length_corrected",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_M2_bolt_length_corrected__wrist_plus_nut_M2",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_M2_bolt_length_corrected__wrist_top_clamp_revB",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_nut_M2__gripper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_nut_M2__gripper_moving_jaw",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_nut_M2__guide_rod_left",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_nut_M2__guide_rod_right",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_nut_M2__nut_keeper_cap",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_nut_M2__pin_gripper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_nut_M2__removable_right_shaft_collar_bore",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_nut_M2__thrust_washer_lower",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_nut_M2__thrust_washer_upper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_nut_M2__wrist",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_nut_M2__wrist_bottom_clamp_revB",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_nut_M2__wrist_minus_M2_bolt_length_corrected",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_nut_M2__wrist_minus_nut_M2",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_nut_M2__wrist_plus_M2_bolt_length_corrected",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_nut_M2__wrist_plus_nut_M2",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_minus_nut_M2__wrist_top_clamp_revB",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_M2_bolt_length_corrected__gripper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_M2_bolt_length_corrected__gripper_moving_jaw",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_M2_bolt_length_corrected__guide_rod_left",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_M2_bolt_length_corrected__guide_rod_right",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_M2_bolt_length_corrected__nut_keeper_cap",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_M2_bolt_length_corrected__pin_gripper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_M2_bolt_length_corrected__removable_right_shaft_collar_bore",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_M2_bolt_length_corrected__thrust_washer_lower",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_M2_bolt_length_corrected__thrust_washer_upper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_M2_bolt_length_corrected__wrist",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_M2_bolt_length_corrected__wrist_bottom_clamp_revB",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_M2_bolt_length_corrected__wrist_minus_M2_bolt_length_corrected",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_M2_bolt_length_corrected__wrist_minus_nut_M2",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_M2_bolt_length_corrected__wrist_plus_M2_bolt_length_corrected",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_M2_bolt_length_corrected__wrist_plus_nut_M2",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_M2_bolt_length_corrected__wrist_top_clamp_revB",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_nut_M2__gripper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_nut_M2__gripper_moving_jaw",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_nut_M2__guide_rod_left",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_nut_M2__guide_rod_right",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_nut_M2__nut_keeper_cap",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_nut_M2__pin_gripper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_nut_M2__removable_right_shaft_collar_bore",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_nut_M2__thrust_washer_lower",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_nut_M2__thrust_washer_upper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_nut_M2__wrist",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_nut_M2__wrist_bottom_clamp_revB",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_nut_M2__wrist_minus_M2_bolt_length_corrected",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_nut_M2__wrist_minus_nut_M2",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_nut_M2__wrist_plus_M2_bolt_length_corrected",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_nut_M2__wrist_plus_nut_M2",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_plus_nut_M2__wrist_top_clamp_revB",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_top_clamp_revB__gripper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_top_clamp_revB__gripper_moving_jaw",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_top_clamp_revB__guide_rod_left",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_top_clamp_revB__guide_rod_right",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_top_clamp_revB__nut_keeper_cap",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_top_clamp_revB__pin_gripper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_top_clamp_revB__removable_right_shaft_collar_bore",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_top_clamp_revB__thrust_washer_lower",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_top_clamp_revB__thrust_washer_upper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_top_clamp_revB__wrist_bottom_clamp_revB",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_top_clamp_revB__wrist_minus_M2_bolt_length_corrected",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_top_clamp_revB__wrist_minus_nut_M2",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_top_clamp_revB__wrist_plus_M2_bolt_length_corrected",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_top_clamp_revB__wrist_plus_nut_M2",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "forearm_top_clamp_revB__wrist_top_clamp_revB",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "pin_wrist__gripper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "pin_wrist__gripper_moving_jaw",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "pin_wrist__guide_rod_left",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "pin_wrist__guide_rod_right",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "pin_wrist__nut_keeper_cap",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "pin_wrist__pin_gripper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "pin_wrist__removable_right_shaft_collar_bore",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "pin_wrist__thrust_washer_lower",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "pin_wrist__thrust_washer_upper",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "pin_wrist__wrist_bottom_clamp_revB",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "pin_wrist__wrist_minus_M2_bolt_length_corrected",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "pin_wrist__wrist_minus_nut_M2",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "pin_wrist__wrist_plus_M2_bolt_length_corrected",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "pin_wrist__wrist_plus_nut_M2",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "key": "pin_wrist__wrist_top_clamp_revB",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_AABB"
+    }
+  ],
+  "interval_box_separated_pairs": 200,
+  "interval_triangle_separated_pairs": 10,
+  "link_assignment": "REV_N_PROVISIONAL",
+  "motor_command_allowed": false,
+  "note": "Source mesh numerical geometry, nominal unmeasured link assignment and axes only; not a manufacturing/physical collision certificate.",
+  "physical_release": "NO_GO",
+  "receipt_sha256": {
+    "RESULT_base__yaw.json": "3a37c8252c05fad0a6c857fe975775ac12f02563be2fb42e34e2d9c9b42b7a0e",
+    "RESULT_forearm__wrist_bottom_clamp_revB.json": "0162546d4882ac14348c01e441b4a56cf707899bb3ad630007d55c61a4ce0bdf",
+    "RESULT_forearm__wrist_top_clamp_revB.json": "fe4c52e13d2c685560d4183b5ae1baf98061e55560d7f7a477ae137ccc28af3b",
+    "RESULT_forearm_bottom_clamp_revB__wrist.json": "ea74c8dd806d07e5f90e88a5c90227f491e1b0aa6fe1fea0fbb358b13eaab465",
+    "RESULT_forearm_top_clamp_revB__wrist.json": "215c64f5714ab90042373a1f2ccea992d228ad876c03cce8327b282fb5c7b82f",
+    "RESULT_pin_elbow__forearm.json": "f1dcc9bcf80c1cb16adea9a0b3f06c4e086423fee297529e34613c7c54d3e7c2",
+    "RESULT_pin_shoulder__upper.json": "bf53bb880b154e6b75a7ddc5b4a3bd365661312396deb83a997f49e6c75600b6",
+    "RESULT_pin_wrist__wrist_-30_0.json": "6923fc9babe13757bcf0ccf5789a1f96771812e0e62347c15e87e1e035900677",
+    "RESULT_pin_wrist__wrist_-60_-30.json": "b0f3d10b7356225321d78ff9f85befa7af7a75e5ce6aed63a20c625eebc28621",
+    "RESULT_pin_wrist__wrist_-90_-60.json": "9a7ab174f3dcdb32ca98c7470106a4fcd404ae90e7db8c64273e35c7d4d4a707",
+    "RESULT_pin_wrist__wrist_0_30.json": "af19b497b34d12b2b85de0a52608e31220028ac91fb9ab5565d7ffb04afc4934",
+    "RESULT_pin_wrist__wrist_30_60.json": "610cf70a60a05a60053b0c97856b2e058c354ceb2746eaf21d98dc90866bb0bb",
+    "RESULT_pin_wrist__wrist_60_90.json": "ffedaa05052d43f75d6157d684840a578f1155dd2c5bed36a1ae014b0f2f7b25",
+    "RESULT_upper_bottom_clamp_revB__forearm.json": "03bf18c45ae36fbe2e8ea2cc9976dfebe65090c92ca4e3eede1a3ad46c94fd94",
+    "RESULT_upper_top_clamp_revB__forearm.json": "857ed48df22fa1eba9a8698748ba78df0ff1d670453d284e8f87cabf11a9f79b"
+  },
+  "revision": "Rev P",
+  "scope": "FOUR_ADJACENT_GROUP_PAIRS_ONLY_WITHIN_IDEALIZED_SOURCE_MESH_MODEL",
+  "source_sha256": "d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d",
+  "tested_group_pairs": [
+    "base--yaw",
+    "yaw--upper",
+    "upper--forearm",
+    "forearm--wrist"
+  ],
+  "tested_nonadjacent_pairs_in_this_report": false,
+  "total_adjacent_source_part_pairs": 210,
+  "triangle_pass": [
+    {
+      "angles_deg": [
+        -120,
+        120
+      ],
+      "interval_broadphase": {
+        "certified_aabb_separated": false,
+        "checked_intervals": 5001,
+        "example_unresolved_deg": [
+          -119.99999999999999,
+          -119.970703125
+        ],
+        "unresolved_count": 2497
+      },
+      "key": "base__yaw",
+      "link_pair": "base--yaw",
+      "method": "INTERVAL_SWEPT_TRIANGLE_MIN_DISTANCE",
+      "receipt_coverage": {
+        "intervals_visited": 31,
+        "segments": [
+          [
+            -120,
+            120
+          ]
+        ],
+        "triangle_distance_checks": 347703
+      }
+    },
+    {
+      "angles_deg": [
+        -25,
+        32
+      ],
+      "interval_broadphase": {
+        "certified_aabb_separated": false,
+        "checked_intervals": 5001,
+        "example_unresolved_deg": [
+          -25.0,
+          -24.9930419921875
+        ],
+        "unresolved_count": 2497
+      },
+      "key": "pin_shoulder__upper",
+      "link_pair": "yaw--upper",
+      "method": "INTERVAL_SWEPT_TRIANGLE_MIN_DISTANCE",
+      "receipt_coverage": {
+        "intervals_visited": 127,
+        "segments": [
+          [
+            -25,
+            32
+          ]
+        ],
+        "triangle_distance_checks": 548579
+      }
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "interval_broadphase": {
+        "certified_aabb_separated": false,
+        "checked_intervals": 5001,
+        "example_unresolved_deg": [
+          -145.0,
+          -144.9822998046875
+        ],
+        "unresolved_count": 2497
+      },
+      "key": "pin_elbow__forearm",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_TRIANGLE_MIN_DISTANCE",
+      "receipt_coverage": {
+        "intervals_visited": 511,
+        "segments": [
+          [
+            -145,
+            0
+          ]
+        ],
+        "triangle_distance_checks": 2488541
+      }
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "interval_broadphase": {
+        "certified_aabb_separated": false,
+        "checked_intervals": 2547,
+        "example_unresolved_deg": [
+          -145.0,
+          -144.9822998046875
+        ],
+        "unresolved_count": 1236
+      },
+      "key": "upper_bottom_clamp_revB__forearm",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_TRIANGLE_MIN_DISTANCE",
+      "receipt_coverage": {
+        "intervals_visited": 11,
+        "segments": [
+          [
+            -145,
+            0
+          ]
+        ],
+        "triangle_distance_checks": 1221
+      }
+    },
+    {
+      "angles_deg": [
+        -145,
+        0
+      ],
+      "interval_broadphase": {
+        "certified_aabb_separated": false,
+        "checked_intervals": 3841,
+        "example_unresolved_deg": [
+          -145.0,
+          -144.9822998046875
+        ],
+        "unresolved_count": 1879
+      },
+      "key": "upper_top_clamp_revB__forearm",
+      "link_pair": "upper--forearm",
+      "method": "INTERVAL_SWEPT_TRIANGLE_MIN_DISTANCE",
+      "receipt_coverage": {
+        "intervals_visited": 13,
+        "segments": [
+          [
+            -145,
+            0
+          ]
+        ],
+        "triangle_distance_checks": 2407
+      }
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "interval_broadphase": {
+        "certified_aabb_separated": false,
+        "checked_intervals": 3743,
+        "example_unresolved_deg": [
+          49.19677734374999,
+          49.21875
+        ],
+        "unresolved_count": 1857
+      },
+      "key": "forearm__wrist_bottom_clamp_revB",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_TRIANGLE_MIN_DISTANCE",
+      "receipt_coverage": {
+        "intervals_visited": 7,
+        "segments": [
+          [
+            -90,
+            90
+          ]
+        ],
+        "triangle_distance_checks": 8575
+      }
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "interval_broadphase": {
+        "certified_aabb_separated": false,
+        "checked_intervals": 1459,
+        "example_unresolved_deg": [
+          74.3115234375,
+          74.33349609375
+        ],
+        "unresolved_count": 714
+      },
+      "key": "forearm__wrist_top_clamp_revB",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_TRIANGLE_MIN_DISTANCE",
+      "receipt_coverage": {
+        "intervals_visited": 7,
+        "segments": [
+          [
+            -90,
+            90
+          ]
+        ],
+        "triangle_distance_checks": 6901
+      }
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "interval_broadphase": {
+        "certified_aabb_separated": false,
+        "checked_intervals": 5001,
+        "example_unresolved_deg": [
+          -90.0,
+          -89.97802734375
+        ],
+        "unresolved_count": 2497
+      },
+      "key": "forearm_bottom_clamp_revB__wrist",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_TRIANGLE_MIN_DISTANCE",
+      "receipt_coverage": {
+        "intervals_visited": 15,
+        "segments": [
+          [
+            -90,
+            90
+          ]
+        ],
+        "triangle_distance_checks": 13524
+      }
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "interval_broadphase": {
+        "certified_aabb_separated": false,
+        "checked_intervals": 5001,
+        "example_unresolved_deg": [
+          -90.0,
+          -89.97802734375
+        ],
+        "unresolved_count": 2497
+      },
+      "key": "forearm_top_clamp_revB__wrist",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_TRIANGLE_MIN_DISTANCE",
+      "receipt_coverage": {
+        "intervals_visited": 15,
+        "segments": [
+          [
+            -90,
+            90
+          ]
+        ],
+        "triangle_distance_checks": 15110
+      }
+    },
+    {
+      "angles_deg": [
+        -90,
+        90
+      ],
+      "interval_broadphase": {
+        "certified_aabb_separated": false,
+        "checked_intervals": 5001,
+        "example_unresolved_deg": [
+          -90.0,
+          -89.97802734375
+        ],
+        "unresolved_count": 2497
+      },
+      "key": "pin_wrist__wrist",
+      "link_pair": "forearm--wrist",
+      "method": "INTERVAL_SWEPT_TRIANGLE_MIN_DISTANCE",
+      "receipt_coverage": {
+        "intervals_visited": 1530,
+        "segments": [
+          [
+            -90,
+            -60
+          ],
+          [
+            -60,
+            -30
+          ],
+          [
+            -30,
+            0
+          ],
+          [
+            0,
+            30
+          ],
+          [
+            30,
+            60
+          ],
+          [
+            60,
+            90
+          ]
+        ],
+        "triangle_distance_checks": 9110399
+      }
+    }
+  ],
+  "uncertainty": "Unmodeled motor bodies, fasteners, shims, cables, true tolerances, deflection and measured assembly remain unknown."
+}

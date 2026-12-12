@@ -1,0 +1,34 @@
+{
+  "GT2_teeth_and_belt_engagement_defined": false,
+  "OEM_motor_shaft_adapter_and_output_coupling_defined": false,
+  "belt_sweep_vs_robot_whole_angle_certified": false,
+  "corrected_motor_pulley_guide_intersection_mm3": 0.0,
+  "corrected_pulley_pulley_intersection_mm3": 0.0,
+  "corrected_yaw_pulley_guide_intersection_mm3": 0.0,
+  "nominal_dimensions": {
+    "belt_pitch_length_mm": 208.0,
+    "center_distance_mm": 62.70278527202826,
+    "motor_tip_diameter_mm": 12.224395447351629,
+    "pitch_radius_motor_mm": 6.366197723675814,
+    "pitch_radius_yaw_mm": 19.098593171027442,
+    "reference_tip_radius_motor_mm": 6.1121977236758145,
+    "reference_tip_radius_yaw_mm": 18.84459317102744,
+    "yaw_tip_diameter_mm": 37.68918634205488
+  },
+  "notes": [
+    "Old STEP solids interpenetrate with previous belt envelope.",
+    "Corrected tooth-tip nominal ODs are reference envelope sizes only.",
+    "New exterior pitch-guide has no physical belt teeth or engagement and is deliberately separated from pulley blanks.",
+    "Real toothed belt/pulley assembly collision remains UNVERIFIED."
+  ],
+  "old_motor_outer_diameter_mm": 15.2,
+  "old_yaw_outer_diameter_mm": 40.8,
+  "original_belt_motor_intersection_mm3": 214.68799467006306,
+  "original_belt_yaw_intersection_mm3": 688.3965424117806,
+  "original_pulley_pulley_intersection_mm3": 0.0,
+  "physical_release": "NO_GO",
+  "power_up_permission": false,
+  "reference_guide_is_real_belt": false,
+  "revision": "Rev U - pulley pitch-vs-OD reconciliation",
+  "source_sha256": "d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d"
+}

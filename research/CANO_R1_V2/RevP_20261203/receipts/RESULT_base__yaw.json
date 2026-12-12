@@ -1,0 +1,18 @@
+{
+  "whole_angle_model_proven_triangle_nonintersection": true,
+  "checked_intervals": 31,
+  "cleared_intervals": 16,
+  "unresolved_intervals": 0,
+  "triangle_distance_checks": 347703,
+  "bvh_tests": 59402,
+  "max_depth": 16,
+  "angular_range_deg": [
+    -120,
+    120
+  ],
+  "axis_index": 0,
+  "radial_bound_mm": 21.2602916254693,
+  "numerical_guard_mm": 0.0001,
+  "witnesses": [],
+  "physical_release": "NO_GO"
+}
