@@ -94,6 +94,9 @@ def run_day(root: str | Path, *, day: str):
         # The internal V2 entry point must not reacquire this non-reentrant lock.
         if checkpoint.exists():
             raw_state = json.loads(checkpoint.read_text(encoding="utf-8"))
+            if isinstance(raw_state, dict) and raw_state.get("schema") == "genome-replay-checkpoint-v3-reserve":
+                from .reserve_v3 import run_day_locked
+                return run_day_locked(root, day=day)
             if isinstance(raw_state, dict) and raw_state.get("schema") == "genome-replay-checkpoint-v2":
                 from .versioned_calendar import inspect_checkpoint, _run_day_v2_locked
                 anchor = inspect_checkpoint(checkpoint)["anchor"]

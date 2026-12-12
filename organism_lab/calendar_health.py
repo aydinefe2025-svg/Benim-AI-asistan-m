@@ -28,6 +28,9 @@ def inspect_day(root: str | Path, *, day: str) -> dict:
     report_file = root / "daily" / f"{day}.json"
     if state_file.exists():
         raw_state = json.loads(state_file.read_text(encoding="utf-8"))
+        if isinstance(raw_state, dict) and raw_state.get("schema") == "genome-replay-checkpoint-v3-reserve":
+            from .reserve_v3 import inspect_day_reserve
+            return inspect_day_reserve(root, day=day)
         if isinstance(raw_state, dict) and raw_state.get("schema") == "genome-replay-checkpoint-v2":
             from .versioned_calendar import inspect_day_v2
             return inspect_day_v2(root, day=day)

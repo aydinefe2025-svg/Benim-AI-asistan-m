@@ -36,12 +36,17 @@ def recover_days(root: str | Path, *, day: str, lookback_days: int = DEFAULT_LOO
     if checkpoint_path.is_symlink():
         raise ValueError("Unsafe checkpoint symlink")
     anchor_tick = -1
+    reserve_history = False
     if checkpoint_path.exists():
         previous = inspect_checkpoint(checkpoint_path)  # full replay/receipt validation
         if previous["ticks"] > target_tick:
             raise ValueError("Checkpoint is newer than requested recovery day")
-        if previous["schema"] == V2:
+        if previous["schema"] in (V2, "genome-replay-checkpoint-v3-reserve"):
             anchor_tick = previous["anchor"]["ticks"]
+            reserve_history = previous["schema"] != V2
+            if reserve_history:
+                from .reserve_v3 import validate_target
+                validate_target(previous["anchor"], target_tick)
 
     start = max(EPOCH, target_date - timedelta(days=lookback_days))
     created = []
@@ -79,7 +84,7 @@ def recover_days(root: str | Path, *, day: str, lookback_days: int = DEFAULT_LOO
         "checkpoint_schema": latest["schema"],
         "created_days": created,
         "recovered_prior_days": [key for key in created if key != day],
-        "v1_history_skipped": skipped_v1,
+        ("pre_reserve_history_skipped" if reserve_history else "v1_history_skipped"): skipped_v1,
         "lookback_days": lookback_days,
         "checkpoint_sha256": latest["sha256"],
     }

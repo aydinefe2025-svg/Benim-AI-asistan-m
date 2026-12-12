@@ -118,6 +118,9 @@ def inspect_checkpoint(path):
     document = json.loads(Path(path).read_bytes())
     if not isinstance(document, dict):
         raise ValueError("Checkpoint must be an object")
+    if document.get("schema") == "genome-replay-checkpoint-v3-reserve":
+        from .reserve_v3 import inspect_document
+        return inspect_document(document)
     if document.get("schema") == V1:
         # Preserve the existing repository's authoritative v1 reader.
         return read_checkpoint(path)
