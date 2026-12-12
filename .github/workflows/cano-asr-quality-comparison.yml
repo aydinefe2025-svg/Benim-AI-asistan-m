@@ -92,7 +92,7 @@ jobs:
                   gc.collect()
                   assert first==second and first["provider_calls"]==0 and first["audio_transmitted"] is False
                   assert first["model"]==model_spec(profile)[0] and first["weight_sha256"]==model_spec(profile)[2]
-                  errors,n=word_error_counts(reference,first["text"])
+                  errors,n=word_error_counts(reference,first["text"],language=language)
                   values.append(first["text"])
                   print("CANO_ASR_QUALITY_CASE="+json.dumps({"profile":profile,"language":language,
                         "reference":reference,"output":first["text"],"word_errors":errors,
