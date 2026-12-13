@@ -204,3 +204,64 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner",{owne
                     with patch.dict("os.environ",{"CANO_LOCAL_ASR_TURBO_DIR":bad}):
                         self.assertIsNone(m._local_asr_route(owner,"tr"))
                         self.assertIsNone(m._local_asr_route(owner,"en"))
+
+    def test_studio_microphone_and_local_voice_without_colony_or_model(self):
+        import os
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from streamlit.testing.v1 import AppTest
+        from core import cano_offline_workspace as workspace
+        self.assertTrue(hasattr(workspace, "render_studio_voice"), "Studio voice entry is missing")
+        with TemporaryDirectory() as tmp:
+            model_dir=Path(tmp)/"model"; model_dir.mkdir()
+            executable=Path(tmp)/"espeak-ng"; executable.write_bytes(b"fixture")
+            out=io.BytesIO()
+            with wave.open(out,"wb") as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+                w.writeframes(b"\x00\x10"*16000)
+            raw=out.getvalue()
+            audio=SimpleNamespace(size=len(raw), getvalue=lambda:raw)
+            owner="oidc_"+"a"*64
+            app=AppTest.from_string(f"""
+import streamlit as st
+from core.cano_offline_workspace import render_studio_voice
+render_studio_voice(st, owner_key=st.session_state.get("owner",{owner!r}))
+""")
+            config={"CANO_OWNER_PROOF_MODE":"required","CANO_LOCAL_ASR_ENABLED":"1",
+                    "CANO_LOCAL_ASR_MODEL_DIR":str(model_dir),"CANO_LOCAL_ASR_PROFILE":"tiny",
+                    "CANO_LOCAL_VOICE_ENABLED":"1","CANO_LOCAL_VOICE_EXECUTABLE":str(executable)}
+            def button(label):
+                return next(x for x in app.button if x.label==label)
+            with patch.dict(os.environ,config,clear=True), \
+                 patch("streamlit.audio_input",return_value=audio) as microphone, \
+                 patch("core.cano_local_transcription.transcribe",return_value={"text":"Merhaba CANO","provider_calls":0}) as infer, \
+                 patch("core.cano_local_voice.synthesize",return_value=b"fixture-audio") as synth, \
+                 patch("core.cano_local_voice.inspect_wav",return_value={"frames":100,"provider_calls":0}):
+                app.run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertTrue(microphone.called)
+                infer.assert_not_called()
+                synth.assert_not_called()
+                button("Konuşmayı yazıya çevir").click().run()
+                self.assertFalse(app.exception,app.exception)
+                infer.assert_called_once_with(raw,"tr",model_dir=model_dir)
+                self.assertTrue(any(x.value=="Merhaba CANO" for x in app.text))
+                app.file_uploader[0].set_value(("also.wav",raw,"audio/wav"))
+                button("Konuşmayı yazıya çevir").click().run()
+                self.assertTrue(app.error)
+                self.assertEqual(infer.call_count,1)
+                next(x for x in app.text_area if x.label=="Seslendirilecek metin").set_value("Merhaba")
+                button("Yerel sesi üret").click().run()
+                self.assertFalse(app.exception,app.exception)
+                synth.assert_called_once_with("Merhaba","tr",160,executable=executable)
+                self.assertEqual(len(app.get("audio")),1)
+                app.session_state["owner"]="unverified"
+                app.run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertFalse(app.button)
+                self.assertFalse(app.get("audio"))
+                self.assertEqual(infer.call_count,1)
+                self.assertEqual(synth.call_count,1)
+
