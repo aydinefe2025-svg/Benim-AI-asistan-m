@@ -148,6 +148,8 @@ from core.provider_config import (
     available_providers,
     configured_credentials,
     credential_presence,
+    OFFLINE_WORKSPACE, is_local_provider, workspace_provider_options,
+    workspace_model_enabled, workspace_router_credentials,
 )
 from core.provider_router import (
     OPENROUTER_FREE_MODEL, build_provider_router, fallback_options,
@@ -199,9 +201,7 @@ available_models = available_providers(
     _credentials, _local_ollama_models,
     trained_lora_available=_lora_metadata is not None,
 )
-if not available_models:
-    st.error("Streamlit Secrets veya GROQ_API_KEY, GOOGLE_API_KEY, OPENROUTER_API_KEY ya da erişilebilir yerel Ollama modeli gerekli.")
-    st.stop()
+_workspace_options = workspace_provider_options(available_models)
 
 GOOGLE_KEY = _credentials.get("GOOGLE_API_KEY")
 GROQ_KEY = _credentials.get("GROQ_API_KEY")
@@ -294,13 +294,18 @@ def internette_ara(sorgu: str) -> str:
         return "İnternet veri kaynağına erişilemedi; güncel bilgi doğrulanamadı."
 
 # 🎛️ SIDEBAR (YAN MENÜ) AYARLARI
-st.sidebar.title("🤖 Asistan Kontrol Paneli")
+st.sidebar.title("CANO · Çalışma alanı")
+st.sidebar.caption("Yerel motor öncelikli · Harici modeller isteğe bağlı")
 secilen_model = st.sidebar.selectbox(
-    "Kullanılacak Yapay Zeka Beyni:",
-    available_models
+    "Çalışma motoru",
+    _workspace_options
 )
+_model_enabled = workspace_model_enabled(secilen_model)
 
-if secilen_model.startswith("Ollama (Yerel): "):
+if secilen_model == OFFLINE_WORKSPACE:
+    aktif_llm_adi = "modelsiz"
+    st.sidebar.info("Modelsiz araçlar açık. Dil modeli gerektiren görevler bekler.")
+elif secilen_model.startswith("Ollama (Yerel): "):
     aktif_llm_adi = secilen_model.removeprefix("Ollama (Yerel): ")
     st.sidebar.success(f"Aktif Beyin: Yerel Ollama · {aktif_llm_adi}")
 elif secilen_model == TRAINED_LORA_LABEL:
@@ -316,22 +321,26 @@ else:
     aktif_llm_adi = OPENROUTER_FREE_MODEL
     st.sidebar.success("Aktif Beyin: OpenRouter ücretsiz model havuzu")
 
-_fallback_choices = fallback_options(secilen_model, _credentials, _local_ollama_models)
+_workspace_credentials = workspace_router_credentials(secilen_model, _credentials)
+_fallback_choices = (fallback_options(secilen_model, _workspace_credentials, _local_ollama_models)
+                     if _model_enabled else ())
 _fallback_checkbox = getattr(st.sidebar, "checkbox", None)
 _ALLOW_PROVIDER_FALLBACK = bool(
     _fallback_checkbox(
         "Sağlayıcı hata verirse güvenli yedeği dene",
         value=False,
         disabled=not _fallback_choices,
-        help=("Yalnızca yerel Ollama ve sabit ücretsiz OpenRouter havuzu denenir. "
-              "İstek başka sağlayıcıya gönderilebilir; Groq/Gemini otomatik yedek değildir."),
+        help=("Yerel modda sadece diğer yerel modeller denenir. "
+              "Harici model açıkça seçildiyse ücretsiz OpenRouter seçeneği kullanılabilir."),
         key="provider_fallback_consent",
     ) if callable(_fallback_checkbox) else False
 )
 
 def _new_provider_router(*, google_timeout=25.0):
+    if not _model_enabled:
+        raise RuntimeError("Modelsiz çalışma alanında dil modeli çağrılmaz")
     return build_provider_router(
-        secilen_model, _credentials, _local_ollama_models,
+        secilen_model, _workspace_credentials, _local_ollama_models,
         ollama_url=OLLAMA_URL, allow_fallback=_ALLOW_PROVIDER_FALLBACK,
         google_model=os.environ.get("GOOGLE_MODEL", "gemini-3.6-flash"),
         google_timeout=google_timeout,
@@ -370,8 +379,31 @@ if "OpenRouter" in secilen_model and OPENROUTER_KEY and st.sidebar.button("OpenR
         st.sidebar.error("OpenRouter bağlantısı doğrulanamadı; anahtar, ağ veya sağlayıcı durumu kontrol edilmeli.")
 
 # Web Sayfası Başlığı ve Sade Tasarım
-st.title("🧠 CANO — Yapay Zekâ Komuta Merkezi")
-st.caption("Gerçek görevler · Uzman ekip · Denetim aşamaları · Bilimsel kaynak adayları · Açık kayıt durumu")
+st.markdown("""
+<style>
+[data-testid="stAppViewContainer"] .block-container {max-width: 1120px; padding-top: 2rem;}
+[data-testid="stSidebar"] {border-right: 1px solid rgba(120,140,175,.22);}
+.cano-studio {display:flex;align-items:center;gap:20px;padding:24px;border:1px solid #2d445e;
+border-radius:20px;background:linear-gradient(125deg,#101a30,#122d39);color:#e8f5ff;
+margin:0 0 18px 0;box-shadow:0 12px 32px rgba(5,12,24,.16);}
+.cano-studio-orb {flex:none;width:76px;height:76px;border-radius:50%;border:2px solid #75dfcc;
+background:radial-gradient(circle,#b2fff0 0%,#287c8f 22%,#142e48 45%,#101a30 72%);
+box-shadow:0 0 26px rgba(117,223,204,.35),inset 0 0 16px #396782;}
+.cano-studio h1 {color:#e8f5ff;margin:0;padding:0;font-size:2rem;letter-spacing:.08em;}
+.cano-studio p {color:#b8d0de;margin:4px 0 0;line-height:1.5;}
+[data-testid="stChatMessage"] {border:1px solid rgba(120,140,175,.2);border-radius:16px;padding:12px;}
+[data-testid="stExpander"] {border-radius:12px;}
+@media(max-width:560px){.cano-studio{padding:16px;gap:12px}.cano-studio-orb{width:48px;height:48px}
+.cano-studio h1{font-size:1.5rem}}
+</style>
+<div class="cano-studio"><div class="cano-studio-orb" aria-hidden="true"></div><div>
+<h1>CANO</h1><p>Kişisel araştırma ve geliştirme merkezi<br>
+Sohbet · Yerel motorlar · Hafıza · Uzman ekip · Görevler</p></div></div>
+""", unsafe_allow_html=True)
+st.caption("Çalışma modu: " + ("Yerel dil modeli" if is_local_provider(secilen_model)
+    else "Harici destek modeli (isteğe bağlı)" if _model_enabled else "Modelsiz araçlar")
+    + " · Yerel model listesi: " + str(len(_local_ollama_models))
+    + " · Model listesi, başarılı çıkarım kanıtı değildir.")
 
 # Phone-visible evidence, only for the signed-in owner; sidebar alone is hidden on mobile.
 from core.cano_development_status import render_owner_code_status
@@ -647,7 +679,7 @@ if _OWNER_KEY and os.environ.get("AGENT_TASK_DATABASE_URL"):
     except Exception:
         logging.getLogger(__name__).warning("CANO authorized queue backup export unavailable")
 render_cano_command_center(
-    st, answer=_team_answer if available_models else None,
+    st, answer=_team_answer if _model_enabled else None,
     owner_key=_CANO_OWNER_KEY,
     database_url=cano_database_url(os.environ) if _CANO_OWNER_KEY else None,
     memories=st.session_state.get("saved_memories"),
@@ -655,9 +687,9 @@ render_cano_command_center(
     authorized_queue_store=_CANO_QUEUE_BACKUP,
 )
 _LOCAL_MODEL_SELECTED = secilen_model.startswith("Ollama (Yerel): ")
-render_task_panel(st, answer=_research_answer if available_models else None, store_override=_TASK_STORE)
+render_task_panel(st, answer=_research_answer if _model_enabled else None, store_override=_TASK_STORE)
 render_authorized_queue_panel(
-    st, answer=_research_answer if available_models else None,
+    st, answer=_research_answer if _model_enabled else None,
     owner_key=_OWNER_KEY if _TASK_STORE is not None else None,
     database_url=os.environ.get("AGENT_TASK_DATABASE_URL") if _TASK_STORE is not None else None,
 )
@@ -668,7 +700,7 @@ if _CANO_OWNER_KEY and _CANO_QUEUE_BACKUP is not None:
     render_local_grant_owner(st, _CANO_QUEUE_BACKUP, owner_key=_CANO_OWNER_KEY,
                              environment=os.environ)
 from core.ollama_client import local_benchmark_route
-render_colony_panel(st, answer=_team_answer if available_models else None,
+render_colony_panel(st, answer=_team_answer if _model_enabled else None,
                     owner_key=_CANO_OWNER_KEY,
                     database_url=cano_database_url(os.environ) if _CANO_OWNER_KEY else None,
                     local_benchmark_route=local_benchmark_route(
@@ -861,7 +893,9 @@ def asistani_calistir(kullanici_mesaji, *, approved=False):
                     "Henüz model çağrısı veya görev kaydı yapılmadı. Aşağıdaki onay "
                     "kutusunu bu görev için işaretleyip başlat düğmesine basarsanız "
                     "dört model aşaması çalışır; sonuç inceleme bekleyen taslak olur.")
-        if not (GROQ_KEY or globals().get("GOOGLE_KEY") or globals().get("OPENROUTER_KEY") or local_ollama_selected):
+        if (globals().get("secilen_model") == "CANO (Modelsiz çalışma alanı)"
+                or not (GROQ_KEY or globals().get("GOOGLE_KEY") or globals().get("OPENROUTER_KEY")
+                        or local_ollama_selected or globals().get("_lora_metadata"))):
             return ("CANO görevini sohbetten dört aşamalı ekibe yönlendiremedim: "
                     "çalışan bir sağlayıcı yapılandırılmamış. Bu istek sıradan sohbet "
                     "yanıtı gibi gösterilmedi.")
@@ -1007,6 +1041,13 @@ def asistani_calistir(kullanici_mesaji, *, approved=False):
     _weather_answer = weather_direct_reply(kullanici_mesaji, arama_sonucu)
     if _weather_answer is not None:
         return _weather_answer
+
+    if globals().get("secilen_model") == "CANO (Modelsiz çalışma alanı)":
+        st.session_state.pop("last_provider_used", None)
+        st.session_state.pop("last_model_used", None)
+        return ("Modelsiz çalışma alanı açık. Hesaplama, kayıt, hafıza ve uygun yerel araçlar "
+                "kullanılabilir. Serbest sohbet için çalışan bir yerel dil modeli seç; "
+                "harici bir model kendiliğinden çağrılmadı.")
 
     _research_excerpts = []
     _scholarly_sources = []
