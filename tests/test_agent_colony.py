@@ -278,3 +278,72 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class ColonyCellIsolationTests(unittest.TestCase):
+    def test_inactive_ancestor_does_not_supply_lessons(self):
+        with tempfile.TemporaryDirectory() as folder:
+            colony = AgentColony(Path(folder) / "colony.sqlite3")
+            parent = colony.create_founder("research", "Research carefully")
+            child = colony.spawn(parent, "review", "Review carefully", approved=True)
+            colony.feedback(parent, "*", "Unsafe lesson", "audit-1", accepted=True)
+            colony.feedback(child, "*", "Healthy lesson", "audit-2", accepted=True)
+            # Existing inactive state is also supported by restored snapshots.
+            with colony._db() as db:
+                db.execute("UPDATE colony_agents SET state='inactive' WHERE id=?", (parent,))
+            self.assertEqual([x["lesson"] for x in colony.lessons(child)], ["Healthy lesson"])
+            self.assertEqual(len(colony.list_accepted_feedback(parent)), 1)
+
+    def test_isolation_is_authorized_idempotent_and_preserves_evidence(self):
+        with tempfile.TemporaryDirectory() as folder:
+            colony = AgentColony(Path(folder) / "colony.sqlite3")
+            parent = colony.create_founder("research", "Research carefully")
+            child = colony.spawn(parent, "review", "Review carefully", approved=True)
+            colony.feedback(child, "*", "Review lesson", "audit-1", accepted=True)
+            for invalid in (False, 1, "yes"):
+                with self.assertRaises(PermissionError):
+                    colony.isolate_agent(child, approved=invalid)
+            self.assertEqual(colony.get(child)["state"], "active")
+            self.assertTrue(colony.isolate_agent(child, approved=True))
+            self.assertFalse(colony.isolate_agent(child, approved=True))
+            self.assertEqual(colony.get(child)["state"], "inactive")
+            self.assertEqual(len(colony.list_accepted_feedback(child)), 1)
+            self.assertEqual(colony.lessons(child), [])
+            with self.assertRaises(RuntimeError):
+                colony.spawn(child, "extra", "Extra", approved=True)
+            client = FakeClient()
+            with self.assertRaises(RuntimeError):
+                colony.run(child, "Review evidence", client=client, model="mock")
+            self.assertEqual(client.prompts, [])
+            self.assertEqual(colony.get(parent)["state"], "active")
+
+    def test_inflight_output_is_rejected_after_ancestor_isolation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            colony = AgentColony(Path(folder) / "colony.sqlite3")
+            parent = colony.create_founder("research", "Research carefully")
+            child = colony.spawn(parent, "review", "Review carefully", approved=True)
+            class IsolatingClient:
+                def chat(self, model, system, prompt):
+                    colony.isolate_agent(parent, approved=True)
+                    return "Untrusted stale draft"
+            with self.assertRaisesRegex(RuntimeError, "isolation"):
+                colony.run(child, "Review evidence", client=IsolatingClient(), model="mock")
+            self.assertEqual(colony.get(child)["state"], "active")
+            result = colony.run(child, "Review evidence", client=FakeClient(), model="mock")
+            self.assertEqual(result["output"], "Evidence-labelled draft")
+
+    def test_arithmetic_result_rejected_if_cell_isolated_during_calculation(self):
+        from unittest.mock import patch
+        for target in ("child", "parent"):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as folder:
+                colony = AgentColony(Path(folder) / "colony.sqlite3")
+                parent = colony.create_founder("research", "Research carefully")
+                child = colony.spawn(parent, "review", "Review carefully", approved=True)
+                client = FakeClient()
+                with patch("core.agent_colony.solve_integer_task", return_value=2):
+                    self.assertEqual(colony.run(child, "1+1", client=client, model="mock")["output"], "2")
+                def calculate(task):
+                    colony.isolate_agent(child if target == "child" else parent, approved=True)
+                    return 2
+                with patch("core.agent_colony.solve_integer_task", side_effect=calculate):
+                    with self.assertRaisesRegex(RuntimeError, "isolation"):
+                        colony.run(child, "1+1", client=client, model="mock")
+                self.assertEqual(client.prompts, [])
