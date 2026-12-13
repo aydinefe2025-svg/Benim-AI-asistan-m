@@ -49,6 +49,21 @@ def recover_days(root: str | Path, *, day: str, lookback_days: int = DEFAULT_LOO
                 validate_target(previous["anchor"], target_tick)
 
     start = max(EPOCH, target_date - timedelta(days=lookback_days))
+    # V3: verify all existing post-anchor reports before publishing any missing
+    # day. This avoids advancing a checkpoint before discovering a known bad
+    # later report. Individual writes still revalidate under the calendar lock.
+    if reserve_history:
+        from .reserve_v3 import report as reserve_report, _read_report
+        for offset in range((target_date - start).days + 1):
+            candidate_day = (start + timedelta(days=offset)).isoformat()
+            _, candidate_tick = _day_and_tick(candidate_day)
+            if candidate_tick <= anchor_tick:
+                continue
+            candidate = root / "daily" / (candidate_day + ".json")
+            if candidate.is_symlink():
+                raise ValueError("Unsafe daily report symlink")
+            if candidate.exists():
+                _read_report(candidate, reserve_report(previous["anchor"], candidate_day))
     created = []
     skipped_v1 = []
     for days_from_start in range((target_date - start).days + 1):
