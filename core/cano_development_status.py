@@ -19,6 +19,7 @@ _STAGES = ("queued", "running", "pr_open", "ci_verified")
 _ACTIVE = frozenset(_STAGES)
 _BLOCKED_REASON_LABELS = {
     "missing_safe_target": "güvenli hedef dosya belirtilmedi",
+    "non_actionable_goal": "uygulanabilir bir geliştirme hedefi bulunamadı",
     "unsafe_candidate": "önerilen kod güvenlik denetimini geçmedi",
     "model_invalid_output": "model yanıtı gerekli biçimde değildi",
     "model_invalid_json": "model yanıtı okunabilir JSON biçiminde değildi",
