@@ -1,0 +1,78 @@
+{
+  "run_id": "HIST-20261214-POSTERIOR-READBACK",
+  "workflow": 49176944232,
+  "original_jobs": [
+    {
+      "id": 151280544029,
+      "conclusion": "failure",
+      "artifact": 16702916623
+    },
+    {
+      "id": 151280544247,
+      "conclusion": "failure",
+      "artifact": 16701564671
+    }
+  ],
+  "failure": "R raster rendering after completed t-walk and age table generation",
+  "checks": {
+    "passed": 19,
+    "repeat_identical": true,
+    "manifest": 12
+  },
+  "draws": 8000,
+  "iterations": 46125000,
+  "depths_per_model": 599,
+  "comparison": {
+    "max_summary_discrepancy_years": 1.4993,
+    "table_signed_CE_median": [
+      1956.4529,
+      -651.3873,
+      -701.9571,
+      -783.306
+    ],
+    "comment_signed_CE_median": [
+      1987.1537,
+      -651.2576,
+      -704.3431,
+      -786.8867
+    ],
+    "depths_cm": [
+      30,
+      570,
+      580,
+      598
+    ],
+    "min_approx_ESS_sampled_depths": [
+      111.168,
+      115.991
+    ],
+    "max_half_median_difference_years": [
+      32.59,
+      10.855
+    ]
+  },
+  "white_sands": {
+    "exact_permutation_explanation": false,
+    "unresolved": [
+      "USGS-2074",
+      "USGS-2075",
+      "USGS-2076"
+    ]
+  },
+  "archive": {
+    "dropbox_id": "id:B3_EnCW1Sx8AAAAAAAAALg",
+    "path": "/CANO_KALICI_KUTUPHANE/04_Tarih/HIST-20261214-POSTERIOR-READBACK.zip",
+    "bytes": 3573199,
+    "sha256": "1867f8aec63f68ad6489cd8823e82553e5b89dd403d532ca41b93b932d8892e8",
+    "dropbox_hash": "ab36740b3c5116c91de5f34c5f57afb1eb982a98a4ba95da5d1ba0d1aeab8f77",
+    "content_hash_match": true,
+    "full_binary_readback": false
+  },
+  "limitations": [
+    "Candidate CSVs, not author inputs",
+    "Single chain per candidate; no independent convergence",
+    "R graphics failed; not green CI",
+    "OxCal not run",
+    "Original author chain not acquired"
+  ]
+}
