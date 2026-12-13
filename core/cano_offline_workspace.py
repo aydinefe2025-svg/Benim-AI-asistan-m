@@ -491,6 +491,10 @@ def _render_local_voice(st, *, executable, scope):
         submit=st.form_submit_button("Yerel sesi üret")
     if not submit:
         return
+    _play_local_voice(st, text, language, speed, executable=executable)
+
+
+def _play_local_voice(st, text, language, speed, *, executable):
     if not _LOCAL_VOICE_LOCK.acquire(blocking=False):
         st.error("Ses motoru başka bir işlem yürütüyor.")
         return
@@ -506,6 +510,29 @@ def _render_local_voice(st, *, executable, scope):
         _LOCAL_VOICE_LOCK.release()
     st.audio(raw,format="audio/wav")
     st.json(metadata)
+
+
+def render_chat_reply_voice(st, *, owner_key=None, messages=()):
+    """Explicitly read the current assistant reply through configured local TTS."""
+    executable = _local_voice_executable(owner_key)
+    if executable is None or not isinstance(messages, (list, tuple)) or not messages:
+        return
+    latest = messages[-1]
+    if not isinstance(latest, dict) or latest.get("role") != "assistant":
+        return
+    text = latest.get("content")
+    if not isinstance(text, str) or not text.strip():
+        return
+    text = text.strip()
+    prefix_only = len(text) > 500
+    # The action and controls change identity when either owner or reply changes.
+    scope = hashlib.sha256(json.dumps([owner_key, "chat-read-aloud-v1", text]).encode()).hexdigest()
+    language = st.selectbox("Yanıt seslendirme dili", ("tr", "en"), key="cano_read_lang_"+scope)
+    label = "İlk 500 karakteri seslendir" if prefix_only else "Son yanıtı seslendir"
+    if prefix_only:
+        st.caption("Uzun yanıtın yalnızca ilk 500 karakteri okunacak.")
+    if st.button(label, key="cano_read_reply_"+scope):
+        _play_local_voice(st, text[:500], language, 160, executable=executable)
 
 
 _LOCAL_ASR_LOCK=_HEAVY_LOCAL_RUNTIME_LOCK
