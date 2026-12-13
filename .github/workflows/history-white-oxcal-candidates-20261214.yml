@@ -1,0 +1,77 @@
+name: History White Sands OxCal candidate audit
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: [.github/workflows/history-white-oxcal-candidates-20261214.yml]
+permissions:
+  contents: read
+jobs:
+  oxcal-candidates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Acquire official distribution and verify source inputs
+        shell: bash
+        run: |
+          mkdir -p output
+          curl -fL --retry 2 --max-time 90 'https://c14.arch.ox.ac.uk/OxCalDistribution.zip' -o oxcal.zip
+          sha256sum oxcal.zip > output/distribution.sha256
+          unzip -q oxcal.zip -d oxcal
+          find oxcal -type f -name OxCalLinux -print > output/executables.txt
+          test "$(wc -l < output/executables.txt)" -eq 1
+          for spec in '6 a1%2Ffa%2F51%2Fa1fa514175004feedd91b0a4d929cab8e35760a7 3ea4ddedae66e68bf8a41ba5286f6c1fc8150134df63a8497a872f6efeaebdbc' '8 50%2Fbe%2Fa0%2F50bea0daff124a2ad36566c7c2d10b9878c5ed35 b3245208088c42c0e0d2d0dcaae7e11b6894337edddf6b696cadc6120a84eedd'; do
+            read -r n tail digest <<< "$spec"
+            curl -fL --retry 2 --max-time 45 "https://www.sciencebase.gov/catalog/file/get/696aa04bd4be025217c97de0?f=__disk__${tail}" -o "output/white-${n}.csv"
+            echo "$digest  output/white-${n}.csv" | sha256sum -c -
+          done
+      - name: Generate explicit candidate calibration and sequence inputs
+        shell: bash
+        run: |
+          python - <<'PY'
+          import csv,math,pathlib,itertools
+          out=pathlib.Path("output")
+          for tag,table,corrected in [('constant',6,False),('variable_published',8,False),('variable_direct_sum',8,True)]:
+            rows=list(csv.DictReader((out/f"white-{table}.csv").open()))
+            assert len(rows)==22
+            def command(r):
+              age=float(r['Corrected_14C_age'])*1000
+              sigma=float(r['Uncertainties_in_corrected_14C_age'])*1000
+              if corrected:
+                f=float(r['F14C'])+float(r['HWE_correction_factor'])
+                sf=math.hypot(float(r['Uncertainties_in_F14C']),float(r['Uncertainties_in_HWE_correction_factor']))
+                age=-8033*math.log(f); sigma=-8033*math.log1p(-sf/f)
+              assert age>0 and sigma>0
+              return f'R_Date("{r["AMS_ID"]}",{age:.6f},{sigma:.6f});'
+            (out/f'{tag}_individual.oxcal').write_text('Plot(){\n'+'\n'.join(map(command,rows))+'\n};\n')
+            lines=['Plot(){','Sequence("candidate"){','Boundary("start");']
+            for z,group in itertools.groupby(sorted(rows,key=lambda r:float(r['Elevation'])),key=lambda r:float(r['Elevation'])):
+              lines.append(f'Phase("elevation_{z}")'+'{')
+              lines.extend(map(command,group));lines.append('};')
+            lines+=['Boundary("end");','};','};']
+            (out/f'{tag}_sequence.oxcal').write_text('\n'.join(lines)+'\n')
+          (out/'scope.txt').write_text('Candidate only: 22 published seed dates grouped by equal elevation; author CQL missing. Direct-sum alternative assumes independent quadrature. No author posterior reproduction claim. Verify engine version from logs before comparing.')
+          PY
+      - name: Execute candidate models using official command-line engine
+        shell: bash
+        run: |
+          exe="$(realpath "$(cat output/executables.txt)")"
+          chmod u+x "$exe"
+          cd "$(dirname "$exe")"
+          output="$GITHUB_WORKSPACE/output"
+          failed=0
+          for input in "$output"/*.oxcal; do
+            name="$(basename "$input" .oxcal)"
+            set +e
+            timeout 90 "$exe" "$input" > "$output/$name.log" 2>&1
+            status=$?
+            set -e
+            printf '%s %s\n' "$name" "$status" >> "$output/exit_codes.txt"
+            if [ "$status" -ne 0 ] || [ ! -s "$output/$name.js" ]; then failed=1; fi
+          done
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: white-sands-oxcal-candidate-20261214
+          path: output/
+          retention-days: 7
