@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'research/euflex/sgsc_meter_reconcile.py'
+      - 'research/euflex/sgsc_baseline_study.py'
       - '.github/workflows/euflex-sgsc-meter-reconcile.yml'
 permissions:
   contents: read
@@ -13,7 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Run bounded local guard tests
-        run: python3 research/euflex/sgsc_meter_reconcile.py --self-test
+        run: |
+          python3 research/euflex/sgsc_meter_reconcile.py --self-test
+          python3 research/euflex/sgsc_baseline_study.py --self-test
       - name: Verify public source bytes and stream meter rows
         shell: bash
         run: |
@@ -27,9 +30,9 @@ jobs:
           sha256sum "$work/meter.7z"
           curl --fail --location --retry 2 --connect-timeout 20 --max-time 60 --silent --show-error "$base/2ea70e4e-da2a-42d8-94dc-c12b801d45b7/download/sgsc-ctpeak-event-response.csv" -o "$work/response.csv"
           curl --fail --location --retry 2 --connect-timeout 20 --max-time 60 --silent --show-error "$base/e45517ea-189a-4d61-b02d-bd7d85b0f156/download/sgsc-ctpeak-events.csv" -o "$work/events.csv"
-          7z x -so "$work/meter.7z" | python3 research/euflex/sgsc_meter_reconcile.py --response "$work/response.csv" --events "$work/events.csv" --out "$work/receipt.json"
+          7z x -so "$work/meter.7z" | python3 research/euflex/sgsc_baseline_study.py --response "$work/response.csv" --events "$work/events.csv" --out "$work/receipt.json"
           echo 'Australian Government SGSC Customer Trial Data — CC BY 3.0 AU' >> "$GITHUB_STEP_SUMMARY"
-          echo 'Candidate ACTUAL_KWH reconciliation only; not baseline methodology, actual payments, or commercial acceptance.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Actual residual classification and eight baseline hypotheses; not original tariff, actual payments, or commercial acceptance.' >> "$GITHUB_STEP_SUMMARY"
           echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
           cat "$work/receipt.json" >> "$GITHUB_STEP_SUMMARY"
           echo '~~~' >> "$GITHUB_STEP_SUMMARY"
