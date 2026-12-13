@@ -310,6 +310,32 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
             except (ValueError, sqlite3.Error, KeyError):
                 st.warning("Ders kaydedilemedi.")
 
+        # Teacher advice is imported as evidence, not executed as instructions.
+        # No model/provider is called by this form; it uses the existing owner
+        # snapshot transaction and pending-lesson review path.
+        with st.form("cano_mentor_import_" + selected, clear_on_submit=True):
+            st.caption("Öğretmen katkısı · ChatGPT veya Claude çıktısını CANO'ya ders adayı olarak ekle. "
+                       "Kaynak etiketi kullanıcı beyanıdır; otomatik API çağrısı veya doğrulama değildir.")
+            mentor = st.selectbox("Öğretmen kaynağı", ("ChatGPT", "Claude"),
+                                  key="cano_mentor_source_" + selected)
+            mentor_task = st.text_input("Öğretmen katkısının konusu", max_chars=300)
+            mentor_lesson = st.text_area("Öğretmenden öğrenilecek öneri", max_chars=1000)
+            mentor_ref = st.text_input("Özgün yanıt veya deney referansı", max_chars=250)
+            mentor_save = st.form_submit_button("Öğretmen katkısını incelemeye al")
+        if mentor_save:
+            try:
+                if mentor not in ("ChatGPT", "Claude") or not mentor_ref.strip():
+                    raise ValueError("Mentor provenance required")
+                saved, _ = _persist_mutation(lambda: colony.feedback(
+                    selected, mentor_task, mentor_lesson,
+                    "mentor_import_v1:" + mentor + "; reference:" + mentor_ref.strip(),
+                    accepted=False))
+                if not saved:
+                    return
+                st.success("Öğretmen katkısı incelemeye alındı; etkin hafıza değişmedi.")
+            except (ValueError, sqlite3.Error, KeyError):
+                st.warning("Öğretmen katkısı kaydedilemedi; konu, öneri ve referans gerekli.")
+
         page_key = "cano_active_feedback_offset_" + selected
         offset = st.session_state.get(page_key, 0)
         if type(offset) is not int or offset < 0:
