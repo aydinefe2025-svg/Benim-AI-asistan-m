@@ -407,6 +407,7 @@ st.caption("Çalışma modu: " + ("Yerel dil modeli" if is_local_provider(secile
 
 # Chat is rendered into this slot after the services are initialized.
 _cano_chat_slot = st.container()
+_cano_voice_slot = st.container()
 _cano_cells_slot = st.container()
 
 # Phone-visible evidence, only for the signed-in owner; sidebar alone is hidden on mobile.
@@ -668,6 +669,10 @@ def _team_answer(prompt: str) -> str:
 
 
 _CANO_OWNER_KEY = _OWNER_KEY if _AUTH_REQUIRED and _OWNER_KEY else None
+if _CANO_OWNER_KEY:
+    from core.cano_offline_workspace import render_studio_voice
+    with _cano_voice_slot:
+        render_studio_voice(st, owner_key=_CANO_OWNER_KEY)
 _CANO_RESEARCH_BACKUP = None
 if _TASK_STORE is not None:
     try:
