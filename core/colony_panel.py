@@ -79,8 +79,47 @@ def mission_failure_message(exc, failure=None):
             "Hassas olabilecek hata metni güvenlik için gösterilmedi.")
 
 
+def render_cell_overview(target, agents):
+    """Show the current stored logical-cell state, not process health."""
+    from html import escape
+
+    by_id = {row["id"]: row for row in agents}
+    active = sum(row["state"] == "active" for row in agents)
+    inactive = sum(row["state"] == "inactive" for row in agents)
+    unknown = len(agents) - active - inactive
+    labels = {"active": ("Etkin", "#5eead4"),
+              "inactive": ("Pasif", "#fca5a5")}
+    cards = []
+    for row in agents:
+        state, color = labels.get(row["state"], ("Bilinmiyor", "#cbd5e1"))
+        role = escape(str(row["role"]), quote=True)
+        short = escape(str(row["id"])[:8], quote=True)
+        parent = by_id.get(row["parent_id"])
+        lineage = ("Üst hücre: " + escape(str(parent["id"])[:8], quote=True)
+                   if parent else "Kurucu" if row["parent_id"] is None else "Üst hücre kaydı yok")
+        generation = escape(str(row["generation"]), quote=True)
+        cards.append(
+            f'<article style="border:1px solid #34445b;border-radius:14px;padding:14px;'
+            f'min-width:0;background:#17263a"><div style="color:{color};font-size:.78rem">'
+            f'● {state}</div><div style="font-weight:650;overflow-wrap:anywhere">'
+            f'{role}</div><div style="font-size:.78rem;color:#c4d1df">'
+            f'{short} · Nesil {generation}<br>{lineage}</div></article>')
+    items = "".join(cards) or '<p>Henüz kayıtlı hücre yok.</p>'
+    target.markdown(
+        '<section class="cano-cell-overview" aria-label="Hücre ağı" '
+        'style="background:#101b2a;border:1px solid #34445b;color:#f1f5f9;'
+        'padding:18px;border-radius:18px;margin-bottom:12px">'
+        '<h2 style="color:#f1f5f9;font-size:1.2rem;margin:0 0 8px">Hücre ağı</h2>'
+        f'<p style="color:#c4d1df">{len(agents)} kayıt · {active} etkin · '
+        f'{inactive} pasif · {unknown} bilinmiyor</p>'
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">'
+        + items + '</div><p style="font-size:.78rem;color:#c4d1df;margin:12px 0 0">'
+        'Bu görünüm yerel koloni kayıtlarını gösterir; işletim sistemi süreç sağlığı veya '
+        'canlı saldırı tespiti değildir.</p></section>', unsafe_allow_html=True)
+
+
 def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
-                        local_benchmark_route=None):
+                        local_benchmark_route=None, overview=None):
     expand_restore = bool(st.session_state.pop("_cano_restore_panel_open_requested", False))
     with st.sidebar.expander("🧬 Öğrenen uzman ajanlar", expanded=expand_restore):
         description = (
@@ -99,10 +138,13 @@ def render_colony_panel(st, answer=None, *, owner_key=None, database_url=None,
             colony = AgentColony(_session_database_path(st, base), max_agents=12)
             with colony._db() as db:
                 agents = [dict(row) for row in db.execute(
-                    "SELECT id,role,generation,parent_id FROM colony_agents ORDER BY created_at,id")]
+                    "SELECT id,role,generation,parent_id,state FROM colony_agents ORDER BY created_at,id")]
         except (OSError, ValueError, sqlite3.Error):
             st.error("Ajan veritabanı açılamadı.")
             return
+        if overview is not None and isinstance(owner_key, str) and owner_key.strip():
+            render_cell_overview(overview, agents)
+
         def _checkpoint(*, archive_prior=True):
             """CAS-verified owner backup after every explicitly run research stage."""
             if not (owner_key and database_url):
