@@ -1,4 +1,4 @@
-name: PUDL frozen transitive version reproduction
+name: PUDL wheel hash and version reproduction
 on:
   pull_request:
     paths:
@@ -77,7 +77,56 @@ jobs:
           wrapt==2.5.2
           yarl==1.25.1
           LOCK
-          python -m pip install --disable-pip-version-check --no-deps --only-binary=:all: -r "$RUNNER_TEMP/pudl-versions.txt"
+          # No source builds, no dependency resolution beyond the prior exact set.
+          export PIP_CONFIG_FILE=/dev/null
+          mkdir "$RUNNER_TEMP/pudl-wheels" "$RUNNER_TEMP/pudl-tampered"
+          python -m pip --isolated download --disable-pip-version-check --index-url https://pypi.org/simple --no-deps --only-binary=:all: --dest "$RUNNER_TEMP/pudl-wheels" -r "$RUNNER_TEMP/pudl-versions.txt"
+          python - <<'PY'
+          import os, pathlib, re, json, hashlib, zipfile, email.parser, urllib.request, urllib.parse
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def norm(s): return re.sub(r'[-_.]+','-',s).lower()
+          pins=dict((norm(n),v) for n,v in (line.split('==') for line in (root/'pudl-versions.txt').read_text().splitlines() if line))
+          assert len(pins)==58
+          wheels=sorted((root/'pudl-wheels').glob('*.whl'))
+          assert len(wheels)==len(pins)
+          found={}
+          for wheel in wheels:
+              assert 0<wheel.stat().st_size<=250_000_000
+              with wheel.open('rb') as stream:
+                  digest=hashlib.file_digest(stream,'sha256').hexdigest()
+              with zipfile.ZipFile(wheel) as z:
+                  meta=[n for n in z.namelist() if n.endswith('.dist-info/METADATA')]
+                  assert len(meta)==1 and z.getinfo(meta[0]).file_size<=2_000_000
+                  headers=email.parser.BytesParser().parsebytes(z.read(meta[0]),headersonly=True)
+              name,version=norm(headers['Name']),headers['Version']
+              assert pins.get(name)==version and name not in found
+              url='https://pypi.org/pypi/'+urllib.parse.quote(name,safe='')+'/'+urllib.parse.quote(version,safe='')+'/json'
+              with urllib.request.urlopen(url,timeout=20) as response:
+                  raw=response.read(10_000_001)
+              assert len(raw)<=10_000_000
+              matches=[x for x in json.loads(raw)['urls'] if x['filename']==wheel.name and not x.get('yanked')]
+              assert len(matches)==1 and matches[0]['digests']['sha256']==digest and matches[0]['size']==wheel.stat().st_size,(name,wheel.name)
+              found[name]=(version,digest,wheel.name)
+          assert set(found)==set(pins)
+          lock=''.join(f'{n}=={v} --hash=sha256:{h}\n' for n,(v,h,_) in sorted(found.items()))
+          (root/'pudl-wheel-hashes.txt').write_text(lock)
+          print('PUDL_WHEEL_MANIFEST_BEGIN')
+          print(lock,end='')
+          print('PUDL_WHEEL_MANIFEST_END')
+          print(json.dumps({'wheels':len(found),'manifest_sha256':hashlib.sha256(lock.encode()).hexdigest(),'publisher_hash_matches':len(found)}),flush=True)
+          n=sorted(found)[0]; v,h,filename=found[n]
+          original=(root/'pudl-wheels'/filename).read_bytes()
+          # Preserve the wheel filename, change the actual bytes.
+          (root/'pudl-tampered'/filename).write_bytes(original+b'X')
+          (root/'pudl-negative.txt').write_text(f'{n}=={v} --hash=sha256:{h}\n')
+          PY
+          if python -m pip --isolated download --no-index --no-deps --require-hashes --only-binary=:all: --find-links "$RUNNER_TEMP/pudl-tampered" --dest "$RUNNER_TEMP/pudl-reject" -r "$RUNNER_TEMP/pudl-negative.txt" > "$RUNNER_TEMP/pudl-negative.log" 2>&1; then
+            echo 'Tampered wheel unexpectedly accepted'; exit 1
+          fi
+          grep -Eqi 'DO NOT MATCH THE HASHES|hash mismatch' "$RUNNER_TEMP/pudl-negative.log"
+          echo PUDL_TAMPERED_WHEEL_REJECTED
+          python -m pip --isolated install --disable-pip-version-check --no-index --no-deps --only-binary=:all: --require-hashes --find-links "$RUNNER_TEMP/pudl-wheels" -r "$RUNNER_TEMP/pudl-wheel-hashes.txt"
+          echo PUDL_WHEEL_HASH_INSTALL_PASS
           python -m pip check
           python -m pip freeze > "$RUNNER_TEMP/pudl-observed.txt"
           python - <<'PY'
