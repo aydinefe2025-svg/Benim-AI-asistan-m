@@ -1,0 +1,72 @@
+name: History direct dating data Dec14
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: ['.github/workflows/history-dating-data-20261214.yml']
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - run: |
+          mkdir -p evidence
+          python - <<'PY'
+          import concurrent.futures,hashlib,json,urllib.request,zipfile,io,csv
+          from pathlib import Path
+          out=Path('evidence')
+          base='https://www.sciencebase.gov/catalog/file/get/696aa04bd4be025217c97de0?f=__disk__'
+          ids={
+            'white-metadata.xml':'2c%2F35%2F79%2F2c35796b58f4315fa4b53711b45bae591353746c',
+            'white-0-dictionary.csv':'c9%2F9c%2F1d%2Fc99c1d44c3699de02d6a67dc6c6ebeb1c18b6eda',
+            'white-1-ichnology.csv':'47%2Fc0%2F5b%2F47c05b9965a547c16eb94498a06e38eddf234f1d',
+            'white-2-demographics.csv':'7b%2F21%2F2d%2F7b212d3ab6110f6215626e704f88c4e9c8f80cc7',
+            'white-3-pollen-blank.csv':'7d%2F53%2F2a%2F7d532a9e7a105fc71d8a96d2928833b46bcff0d1',
+            'white-4-radiocarbon.csv':'b5%2Ff5%2F62%2Fb5f5624052e0272d7118e2216ce15df03243b961',
+            'white-5-constant-HWE.csv':'b8%2F85%2F0a%2Fb8850a24631c221226f075d1a9fb05178503aaa1',
+            'white-6-constant-seed-ages.csv':'a1%2Ffa%2F51%2Fa1fa514175004feedd91b0a4d929cab8e35760a7',
+            'white-7-variable-HWE.csv':'2c%2Fdc%2F80%2F2cdc807148496006c83a073e13665741057ba93d',
+            'white-8-variable-seed-ages.csv':'50%2Fbe%2Fa0%2F50bea0daff124a2ad36566c7c2d10b9878c5ed35',
+            'white-9a-final-constant.csv':'38%2F82%2F9e%2F38829e0b929de49680b7ac09d96b094e20235098',
+            'white-9b-final-variable.csv':'b4%2F7e%2Fee%2Fb47eee10d9b0fe3e638713ab5cf568b6490918d3',
+          }
+          sources={k:base+v for k,v in ids.items()}
+          sources.update({
+            'upano-figshare-original.xlsx':'https://ndownloader.figshare.com/files/49086088',
+            'kalambo-readme.pdf':'https://datacat.liverpool.ac.uk/2200/1/Readme%20Kalambo%20Falls%202019.pdf',
+          })
+          LIMIT=10*1024*1024
+          def fetch(item):
+              name,url=item; result={'url':url}
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 (public academic source research)'}),timeout=25) as r:
+                      result.update(status=r.status,final_url=r.geturl(),content_type=r.headers.get('Content-Type',''))
+                      b=r.read(LIMIT+1)
+                  if len(b)>LIMIT: raise ValueError('size limit')
+                  result.update(bytes=len(b),sha256=hashlib.sha256(b).hexdigest(),md5=hashlib.md5(b).hexdigest())
+                  if name.endswith('.csv'):
+                      decoded=b.decode('utf-8-sig')
+                      rows=list(csv.reader(io.StringIO(decoded)))
+                      if len(rows)<2 or len(rows[0])<2 or '<html' in decoded[:500].lower(): raise ValueError('invalid CSV')
+                      result.update(rows=len(rows),columns=len(rows[0]),header=rows[0])
+                  elif name.endswith('.xlsx'):
+                      if not zipfile.is_zipfile(io.BytesIO(b)): raise ValueError('invalid Office file')
+                      with zipfile.ZipFile(io.BytesIO(b)) as z:
+                          if 'xl/workbook.xml' not in z.namelist(): raise ValueError('not XLSX')
+                      if result['md5']!='a09b9400942f63f2786bf7a364b16b7b': raise ValueError('Figshare MD5 mismatch')
+                  elif name.endswith('.pdf') and not b.startswith(b'%PDF'): raise ValueError('not PDF')
+                  elif name.endswith('.xml') and b'<html' in b[:500].lower(): raise ValueError('not XML metadata')
+                  (out/name).write_bytes(b); result['saved']=True
+              except Exception as e: result.update(saved=False,error=repr(e))
+              return name,result
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+              results=dict(ex.map(fetch,sources.items()))
+          (out/'receipt.json').write_text(json.dumps(results,indent=2))
+          print(json.dumps(results,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: history-dating-data-20261214
+          path: evidence/
+          retention-days: 7
