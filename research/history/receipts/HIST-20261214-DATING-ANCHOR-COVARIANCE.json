@@ -1,0 +1,65 @@
+{
+  "run_id": "HIST-20261214-DATING-ANCHOR-COVARIANCE",
+  "topic_key": "research.history/dating",
+  "goal_key": "paired_measurement_covariance_and_modern_anchor_consistency",
+  "acceptance_test": "23 assertions, two identical local runs",
+  "sources": [
+    "https://doi.org/10.5066/P13W7HTM",
+    "https://doi.org/10.1038/s41467-025-62315-7"
+  ],
+  "source_artifacts": [
+    16699197045,
+    16699790642
+  ],
+  "test_results": {
+    "passed": 23,
+    "total": 23,
+    "repeat_byte_equal": true,
+    "zip_crc": true,
+    "manifest_entries_verified": 4
+  },
+  "white_sands": {
+    "paired_rows": 4,
+    "corrected_F_matches_pollen": 1,
+    "conditional_covariance_age_sigma_years": [
+      182.049,
+      182.049,
+      192.285,
+      202.534
+    ],
+    "published_age_sigma_years": [
+      224.476,
+      243.345,
+      262.501,
+      278.991
+    ],
+    "unresolved": [
+      "USGS-2074",
+      "USGS-2075",
+      "USGS-2076"
+    ]
+  },
+  "upano": {
+    "depth_cm": 30,
+    "code_comment_cal_BP": -64.5,
+    "table_cal_BP": -6,
+    "discrepancy_years": 58.5,
+    "publisher_tables_with_minus6": 4,
+    "original_input_csv_available": false,
+    "model_run": false
+  },
+  "archive": {
+    "path": "/CANO_KALICI_KUTUPHANE/04_Tarih/HIST-20261214-DATING-ANCHOR-COVARIANCE.zip",
+    "bytes": 5612,
+    "sha256": "4e20e61a875fcd42ae30584e4589d9c8450f6d3a1851ffa600a90aaa478b76f6",
+    "dropbox_content_hash": "a2a321d20c20303b6ba7c86b04dbb3cb3d333daead59db3db730fe45826179af",
+    "dropbox_hash_matched": true,
+    "full_binary_readback": false
+  },
+  "remaining_gap": [
+    "Original White Sands table 0/4 inaccessible",
+    "Original Cormoran input CSV/posterior absent",
+    "R/rBacon and OxCal not executed",
+    "No revised archaeological chronology certified"
+  ]
+}
