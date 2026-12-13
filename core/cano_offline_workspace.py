@@ -478,6 +478,10 @@ def render_local_voice(st,colony,selected,*,owner_key=None):
     if executable is None:
         return
     scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
+    _render_local_voice(st, executable=executable, scope=scope)
+
+
+def _render_local_voice(st, *, executable, scope):
     key="cano_local_voice_"+scope
     st.caption("Yerel Türkçe/İngilizce ses sentezi; en fazla 500 karakter. Metin dış model servisine gönderilmez. Konuşma tanıma değildir.")
     with st.form(key):
@@ -577,14 +581,25 @@ def render_local_transcription(st,colony,selected,*,owner_key=None):
     if directory is None:
         return
     scope=hashlib.sha256(json.dumps([owner_key,str(Path(colony.path).resolve()),selected]).encode()).hexdigest()
+    _render_local_transcription(st, owner_key=owner_key, scope=scope)
+
+
+def _render_local_transcription(st, *, owner_key, scope, microphone=False):
     key="cano_local_asr_"+scope
     st.caption("Yalnızca 0,1–30 saniye, mono 16 kHz 16 bit PCM WAV; yerel Türkçe/İngilizce tahmini transkripsiyon. Çıktı doğrulanmış alıntı veya çalıştırılacak komut değildir. Kritik sözcükleri insan doğrulamalıdır.")
     with st.form(key):
+        recording = None
+        if microphone and callable(getattr(st, "audio_input", None)):
+            recording = st.audio_input("Mikrofonla konuş", sample_rate=16000, key=key+"_mic")
         upload=st.file_uploader("WAV dosyası",type=["wav"],key=key+"_audio")
         language=st.selectbox("Dil",["tr","en"],key=key+"_language")
         submit=st.form_submit_button("Konuşmayı yazıya çevir")
     if not submit:
         return
+    if recording is not None and upload is not None:
+        st.error("Mikrofon kaydı veya WAV dosyasından yalnızca birini seçin.")
+        return
+    upload = recording if recording is not None else upload
     if not _LOCAL_ASR_LOCK.acquire(blocking=False):
         st.error("Konuşma tanıma motoru meşgul.")
         return
@@ -604,7 +619,26 @@ def render_local_transcription(st,colony,selected,*,owner_key=None):
         return
     finally:
         _LOCAL_ASR_LOCK.release()
+    if microphone:
+        st.text(result["text"])
     st.json(result)
+
+
+def render_studio_voice(st, *, owner_key=None):
+    """Main-pane access to existing local host engines, independent of colony setup."""
+    asr_available = _local_asr_dir(owner_key) is not None
+    executable = _local_voice_executable(owner_key)
+    if not asr_available and executable is None:
+        return
+    scope = hashlib.sha256(json.dumps([owner_key, "studio-voice-v1"]).encode()).hexdigest()
+    with st.expander("Sesli iletişim", expanded=False):
+        st.caption("Ses işlemleri CANO'nun kurulu olduğu makinede yapılır. "
+                   "Mikrofon kaydı bu makineye aktarılır; bulut dil modeli çağrılmaz. "
+                   "Tanınan metin otomatik komut veya sohbet mesajı olarak gönderilmez.")
+        if asr_available:
+            _render_local_transcription(st, owner_key=owner_key, scope=scope, microphone=True)
+        if executable is not None:
+            _render_local_voice(st, executable=executable, scope=scope)
 
 
 _LOCAL_STEP_LOCK=_HEAVY_LOCAL_RUNTIME_LOCK
