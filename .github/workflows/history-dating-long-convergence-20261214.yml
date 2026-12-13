@@ -1,0 +1,70 @@
+name: History dating long convergence 20261214
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: [.github/workflows/history-dating-long-convergence-20261214.yml]
+permissions:
+  contents: read
+jobs:
+  candidate-bacon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        anchor: [table, comment]
+        seed: [20261217, 20261218]
+    steps:
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - name: Run reconstructed candidates (not author inputs)
+        env:
+          ANCHOR: ${{ matrix.anchor }}
+          SEED: ${{ matrix.seed }}
+        shell: bash
+        run: |
+          mkdir -p output/Cores/Cormoran
+          cd output
+          cat > Cores/Cormoran/Cormoran.csv <<'CSV'
+          labID,age,error,depth,cc
+          Coring2017,-67,1,0,0
+          OS-136152,-47.5,2,17.5,0
+          D-AMS045682,ANCHOR_VALUE,1,30,0
+          OS-177073,255,15,145,1
+          OS-177957,710,15,230,1
+          D-AMS045683,1142,21,288,1
+          NOSAMS151038,1500,15,323,1
+          OS-180031,1950,20,396,1
+          D-AMS045684,2114,22,454,1
+          OS-180032,2370,20,572,1
+          CSV
+          if [ "$ANCHOR" = table ]; then val=-6; else val=-64.5; fi
+          sed -i "s/ANCHOR_VALUE/$val/" Cores/Cormoran/Cormoran.csv
+          printf '%s\n' 'Reconstructed candidate only. Modern and surface sigma 2/1/1 years assumed. Not the original model.' > scope.txt
+          cat > run.R <<'RS'
+          options(repos=c(CRAN="https://cloud.r-project.org"))
+          install.packages("rbacon", Ncpus=2)
+          stopifnot(as.character(packageVersion("rbacon")) == "4.0.2")
+          library(rbacon)
+          print(sessionInfo())
+          print(packageVersion("rbacon"))
+          Bacon("Cormoran", coredir="Cores", d.max=598, add.bottom=TRUE, BCAD=TRUE, thick=5, acc.shape=1.5, acc.mean=5, mem.strength=10, mem.mean=0.5, ask=FALSE, suggest=FALSE, seed=as.integer(Sys.getenv("SEED")), ssize=12000, use.raster=FALSE, remember=FALSE)
+          # Explicit regression gate: a completed Bacon call and finite posterior ages.
+          d <- c(0, 17.5, 30, 145, 230, 323, 396, 454, 572, 598)
+          a <- sapply(d, function(z) Bacon.Age.d(z, BCAD=FALSE))
+          stopifnot(nrow(a)==12000, ncol(a)==length(d), all(is.finite(a)), all(apply(a,1,function(x) all(diff(x)>0))))
+          colnames(a) <- paste0("depth_",d)
+          write.csv(a,"posterior_probe_draws.csv",row.names=FALSE)
+          ess <- coda::effectiveSize(coda::mcmc(a))
+          write.csv(data.frame(depth=d,ess=as.numeric(ess)),"posterior_probe_ess.csv",row.names=FALSE)
+          writeLines(paste("Bacon completed; posterior checks PASS; seed",Sys.getenv("SEED")),"success.txt")
+          RS
+          set -o pipefail
+          Rscript run.R 2>&1 | tee run.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cormoran-long-${{ matrix.anchor }}-${{ matrix.seed }}-20261214
+          path: output/
+          retention-days: 7
