@@ -106,20 +106,47 @@ def assess(pr, files):
     return True, "bounded_diff_eligible"
 
 
-def _github_files(number, token):
-    """Read-only PR file listing, no pagination silently truncated."""
+def _github_json(path, token):
     if not isinstance(token, str) or not token:
         raise ValueError("read_only_token_unavailable")
-    url = f"https://api.github.com/repos/{REPO}/pulls/{number}/files?per_page=100"
-    req = Request(url, headers={
+    req = Request(f"https://api.github.com/repos/{REPO}/{path}", headers={
         "Accept": "application/vnd.github+json",
         "Authorization": "Bearer " + token,
         "X-GitHub-Api-Version": "2022-11-28",
     })
     with urlopen(req, timeout=15) as response:
-        records = json.load(response)
-    if not isinstance(records, list) or len(records) > 100:
+        return json.load(response)
+
+
+def _pr_identity(pr):
+    number = pr["number"]
+    if type(number) is not int or number <= 0 or pr["state"] != "open":
+        raise ValueError("untrusted_pr_identity")
+    refs = []
+    for key in ("base", "head"):
+        ref = pr[key]
+        sha = ref["sha"]
+        if not isinstance(sha, str) or not SHA.fullmatch(sha) or ref["repo"]["full_name"] != REPO:
+            raise ValueError("untrusted_pr_identity")
+        refs.append((ref["ref"], sha))
+    return number, tuple(refs), pr["changed_files"]
+
+
+def _github_files(pr, token):
+    """Read immutable commit comparison; confirm current PR identity afterward."""
+    identity = _pr_identity(pr)
+    number, ((_, base_sha), (_, head_sha)), count = identity
+    if type(count) is not int or not 2 <= count <= 3:
+        raise ValueError("incomplete_diff")
+    # The compare endpoint returns the complete changed-file listing (up to
+    # 300 files) on its first page. A bounded PR must match the event count.
+    comparison = _github_json(f"compare/{base_sha}...{head_sha}?per_page=1&page=1", token)
+    records = comparison.get("files") if isinstance(comparison, dict) else None
+    if not isinstance(records, list) or len(records) != count:
         raise ValueError("unverifiable_file_listing")
+    current = _github_json(f"pulls/{number}", token)
+    if _pr_identity(current) != identity:
+        raise ValueError("pr_identity_changed")
     return records
 
 
@@ -131,10 +158,10 @@ def main():
         pr = event["pull_request"]
         if not isinstance(pr, dict):
             raise ValueError("missing_pr")
-        files = _github_files(pr["number"], os.environ.get("GH_TOKEN", ""))
+        files = _github_files(pr, os.environ.get("GH_TOKEN", ""))
         eligible, reason = assess(pr, files)
-        # Fetch exactly one listing; mismatched GitHub metadata must fail
-        # closed rather than accepting an incomplete candidate.
+        # Exact commits and current PR identity were checked above. Later
+        # authorization and merge still require their own current-SHA checks.
         print("CANO_RELEASE_ELIGIBILITY=" + ("PASS" if eligible else "REVIEW_REQUIRED"))
         print("CANO_RELEASE_REASON=" + reason)
         print("CANO_RELEASE_PR=" + str(pr["number"]))
