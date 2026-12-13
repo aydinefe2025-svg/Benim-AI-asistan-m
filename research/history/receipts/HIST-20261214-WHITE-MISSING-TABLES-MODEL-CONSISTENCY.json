@@ -1,0 +1,67 @@
+{
+  "run_id": "HIST-20261214-WHITE-MISSING-TABLES-MODEL-CONSISTENCY",
+  "source": "https://doi.org/10.5066/P13W7HTM",
+  "workflow_run": 49176944232,
+  "workflow_commit": "70058ca2ba880d50fff3a44006751ca52075dab3",
+  "artifact": {
+    "id": 16702338185,
+    "sha256": "a5e69f75ddde791b2534c8ddb24f4aa551be14131631c69963e2091082771cc2",
+    "bytes": 5236,
+    "dropbox_path": "/CANO_KALICI_KUTUPHANE/04_Tarih/HIST-20261214-WHITE-MISSING-TABLES.zip",
+    "dropbox_id": "id:B3_EnCW1Sx8AAAAAAAAAKQ",
+    "dropbox_content_hash": "f5989281eee7625bfaf44be7e02b66909922fee6db67344297cca6b74586e67e",
+    "hash_match": true,
+    "full_binary_readback": false
+  },
+  "acquired_tables": [
+    "0",
+    "2",
+    "3",
+    "4",
+    "9a"
+  ],
+  "local_tests": {
+    "interval_arithmetic_and_anchor": 14,
+    "raw_crosscheck": 41,
+    "repeat_identical": true
+  },
+  "raw_table": {
+    "measurements": 28,
+    "seed": 22,
+    "pollen": 6,
+    "raw_fields_matched": 176,
+    "reversed_bounds": 28,
+    "half_width_discrepancies": [
+      {
+        "id": "USGS-1803",
+        "reported": 256,
+        "derived": 249.5
+      },
+      {
+        "id": "USGS-1804",
+        "reported": 306,
+        "derived": 295.5
+      }
+    ]
+  },
+  "model_comparison": {
+    "horizons": 20,
+    "older_under_variable": 19,
+    "nonoverlap": 16,
+    "constant_span_years": 3230,
+    "variable_span_years": 1804
+  },
+  "files": {
+    "dating_model_consistency.py": "2dbe4c27f2ce23c7d0be4bd2cc2367c6feebd3a8087f4569b58b20c74c48f285",
+    "dating_model_consistency.json": "b99b0d5a0862920e9ea30522b27067ffc8a7e94d60dfac2797bd97512472e36c",
+    "white_sands_raw_crosscheck.py": "2930289c90ef923bdeb009b3aeb072aa8e0efa10de38125f7b0433775a42a30d",
+    "white_sands_raw_crosscheck.json": "7fab8b275d4d662b7e0515e3dac2ce1b3626ebdaf788d249a65e5cb3aa418391"
+  },
+  "open": [
+    "rBacon candidate jobs running at last check",
+    "Original Cormoran CSV and posterior absent",
+    "White Sands three HWE discrepancies unresolved",
+    "OxCal reproduction not executed",
+    "Local analysis files not yet independently archived in Dropbox"
+  ]
+}
