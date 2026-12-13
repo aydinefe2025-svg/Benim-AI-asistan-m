@@ -1,0 +1,105 @@
+name: History remaining source acquisition Dec14
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: ['.github/workflows/history-remaining-source-20261214.yml']
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: python -m pip install pymupdf pillow
+      - run: |
+          mkdir -p evidence
+          python - <<'PY'
+          import urllib.request,urllib.parse,hashlib,json,concurrent.futures,re,io
+          from pathlib import Path
+          from html.parser import HTMLParser
+          import pymupdf as fitz
+          from PIL import Image
+          out=Path('evidence')
+          def get(url,limit=50*1024*1024):
+              req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 (public academic history research)'})
+              with urllib.request.urlopen(req,timeout=22) as r:
+                  b=r.read(limit+1); final=r.geturl(); ct=r.headers.get('Content-Type','')
+              if len(b)>limit: raise ValueError('size limit')
+              return b,final,ct
+          class Links(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.links=[]
+              def handle_starttag(self,tag,attrs):
+                  a=dict(attrs)
+                  for k in ('src','href'):
+                      if a.get(k): self.links.append(a[k])
+          def inspect(item):
+              name,url=item; rec={'url':url}
+              try:
+                  b,final,ct=get(url)
+                  rec.update(bytes=len(b),sha256=hashlib.sha256(b).hexdigest(),final=final,content_type=ct)
+                  if b.startswith(b'%PDF'):
+                      doc=fitz.open(stream=b,filetype='pdf'); rec['pages']=len(doc)
+                      if name=='arcetri':
+                          hits=[]
+                          for i,p in enumerate(doc):
+                              t=p.get_text()
+                              if re.search(r'Pacinotti|Froment',t,re.I):
+                                  hits.append(i)
+                                  p.get_pixmap(matrix=fitz.Matrix(1.65,1.65)).save(out/f'{name}-{i}.png')
+                                  (out/f'{name}-{i}.txt').write_text(t,encoding='utf8')
+                          rec['matched_indices']=hits
+                      elif name=='sartiaux':
+                          hits=[]
+                          for i,p in enumerate(doc):
+                              if re.search(r'151.{0,30}Premi.re machine',p.get_text(),re.I|re.S):
+                                  hits.append(i);p.get_pixmap(matrix=fitz.Matrix(2,2)).save(out/f'{name}-{i}.png')
+                          rec['matched_indices']=hits
+                  elif 'json' in ct or b.lstrip().startswith(b'{'):
+                      data=json.loads(b)
+                      (out/f'{name}.json').write_text(json.dumps(data,ensure_ascii=False,indent=2))
+                      rec['numFound']=data.get('response',{}).get('numFound')
+                      rec['docs']=data.get('response',{}).get('docs',[])[:20]
+                  else:
+                      try:
+                          im=Image.open(io.BytesIO(b));im.load()
+                          im.save(out/f'{name}.png');rec['image_size']=im.size
+                      except Exception:
+                          t=b.decode('utf8','replace');p=Links();p.feed(t)
+                          (out/f'{name}.html').write_text(t,encoding='utf8')
+                          rec['relevant_links']=[urllib.parse.urljoin(final,x) for x in p.links if re.search(r'8XAE511|4SAR121|\.jpg|\.jpeg|\.png|\.pdf',x,re.I)][:50]
+                          # Follow at most three actual image links on the specific target page; no guesses of hidden endpoints.
+                          if name=='cnum56':
+                              for j,x in enumerate(rec['relevant_links']):
+                                  if not re.search(r'\.(?:jpg|jpeg|png)(?:$|\?)',x,re.I):continue
+                                  if j>15:break
+                                  try:
+                                      d,_,_=get(x,12*1024*1024);im=Image.open(io.BytesIO(d));im.load()
+                                      if im.width>=500 and im.height>=500:
+                                          im.save(out/f'cnum56-linked-{j}.png')
+                                          rec.setdefault('images',[]).append({'url':x,'size':im.size,'sha256':hashlib.sha256(d).hexdigest()})
+                                          if len(rec['images'])>=3:break
+                                  except Exception:pass
+              except Exception as e:rec['error']=str(e)
+              return name,rec
+          def ia(q):
+              return 'https://archive.org/advancedsearch.php?'+urllib.parse.urlencode({'q':q,'fl[]':['identifier','title','date','creator'],'rows':30,'output':'json'},doseq=True)
+          sources={
+              'cnum56':'https://cnum.cnam.fr/CGI/fpage.cgi?8XAE511/56/100/126/0/0',
+              'cnum_index':'https://cnum.cnam.fr/ILL/8XAE511.html',
+              'sartiaux':'https://cnum.cnam.fr/PDF/cnum_4SAR121.pdf',
+              'arcetri':'https://sab-toscana.cultura.gov.it/fileadmin/risorse/inventari/OsservatorioArcetri.pdf',
+              'than_ia':ia('title:(Gramme AND dynamo) AND (creator:Than OR creator:Thán)'),
+              'series_ia':ia('title:(természettudományi AND előadások)'),
+              'exhibition_ia':ia('title:(musée AND rétrospectif AND électricité) OR title:(principales AND découvertes AND électricité)'),
+              'polvani_ia':ia('title:(Antonio AND Pacinotti) AND year:1934'),
+          }
+          with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex: results=dict(ex.map(inspect,sources.items()))
+          (out/'receipt.json').write_text(json.dumps(results,ensure_ascii=False,indent=2))
+          print(json.dumps(results,ensure_ascii=False,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: history-remaining-source-20261214
+          path: evidence/
+          retention-days: 7
