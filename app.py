@@ -407,6 +407,7 @@ st.caption("Çalışma modu: " + ("Yerel dil modeli" if is_local_provider(secile
 
 # Chat is rendered into this slot after the services are initialized.
 _cano_chat_slot = st.container()
+_cano_cells_slot = st.container()
 
 # Phone-visible evidence, only for the signed-in owner; sidebar alone is hidden on mobile.
 from core.cano_development_status import render_owner_code_status
@@ -707,7 +708,8 @@ render_colony_panel(st, answer=_team_answer if _model_enabled else None,
                     owner_key=_CANO_OWNER_KEY,
                     database_url=cano_database_url(os.environ) if _CANO_OWNER_KEY else None,
                     local_benchmark_route=local_benchmark_route(
-                        secilen_model, _local_ollama_models, OLLAMA_URL))
+                        secilen_model, _local_ollama_models, OLLAMA_URL),
+                    overview=_cano_cells_slot)
 # Explicit bounded simulation; existing login and production tasks stay unchanged.
 render_organism_lab_panel(
     st,
