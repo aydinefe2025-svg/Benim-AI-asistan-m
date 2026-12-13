@@ -26,6 +26,12 @@ def _unique_saved_fields(pairs):
         out[key]=value
     return out
 
+def _validate_step_ids(ids,limit):
+    if (type(ids) is not list or len(ids)>limit
+            or any(type(item) is not int or item<=0 for item in ids)
+            or len(set(ids))!=len(ids)):
+        raise ValueError("invalid saved step identifiers")
+
 class OfflineMotor:
     def __init__(self,colony,journal,*,scope,approved_agents):
         if type(scope) is not str or not 1 <= len(scope) <= 128 or not scope.strip():
@@ -93,10 +99,7 @@ class OfflineMotor:
                     or value["site"]!="local"):
                 raise ValueError("saved step does not match authorized plan")
             ids=value["ids"]
-            if (type(ids) is not list or len(ids)>limit
-                    or any(type(item) is not int or item<=0 for item in ids)
-                    or len(set(ids))!=len(ids)):
-                raise ValueError("invalid saved step identifiers")
+            _validate_step_ids(ids,limit)
             results.append(value)
         return results
 
@@ -149,6 +152,7 @@ class OfflineMotor:
                     if any(r["agent_id"]!=agent for r in rows):
                         raise RuntimeError("source violated authorized agent filter")
                     value={"action":action,"agent_id":agent,"ids":[r["id"] for r in rows],"site":"local"}
+                    _validate_step_ids(value["ids"],limit)
                     db.execute("INSERT INTO offline_steps VALUES(?,?,?)",(job,pos,json.dumps(value)))
                     executed+=1
             results=self._saved_results(db,job,steps)
