@@ -347,3 +347,27 @@ class ColonyCellIsolationTests(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, "isolation"):
                         colony.run(child, "1+1", client=client, model="mock")
                 self.assertEqual(client.prompts, [])
+
+    def test_readiness_excludes_isolated_sources_and_targets(self):
+        with tempfile.TemporaryDirectory() as folder:
+            colony = AgentColony(Path(folder) / "colony.sqlite3")
+            parent = colony.create_founder("research", "Research carefully")
+            child = colony.spawn(parent, "review", "Review carefully", approved=True)
+            colony.feedback(parent, "*", "First lesson", "source-1", accepted=True)
+            colony.feedback(parent, "*", "Second lesson", "source-2", accepted=True)
+            self.assertTrue(colony.evaluate_learning(child)["retrieval_ready"])
+            colony.isolate_agent(parent, approved=True)
+            self.assertEqual(colony.lessons(child), [])
+            for target in (parent, child):
+                report = colony.evaluate_learning(target)
+                for key in ("accepted_lessons", "inherited_lessons", "distinct_evidence"):
+                    self.assertEqual(report[key], 0)
+                self.assertFalse(report["retrieval_ready"])
+                self.assertFalse(report["model_weights_updated"])
+            self.assertEqual(len(colony.list_accepted_feedback(parent)), 2)
+            colony.feedback(child, "*", "Local lesson", "source-3", accepted=True)
+            self.assertTrue(colony.evaluate_learning(child, min_evidence=1)["retrieval_ready"])
+            colony.isolate_agent(child, approved=True)
+            self.assertEqual(colony.lessons(child), [])
+            self.assertFalse(colony.evaluate_learning(child, min_evidence=1)["retrieval_ready"])
+            self.assertEqual(len(colony.list_accepted_feedback(child)), 1)

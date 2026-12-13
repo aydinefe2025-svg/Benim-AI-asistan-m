@@ -537,8 +537,12 @@ class AgentColony:
         with self._db() as db:
             rows = db.execute(
                 "SELECT agent_id,lesson,evidence FROM colony_feedback "
-                f"WHERE accepted=1 AND agent_id IN ({placeholders}) ORDER BY id DESC",
-                lineage
+                f"WHERE accepted=1 AND agent_id IN ({placeholders}) "
+                "AND EXISTS (SELECT 1 FROM colony_agents a "
+                "WHERE a.id=colony_feedback.agent_id AND a.state='active') "
+                "AND EXISTS (SELECT 1 FROM colony_agents target "
+                "WHERE target.id=? AND target.state='active') "
+                "ORDER BY id DESC", (*lineage, agent_id)
             ).fetchall()
         # SQLite TEXT affinity does not prevent BLOBs or blank legacy records.
         # A corrupt approved record must not certify learning readiness.
