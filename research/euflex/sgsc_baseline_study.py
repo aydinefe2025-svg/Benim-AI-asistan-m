@@ -12,6 +12,8 @@ from statistics import median
 from sgsc_meter_reconcile import EVENTS,HEADER,HALF,inputs,checked_rows
 
 TOL=Decimal('.001')
+SHIFTS=(-4,-3,-2,-1,1,2,3,4)
+FOCUS=(1000242,1000266)
 METHODS=('prior_day','prior_week','immediate_pre_event','weekday_mean5',
          'weekday_mean10','weekday_high3of5','weekday_high5of10','weekday_median5')
 
@@ -30,9 +32,12 @@ def schedule(windows,excluded):
           'weekday_high5of10':days[:10] if len(days)>=10 else [],
           'weekday_median5':days[:5] if len(days)>=5 else []}
         labels={0}
+        if e in FOCUS: labels.update('shift:'+str(s) for s in SHIFTS)
         for ds in methods[e].values(): labels.update(ds)
         for label in labels:
-            start=lo-(hi-lo) if label=='pre' else lo-timedelta(days=label)
+            if label=='pre': start=lo-(hi-lo)
+            elif isinstance(label,str) and label.startswith('shift:'): start=lo+int(label.split(':')[1])*HALF
+            else: start=lo-timedelta(days=label)
             for i in range(n):
                 t=start+(i+1)*HALF
                 lookup[t.isoformat(sep=' ',timespec='minutes')].append((e,label,1<<i,t))
@@ -83,6 +88,8 @@ def study(stream,expected,baseline,windows,excluded):
         return a[1],'complete'
     actual=defaultdict(Counter)
     base=defaultdict(lambda:defaultdict(lambda:{'n':0,'exact':0,'within_0_001':0,'missing':0,'abs_sum':Decimal(0),'signed_sum':Decimal(0)}))
+    shift_stats=defaultdict(lambda:defaultdict(Counter))
+    common=defaultdict(lambda:{'n':0,'abs_sum':Decimal(0),'signed_sum':Decimal(0),'within_0_001':0})
     for (c,e),reference in expected.items():
         q=actual[e];q['expected']+=1
         v,status=value(c,e,0);q[status]+=1
@@ -98,14 +105,28 @@ def study(stream,expected,baseline,windows,excluded):
                 elif d<=Decimal('.1'):q['error_0_01_to_0_1']+=1
                 elif d<=1:q['error_0_1_to_1']+=1
                 else:q['error_over_1']+=1
+        if e in FOCUS:
+            original_ok=v is not None and abs(v-reference)<=TOL
+            for shift in SHIFTS:
+                shifted,st=value(c,e,'shift:'+str(shift)); z=shift_stats[e][shift]
+                z['expected']+=1; z[st]+=1
+                if shifted is not None and abs(shifted-reference)<=TOL:
+                    z['within_0_001']+=1
+                    z['preserved_original_match' if original_ok else 'new_candidate_match']+=1
+                elif original_ok: z['lost_original_match']+=1
+        predictions={}
         for name,ds in methods[e].items():
             a=base[name][e]
             vv=[value(c,e,label)[0] for label in ds]
             if not vv or any(x is None for x in vv):
                 a['missing']+=1;continue
-            p=prediction(name,vv);delta=p-baseline[(c,e)];d=abs(delta)
+            p=prediction(name,vv);predictions[name]=p;delta=p-baseline[(c,e)];d=abs(delta)
             a['n']+=1;a['exact']+=int(d==0);a['within_0_001']+=int(d<=TOL)
             a['abs_sum']+=d;a['signed_sum']+=delta
+        if set(predictions)==set(METHODS):
+            for name,p in predictions.items():
+                q=common[name];delta=p-baseline[(c,e)];d=abs(delta)
+                q['n']+=1;q['abs_sum']+=d;q['signed_sum']+=delta;q['within_0_001']+=int(d<=TOL)
     def summarize(a):
         n=a['n']
         return {**{k:v for k,v in a.items() if k not in ('abs_sum','signed_sum')},
@@ -118,6 +139,8 @@ def study(stream,expected,baseline,windows,excluded):
     return {'meter_rows':total,'malformed_rows':malformed,'target_pairs':len(expected),
             'actual_totals':dict(sum(actual.values(),Counter())),
             'actual_by_event':{str(e):dict(a) for e,a in actual.items()},'baseline_candidates':out,
+            'common_support_baseline':{name:summarize(a) for name,a in common.items()},
+            'focus_time_shift_diagnostic':{str(e):{str(k):dict(v) for k,v in p.items()} for e,p in shift_stats.items()},
             'warning':'Candidate historical models, not original tariff or counterfactual proof. Weekdays exclude published event dates; no holiday/weather adjustment.'}
 
 def self_test():
@@ -134,7 +157,13 @@ def self_test():
     x=s['baseline_candidates']['immediate_pre_event']['totals'];assert x['n']==1 and x['exact']==1 and x['missing']==2
     assert prediction('weekday_high3of5',list(map(Decimal,range(1,6))))==4
     assert prediction('weekday_median5',list(map(Decimal,range(1,6))))==3
-    print('BASELINE SELF_TEST PASS: end label, duplicate, absent, pre-event, high3, median')
+    # Focus event: known shifted window and original mismatch; no per-pair correction.
+    e=FOCUS[0]; w2={e:(lo,hi)}; k=('A',e)
+    d=h+row('A',lo+HALF,'.1')+row('A',hi,'.2')+row('A',hi+HALF,'1.0')
+    q=study(io.StringIO(d),{k:Decimal('1.2')},{k:Decimal('1.2')},w2,{lo.date()})
+    assert q['focus_time_shift_diagnostic'][str(e)]['1']['new_candidate_match']==1
+    assert q['actual_totals']['outside_0_001']==1
+    print('BASELINE SELF_TEST PASS: end label, duplicate, absent, pre-event, high3, median, shifted window')
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--self-test',action='store_true');p.add_argument('--response');p.add_argument('--events');p.add_argument('--out',default='baseline_receipt.json');a=p.parse_args()
