@@ -124,3 +124,48 @@ render_offline_workspace(st,c,{a!r},owner_key=st.session_state.get("owner",{owne
                     self.assertNotIn(label,app.selectbox[0].options)
                 provider.assert_not_called()
             self.assertEqual(db.read_bytes(),before)
+
+    @unittest.skipUnless(find_spec("streamlit"), "Streamlit required")
+    def test_chat_reply_read_aloud_is_explicit_local_and_owner_scoped(self):
+        from unittest.mock import patch
+        from streamlit.testing.v1 import AppTest
+        with TemporaryDirectory() as tmp:
+            executable=Path(tmp)/"espeak-ng"
+            executable.write_bytes(b"fixture")
+            owner="oidc_"+"a"*64
+            app=AppTest.from_string(f"""
+import streamlit as st
+from core.cano_offline_workspace import render_chat_reply_voice
+render_chat_reply_voice(st, owner_key=st.session_state.get("owner",{owner!r}),
+    messages=st.session_state.get("messages",[{{"role":"user","content":"Soru"}},{{"role":"assistant","content":"Merhaba Mahmut"}}]))
+""")
+            config={"CANO_OWNER_PROOF_MODE":"required","CANO_LOCAL_VOICE_ENABLED":"1",
+                    "CANO_LOCAL_VOICE_EXECUTABLE":str(executable)}
+            with patch.dict("os.environ",config,clear=True), \
+                 patch("core.cano_local_voice.synthesize",return_value=b"fixture-audio") as synth, \
+                 patch("core.cano_local_voice.inspect_wav",return_value={"frames":100,"provider_calls":0}):
+                app.run()
+                self.assertFalse(app.exception,app.exception)
+                synth.assert_not_called()
+                next(x for x in app.button if x.label=="Son yanıtı seslendir").click().run()
+                self.assertFalse(app.exception,app.exception)
+                synth.assert_called_once_with("Merhaba Mahmut","tr",160,executable=executable)
+                self.assertEqual(len(app.get("audio")),1)
+                app.session_state["messages"]=[{"role":"assistant","content":"x"*501}]
+                app.run()
+                self.assertFalse(app.exception,app.exception)
+                self.assertEqual(synth.call_count,1)
+                self.assertFalse(app.get("audio"))
+                next(x for x in app.button if x.label=="İlk 500 karakteri seslendir").click().run()
+                self.assertFalse(app.exception,app.exception)
+                synth.assert_called_with("x"*500,"tr",160,executable=executable)
+                app.session_state["messages"]=[{"role":"assistant","content":"Eski yanıt"},{"role":"user","content":"Yeni soru"}]
+                app.run()
+                self.assertFalse(app.button)
+                app.session_state["messages"]=[{"role":"assistant","content":"Gizli yanıt"}]
+                app.session_state["owner"]="unverified"
+                app.run()
+                self.assertFalse(app.button)
+                self.assertFalse(app.get("audio"))
+                self.assertEqual(synth.call_count,2)
+
