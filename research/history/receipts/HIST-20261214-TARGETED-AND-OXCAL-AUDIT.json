@@ -1,0 +1,137 @@
+{
+  "goal_key": "targeted_cormoran_ess_and_oxcal_nonempty_posterior_gate",
+  "upano": {
+    "long_run": 49180102238,
+    "long_artifacts": [
+      16703524683,
+      16703603551,
+      16703986966,
+      16703982630
+    ],
+    "long_draws": 48000,
+    "table": {
+      "depth_pass": 595,
+      "depth_total": 599,
+      "parameter_pass": 121,
+      "parameter_total": 123,
+      "max_depth_rhat": 1.004272464,
+      "min_bulk_ess": 340.6558597,
+      "failed_depth_cm": [
+        24,
+        25,
+        26,
+        27
+      ],
+      "failed_parameter_indices": [
+        5,
+        6
+      ]
+    },
+    "comment": {
+      "depth_pass": 599,
+      "depth_total": 599,
+      "parameter_pass": 123,
+      "parameter_total": 123,
+      "max_depth_rhat": 1.002896656,
+      "min_bulk_ess": 1065.624025
+    },
+    "targeted_run": 49181249315,
+    "targeted_artifacts": [
+      {
+        "id": 16704163270,
+        "sha256": "77461dc80bbf601c4cc761e886d7d5d7ad878cc589c8be5174a52244473def76"
+      },
+      {
+        "id": 16703608736,
+        "sha256": "07a3441d7063c64d1d61c4ac0610381d00a41bfc5b378fc6ef2aee273f27ff3a"
+      }
+    ],
+    "targeted_draws": 48000,
+    "targeted_depth_pass": 14,
+    "targeted_parameter_pass": 2,
+    "previous_failed_depths_bulk_ess": [
+      650.7372837895191,
+      602.6268946784207,
+      616.7241200837734,
+      645.5463183119263
+    ],
+    "previous_failed_params_bulk_ess": [
+      631.4822503248636,
+      589.1639612976156
+    ],
+    "drift_warning_targeted": false,
+    "calibration_boundary_warning": true,
+    "full_targeted_599_depth_123_parameter_check": false,
+    "original_author_model": false
+  },
+  "white_sands": {
+    "run": 49181305910,
+    "artifact": 16704427189,
+    "sha256": "84f15592d61e7b99630b42bd919b5d96b9572c6e03cb1ebf164f92bf0d222a73",
+    "engine": "OxCal 4.4.4 IntCal20",
+    "exit_zero": 6,
+    "sequence_models": [
+      {
+        "name": "constant",
+        "iterations": 1920000,
+        "nonempty_posteriors": 24,
+        "expected": 24,
+        "poor_agreement": [
+          57.8,
+          32.3,
+          13.5
+        ],
+        "pair_order_probability": 0.008925012428171801
+      },
+      {
+        "name": "variable_published",
+        "iterations": 0,
+        "nonempty_posteriors": 0,
+        "expected": 24,
+        "order_error": true,
+        "support_gap_years": 75
+      },
+      {
+        "name": "variable_direct_sum",
+        "iterations": 0,
+        "nonempty_posteriors": 0,
+        "expected": 24,
+        "order_error": true,
+        "support_gap_years": 80
+      }
+    ],
+    "conflicting_pair": [
+      "USGS-1803",
+      "USGS-2068"
+    ],
+    "elevations_m": [
+      1197.356025,
+      1197.459225
+    ],
+    "grid_resolution_years": 5,
+    "source_scope": "22 seed dates grouped by exact elevation, not original authors' CQL; zero exported grid order support is not impossibility under all physical models",
+    "replay_byte_identical": true
+  },
+  "archives": {
+    "long_local": {
+      "name": "HIST-20261214-UPANO-LONG-CHAIN-AUDIT.zip",
+      "sha256": "00990cc6a59a0dd0910fb0a19ca5db920fcd1ca4b946eb289dc557a277d7e4a5",
+      "bytes": 23853288,
+      "members": 13
+    },
+    "targeted_local": {
+      "name": "HIST-20261214-TARGETED-AND-OXCAL-AUDIT.zip",
+      "sha256": "80a6c0c0900ce4d7c07caa49910b31d773921b23a13fa4d51efec648232ac1ce",
+      "bytes": 23973243,
+      "members": 7
+    }
+  },
+  "limitations": [
+    "New local archives not verified in Dropbox",
+    "Original author Cormoran and White Sands inputs still missing",
+    "Targeted repeat tested 14 depths and two problematic parameter indices; entire newer table posterior not certified",
+    "White Sands 3 HWE discrepancies unresolved",
+    "Kalambo and Kuk primary laboratory records not obtained in this turn",
+    "No new emails; no main branch or automation changes"
+  ]
+}
