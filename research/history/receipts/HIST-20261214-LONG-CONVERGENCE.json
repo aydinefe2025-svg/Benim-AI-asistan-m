@@ -1,0 +1,93 @@
+{
+  "run_id": "HIST-20261214-LONG-CONVERGENCE",
+  "source_run": 49180102238,
+  "source_commit": "6be86e7ca243ebdf772af0f4cd8822977fe2e487",
+  "jobs_success": 4,
+  "iterations": 190650000,
+  "draws": 48000,
+  "checks": 30,
+  "independent_arviz_version": "1.1.0",
+  "thresholds": {
+    "rank_rhat_max": 1.01,
+    "bulk_ess_min": 400,
+    "tail_ess_min_supplementary": 400
+  },
+  "table": {
+    "depth_pass": 595,
+    "depth_total": 599,
+    "failed_depths_cm": [
+      24,
+      25,
+      26,
+      27
+    ],
+    "max_rhat": 1.004272468984718,
+    "min_bulk_ess": 340.6558874673526,
+    "min_tail_ess": 772.5278858984983,
+    "parameter_pass": 121,
+    "parameter_total": 123,
+    "failed_parameter_indices_zero_based": [
+      5,
+      6
+    ],
+    "min_parameter_bulk_ess": 319.9603547057553,
+    "dates_overlap": 10,
+    "dates_total": 10,
+    "drift_warning": {
+      "seed": 20261217,
+      "z": 2.16
+    },
+    "boundary_warnings": [
+      16907,
+      17352
+    ]
+  },
+  "comment": {
+    "depth_pass": 599,
+    "depth_total": 599,
+    "max_rhat": 1.0028966556370567,
+    "min_bulk_ess": 1065.62396424246,
+    "min_tail_ess": 2205.7119439891826,
+    "parameter_pass": 123,
+    "parameter_total": 123,
+    "min_parameter_bulk_ess": 3130.960596696662,
+    "dates_overlap": 9,
+    "dates_total": 10,
+    "boundary_warnings": [
+      17319,
+      17239
+    ]
+  },
+  "warning_correction": "Archived local structural script tested a different literal warning phrase; actual run.log explicitly reports drift for table seed 20261217. Direct log review supersedes boolean field.",
+  "archive": {
+    "path": "/CANO_KALICI_KUTUPHANE/04_Tarih/HIST-20261214-LONG-CONVERGENCE.zip",
+    "id": "id:B3_EnCW1Sx8AAAAAAAAAVw",
+    "bytes": 23891691,
+    "sha256": "d1df60d079ce0deee0270e84a5cb1030cb615da8a35dc12db7f720cc7a076dfe",
+    "dropbox_content_hash": "31c9e903b7b994bcfc11baf9e80407e4fa3ec65830091ff672ed953aa651d484",
+    "manifest": 10,
+    "full_binary_readback": true
+  },
+  "next": [
+    {
+      "run_id": 49181249315,
+      "commit": "9dcca8d8a89c93468e8e74690b8be44e3d7cab03",
+      "scope": "two new table-only 24000-draw seeds",
+      "last_status": "in_progress"
+    },
+    {
+      "run_id": 49181305910,
+      "commit": "26af28d89d326501b8a377708dec0892c316940e",
+      "scope": "official OxCal command-line candidate individual and elevation-grouped sequence inputs: constant, variable published, variable direct sum; not author CQL; reported errors treated as R_Date sigma pending validation",
+      "last_status": "in_progress",
+      "input_hash_verification_step": "success"
+    }
+  ],
+  "open": [
+    "table full convergence and drift",
+    "candidate inputs not original author CSV/posterior",
+    "calibration boundary warnings",
+    "White Sands 3 correction discrepancies",
+    "OxCal candidate outputs pending and exact author CQL missing"
+  ]
+}
