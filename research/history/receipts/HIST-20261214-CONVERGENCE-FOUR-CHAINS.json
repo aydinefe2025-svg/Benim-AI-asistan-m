@@ -1,0 +1,82 @@
+{
+  "run_id": "HIST-20261214-CONVERGENCE-FOUR-CHAINS",
+  "topic_key": "research.history/dating",
+  "goal_key": "raster_fix_and_independent_chain_convergence",
+  "workflow_run": 49179118430,
+  "source_commit": "b77bc8a4f80d9251ad16a5ea14bf93c1b89b91f2",
+  "jobs_success": 4,
+  "iterations": 92250000,
+  "retained_draws": 16000,
+  "local_assertions": 38,
+  "repeated_outputs_byte_equal": true,
+  "thresholds": {
+    "rank_folded_split_rhat_max": 1.01,
+    "approx_bulk_ess_min": 400
+  },
+  "table": {
+    "depth_pass": 518,
+    "total": 599,
+    "rhat_max": 1.0283080554082533,
+    "ess_min": 94.78354718716766,
+    "parameter_pass": 120,
+    "parameter_total": 123,
+    "nonstationarity_seed": 20261216
+  },
+  "comment": {
+    "depth_pass": 551,
+    "total": 599,
+    "rhat_max": 1.0074037668322449,
+    "ess_min": 320.50668808387024,
+    "parameter_pass": 123,
+    "parameter_total": 123
+  },
+  "arviz_independent_probe_pass": {
+    "table": 9,
+    "comment": 9,
+    "total_each": 10
+  },
+  "white_sands": {
+    "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13666055/",
+    "blank_n": 5,
+    "blank_mean": 0.0023401222,
+    "blank_sample_sd": 0.002272033407855109,
+    "published_rounded_mean_sd": "0.0023 +/- 0.0023",
+    "linear_interpolation_differences": [
+      -0.000014360060339752012,
+      0.000014174393764998516
+    ],
+    "three_HWE_unresolved": true,
+    "oxcal_run": false
+  },
+  "archive": {
+    "path": "/CANO_KALICI_KUTUPHANE/04_Tarih/HIST-20261214-CONVERGENCE-FOUR-CHAINS.zip",
+    "file_id": "id:B3_EnCW1Sx8AAAAAAAAASQ",
+    "bytes": 8468872,
+    "sha256": "6f8d1cb5c63993164bf824249f1e65f8e7d014af567e64b24a88be452f07cc0e",
+    "dropbox_content_hash": "5ec2273c5ae0de1070f94b196008d9c87609c485c2417e59b3a73e6ab77eecc9",
+    "manifest_verified": 12,
+    "full_binary_readback": true
+  },
+  "five_package_readback": {
+    "count": 5,
+    "total_bytes": 13836835,
+    "byte_equal": true,
+    "zip_crc": true
+  },
+  "next_run": {
+    "commit": "6be86e7ca243ebdf772af0f4cd8822977fe2e487",
+    "run_id": 49180102238,
+    "seeds": [
+      20261217,
+      20261218
+    ],
+    "ssize": 12000,
+    "last_status": "in_progress"
+  },
+  "limitations": [
+    "Not original author inputs",
+    "Scientific convergence gate not met",
+    "White Sands exact HWE cause and OxCal reproduction open",
+    "New longer chain results not yet available"
+  ]
+}
