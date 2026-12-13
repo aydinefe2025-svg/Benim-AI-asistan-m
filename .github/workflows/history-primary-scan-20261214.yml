@@ -1,0 +1,98 @@
+name: History primary scan acquisition Dec14
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: ['.github/workflows/history-primary-scan-20261214.yml']
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: python -m pip install pymupdf pillow
+      - run: |
+          mkdir -p evidence
+          python - <<'PY'
+          import urllib.request,hashlib,json,io,concurrent.futures,re
+          from pathlib import Path
+          import fitz
+          from PIL import Image
+          out=Path('evidence')
+          def get(url,limit=160*1024*1024):
+              req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 (public-domain academic source retrieval)'})
+              with urllib.request.urlopen(req,timeout=25) as r:
+                  data=r.read(limit+1)
+              if len(data)>limit: raise ValueError('size limit')
+              return data
+          def record(data): return {'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest()}
+          def pdf(name,id,targets):
+              url=f'https://archive.org/download/{id}/{id}.pdf'
+              result={'url':url}
+              try:
+                  b=get(url); result.update(record(b))
+                  doc=fitz.open(stream=b,filetype='pdf')
+                  result['pages']=len(doc)
+                  selected=set()
+                  for label,needle,guess in targets:
+                      hits=[]
+                      for i in range(max(0,guess-25),min(len(doc),guess+35)):
+                          t=doc[i].get_text().lower()
+                          if re.search(needle,t,re.S): hits.append(i)
+                      result[label]={'matched_indices':hits,'guess':guess}
+                      if hits:
+                          for i in hits: selected.update(range(max(0,i-1),min(len(doc),i+2)))
+                      else:
+                          selected.update(range(max(0,guess-4),min(len(doc),guess+10)))
+                  for i in sorted(selected)[:42]:
+                      page=doc[i]
+                      page.get_pixmap(matrix=fitz.Matrix(1.4,1.4)).save(out/f'{name}-index{i}.png')
+                      (out/f'{name}-index{i}.txt').write_text(page.get_text(),encoding='utf8')
+                  result['rendered_indices']=sorted(selected)[:42]
+              except Exception as e: result['error']=str(e)
+              return name,result
+          def gallica(name,ark,labels):
+              result={}
+              url=f'https://gallica.bnf.fr/iiif/ark:/12148/{ark}/manifest.json'
+              try:
+                  b=get(url,15*1024*1024); result={'url':url,**record(b)}
+                  j=json.loads(b)
+                  canv=j.get('sequences',[{}])[0].get('canvases',[]) or j.get('items',[])
+                  result['canvases']=len(canv)
+                  result['first_labels']=[str(c.get('label')) for c in canv[:20]]
+                  found={}
+                  for i,c in enumerate(canv):
+                      lab=str(c.get('label',''))
+                      for target in labels:
+                          if re.search(r'(?<!\d)'+str(target)+r'(?!\d)',lab): found.setdefault(str(target),[]).append(i)
+                  result['label_matches']=found
+                  for target,inds in found.items():
+                      for i in inds[:2]:
+                          c=canv[i]
+                          try:
+                              resource=c['images'][0]['resource']
+                              service=resource.get('service',{}).get('@id')
+                              imageurl=service+'/full/1400,/0/default.jpg' if service else resource['@id']
+                              data=get(imageurl,20*1024*1024)
+                              im=Image.open(io.BytesIO(data)); im.load()
+                              im.convert('RGB').save(out/f'{name}-p{target}-i{i}.jpg')
+                              result.setdefault('images',[]).append({'page':target,'index':i,'url':imageurl,**record(data)})
+                          except Exception as e: result.setdefault('image_errors',[]).append(str(e))
+              except Exception as e: result['error']=str(e)
+              return name,result
+          jobs=[
+          (pdf,('ia73','comptesrendusheb73acad',[('gramme','anneau.{0,100}200.{0,100}m.tres',178),('pacinotti','pacinotti',543)])),
+          (pdf,('ia75','comptesrendusheb75acad',[('silver','machine.{0,30}gramme',1499),('copper','d.p.t.{0,20}cuivre',1500)])),
+          (pdf,('ia1912','descrizionediun00pacigoog',[('english','0[,. ]*329|0[,. ]*229',54)])),
+          (gallica,('bnf73','bpt6k3030d',[175,176,177,178,543,544])),
+          (gallica,('bnf75','bpt6k30321',[1497,1498,1499,1500]))]
+          with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
+              receipts=dict(ex.map(lambda job:job[0](*job[1]),jobs))
+          (out/'receipt.json').write_text(json.dumps(receipts,indent=2))
+          print(json.dumps(receipts,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: history-primary-scan-20261214
+          path: evidence/
+          retention-days: 7
