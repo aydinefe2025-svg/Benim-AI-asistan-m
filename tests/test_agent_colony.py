@@ -329,3 +329,21 @@ class ColonyCellIsolationTests(unittest.TestCase):
             self.assertEqual(colony.get(child)["state"], "active")
             result = colony.run(child, "Review evidence", client=FakeClient(), model="mock")
             self.assertEqual(result["output"], "Evidence-labelled draft")
+
+    def test_arithmetic_result_rejected_if_cell_isolated_during_calculation(self):
+        from unittest.mock import patch
+        for target in ("child", "parent"):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as folder:
+                colony = AgentColony(Path(folder) / "colony.sqlite3")
+                parent = colony.create_founder("research", "Research carefully")
+                child = colony.spawn(parent, "review", "Review carefully", approved=True)
+                client = FakeClient()
+                with patch("core.agent_colony.solve_integer_task", return_value=2):
+                    self.assertEqual(colony.run(child, "1+1", client=client, model="mock")["output"], "2")
+                def calculate(task):
+                    colony.isolate_agent(child if target == "child" else parent, approved=True)
+                    return 2
+                with patch("core.agent_colony.solve_integer_task", side_effect=calculate):
+                    with self.assertRaisesRegex(RuntimeError, "isolation"):
+                        colony.run(child, "1+1", client=client, model="mock")
+                self.assertEqual(client.prompts, [])

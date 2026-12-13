@@ -684,6 +684,8 @@ class AgentColony:
         if not internal_review:
             calculated = solve_integer_task(task)
             if calculated is not None:
+                if self._lineage_state_signature(agent_id) != lineage_state:
+                    raise RuntimeError("Cell isolation changed the lineage; discard stale output")
                 return {"agent_id": agent_id, "output": str(calculated),
                         "status": "draft_unverified", "lessons_used": 0,
                         "model": model, "execution_mode": "deterministic_arithmetic",
