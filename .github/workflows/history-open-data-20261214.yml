@@ -1,0 +1,69 @@
+name: History public data acquisition Dec14
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: ['.github/workflows/history-open-data-20261214.yml']
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - run: |
+          mkdir -p evidence
+          python - <<'PY'
+          import concurrent.futures,hashlib,json,urllib.request,zipfile,io
+          from pathlib import Path
+          from urllib.parse import urlparse
+          out=Path('evidence')
+          sources={
+            'upano-uva-code.docx':'https://pure.uva.nl/ws/files/312322346/41467_2025_62315_MOESM1_ESM.docx',
+            'upano-uva-data.xlsx':'https://pure.uva.nl/ws/files/312322350/41467_2025_62315_MOESM3_ESM.xlsx',
+            'upano-figshare.json':'https://api.figshare.com/v2/articles/26970589',
+            'upano-epmc.zip':'https://www.ebi.ac.uk/europepmc/webservices/rest/PMC12354841/supplementaryFiles',
+            'upano-cdn-code.docx':'https://static-content.springer-cdn.net/esm/art%3A10.1038%2Fs41467-025-62315-7/MediaObjects/41467_2025_62315_MOESM1_ESM.docx',
+            'upano-cdn-data.xlsx':'https://static-content.springer-cdn.net/esm/art%3A10.1038%2Fs41467-025-62315-7/MediaObjects/41467_2025_62315_MOESM3_ESM.xlsx',
+            'white-sands-epmc.zip':'https://www.ebi.ac.uk/europepmc/webservices/rest/PMC13666055/supplementaryFiles',
+            'white-sands-doi.html':'https://doi.org/10.5066/P13W7HTM',
+            'white-sands-usgs.html':'https://www.usgs.gov/data/date-release-humans-experienced-abrupt-environmental-changes-white-sands-during-last-glacial',
+            'kuk-dc1.html':'https://www.sciencemag.org/cgi/content/full/1085255/DC1',
+            'kuk-aaas-supp.html':'https://www.science.org/doi/suppl/10.1126/science.1085255',
+            'kalambo-catalog.html':'https://doi.org/10.17638/datacat.liverpool.ac.uk/2200',
+          }
+          LIMIT=25*1024*1024
+          def fetch(item):
+              name,url=item
+              result={'url':url}
+              try:
+                  req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 (public academic source research)'})
+                  with urllib.request.urlopen(req,timeout=22) as r:
+                      result.update(status=r.status,final_url=r.geturl(),content_type=r.headers.get('Content-Type',''))
+                      b=r.read(LIMIT+1)
+                  if len(b)>LIMIT: raise ValueError('size limit')
+                  result.update(bytes=len(b),sha256=hashlib.sha256(b).hexdigest())
+                  if name.endswith(('.zip','.docx','.xlsx')):
+                      if not zipfile.is_zipfile(io.BytesIO(b)): raise ValueError('not a ZIP/Office file')
+                      with zipfile.ZipFile(io.BytesIO(b)) as z:
+                          names=z.namelist()
+                          result['members']=names[:150]
+                          if name.endswith('.docx') and 'word/document.xml' not in names: raise ValueError('not DOCX')
+                          if name.endswith('.xlsx') and 'xl/workbook.xml' not in names: raise ValueError('not XLSX')
+                  elif name.endswith('.json'):
+                      data=json.loads(b)
+                      result['files']=[{k:f.get(k) for k in ('id','name','size','downloadUrl','computed_md5','supplied_md5')} for f in data.get('files',[]) if isinstance(f,dict)]
+                  (out/name).write_bytes(b)
+                  result['saved']=True
+              except Exception as e:
+                  result.update(saved=False,error=repr(e))
+              return name,result
+          with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+              results=dict(ex.map(fetch,sources.items()))
+          (out/'receipt.json').write_text(json.dumps(results,indent=2))
+          print(json.dumps(results,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: history-open-data-20261214
+          path: evidence/
+          retention-days: 7
