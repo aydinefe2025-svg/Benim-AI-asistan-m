@@ -18,8 +18,13 @@ jobs:
           python-version: '3.12'
       - name: Audit deterministic 1000 of 1031 published exact pins without installing targets
         run: |
+          printf '%s\n' 'packaging==25.0 --hash=sha256:29572ef2b1f17581046b3a2227d5c611fb25ec70ca1ba8554b24b0e69331a484' > "$RUNNER_TEMP/agent-packaging.txt"
+          python -m pip --isolated install --disable-pip-version-check --no-deps --only-binary=:all: --require-hashes -r "$RUNNER_TEMP/agent-packaging.txt"
           python - <<'PY'
           import hashlib,json,pathlib,re,sys,time,urllib.request
+          from packaging.version import Version
+          import packaging
+          assert packaging.__version__=='25.0'
           code=pathlib.Path('research/agentshield')
           assert hashlib.sha256((code/'batch_collect.py').read_bytes()).hexdigest()=='16e4d3dc0d1c6e92c08fc7238d8ddc506b03ad49d65ada0a3627ec8251eff767'
           url='https://raw.githubusercontent.com/home-assistant/core/2025.11.0/requirements_all.txt'
@@ -43,7 +48,20 @@ jobs:
                   source_pins.append((normalize(m[1]),m[2]))
           assert len(source_pins)==1031 and len({n for n,v in source_pins})==1031
           source_pins.sort()
-          pins=checked_inventory(source_pins[:1000])
+          original=source_pins[:1000]
+          # PEP 440 canonical spelling only; do not choose different releases.
+          original_by_name=dict(original)
+          pins=checked_inventory([(n,str(Version(v))) for n,v in original])
+          assert all(Version(v)==Version(original_by_name[n]) for n,v in pins)
+          assert set(original_by_name)=={n for n,v in pins}
+          normalized=[{'name':n,'original':original_by_name[n],'canonical':v} for n,v in pins if original_by_name[n]!=v]
+          assert any(x['name']=='aioambient' and x['original']=='2024.08.0' and x['canonical']=='2024.8.0' for x in normalized)
+          from live_collect import decode_json
+          prior=decode_json(fetch('https://pypi.org/pypi/aioambient/2024.08.0/json'))
+          assert normalize(prior['info']['name'])=='aioambient'
+          assert prior['info']['version']=='2024.8.0' and prior['info']['version']!='2024.08.0'
+          assert Version(prior['info']['version'])==Version('2024.08.0')
+          print(json.dumps({'actual_metadata_original':'2024.08.0','actual_metadata_version':prior['info']['version'],'canonicalized_count':len(normalized),'canonicalized':normalized,'original_subset_sha256':hashlib.sha256(''.join(f'{n}=={v}\n' for n,v in original).encode()).hexdigest()}),flush=True)
           excluded=source_pins[1000:]
           assert len(excluded)==31
           try:
@@ -64,6 +82,12 @@ jobs:
               except Exception:
                   print(json.dumps({'failed_public_metadata_url':url,'requests_attempted':calls}),flush=True)
                   raise
+              if url.startswith('https://pypi.org/pypi/'):
+                  from urllib.parse import unquote
+                  name,version,_=url.rsplit('/',3)[1:]
+                  info=decode_json(data).get('info',{})
+                  if normalize(info.get('name'))!=unquote(name) or info.get('version')!=unquote(version):
+                      print(json.dumps({'requested_url':url,'returned_name':info.get('name'),'returned_version':info.get('version')}),flush=True)
               total_bytes+=len(data)
               assert total_bytes<=100_000_000
               return data
