@@ -405,6 +405,9 @@ st.caption("Çalışma modu: " + ("Yerel dil modeli" if is_local_provider(secile
     + " · Yerel model listesi: " + str(len(_local_ollama_models))
     + " · Model listesi, başarılı çıkarım kanıtı değildir.")
 
+# Chat is rendered into this slot after the services are initialized.
+_cano_chat_slot = st.container()
+
 # Phone-visible evidence, only for the signed-in owner; sidebar alone is hidden on mobile.
 from core.cano_development_status import render_owner_code_status
 if _OWNER_KEY and _CODE_JOB_RECEIPTS is not None:
@@ -1156,131 +1159,132 @@ def asistani_calistir(kullanici_mesaji, *, approved=False):
             return _weather_direct_answer
         return safe_failure_message(e)
 
-# 🔄 SOHBET AKIŞINI EKRANA BASMA (Temiz Hafıza Akışı)
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
+with _cano_chat_slot:
+    # 🔄 SOHBET AKIŞINI EKRANA BASMA (Temiz Hafıza Akışı)
+    for message in st.session_state.messages:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
 
-# ✍️ KULLANICI GİRİŞ ALANI
-st.caption("CANO ekibine gerçekten görev vermek için ‘CANO görev:’ yazıp hedefi ekleyin. "
-           "Görev dört kayıtlı model aşamasından geçer; sonuç taslak olarak işaretlenir.")
-if prompt := st.chat_input("Asistanınıza dilediğiniz her şeyi sorun..."):
-    with st.chat_message("user"):
-        st.markdown(prompt)
-    st.session_state.messages.append({"role": "user", "content": prompt})
+    # ✍️ KULLANICI GİRİŞ ALANI
+    st.caption("CANO ekibine gerçekten görev vermek için ‘CANO görev:’ yazıp hedefi ekleyin. "
+               "Görev dört kayıtlı model aşamasından geçer; sonuç taslak olarak işaretlenir.")
+    if prompt := st.chat_input("Asistanınıza dilediğiniz her şeyi sorun..."):
+        with st.chat_message("user"):
+            st.markdown(prompt)
+        st.session_state.messages.append({"role": "user", "content": prompt})
 
-    # Explicit memory requests are saved instead of merely promised by an LLM.
-    if explicit_memory_request(prompt):
-        if len(st.session_state.saved_memories) >= 200:
-            result = "Hafıza dolu (en fazla 200 not). Önce eski notlardan birini silin."
-        else:
-            try:
-                _chat_note = new_memory(prompt, ["sohbet"])
-                if _MEMORY_STORE is not None:
-                    _MEMORY_STORE.save(_OWNER_KEY, _chat_note)
-                st.session_state.saved_memories.append(_chat_note)
-                if _MEMORY_STORE is None:
-                    _stage_browser_memory_write()
-                    st.session_state.messages.append({
-                        "role": "assistant", "content": "Tarayıcıya yazılıyor; kayıt henüz doğrulanmadı.",
-                    })
-                    st.session_state["_browser_pending_chat_index"] = len(st.session_state.messages) - 1
-                    st.rerun()
-                result = "Notu PostgreSQL hafızasına kaydettim."
-            except Exception:
-                result = "Kayıt başarısız oldu; hafızaya kaydedildiğini söylemiyorum."
-        st.session_state.messages.append({"role": "assistant", "content": result})
-        with st.chat_message("assistant"):
-            st.markdown(result)
-        st.stop()
-
-    with st.chat_message("assistant"):
-        with st.spinner("Asistanınız yanıt hazırlıyor..."):
-            ajan_cevabi = asistani_calistir(prompt)
-            _used_provider = st.session_state.get("last_provider_used")
-            _used_model = st.session_state.get("last_model_used")
-            if _used_provider:
-                st.caption("İşleyen sağlayıcı: " + str(_used_provider) +
-                           (" · " + str(_used_model) if _used_model else ""))
-            st.markdown(ajan_cevabi)
-            
-            st.session_state.messages.append({"role": "assistant", "content": ajan_cevabi})
-
-# CANO may propose a code change in normal chat. Its answer remains
-# untrusted content until the OIDC owner explicitly invokes this action.
-_last_solution = next(
-    (m.get("content", "") for m in reversed(st.session_state.messages)
-     if isinstance(m, dict) and m.get("role") == "assistant"
-     and isinstance(m.get("content"), str)),
-    "",
-)
-if (_AUTH_REQUIRED and _OWNER_KEY and os.environ.get("AGENT_TASK_DATABASE_URL")):
-    from core.cano_solution_dispatch import actionable_solution, infer_code_goal
-    if actionable_solution(_last_solution):
-        if st.button("🛠️ Bu çözümü gerçekten uygula",
-                     key="cano_code_apply_previous_solution"):
-            _implementation_goal = infer_code_goal(
-                "CANO bunu uygula", st.session_state.messages)
-            if _implementation_goal is None:
-                st.warning("Öneri kod işine dönüştürülemedi; kayıt yapılmadı.")
+        # Explicit memory requests are saved instead of merely promised by an LLM.
+        if explicit_memory_request(prompt):
+            if len(st.session_state.saved_memories) >= 200:
+                result = "Hafıza dolu (en fazla 200 not). Önce eski notlardan birini silin."
             else:
-                from core.cano_code_jobs import CodeJobStore
                 try:
-                    _code_receipt = CodeJobStore(
-                        os.environ["AGENT_TASK_DATABASE_URL"], _OWNER_KEY,
-                    ).enqueue(_implementation_goal)
-                    _result = (
-                        "🛠️ CANO kod işi kalıcı kuyruğa alındı: "
-                        + _code_receipt["id"][:8]
-                        + " · Durum: " + _code_receipt["status"]
-                        + (" · Tekrar kayıt yok." if _code_receipt["duplicate"] else "")
-                    )
-                    st.session_state.messages.append({
-                        "role": "user",
-                        "content": "CANO önceki yazılım çözümünü uygula",
-                    })
-                    st.session_state.messages.append({
-                        "role": "assistant", "content": _result,
-                    })
-                    st.rerun()
-                except Exception as exc:
-                    logging.getLogger(__name__).warning(
-                        "CANO solution enqueue rejected: category=%s",
-                        type(exc).__name__,
-                    )
-                    st.error("Kod işi kaydedilemedi; önceki kayıtlar değiştirilmedi.")
+                    _chat_note = new_memory(prompt, ["sohbet"])
+                    if _MEMORY_STORE is not None:
+                        _MEMORY_STORE.save(_OWNER_KEY, _chat_note)
+                    st.session_state.saved_memories.append(_chat_note)
+                    if _MEMORY_STORE is None:
+                        _stage_browser_memory_write()
+                        st.session_state.messages.append({
+                            "role": "assistant", "content": "Tarayıcıya yazılıyor; kayıt henüz doğrulanmadı.",
+                        })
+                        st.session_state["_browser_pending_chat_index"] = len(st.session_state.messages) - 1
+                        st.rerun()
+                    result = "Notu PostgreSQL hafızasına kaydettim."
+                except Exception:
+                    result = "Kayıt başarısız oldu; hafızaya kaydedildiğini söylemiyorum."
+            st.session_state.messages.append({"role": "assistant", "content": result})
+            with st.chat_message("assistant"):
+                st.markdown(result)
+            st.stop()
 
-# A team task preview never runs a provider call. Each execution needs a fresh,
-# task-specific approval form; clearing submission resets the checkbox.
-_chat_pending_task = st.session_state.get("_cano_chat_task_pending")
-if isinstance(_chat_pending_task, dict):
-    with st.chat_message("assistant"):
-        with st.form("cano_chat_task_approval", clear_on_submit=True):
-            st.info("Görev: " + str(_chat_pending_task.get("task", "")))
-            st.caption("Onay verilmeden CANO modeli çağırmaz veya görev kaydı oluşturmaz.")
-            _chat_task_approved = st.checkbox(
-                "Bu görev için dört model aşamasını başlatmayı onaylıyorum.",
-                value=False, key="cano_chat_task_approval_checkbox")
-            _chat_task_submit = st.form_submit_button(
-                "Dört aşamalı CANO görevini başlat")
-            _chat_task_cancel = st.form_submit_button("Bekleyen görevi iptal et")
-        if _chat_task_cancel:
-            from core.cano_chat_tasks import cancel_pending_task
-            if cancel_pending_task(st.session_state):
-                st.info("Bekleyen CANO görevi iptal edildi; model çağrısı yapılmadı.")
-            else:
-                st.warning("Bu onay formu güncel değil; hiçbir görev başlatılmadı.")
-            st.rerun()
-        elif _chat_task_submit:
-            if not _chat_task_approved:
-                st.warning("Başlatmak için bu görev özelindeki onay kutusunu işaretleyin.")
-            else:
-                with st.spinner("Onaylanan CANO görevi yürütülüyor..."):
-                    _chat_task_result = asistani_calistir(
-                        "CANO görev: " + str(_chat_pending_task.get("task", "")),
-                        approved=True)
-                st.markdown(_chat_task_result)
-                st.session_state.messages.append({
-                    "role": "assistant", "content": _chat_task_result,
-                })
+        with st.chat_message("assistant"):
+            with st.spinner("Asistanınız yanıt hazırlıyor..."):
+                ajan_cevabi = asistani_calistir(prompt)
+                _used_provider = st.session_state.get("last_provider_used")
+                _used_model = st.session_state.get("last_model_used")
+                if _used_provider:
+                    st.caption("İşleyen sağlayıcı: " + str(_used_provider) +
+                               (" · " + str(_used_model) if _used_model else ""))
+                st.markdown(ajan_cevabi)
+                
+                st.session_state.messages.append({"role": "assistant", "content": ajan_cevabi})
+
+    # CANO may propose a code change in normal chat. Its answer remains
+    # untrusted content until the OIDC owner explicitly invokes this action.
+    _last_solution = next(
+        (m.get("content", "") for m in reversed(st.session_state.messages)
+         if isinstance(m, dict) and m.get("role") == "assistant"
+         and isinstance(m.get("content"), str)),
+        "",
+    )
+    if (_AUTH_REQUIRED and _OWNER_KEY and os.environ.get("AGENT_TASK_DATABASE_URL")):
+        from core.cano_solution_dispatch import actionable_solution, infer_code_goal
+        if actionable_solution(_last_solution):
+            if st.button("🛠️ Bu çözümü gerçekten uygula",
+                         key="cano_code_apply_previous_solution"):
+                _implementation_goal = infer_code_goal(
+                    "CANO bunu uygula", st.session_state.messages)
+                if _implementation_goal is None:
+                    st.warning("Öneri kod işine dönüştürülemedi; kayıt yapılmadı.")
+                else:
+                    from core.cano_code_jobs import CodeJobStore
+                    try:
+                        _code_receipt = CodeJobStore(
+                            os.environ["AGENT_TASK_DATABASE_URL"], _OWNER_KEY,
+                        ).enqueue(_implementation_goal)
+                        _result = (
+                            "🛠️ CANO kod işi kalıcı kuyruğa alındı: "
+                            + _code_receipt["id"][:8]
+                            + " · Durum: " + _code_receipt["status"]
+                            + (" · Tekrar kayıt yok." if _code_receipt["duplicate"] else "")
+                        )
+                        st.session_state.messages.append({
+                            "role": "user",
+                            "content": "CANO önceki yazılım çözümünü uygula",
+                        })
+                        st.session_state.messages.append({
+                            "role": "assistant", "content": _result,
+                        })
+                        st.rerun()
+                    except Exception as exc:
+                        logging.getLogger(__name__).warning(
+                            "CANO solution enqueue rejected: category=%s",
+                            type(exc).__name__,
+                        )
+                        st.error("Kod işi kaydedilemedi; önceki kayıtlar değiştirilmedi.")
+
+    # A team task preview never runs a provider call. Each execution needs a fresh,
+    # task-specific approval form; clearing submission resets the checkbox.
+    _chat_pending_task = st.session_state.get("_cano_chat_task_pending")
+    if isinstance(_chat_pending_task, dict):
+        with st.chat_message("assistant"):
+            with st.form("cano_chat_task_approval", clear_on_submit=True):
+                st.info("Görev: " + str(_chat_pending_task.get("task", "")))
+                st.caption("Onay verilmeden CANO modeli çağırmaz veya görev kaydı oluşturmaz.")
+                _chat_task_approved = st.checkbox(
+                    "Bu görev için dört model aşamasını başlatmayı onaylıyorum.",
+                    value=False, key="cano_chat_task_approval_checkbox")
+                _chat_task_submit = st.form_submit_button(
+                    "Dört aşamalı CANO görevini başlat")
+                _chat_task_cancel = st.form_submit_button("Bekleyen görevi iptal et")
+            if _chat_task_cancel:
+                from core.cano_chat_tasks import cancel_pending_task
+                if cancel_pending_task(st.session_state):
+                    st.info("Bekleyen CANO görevi iptal edildi; model çağrısı yapılmadı.")
+                else:
+                    st.warning("Bu onay formu güncel değil; hiçbir görev başlatılmadı.")
+                st.rerun()
+            elif _chat_task_submit:
+                if not _chat_task_approved:
+                    st.warning("Başlatmak için bu görev özelindeki onay kutusunu işaretleyin.")
+                else:
+                    with st.spinner("Onaylanan CANO görevi yürütülüyor..."):
+                        _chat_task_result = asistani_calistir(
+                            "CANO görev: " + str(_chat_pending_task.get("task", "")),
+                            approved=True)
+                    st.markdown(_chat_task_result)
+                    st.session_state.messages.append({
+                        "role": "assistant", "content": _chat_task_result,
+                    })
 
