@@ -1,0 +1,91 @@
+name: AgentShield 1000 real Home Assistant reference pins
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/agentshield-homeassistant-1000-20261213.yml'
+permissions:
+  contents: read
+jobs:
+  batch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Audit deterministic 1000 of 1031 published exact pins without installing targets
+        run: |
+          python - <<'PY'
+          import hashlib,json,pathlib,re,sys,time,urllib.request
+          code=pathlib.Path('research/agentshield')
+          assert hashlib.sha256((code/'batch_collect.py').read_bytes()).hexdigest()=='16e4d3dc0d1c6e92c08fc7238d8ddc506b03ad49d65ada0a3627ec8251eff767'
+          url='https://raw.githubusercontent.com/home-assistant/core/2025.11.0/requirements_all.txt'
+          with urllib.request.urlopen(url,timeout=30) as response:
+              raw=response.read(200001)
+          assert 0<len(raw)<=200000
+          assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()=='f44f20b0f9079bfab73eda741b7dd85126575f30'
+          sys.path.insert(0,str(code))
+          from batch_collect import checked_inventory,collect_inventory
+          from live_collect import PIN,fetch
+          from reconcile import normalize,reconcile
+          source_pins=[]
+          nonpin=[]
+          for line in raw.decode('utf-8').splitlines():
+              line=line.strip()
+              if not line or line.startswith('#'): continue
+              m=PIN.fullmatch(line)
+              if m is None:
+                  nonpin.append(line)
+              else:
+                  source_pins.append((normalize(m[1]),m[2]))
+          assert len(source_pins)==1031 and len({n for n,v in source_pins})==1031
+          source_pins.sort()
+          pins=checked_inventory(source_pins[:1000])
+          excluded=source_pins[1000:]
+          assert len(excluded)==31
+          try:
+              checked_inventory(source_pins[:1001])
+          except ValueError:
+              pass
+          else:
+              raise AssertionError('1001 pins unexpectedly accepted')
+          print(json.dumps({'source':url,'source_sha256':hashlib.sha256(raw).hexdigest(),'literal_pins':len(source_pins),'selected':len(pins),'excluded_exact_pins':len(excluded),'other_lines':len(nonpin),'subset_sha256':hashlib.sha256(''.join(f'{n}=={v}\n' for n,v in pins).encode()).hexdigest(),'exclusion_policy':'sorted normalized names, first 1000; not installed inventory'}),flush=True)
+          calls=total_bytes=0
+          def polite_fetch(url,payload=None):
+              global calls,total_bytes
+              calls+=1
+              assert calls<=1080,'request budget exhausted'
+              time.sleep(.15)
+              try:
+                  data=fetch(url,payload)
+              except Exception:
+                  print(json.dumps({'failed_public_metadata_url':url,'requests_attempted':calls}),flush=True)
+                  raise
+              total_bytes+=len(data)
+              assert total_bytes<=100_000_000
+              return data
+          start=time.monotonic()
+          result=collect_inventory(pins,polite_fetch)
+          elapsed=time.monotonic()-start
+          assert len(result['rows'])==1000
+          assert {(row[0],row[1]) for row in result['rows']}==set(pins)
+          assert result['result']==reconcile(pins,result['rows'])
+          assert result['result']==reconcile(list(reversed(pins)),list(reversed(result['rows'])))
+          osv=[s for s in result['sources'] if s['url']=='https://api.osv.dev/v1/querybatch']
+          pypi=[s for s in result['sources'] if s['url'].startswith('https://pypi.org/pypi/')]
+          assert 10<=len(osv)<=80 and len({s['request_sha256'] for s in osv})==len(osv)
+          assert len(pypi)==1000 and len({s['url'] for s in pypi})==1000
+          assert len(result['sources'])==1000+len(osv)==calls
+          assert total_bytes==sum(s['bytes'] for s in result['sources'])
+          assert all(s['bytes']>0 and len(s['sha256'])==64 and len(s['request_sha256'])==64 for s in result['sources'])
+          stats=result['result']['stats']
+          assert stats['pins']==1000
+          assert stats['osv']==sum(len(row[2]) for row in result['rows'])
+          assert stats['pypi']==sum(len(row[3]) for row in result['rows'])
+          report=json.dumps(result,sort_keys=True).encode()
+          print(json.dumps(dict(pins=len(pins),stats=stats,decision=result['result']['decision'],osv_requests=len(osv),pypi_requests=len(pypi),source_count=len(result['sources']),source_bytes=total_bytes,elapsed_seconds=elapsed,report_sha256=hashlib.sha256(report).hexdigest(),customer_inventory=False,targets_installed=False)),flush=True)
+          print('AGENTSHIELD_HOMEASSISTANT_1000_PASS',flush=True)
+          PY
