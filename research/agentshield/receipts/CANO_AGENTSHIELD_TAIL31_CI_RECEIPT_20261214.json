@@ -1,0 +1,42 @@
+{
+  "combined": {
+    "dual_feed_covered": 1030,
+    "dual_feed_no_known_matches": 1016,
+    "known_matches_including_unknown": 14,
+    "osv_covered": 1031,
+    "pypi_unknown": 1,
+    "selected": 1031,
+    "unknown_without_osv_match": 1
+  },
+  "commit": "60963a744fe1795a2c3af8ae5964819e44ac3462",
+  "customer_inventory": false,
+  "decision": "BLOCK_KNOWN_MATCHES",
+  "dual_feed_covered": 31,
+  "dual_feed_no_known_matches": 30,
+  "elapsed_seconds": 9.350648499000002,
+  "goal_key": "agentshield-ha-tail31-20261214",
+  "job_id": 151288792537,
+  "known_matches_including_unknown": 1,
+  "osv_covered": 31,
+  "other_lines": {
+    "conditional": 2,
+    "extras": 14,
+    "include": 1
+  },
+  "previous_receipt_sha256": "73e31f49556440130c1b5db0945470c54332fbab0d0a7832e53e74832af40903",
+  "previous_run": 49162863930,
+  "provenance": "Transcribed summary of actual job log; full report bytes not retrieved. Disjoint subset, two different collection times.",
+  "pypi_unknown": 0,
+  "report_sha256": "17fc8801e13f3f6513fb1d2c948b49b694d986eb18eb2abd1f2b224177f09174",
+  "requests": 32,
+  "run_id": 49179516281,
+  "selected": 31,
+  "source": "https://github.com/home-assistant/core/blob/2025.11.0/requirements_all.txt",
+  "source_bytes": 326230,
+  "source_sha256": "4a11af3fc6ccb2d2874149b553c83f871bfab76bb0b18a1ef1745c33f8b33b78",
+  "subset_sha256": "a5e989969b9d5abab0aea57b6b44db0d5f1a46cfc12fb43b6aecf9cd6c959feb",
+  "targets_installed": false,
+  "topic_key": "research.opportunities",
+  "unknown_without_osv_match": 0,
+  "workflow_blob": "f09ead584b7a3600bb656c539e47ca8b88b54882"
+}
