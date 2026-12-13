@@ -1295,3 +1295,8 @@ with _cano_chat_slot:
                         "role": "assistant", "content": _chat_task_result,
                     })
 
+if _CANO_OWNER_KEY:
+    from core.cano_offline_workspace import render_chat_reply_voice
+    with _cano_voice_slot:
+        render_chat_reply_voice(st, owner_key=_CANO_OWNER_KEY,
+                                messages=st.session_state.messages)
