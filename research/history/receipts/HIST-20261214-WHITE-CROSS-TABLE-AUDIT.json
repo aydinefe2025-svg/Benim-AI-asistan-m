@@ -1,0 +1,77 @@
+{
+  "goal_key": "white_sands_cross_table_source_identity_and_correction_localization",
+  "source_doi": "10.5066/P13W7HTM",
+  "source_archive_sha256": [
+    "ccaf43f2bd910c2c59096083e806646aa053658ac7b33838b13bb5b2863aca34",
+    "a5e69f75ddde791b2534c8ddb24f4aa551be14131631c69963e2091082771cc2"
+  ],
+  "checks": {
+    "raw_join_pass": 44,
+    "raw_join_total": 44,
+    "unique_seed_measurements": 22,
+    "all_field_matches": 32,
+    "all_field_total": 44,
+    "repeat_identical": true,
+    "cross_row_pairs_per_outlier": 484,
+    "exact_cross_row_matches": 0,
+    "tolerance_F14C": 3e-9
+  },
+  "new_discrepancies": {
+    "sample_id_suffix": {
+      "source_table_4": "5",
+      "correction_tables_6_8": "1",
+      "ams_ids": [
+        "USGS-1828",
+        "USGS-1829",
+        "USGS-1808.1",
+        "USGS-1830"
+      ]
+    },
+    "calibrated_half_width": [
+      {
+        "id": "USGS-1803",
+        "table4_yr": 256,
+        "table6_8_yr": 249.5,
+        "table4_endpoint_half_width_yr": 249.5
+      },
+      {
+        "id": "USGS-1804",
+        "table4_yr": 306,
+        "table6_8_yr": 295.5,
+        "table4_endpoint_half_width_yr": 295.5
+      }
+    ]
+  },
+  "hwe_outlier_age_delta_yr": {
+    "USGS-2074": 413.85097861532523,
+    "USGS-2075": -203.5036592575495,
+    "USGS-2076": 97.37208314088355
+  },
+  "nearest_cross_row_residual": {
+    "USGS-2074": 0.000101798,
+    "USGS-2075": 5.2e-8,
+    "USGS-2076": 0.000419325
+  },
+  "local_archive": {
+    "name": "HIST-20261214-WHITE-CROSS-TABLE-AUDIT.zip",
+    "bytes": 279684,
+    "sha256": "0040bbe55813a879ef7ec482aa6ee73aa900c705933cf0f2797407dbaef26b71",
+    "crc_members": 6,
+    "script_sha256": "53de018a33eccd0920af51e24272a230b9839b59750b23d7efc6543aad5a734d",
+    "result_sha256": "4a1aacefe1e4304bc778851f3b547126a5c4fbfa061c93386a75229e36fbdc2f",
+    "dropbox_upload_verified": false
+  },
+  "limitations": [
+    "No OxCal run; conditional arithmetic, not revised chronology",
+    "Sample suffix differences not reconciled against laboratory sheets",
+    "Two correction table half-widths match source endpoints, but original cause of source field discrepancy unknown",
+    "No exact explanation of three variable HWE outliers"
+  ],
+  "upano": {
+    "run_id": 49179118430,
+    "success": 4,
+    "total": 4,
+    "existing_long_workflow_found": true,
+    "new_duplicate_workflow_created": false
+  }
+}
