@@ -1,0 +1,83 @@
+name: History PMC S3 and USGS source inventory
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: [.github/workflows/history-pmc-s3-and-usgs-inventory-20261214.yml]
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Retrieve current official PMC article version inventory and source files
+        shell: bash
+        run: |
+          mkdir -p output
+          python - <<'PY'
+          import urllib.request,urllib.parse,xml.etree.ElementTree as ET,concurrent.futures as cf,pathlib,json,hashlib
+          p=pathlib.Path("output");base="https://pmc-oa-opendata.s3.amazonaws.com/"
+          ids={"white":("PMC13666055","10.1126/sciadv.aeh0707"),"upano":("PMC12354841","10.1038/s41467-025-62315-7")}
+          def get(url,limit=75_000_000):
+              with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"Academic reproducibility audit"}),timeout=65) as r:b=r.read(limit+1)
+              if len(b)>limit:raise ValueError("size limit")
+              return b
+          def put(name,b):
+              (p/name).write_bytes(b)
+              return {"name":name,"bytes":len(b),"sha256":hashlib.sha256(b).hexdigest()}
+          def pmc(item):
+              tag,(pmcid,doi)=item;r={"topic":tag,"doi":doi,"requests":[]}
+              try:
+                  url=base+"?"+urllib.parse.urlencode({"list-type":"2","prefix":pmcid+"."})
+                  b=get(url,5_000_000);r["listing"]=put(tag+"-s3-list.xml",b)
+                  root=ET.fromstring(b);keys=[e.text for e in root.findall(".//{*}Key")]
+                  r["keys"]=keys
+                  if root.findtext("{*}IsTruncated")=="true":raise ValueError("listing truncated")
+                  wanted=[k for k in keys if k.endswith((".json",".xml",".docx",".xlsx",".csv",".oxcal",".cql",".bacon",".out",".R",".r")) or "sciadv.aeh0707_sm.pdf" in k]
+                  if len(wanted)>30:raise ValueError("unexpected number of files")
+                  for k in wanted:
+                      try:
+                          data=get(base+urllib.parse.quote(k,safe="/"))
+                          if k.endswith(".xml"):
+                              x=ET.fromstring(data);assert any((e.text or "").strip()==doi for e in x.iter("article-id"))
+                          elif k.endswith(".pdf"):assert data.startswith(b"%PDF-") and b"%%EOF" in data[-4096:]
+                          elif k.endswith((".xlsx",".docx")):
+                              import zipfile,io
+                              assert zipfile.ZipFile(io.BytesIO(data)).testzip() is None
+                          elif k.endswith(".json"):json.loads(data)
+                          r["requests"].append({"key":k,**put(tag+"-"+k.replace("/","__"),data),"saved":True})
+                      except Exception as e:r["requests"].append({"key":k,"saved":False,"error":str(e)})
+              except Exception as e:r["error"]=str(e)
+              return r
+          def usgs():
+              r={"topic":"usgs","requests":[]};url="https://www.sciencebase.gov/catalog/item/696aa04bd4be025217c97de0?format=json"
+              try:
+                  b=get(url,8_000_000);x=json.loads(b);assert x.get("id")=="696aa04bd4be025217c97de0"
+                  r["metadata"]=put("usgs-item.json",b)
+                  fs=x.get("files",[]);r["file_inventory"]=[{"name":f.get("name"),"size":f.get("size"),"url":f.get("url")} for f in fs]
+                  for i,f in enumerate(fs):
+                      name=f.get("name","");u=f.get("url","")
+                      if not name.lower().endswith((".csv",".xml",".oxcal",".cql",".xlsx")):continue
+                      if urllib.parse.urlparse(u).hostname not in ("www.sciencebase.gov","sciencebase.gov"):continue
+                      try:
+                          data=get(u,15_000_000)
+                          if name.endswith(".xml"):ET.fromstring(data)
+                          if name.endswith(".csv"):
+                              import csv,io
+                              rows=list(csv.reader(io.StringIO(data.decode("utf-8-sig"))));assert len(rows)>1 and len(rows[0])>1
+                          r["requests"].append({"source":name,**put("usgs-"+pathlib.Path(name).name,data),"saved":True})
+                      except Exception as e:r["requests"].append({"source":name,"saved":False,"error":str(e)})
+              except Exception as e:r["error"]=str(e)
+              return r
+          with cf.ThreadPoolExecutor(max_workers=3) as pool:
+              a=[pool.submit(pmc,t) for t in ids.items()]+[pool.submit(usgs)]
+              result=[f.result() for f in a]
+          (p/"inventory.json").write_text(json.dumps(result,indent=2))
+          print(json.dumps(result,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: history-pmc-s3-and-usgs-inventory
+          path: output/
+          retention-days: 7
