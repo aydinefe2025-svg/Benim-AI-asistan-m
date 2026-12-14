@@ -1,0 +1,33 @@
+{
+  "topic_key": "research.history/borobudur",
+  "goal_key": "close_analysis_archive_readback",
+  "previous_receipt": "365406198c5ab8d88ee14cb728928901ba8a0cd8",
+  "analysis": {
+    "name": "HIST-20261215-RRD-COMPLETE-IMAGE-AUDIT.zip",
+    "dropbox_id": "id:B3_EnCW1Sx8AAAAAAAAAhw",
+    "bytes": 2317167,
+    "sha256": "be3b5fbbcaabf992f15b4f1541b7f604839dfb62e5782ab48015c62b4c2f5904",
+    "dropbox_content_hash": "681135155c9d10dca013b9e81c44ace31fa3210108483c866fb979b5cbbb4679",
+    "full_binary_readback": true,
+    "byte_identical": true,
+    "crc": 10,
+    "manifest": 9
+  },
+  "raw": {
+    "name": "HIST-20261215-RRD-ALL-60-IMAGES.zip",
+    "dropbox_id": "id:B3_EnCW1Sx8AAAAAAAAAhg",
+    "bytes": 116609628,
+    "sha256": "0f01219484bcf4ae8230d2a60510dc4fddb1c6b16f910c95bdc144bd7f9ebf43",
+    "dropbox_content_hash": "ac4d8d53fad7bf01f1f8b3f26c1b52731275faeaaaeec23ed3a981a6a68bb3cf",
+    "local_crc": 63,
+    "server_content_hash_matches": true,
+    "full_binary_readback": false,
+    "direct_download_route": "unsupported by current download tool"
+  },
+  "verified_result": {
+    "images": 60,
+    "unique_cameras": 20,
+    "screening_candidates": 0
+  },
+  "decision": "Analysis archive delivery and available data audit complete. Original metric control points and target panel identity remain unverified; raw archive full readback not demonstrated. No new experiments or unrelated task changes."
+}
