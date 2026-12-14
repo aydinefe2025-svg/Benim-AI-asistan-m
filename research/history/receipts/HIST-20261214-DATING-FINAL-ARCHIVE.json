@@ -1,0 +1,33 @@
+{
+  "run_id": "HIST-20261214-DATING-FINAL-ARCHIVE",
+  "parent_verdict": "e113d62235e01cdf7fb10f5d4411ada238283ec3",
+  "folder": "/CANO_KALICI_KUTUPHANE/04_Tarih",
+  "files": [
+    {
+      "name": "White-pinned-deposition-replay.zip",
+      "id": "id:B3_EnCW1Sx8AAAAAAAAAfg",
+      "sha256": "4cf8498572d57ac3092e41fd5e39c3ef3984bf298f2721b36dcaad91ab6acdcc",
+      "bytes": 327177
+    },
+    {
+      "name": "Upano-rBacon-4.0.2-source-audit.zip",
+      "id": "id:B3_EnCW1Sx8AAAAAAAAAfw",
+      "sha256": "485cd1c05a1bfbaa0471358ee630852cd7aeb02328aa1537c1e4b834076749b2",
+      "bytes": 1219690
+    },
+    {
+      "name": "White-HWE-direct-sum-replay.zip",
+      "id": "id:B3_EnCW1Sx8AAAAAAAAAgA",
+      "sha256": "c4c2fa7a5e9992f1c7d65faa70583183b76139fac634ddfe87f7efe675550b88",
+      "bytes": 108555
+    }
+  ],
+  "verification": {
+    "binary_readback": 3,
+    "total_bytes": 1655422,
+    "crc_entries": 36,
+    "rbacon_tar_sha256": "be84e057411fde7bfad86af9f1148285ca10adf64af18331a08703ed8f95aa42",
+    "source_lines_rechecked": "bacon.h:178-194,435-439"
+  },
+  "decision": "Present-evidence dating audit finalized; scientific nonacceptance and blocked original-data gates retained. No additional computation initiated. No changes to other history topics or scheduled tasks."
+}
