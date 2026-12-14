@@ -1,0 +1,118 @@
+{
+  "goal_key": "saved_state_calendar_boundary_and_final_published_age_table_diagnostic",
+  "upano": {
+    "source_artifacts": [
+      16704163270,
+      16703608736,
+      16703524683,
+      16703603551,
+      16703986966,
+      16703982630
+    ],
+    "chains": 6,
+    "draws": 96000,
+    "depths": 599,
+    "age_values": 57504000,
+    "logged_boundary_warnings": 130371,
+    "recorded_age_values_outside_bounds": 0,
+    "youngest_age": -76,
+    "oldest_age": 1000000,
+    "minimum_saved_age": -75.9363,
+    "maximum_saved_age": 3081.374409500001,
+    "draws_surface_younger_than_2017": 56785,
+    "conditional_sensitivity": {
+      "cutoff_cal_bp": -67,
+      "table_retained": 29526,
+      "table_total": 72000,
+      "table_max_abs_median_delta_years": 1.1739784999999756,
+      "comment_retained": 9689,
+      "comment_total": 24000,
+      "comment_max_abs_median_delta_years": 1.5314947500000926,
+      "probe_depths": [
+        0,
+        17,
+        25,
+        30,
+        145,
+        230,
+        323,
+        454,
+        570,
+        598
+      ],
+      "scope": "Conditional subset of recorded chains only, not a new posterior convergence claim; coring-year cutoff is alternative assumption, not author prior."
+    },
+    "new_workflow": {
+      "commit": "2e78ce6d32f88faa780d475ac539e154eb6a3092",
+      "run": 49247189397,
+      "status": "in_progress",
+      "seeds": [
+        20261221,
+        20261222
+      ],
+      "youngest": [
+        -76,
+        -67
+      ],
+      "draws_per_chain": 24000
+    }
+  },
+  "white_sands": {
+    "source": "10.5066/P13W7HTM",
+    "seed_rows_each": 22,
+    "final_table_rows_each": 22,
+    "linear_nonoverlap": {
+      "constant": [
+        "USGS-1803"
+      ],
+      "variable": [
+        "USGS-1803",
+        "USGS-1828",
+        "USGS-2069",
+        "USGS-1804"
+      ]
+    },
+    "adjacent_endpoint_envelope_nonoverlap": {
+      "constant": [
+        [
+          "USGS-1803",
+          320
+        ]
+      ],
+      "variable": [
+        [
+          "USGS-1803",
+          998
+        ],
+        [
+          "USGS-1828",
+          321
+        ],
+        [
+          "USGS-1804",
+          402
+        ]
+      ]
+    },
+    "elevation_harmonization_same_conflict_ids": true,
+    "scope": "Interpolation of published age and uncertainty summaries and adjacent endpoint envelope, not original OxCal posterior or proof of physical age discrepancy. ka scale inferred from paper rather than inconsistent data dictionary units."
+  },
+  "assertions": 124,
+  "repeat_byte_identical": true,
+  "archive": {
+    "name": "HIST-20261214-BOUNDARY-FINAL-AGE-AUDIT.zip",
+    "bytes": 283571,
+    "sha256": "52617ed756270101a0e7a7a4a91c7b846c9e0bbaa076b2626138e492ed1d078e",
+    "crc_members": 6,
+    "manifest_members": 5,
+    "script_sha256": "bfc07c11625851a198adff4db9ebb5ea0a4813872d331a57951a093667883961",
+    "result_sha256": "a9db8c54b0e640b521cac892bb468ef90c337bbf23dc96b5119385f27de36a78",
+    "dropbox_verified": false
+  },
+  "limitations": [
+    "Original Upano Cormoran input and four equal long chain convergence not yet certified.",
+    "White Sands original CQL, three HWE discrepancies and sample geometry not resolved.",
+    "Kalambo and Kuk Swamp original lab records not newly acquired.",
+    "No Windows writes, email, deletion, main branch or automation changes."
+  ]
+}
