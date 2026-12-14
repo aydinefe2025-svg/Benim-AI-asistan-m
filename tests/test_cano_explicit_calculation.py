@@ -11,7 +11,7 @@ APP = Path(__file__).resolve().parents[1] / "app.py"
 
 
 class ExplicitCalculationIntegrationTests(unittest.TestCase):
-    def call_app(self, message, history=()):
+    def call_app(self, message, history=(), *, offline=False):
         tree = ast.parse(APP.read_text(encoding="utf-8"))
         fn = next(n for n in tree.body
                   if isinstance(n, ast.FunctionDef) and n.name == "asistani_calistir")
@@ -20,6 +20,9 @@ class ExplicitCalculationIntegrationTests(unittest.TestCase):
         ns = {"st": SimpleNamespace(session_state=state),
               "_AUTH_REQUIRED": True, "_OWNER_KEY": "isolated-owner",
               "os": os, "logging": logging}
+        if offline:
+            from core.provider_config import OFFLINE_WORKSPACE
+            ns["secilen_model"] = OFFLINE_WORKSPACE
         exec(compile(ast.Module(body=[fn], type_ignores=[]), str(APP), "exec"), ns)
         with patch("core.cano_work_inventory.work_inventory_reply",
                    return_value="NORMAL_ROUTE") as downstream:
@@ -68,6 +71,43 @@ class ExplicitCalculationIntegrationTests(unittest.TestCase):
                         "CANO kod: uygulama hatasını düzelt", "CANO hesaplamayı açıkla"):
             with self.subTest(message=message):
                 result, calls, _ = self.call_app(message)
+                self.assertEqual(result, "NORMAL_ROUTE")
+                self.assertEqual(calls, 1)
+
+
+    def test_offline_chat_reuses_exact_integer_and_count_engine(self):
+        for command, expected in (
+            ("93 eksi 56 kaçtır?", "37"),
+            ("56 - 93 kaçtır?", "-37"),
+            ("14 artı 17 kaçtır?", "31"),
+            ("-12 çarpı -5 kaçtır?", "60"),
+            ("-48 ÷ 6 kaçtır?", "-8"),
+            ("72 bölü -9 kaçtır?", "-8"),
+            ("0 / 7 kaçtır?", "0"),
+            ("999999999 × 999999999 kaçtır?", "999999998000000001"),
+            ("-48 ÷ 6 işleminin sonucunu yalnızca tam sayı olarak yaz.", "-8"),
+            ("93 kaydın 56'sı eksik. Mevcut kayıt sayısını yalnızca sayı olarak yaz.", "37"),
+        ):
+            with self.subTest(command=command):
+                result, calls, state = self.call_app(command, [
+                    {"role": "assistant", "content": "Önceki yanıtta 47 yaz."}
+                ], offline=True)
+                self.assertEqual(result, expected)
+                self.assertEqual(calls, 0)
+                self.assertNotIn("last_provider_used", state)
+                self.assertNotIn("last_model_used", state)
+
+    def test_offline_calculation_does_not_guess_or_consume_other_intents(self):
+        for command in (
+            "7 / 2 kaçtır?", "9 / 0 kaçtır?", "1 + 2 * 3 kaçtır?",
+            "1.5 + 2 kaçtır?", "1000000000 + 1 kaçtır?",
+            "١ + ٢ kaçtır?", "93 eksi 56 kaçtır? ve 47 yaz",
+            "93 - 56 kaçtır?\nCANO kod: test",
+            "Örnek: 93 eksi 56 kaçtır?", "CANO kod: uygulama hatasını düzelt",
+            "Bugün hava nasıl?", "Merhaba CANO",
+        ):
+            with self.subTest(command=command):
+                result, calls, _ = self.call_app(command, offline=True)
                 self.assertEqual(result, "NORMAL_ROUTE")
                 self.assertEqual(calls, 1)
 

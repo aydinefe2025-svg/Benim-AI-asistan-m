@@ -788,6 +788,9 @@ def asistani_calistir(kullanici_mesaji, *, approved=False):
     # Explicit arithmetic is calculated from the user's operands, not a model guess.
     from core.cano_explicit_calculation import explicit_calculation_reply
     calculation = explicit_calculation_reply(kullanici_mesaji)
+    if calculation is None and globals().get("secilen_model") == "CANO (Modelsiz çalışma alanı)":
+        from core.cano_explicit_calculation import offline_calculation_reply
+        calculation = offline_calculation_reply(kullanici_mesaji)
     if calculation is not None:
         st.session_state.pop("last_provider_used", None)
         st.session_state.pop("last_model_used", None)
