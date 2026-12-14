@@ -1,0 +1,78 @@
+name: PUDL published December schema acceptance
+on:
+  push:
+    branches: [research/pudl-published-schema-20261214]
+    paths: [.github/workflows/pudl-published-schema-20261214.yml]
+permissions:
+  contents: read
+jobs:
+  published-schema:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned Parquet reader
+        run: python -m pip install --only-binary=:all: --disable-pip-version-check --retries 1 --timeout 30 pyarrow==21.0.0
+      - name: Read two actual versioned publisher tables and compare independent key checks
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib,json,sqlite3,urllib.request,time
+          import pyarrow.parquet as pq
+          from pathlib import Path
+          base='https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop/v2026.12.0/'
+          names=['core_eia923__scd_prime_mover_energy_sources','core_eia__codes_reporting_frequencies']
+          keys=['plant_id_eia','report_date','prime_mover_code','energy_source_code']
+          field='reporting_frequency_code_prime_mover_energy_source'
+          limit=64*1024*1024
+          total=0
+          start=time.monotonic()
+          receipts={}
+          for name in names:
+              url=base+name+'.parquet'
+              path=Path(name+'.parquet')
+              digest=hashlib.sha256()
+              with urllib.request.urlopen(url,timeout=25) as r, path.open('wb') as f:
+                  declared=r.headers.get('Content-Length')
+                  if declared and int(declared)>limit-total: raise ValueError('download cap')
+                  while True:
+                      if time.monotonic()-start>100: raise TimeoutError('download wall cap')
+                      chunk=r.read(1024*1024)
+                      if not chunk: break
+                      total+=len(chunk)
+                      if total>limit: raise ValueError('download cap')
+                      digest.update(chunk);f.write(chunk)
+              pf=pq.ParquetFile(path)
+              if not 0<pf.metadata.num_rows<=1000000: raise ValueError('row count bound')
+              receipts[name]={'url':url,'bytes':path.stat().st_size,'sha256':digest.hexdigest(),'rows':pf.metadata.num_rows,'columns':pf.schema_arrow.names}
+          fact=pq.read_table(names[0]+'.parquet')
+          codes=pq.read_table(names[1]+'.parquet')
+          if not set(keys+[field])<=set(fact.column_names): raise ValueError('new schema missing')
+          if 'reporting_frequency_code' in fact.column_names: raise ValueError('obsolete generic column')
+          if 'code' not in codes.column_names: raise ValueError('code table schema')
+          allowed=set(codes['code'].to_pylist())-{None}
+          rows=[tuple(x[k] for k in keys+[field]) for x in fact.select(keys+[field]).to_pylist()]
+          tuples=[tuple(str(v) if v is not None else None for v in row) for row in rows]
+          py_null=sum(any(v is None for v in row[:4]) for row in tuples)
+          py_dups=len(tuples)-len({row[:4] for row in tuples})
+          py_unknown=sum(row[4] is not None and row[4] not in allowed for row in tuples)
+          db=sqlite3.connect(':memory:')
+          db.execute('create table fact(p text,d text,m text,e text,c text)')
+          db.executemany('insert into fact values(?,?,?,?,?)',tuples)
+          db.execute('create table codes(c text primary key)')
+          db.executemany('insert into codes values(?)',[(x,) for x in allowed])
+          sql_n=db.execute('select count(*) from fact').fetchone()[0]
+          sql_null=db.execute('select count(*) from fact where p is null or d is null or m is null or e is null').fetchone()[0]
+          sql_dup=db.execute('select coalesce(sum(n-1),0) from (select count(*) n from fact group by p,d,m,e)').fetchone()[0]
+          sql_unknown=db.execute('select count(*) from fact f where c is not null and not exists(select 1 from codes where codes.c=f.c)').fetchone()[0]
+          nonnull=sum(row[4] is not None for row in tuples)
+          result={'goal_key':'pudl-published-schema-20261214','release':'v2026.12.0','files':receipts,'allowed_codes':sorted(allowed),'nonnull_frequency':nonnull,'null_frequency':len(rows)-nonnull,'python':[len(rows),py_null,py_dups,py_unknown],'sqlite':[sql_n,sql_null,sql_dup,sql_unknown],'total_bytes':total,'seconds':round(time.monotonic()-start,3)}
+          print(json.dumps(result,sort_keys=True),flush=True)
+          assert allowed and nonnull>0
+          assert len(rows)==receipts[names[0]]['rows']
+          assert result['python']==result['sqlite']
+          assert py_null==py_dups==py_unknown==0
+          print('PUDL_PUBLISHED_SCHEMA_REAL_ROWS_PASS')
+          PY
