@@ -1,0 +1,77 @@
+{
+  "schema": "j0740.native.t0-metric-discrepancy.v1",
+  "native_evolution_completed": false,
+  "simulation_scope": "native initial sample plus separately-running 16-step evolution; not a long-time result",
+  "candidate_sha256": "ffe8829b93a5a716e881d76f22aed89526536819a989ac212535b6649e645f7e",
+  "native_engine_sha256": "6e50ba40dd221dc0be28488ed7d5b76d7c9ab3aaae2f3620ca35922f973253f0",
+  "t0_threshold_fraction": 0.002,
+  "native_target_relative_differences": [
+    0.005984552389184383,
+    0.007583062169717825
+  ],
+  "t0_replay": {
+    "native": [
+      2.395645570921216,
+      0.6820272130453882
+    ],
+    "physical_cells": 262144,
+    "stored_cell_geometry": {
+      "moments": [
+        2.4100687536389036,
+        0.6872385859682143
+      ],
+      "relative_l2_per_component": [
+        0.008040960878701021,
+        0.011120103229249818,
+        0.011120103229249846,
+        0.0
+      ]
+    },
+    "averaged_vertex_geometry": {
+      "moments": [
+        2.395645570921216,
+        0.6820272130453882
+      ],
+      "relative_l2_per_component": [
+        1.8277525079184243e-16,
+        2.807810654616749e-16,
+        2.780381258710133e-16,
+        0.0
+      ]
+    }
+  },
+  "fixed_metric_euler_test": {
+    "scope": "fixed geometry Euler-only test; does not solve or certify H/M",
+    "before": [
+      2.395645570921216,
+      0.6820272130453882
+    ],
+    "after": [
+      2.410068753638905,
+      0.6872385859682141
+    ],
+    "target": [
+      2.4100687536389045,
+      0.6872385859682141
+    ],
+    "parameters_before": [
+      -0.34147165396047335,
+      0.010724647903253705
+    ],
+    "parameters_after": [
+      -0.34060152794591064,
+      0.010709053439214208
+    ],
+    "native_metric_relative_moment_error": [
+      2.220446049250313e-16,
+      0.0
+    ],
+    "Euler_residual": 3.3306690738754696e-16,
+    "source_E_relative_l2": 0.007021454439630425,
+    "source_S_relative_l2": 0.016512810137982163
+  },
+  "hdf5_and_tsv_t0_cellwise_exact": true,
+  "native_prim2con_projection": "cell geometry = average of eight surrounding vertex metrics",
+  "source_terms_change_after_renormalization": true,
+  "coupled_H_M_resolve_required": true
+}
