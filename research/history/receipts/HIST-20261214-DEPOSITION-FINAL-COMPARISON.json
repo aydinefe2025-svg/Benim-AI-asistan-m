@@ -1,0 +1,151 @@
+{
+  "goal_key": "compare_completed_deposition_sensitivity_models_and_quantify_sigma_effect",
+  "run": 49270045887,
+  "completed": 4,
+  "failed": 2,
+  "source_artifacts": [
+    16743017246,
+    16744715099,
+    16742841198,
+    16739265543,
+    16744043065,
+    16743362748,
+    16736362199
+  ],
+  "source_sha_pass": 7,
+  "source_crc": 96,
+  "checks": 471,
+  "repeat_byte_identical": true,
+  "posterior_txt_js_match": 110,
+  "completed_models": {
+    "m1": {
+      "iterations": 5952000,
+      "overall": 32.96,
+      "model": 32.95,
+      "THminus3": [
+        24465.5,
+        25059.5
+      ],
+      "TP16": [
+        20694.5,
+        21699
+      ]
+    },
+    "m2": {
+      "iterations": 4416000,
+      "overall": 17.84,
+      "model": 17.8,
+      "THminus3": [
+        24279.5,
+        24749.5
+      ],
+      "TP16": [
+        20790,
+        21731.5
+      ]
+    },
+    "m3": {
+      "iterations": 4608000,
+      "overall": 161.29,
+      "model": 160.95,
+      "THminus3": [
+        23004.5,
+        24077
+      ],
+      "TP16": [
+        19586.5,
+        20928.5
+      ],
+      "S9a": {
+        "overlap": 22,
+        "total": 22,
+        "max_endpoint_difference": 91.5,
+        "median_abs_midpoint_difference": 10.875,
+        "max_abs_midpoint_difference": 35.25
+      }
+    },
+    "m4": {
+      "iterations": 5376000,
+      "overall": 15.27,
+      "model": 14.83,
+      "THminus3": [
+        23137,
+        23793
+      ],
+      "TP16": [
+        21361.5,
+        21940.5
+      ],
+      "S9b": {
+        "overlap": 22,
+        "total": 22,
+        "max_endpoint_difference": 92.5,
+        "median_abs_midpoint_difference": 13.25,
+        "max_abs_midpoint_difference": 46.25
+      }
+    },
+    "m4_sigma450": {
+      "iterations": 4608000,
+      "overall": 30.65,
+      "model": 31.44,
+      "THminus3": [
+        23140.5,
+        23829.5
+      ],
+      "TP16": [
+        21305.5,
+        21954.5
+      ],
+      "S9b": {
+        "overlap": 22,
+        "total": 22,
+        "max_endpoint_difference": 152.5,
+        "median_abs_midpoint_difference": 50.875,
+        "max_abs_midpoint_difference": 68
+      }
+    }
+  },
+  "sigma_variant": {
+    "only_changed_three_sigmas": {
+      "USGS-1806": [
+        110,
+        460
+      ],
+      "USGS-1828": [
+        90,
+        460
+      ],
+      "USGS-2069": [
+        90,
+        460
+      ]
+    },
+    "all_22_intervals_overlap_with_baseline": true,
+    "max_median_shift_years": 51.5,
+    "max_width_shift_years": 94,
+    "label": "TH6",
+    "scientific_acceptance": false
+  },
+  "interp50": {
+    "exit": 124,
+    "nonempty": 0
+  },
+  "direct_sum": {
+    "engine_download_exit": 28,
+    "source_pdf_verified": true,
+    "retry_commit": "55a966a367221864534a885e9982e73f4596bbf3",
+    "retry_run": 49276826720,
+    "status": "in_progress"
+  },
+  "archive": {
+    "name": "HIST-20261214-DEPOSITION-FINAL-COMPARISON.zip",
+    "bytes": 10842676,
+    "sha256": "c55b3d404e633f9750f13adb8a9125a1a54981eb43b6ec56f01f9a13b8e212b2",
+    "crc": 11,
+    "manifest": 10,
+    "code_sha256": "ce96cc3cc01309aa22828529fd803b0ed16544e2e7e89429e7425e5f3605e1e8",
+    "result_sha256": "f073cde03b8eeae9a480b03629228f6164b07f9ebad784dbace86678fa9d6d14",
+    "dropbox_verified": false
+  },
+  "scope": "Interpolation 5 variants, not original 500; marginal outer 95.4% intervals, no joint duration estimates; no scientific model selection. Original authors' inputs and raw lab records still open. No Windows writes, email, deletion, main branch or automation changes."
+}
