@@ -1,0 +1,88 @@
+{
+  "run_id": "HIST-20261214-RRD-MESH-GROUP-AUDIT",
+  "topic_key": "research.history/borobudur",
+  "goal_key": "recover_original_rrd_bytes_and_verify_mesh_and_split_risk",
+  "source": {
+    "doi": "10.1016/j.dib.2021.106853",
+    "thesis": "https://repositum.tuwien.at/bitstream/20.500.12708/187385/1/Frisky%20Aufaclav%20Zatu%20Kusuma%20-%202023%20-%20Single%20Image%20Depth%20Prediction%20on%20One...pdf#page=41",
+    "thesis_printed_page": 25,
+    "run": 49357491319,
+    "commit": "a9987ba13b6164f5511326d612269ee3474f3088",
+    "artifact": 16794115505,
+    "downloaded": 4,
+    "failed_camera_lowercase_paths": 3
+  },
+  "mesh": {
+    "vertices": 732350,
+    "faces": 1343308,
+    "invalid_indices": 0,
+    "nonfinite_vertices": 0,
+    "repeated_index_triangles": 0,
+    "zero_area_triangles": 10,
+    "unreferenced_vertices": 29,
+    "unique_edges": 2072824,
+    "boundary_edges": 115724,
+    "nonmanifold_edges_gt2": 0,
+    "coordinate_units": "unverified",
+    "images": {
+      "count": 3,
+      "dimensions": [
+        4608,
+        3456
+      ],
+      "mode": "L",
+      "bits": 8
+    }
+  },
+  "split": {
+    "train_sum": 41,
+    "test_sum": 30,
+    "reported_test_sum": 31,
+    "filename_groups": 20,
+    "group_sizes": {
+      "1": 12,
+      "2": 6,
+      "3": 2
+    },
+    "uniform_splits": 30045015,
+    "disjoint_splits": 46866,
+    "conditional_probability_mixed": 0.9984401405690762,
+    "expected_mixed_groups": 4.137931034482759,
+    "example_sequential_1_to_20_vs_21_to_30_mixed": 0,
+    "actual_split_and_camera_byte_identity_unverified": true
+  },
+  "verification": {
+    "two_independent_processes_byte_identical": true,
+    "source_files_hash_verified": 4,
+    "source_archive_crc": 6,
+    "analysis_manifest": 6,
+    "analysis_archive_crc": 7
+  },
+  "archives": [
+    {
+      "name": "HIST-20261214-RRD-PRIMARY-BYTE-AUDIT.zip",
+      "id": "id:B3_EnCW1Sx8AAAAAAAAAgQ",
+      "bytes": 22087054,
+      "sha256": "269b728741b57fa8eea0bf1348632c50a9d451d04e9d138f9d9bceb0b52c6c32"
+    },
+    {
+      "name": "HIST-20261214-RRD-MESH-GROUP-AUDIT.zip",
+      "id": "id:B3_EnCW1Sx8AAAAAAAAAgg",
+      "bytes": 5762,
+      "sha256": "ce93c0b302438403a953aea89e6408de1acf9965608c3a4ffd95e09f034ffaa0"
+    }
+  ],
+  "readback": {
+    "count": 2,
+    "bytes": 22092816,
+    "crc": 13,
+    "byte_identical": true
+  },
+  "open": [
+    "Actual camera byte identities and train/test membership",
+    "Original metric scale and control points, I.b.86 identity",
+    "Three original image URL 404; PDF screenshot access failed",
+    "Other original historical documents remain open"
+  ],
+  "scope": "No model accuracy claim, no historical reconstruction or data leakage claim; no Windows writes, email, deletion or dating reruns."
+}
