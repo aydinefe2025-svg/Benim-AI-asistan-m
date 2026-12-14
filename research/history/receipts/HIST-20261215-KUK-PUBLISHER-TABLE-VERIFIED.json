@@ -1,0 +1,56 @@
+{
+  "run": 49406756102,
+  "artifact": 16813884990,
+  "artifact_sha256": "b44a096f358565be23368bd3509ba66acc1434d55a2a2eb746be2cd6f0cdaaca",
+  "crc_pass": 6,
+  "source_pdf": {
+    "url": "https://pmc-oa-opendata.s3.amazonaws.com/PMC7096170.1/aay4573_SM.pdf",
+    "sha256": "9264d159ffec2f81d9dbdef6b7551d8a76d57c34039deced67242c962d83e364",
+    "bytes": 5215017,
+    "page": 10,
+    "table": "S1"
+  },
+  "source_2003_article": {
+    "sha256": "6b445659c7c8de95a592fb60ec40ca1048f22fc9cf9970217801c37e7d660b3b",
+    "bytes": 527267
+  },
+  "python_match": 23,
+  "expected": 23,
+  "visual_page_check": true,
+  "phase1_group": [
+    [
+      "ANU-11070",
+      8840,
+      240
+    ],
+    [
+      "ANU-11071",
+      9050,
+      90
+    ],
+    [
+      "ANU-11072",
+      9040,
+      80
+    ],
+    [
+      "ANU-11182",
+      8800,
+      100
+    ],
+    [
+      "OZD928",
+      9030,
+      60
+    ],
+    [
+      "OZD929",
+      8840,
+      60
+    ]
+  ],
+  "conclusion": "Both disputed samples explicitly inside the Phase 1 palaeochannel merged cell in publisher's original Table S1. Published group membership PASS. Exact 2003 S2 membership and actual excavation position/raw laboratory sheets not proven.",
+  "original_2003_supplement": "HTTP 403; not acquired",
+  "dropbox_archive_verified": false,
+  "constraints": "No email, external forms, Windows writes, deletion, main branch changes."
+}
