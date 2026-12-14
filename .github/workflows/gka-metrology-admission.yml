@@ -1,0 +1,27 @@
+name: GKA offline diagnostic admission
+on:
+  pull_request:
+    paths:
+      - research/gka_metrology/**
+      - research/gka_xjtu_batch6_frozen_5min.json
+      - .github/workflows/gka-metrology-admission.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: research/gka_metrology
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Verify frozen model bytes
+        run: |
+          echo "3c5b1af0855d7d555611c3e4f011cbd74fe81cd0c677666152be0e8a7763f9ce  ../gka_xjtu_batch6_frozen_5min.json" | sha256sum -c -
+      - name: Diagnostic contract
+        run: python -m unittest -v
