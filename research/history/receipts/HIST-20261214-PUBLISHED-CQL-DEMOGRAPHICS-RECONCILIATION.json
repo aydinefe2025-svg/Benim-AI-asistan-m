@@ -1,0 +1,131 @@
+{
+  "run_id": "HIST-20261214-PUBLISHED-CQL-DEMOGRAPHICS-RECONCILIATION",
+  "source_recovery": {
+    "run_id": 49256657372,
+    "artifact": 16736362199,
+    "sha256": "a9019694a33f6ae7d18489beb8af208f79497a00c16a97555c4322014562b0a7",
+    "inventory_hash_checks": 22,
+    "crc_members": 23,
+    "old_usgs_csv_byte_equal": 11,
+    "pmc_metadata_md5_matches": 5,
+    "pdf": {
+      "key": "PMC13666055.1/sciadv.aeh0707_sm.pdf",
+      "sha256": "a9ae3234ef3ef27a7e4cab319089ab03752f6ce47e3e3922421fbc21f8bc3a3c",
+      "bytes": 8901743,
+      "pages": 75
+    },
+    "usgs_catalog_files": 12,
+    "usgs_csv": 11,
+    "usgs_xml": 1,
+    "upano_docx_xlsx_matches_previous": true,
+    "upano_raw_csv_posterior_found": false
+  },
+  "demographics": {
+    "csv_footprints": 172,
+    "pdf_TP16": {
+      "page": 46,
+      "footprints": 2,
+      "area_m2": 1,
+      "R": 32,
+      "MNI": 1,
+      "T_m2": 2,
+      "I_m2": 1
+    },
+    "pdf_total": 174,
+    "article_152_plus_22": 174,
+    "track_density_round_matches": 17,
+    "stature_matches": 4,
+    "individual_density_round_matches": 8,
+    "individual_density_print_rounding_matches": 12,
+    "robust_mismatches": [
+      "TP8",
+      "TH7",
+      "TH6",
+      "TH2",
+      "TH(-1)"
+    ],
+    "table_gender_vs_pdf": {
+      "csv": {
+        "male": 14.6,
+        "female": 13.8
+      },
+      "pdf_caption": {
+        "male": 13.8,
+        "female": 14.6
+      }
+    },
+    "bootstrap_raw_data_absent": true
+  },
+  "published_CQL": {
+    "blocks": 8,
+    "per_kind_R_Date_counts": [
+      20,
+      26,
+      20,
+      20
+    ],
+    "excluded": [
+      "USGS-1803",
+      "USGS-1804"
+    ],
+    "sequence_general_outlier_prior": 0.05,
+    "sequence_models_3_4_corrected_table_rows_within_5_years": 40,
+    "all_models_3_4_deposition_sequence_rows_within_5_years": 79,
+    "total": 80,
+    "exception": {
+      "model": 3,
+      "kind": "deposition",
+      "id": "USGS-1810",
+      "age_diff_years": 7.6683499999999185
+    },
+    "model2_printed_code_includes_old_pollen": [
+      "CAMS-190359A",
+      "CAMS-190358A",
+      "CAMS-190357A"
+    ],
+    "model2_method_prose_says_not_included": true,
+    "source_method_confirms_HWE_addition_and_quadrature": true,
+    "three_HWE_discrepancies_unresolved": true,
+    "replay": {
+      "run_id": 49257280195,
+      "commit": "eef84f3caa80f99645b16dbe06f7ea699cbe01d9",
+      "status": "in_progress",
+      "jobs": 8,
+      "normalization": "rejoin line-wrapped USGS IDs; remove 20 unquoted prose-only Date annotations per Sequence, preserve all R_Date numerical arguments and original printed transcription; no author posterior file"
+    }
+  },
+  "dropbox": {
+    "files": [
+      {
+        "id": "id:B3_EnCW1Sx8AAAAAAAAAZA",
+        "name": "HIST-author-inputs-public-supplements.zip",
+        "bytes": 39902,
+        "sha256": "3cb21fc6558bc051da22ba9275b0bb4270e591dcc60256f38e20979f2115037c"
+      },
+      {
+        "id": "id:B3_EnCW1Sx8AAAAAAAAAZQ",
+        "name": "HIST-20261214-PMC-S3-USGS-INVENTORY.zip",
+        "bytes": 10132373,
+        "sha256": "a9019694a33f6ae7d18489beb8af208f79497a00c16a97555c4322014562b0a7"
+      },
+      {
+        "id": "id:B3_EnCW1Sx8AAAAAAAAAZg",
+        "name": "HIST-20261214-PUBLISHED-CQL-DEMOGRAPHICS-RECONCILIATION.zip",
+        "bytes": 1556104,
+        "sha256": "faa273b5416a1257e4045d3d9a3667a7a696b6c3ae919b1745617e66ea03e4f8"
+      }
+    ],
+    "full_binary_readback": 3,
+    "total_bytes": 11728379,
+    "crc_members": 53,
+    "analysis_manifest": 27
+  },
+  "repeat_byte_identical": true,
+  "open": [
+    "OxCal replay results and published horizon posterior comparisons",
+    "Three HWE arithmetic inconsistencies",
+    "Model 2 prose vs code and Model 3 deposition age discrepancy",
+    "Original Upano Cormoran input CSV/posterior",
+    "Footprint individual density and bootstrap raw records"
+  ]
+}
