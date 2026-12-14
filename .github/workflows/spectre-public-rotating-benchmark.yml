@@ -37,7 +37,10 @@ jobs:
             charm="${CHARM_ROOT:-/sxscollaboration/charm/multicore-linux-x86_64-gcc}"
             test -x "$charm/bin/charmc"
             echo "Verified Charm++ compiler: $charm/bin/charmc"
-            cmake -S /job/source -B /job/build -D CMAKE_C_COMPILER=gcc -D CMAKE_CXX_COMPILER=g++ -D CMAKE_Fortran_COMPILER=gfortran -D CMAKE_BUILD_TYPE=Release -D CHARM_ROOT="$charm" -D SPECTRE_FETCH_MISSING_DEPS=ON -D MEMORY_ALLOCATOR=SYSTEM
+            git config --global --add safe.directory /job/source
+            test "$(git -C /job/source rev-parse HEAD)" = 62aa0e300a73aca1495a6efdc352b4d378fe65a0
+            git -C /job/source ls-tree --full-tree --name-only HEAD
+            cmake -S /job/source -B /job/build -D CMAKE_C_COMPILER=gcc -D CMAKE_CXX_COMPILER=g++ -D CMAKE_Fortran_COMPILER=gfortran -D CMAKE_BUILD_TYPE=Release -D CHARM_ROOT="$charm" -D SPECTRE_FETCH_MISSING_DEPS=ON -D MEMORY_ALLOCATOR=SYSTEM -D BUILD_DOCS=OFF -D BUILD_TESTING=OFF -D USE_FORMALINE=OFF -D ENABLE_PYTHON=OFF
             cmake --build /job/build --target EvolveGhValenciaDivClean -j2
             test -x /job/build/bin/EvolveGhValenciaDivClean
             sha256sum /job/build/bin/EvolveGhValenciaDivClean
