@@ -1,0 +1,124 @@
+{
+  "goal_key": "four_equal_length_chain_convergence_and_explicit_coring_boundary_sensitivity",
+  "run": 49247189397,
+  "commit": "2e78ce6d32f88faa780d475ac539e154eb6a3092",
+  "jobs_success": 4,
+  "jobs_total": 4,
+  "source_artifacts": [
+    {
+      "id": 16704163270,
+      "sha256": "77461dc80bbf601c4cc761e886d7d5d7ad878cc589c8be5174a52244473def76"
+    },
+    {
+      "id": 16703608736,
+      "sha256": "07a3441d7063c64d1d61c4ac0610381d00a41bfc5b378fc6ef2aee273f27ff3a"
+    },
+    {
+      "id": 16731663058,
+      "sha256": "499d33e586deccba796221cde166e26eb8f1e1fa5f80ff3535aca32bafd49a05"
+    },
+    {
+      "id": 16732966106,
+      "sha256": "203218a80784610375c7dcf8ff3c25e674165aef8b9b6d66363bf42888cc1120"
+    },
+    {
+      "id": 16732292253,
+      "sha256": "5bc6f33324eb6040f245576364e47d35a647a757ff60f7e092989bcd2c3acce8"
+    },
+    {
+      "id": 16732775888,
+      "sha256": "5f41cd9b9f44c927d7d0056fe62e86b54fec8bf90ece19e53a2b9e83ca3150e8"
+    }
+  ],
+  "source_hash_pass": 6,
+  "source_crc_pass": 90,
+  "new_draws": 96000,
+  "total_draws": 144000,
+  "all_saved_states_monotone_and_within_assigned_bounds": true,
+  "age_probe_max_abs_error_years": 3.637978807091713e-12,
+  "same_input_csv": true,
+  "same_target_config_per_bound": true,
+  "initial_states_and_seeds_differ": true,
+  "thresholds": {
+    "rhat_lt": 1.01,
+    "bulk_ess_ge": 400,
+    "tail_ess_ge": 400
+  },
+  "diagnostics": {
+    "-76": {
+      "chains": 4,
+      "draws": 96000,
+      "depth_pass": 599,
+      "parameter_pass": 123,
+      "depth_max_rhat": 1.00183065743,
+      "depth_min_bulk": 1275.32614496,
+      "depth_min_tail": 4732.63050304,
+      "parameter_max_rhat": 1.00212213535,
+      "parameter_min_bulk": 1280.45911482,
+      "parameter_min_tail": 4361.21640307
+    },
+    "-67": {
+      "chains": 2,
+      "draws": 48000,
+      "depth_pass": 599,
+      "parameter_pass": 123,
+      "depth_max_rhat": 1.00345129017,
+      "depth_min_bulk": 755.837887535,
+      "depth_min_tail": 2712.00344313,
+      "parameter_max_rhat": 1.0035025373,
+      "parameter_min_bulk": 759.20208322,
+      "parameter_min_tail": 2046.07847398
+    }
+  },
+  "diagnostic_pass_total": 1444,
+  "arviz_reference": {
+    "version": "1.1.0",
+    "coordinates": 16,
+    "max_abs_difference": 3.7785866879858077e-8,
+    "full_repeat": false
+  },
+  "boundary_sensitivity": {
+    "probe_max_median_change_years": 13.34780349999994,
+    "depth_cm": 145,
+    "surface_younger_than_coring_baseline": 57159,
+    "surface_younger_than_coring_cutoff": 0,
+    "new_seed_matched_warnings_baseline": 60990,
+    "new_seed_matched_warnings_cutoff": 1257464,
+    "warning_ratio": 20.61754385964912,
+    "scope": "Alternative prior, not original author input. Higher rejected/proposal warning count does not establish invalid saved states."
+  },
+  "white_sands": {
+    "source_doi": "10.5066/P13W7HTM",
+    "table7_factor_identity_matches": 4,
+    "table8_center_matches": 1,
+    "direct_raw_pollen_id_and_age_matches": 2,
+    "central_deltas_F14C": [
+      0,
+      -0.004817219,
+      0.002320222,
+      -0.001060699
+    ],
+    "implied_correlation_for_reported_sigma": [
+      -8.63087989426014e-8,
+      0.15024769408717348,
+      0.3980949104771704,
+      0.35526681296106394
+    ],
+    "note": "Covariance cannot change the central sum; same R reused in H=P-R implies exact cancellation. Original calculation file missing; three central discrepancies remain."
+  },
+  "archive": {
+    "name": "HIST-20261214-FOUR-CHAIN-BOUNDARY-RECONCILIATION.zip",
+    "bytes": 76832,
+    "sha256": "31845b6fed3eb444eff33010c595f02047cb1f5a9c5f84131dbbd6daf2f909fd",
+    "members": 18,
+    "manifest": 17,
+    "result_sha256": "8b11cb78543d7aab3dc9d4521285dbf880b396e4ee2c9f49cffa764d22539cc0",
+    "dropbox_verified": false
+  },
+  "limitations": [
+    "Reconstructed models only; original Cormoran CSV/posterior and author CQL missing.",
+    "-67 has two equal chains, not four; full diagnostic calculation once, independent selected ArviZ references.",
+    "Kalambo/Kuk raw laboratory records not newly obtained.",
+    "No new email, Windows writes, deletion, main branch or automation changes."
+  ]
+}
