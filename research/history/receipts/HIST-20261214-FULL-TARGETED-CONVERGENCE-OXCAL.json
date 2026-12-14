@@ -1,0 +1,140 @@
+{
+  "run_id": "HIST-20261214-FULL-TARGETED-CONVERGENCE-OXCAL",
+  "topic_key": "research.history/dating",
+  "goal_key": "full_targeted_convergence_and_individual_oxcal_reproduction",
+  "prior_partial_receipt": "060cfe8788d7408c689f2efc7379d29f4c9e96c3",
+  "upano": {
+    "run_id": 49181249315,
+    "artifacts": [
+      16704163270,
+      16703608736
+    ],
+    "jobs_success": 2,
+    "iterations": 169125000,
+    "draws": 48000,
+    "depth_pass": 599,
+    "depth_total": 599,
+    "parameter_pass": 123,
+    "parameter_total": 123,
+    "depth_max_rhat": 1.0025195198872114,
+    "depth_min_bulk_ess": 602.6269184183496,
+    "depth_min_tail_ess": 2098.649429430655,
+    "parameter_max_rhat": 1.002400406873134,
+    "parameter_min_bulk_ess": 589.1639612976155,
+    "parameter_min_tail_ess": 1985.9925687481639,
+    "thresholds": {
+      "rhat": 1.01,
+      "bulk_ess": 400,
+      "tail_ess": 400
+    },
+    "arviz_1_1_0_crosscheck_points": 14,
+    "probe_max_error": 4.092726157978177e-12,
+    "drift_z": [
+      1.02,
+      1.72
+    ],
+    "calibration_limit_warnings": [
+      30618,
+      30936
+    ],
+    "original_input": false
+  },
+  "white_sands": {
+    "run_id": 49181305910,
+    "artifact": 16704427189,
+    "engine": "OxCal 4.4.4 / IntCal20",
+    "calibration_envelope_tolerance_years": 25,
+    "constant_match": 22,
+    "variable_published_match": 22,
+    "variable_direct_sum_match": 18,
+    "total": 22,
+    "constant_max_error": 18,
+    "variable_published_max_error": 25,
+    "variable_direct_sum_max_error": 591,
+    "direct_sum_three_endpoint_errors": {
+      "USGS-2074": 591,
+      "USGS-2075": 324.5,
+      "USGS-2076": 212.5
+    },
+    "direct_sum_fourth_endpoint_error": {
+      "USGS-2073": 25.5
+    },
+    "order_test": {
+      "ordered_pairs_each": 215,
+      "total": 645,
+      "mass_lt_0_01": [
+        1,
+        11,
+        11
+      ],
+      "zero_support_pairs_each_variable": 1,
+      "zero_pair": [
+        "USGS-1803",
+        "USGS-2068"
+      ],
+      "gap_years": [
+        75,
+        80
+      ],
+      "minimum_pairwise_relaxation": "merge adjacent elevation groups 8 and 9 (zero based); not sufficient proof of global feasibility or stratigraphic validity"
+    },
+    "sequence": {
+      "constant_nonempty": 24,
+      "variable_published_nonempty": 0,
+      "variable_direct_sum_nonempty": 0,
+      "constant_low_agreement": true
+    },
+    "next_existing_run": {
+      "id": 49233568890,
+      "head_sha": "614327a17fb986c0191b1a77949eebfb2725f09a",
+      "status": "in_progress",
+      "duplicate_not_created": true
+    }
+  },
+  "dropbox": {
+    "folder": "/CANO_KALICI_KUTUPHANE/04_Tarih",
+    "files": [
+      {
+        "name": "Cormoran-targeted-20261219.zip",
+        "id": "id:B3_EnCW1Sx8AAAAAAAAAWw",
+        "sha256": "77461dc80bbf601c4cc761e886d7d5d7ad878cc589c8be5174a52244473def76"
+      },
+      {
+        "name": "Cormoran-targeted-20261220.zip",
+        "id": "id:B3_EnCW1Sx8AAAAAAAAAXA",
+        "sha256": "07a3441d7063c64d1d61c4ac0610381d00a41bfc5b378fc6ef2aee273f27ff3a"
+      },
+      {
+        "name": "White-Sands-OxCal-candidates.zip",
+        "id": "id:B3_EnCW1Sx8AAAAAAAAAXw",
+        "sha256": "84f15592d61e7b99630b42bd919b5d96b9572c6e03cb1ebf164f92bf0d222a73"
+      },
+      {
+        "name": "targeted_depth_diagnostics.csv",
+        "id": "id:B3_EnCW1Sx8AAAAAAAAAXQ",
+        "sha256": "b87edd79e72ceb7a08f5063bd0713972f92ca242d41e2e6184545eb0c9303028"
+      },
+      {
+        "name": "targeted_parameter_diagnostics.csv",
+        "id": "id:B3_EnCW1Sx8AAAAAAAAAXg",
+        "sha256": "fc0f4e7d6001a1d27749cb0e3038c074909a45f5c4fed0868bd456627522d571"
+      }
+    ],
+    "full_binary_readback": true,
+    "byte_equal": 5,
+    "total_bytes": 24040466,
+    "zip_crc": true
+  },
+  "local_bundle": {
+    "name": "HIST-20261214-FULL-TARGETED-CONVERGENCE-OXCAL.zip",
+    "bytes": 24004653,
+    "sha256": "4fc03d7e9c21d520ed9e9da59bce6e535f0699c1dd3fb0a74db0fbf0a6dc9955",
+    "manifest_verified": 12,
+    "dropbox_uploaded_as_bundle": false
+  },
+  "open": [
+    "Original Cormoran model CSV and author posterior absent; calibration warnings remain",
+    "White Sands original CQL absent, HWE three discrepancies unexplained; candidate sequence acceptance not met",
+    "Existing OxCal ordering sensitivity output pending"
+  ]
+}
