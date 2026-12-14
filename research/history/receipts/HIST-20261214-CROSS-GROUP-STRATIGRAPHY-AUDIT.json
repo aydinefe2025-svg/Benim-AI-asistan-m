@@ -1,0 +1,103 @@
+{
+  "goal_key": "validate_cross_group_posterior_compatibility_and_independent_Kalambo_method_limit",
+  "white_sands": {
+    "run": 49241296731,
+    "success_jobs": 6,
+    "total_jobs": 6,
+    "original_archives": [
+      16730305113,
+      16729687507,
+      16729004923,
+      16728698059,
+      16728698011,
+      16728598544
+    ],
+    "supplement_inventory_run": 49242464239,
+    "supplement_inventory_artifact": 16730420411,
+    "source_sha256": "3cb21fc6558bc051da22ba9275b0bb4270e591dcc60256f38e20979f2115037c",
+    "source_xml_sha256": "7e0923f1fa2b16834ed724e92cd96c61852dd9491ea9551166fb832a8f42ac47",
+    "source_inventory": "White Sands article XML acquired; supplement ZIP timeout and OA 404; Upano XML/ZIP timeout, OA 404. Original CQL/CSV/posterior not acquired.",
+    "archives_sha_matches": 7,
+    "crc_members": 68,
+    "shared_elevations_m": [
+      1197.277475,
+      1197.300025,
+      1197.356025
+    ],
+    "cross_group_pairs_per_correction": 6,
+    "total_comparisons": 12,
+    "zero_overlap_pairs_per_correction": 4,
+    "largest_median_difference_years": 1344,
+    "example": {
+      "ids": [
+        "USGS-1803",
+        "USGS-2069"
+      ],
+      "elevation_m": 1197.356025,
+      "published_median_delta_years": 1343,
+      "direct_sum_median_delta_years": 1344,
+      "published_independent_difference_95_interval_years": [
+        915,
+        1715
+      ],
+      "direct_sum_independent_difference_95_interval_years": [
+        900,
+        1715
+      ]
+    },
+    "dip_sensitivity": {
+      "elevation_difference_m": 0.1032,
+      "source_dip_degrees": [
+        1,
+        2
+      ],
+      "horizontal_separation_for_equal_projected_level_m": [
+        5.912324040295248,
+        2.9552613387973277
+      ],
+      "trench_length_m": 25,
+      "assumption": "Unverified planar projection; sample coordinates/elevation reference absent; not an actual correction."
+    },
+    "scope": "Independent marginal distributions from separately fitted code groups; equal reported elevation does not establish coeval deposition; rounded output 5-year grid."
+  },
+  "kalambo": {
+    "source": "https://doi.org/10.1016/j.radmeas.2022.106810",
+    "year": 2022,
+    "table": 4,
+    "comparisons": 6,
+    "KB7_reference_uncorrected_TT_OSL_Gy": [
+      511,
+      22
+    ],
+    "KB7_vsl_A_Gy": [
+      100,
+      27
+    ],
+    "KB7_vsl_B_Gy": [
+      40,
+      8
+    ],
+    "KB7_vsl_B_ratio": 0.07827788649706457,
+    "KB7_vsl_B_relative_difference_pct": -92.17221135029354,
+    "scope": "Published method sensitivity for 2015 C North samples; not 2023 BLB wood chronology, not raw laboratory signal; PDF text layer read, raster screenshot failed."
+  },
+  "repeated_calculations_byte_identical": true,
+  "archive": {
+    "name": "HIST-20261214-CROSS-GROUP-STRATIGRAPHY-AUDIT.zip",
+    "bytes": 479429,
+    "sha256": "bb787db4e9031304f98369ed9db1e6218d5771e4db2df335015d732afa577231",
+    "crc_members": 13,
+    "manifest_members": 12,
+    "white_script_sha256": "f5a5ed273f27a9d9c3a5f6dcda7a32847a4736a9617383e09fc217f95c55f0a8",
+    "white_result_sha256": "3bd19a6a86e907784f77eeb47a4e39b71a2995a9597532a2e7df1dd9607e88bc",
+    "kalambo_script_sha256": "51a7f18e255a52c420b65e23727bad055636c680f92ac9a2cb8277af774750d3",
+    "kalambo_result_sha256": "4c9390ee626483410bb87ee606a533bb7e670b113e70b3860055fa7c99eb3216",
+    "dropbox_verified": false
+  },
+  "limitations": [
+    "White Sands original CQL, supplement and three HWE differences open; no common chronology accepted",
+    "Upano author inputs and calibration warnings open",
+    "Kalambo/Kuk original lab records open",
+    "No new email, Windows writes, deletion, main branch or automation changes"
+  ]
+}
