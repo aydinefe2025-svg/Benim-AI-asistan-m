@@ -1,0 +1,67 @@
+{
+  "decision": "Original 2003 published supplementary-data acquisition and four R_Combine numerical reconstruction PASS; final original-model membership resolved; raw lab worksheet and exact excavation coordinates not acquired; exact OxCal3.5 six other S2 phase/sequence/interval outputs not replicated.",
+  "source": {
+    "capture": "https://web.archive.org/web/20041103003330id_/http://www.sciencemag.org/cgi/data/1085255/DC1/1",
+    "artifact": 16817760574,
+    "sha256": "1c3e106b431976308968575775f59aebfaf3710a4d34301d2c72f8323712e1b8",
+    "pdf_bytes": 234814,
+    "pdf_sha256": "31abfb23b0b0b83eeeb8e2e5990c68a0546f49e2ea04807f2eaa522a896eac35",
+    "pages": 7,
+    "original_source_landing_archive": 16817720588,
+    "other_2004_supplements": 3
+  },
+  "crosscheck": {
+    "unique": 36,
+    "matched": 34,
+    "duplicate": "ANU-1311",
+    "differences": [
+      [
+        "ANU-1455A",
+        7410,
+        7400,
+        470
+      ],
+      [
+        "ANU-1455B",
+        7380,
+        7400,
+        120
+      ]
+    ]
+  },
+  "model": {
+    "organic": [
+      "ANU-11070",
+      "ANU-11072",
+      "OZD928",
+      "OZD929"
+    ],
+    "grey_base": [
+      "ANU-11071",
+      "ANU-11182"
+    ],
+    "R_Combine_rounded_match": 4,
+    "checks_per_group": 3,
+    "original_phase1_95_4": [
+      9910,
+      10220
+    ],
+    "independent_IntCal98_equal_tail": [
+      9925,
+      10206
+    ],
+    "mass_original_interval": 0.9958404138442432,
+    "curve_blob": "f298b29f4744f20d781686ce8c5d5b5b9b28ed50",
+    "numeric_receipt": "fe7f2de7f746576d045e2782c1b4c4b987fc693d"
+  },
+  "package": {
+    "name": "HIST-20261215-KUK-ORIGINAL-S1-S2-VERIFIED.zip",
+    "bytes": 877444,
+    "sha256": "941da330ec2f78945fe27ab5dac582184e1ab718fc2a1a7dae33e6f8ec5ab6a2",
+    "crc": 9,
+    "manifest": 8,
+    "repeat_byte_identical": true,
+    "dropbox_verified": false
+  },
+  "constraints": "No email, outside forms, Windows writes or main branch change."
+}
