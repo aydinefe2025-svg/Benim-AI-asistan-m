@@ -1,0 +1,50 @@
+name: Kuk original supplement download
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: [.github/workflows/history-kuk-original-supplement-download-20261215.yml]
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Retrieve exact archived supplement and 2004 public tables
+        run: |
+          mkdir -p output
+          python - <<'PY'
+          import urllib.request as u, urllib.parse as q, json,pathlib as P,hashlib,concurrent.futures as cf
+          p=P.Path('output')
+          orig='http://www.sciencemag.org/cgi/data/1085255/DC1/1'
+          base='https://web.archive.org/web/'
+          urls={'science_original':base+'20041214011718id_/'+orig,'science_replay':base+'20041214011718/'+orig}
+          for i in range(1,4): urls['antiquity_s'+str(i)]='https://static.cambridge.org/content/id/urn:cambridge.org:id:article:S0003598X00113481/resource/name/S0003598X00113481sup00'+str(i)+'.pdf'
+          def get(url):
+              with u.urlopen(u.Request(url,headers={'User-Agent':'Academic reproducibility audit'}),timeout=25) as r:
+                  b=r.read(30000001)
+                  assert len(b)<=30000000
+                  return b,r.geturl()
+          def task(item):
+              name,url=item
+              try:
+                  b,final=get(url); ext='.pdf' if b.startswith(b'%PDF-') else '.response'
+                  (p/(name+ext)).write_bytes(b)
+                  return {'name':name,'url':url,'final_url':final,'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest(),'pdf':ext=='.pdf'}
+              except Exception as e: return {'name':name,'url':url,'error':str(e)}
+          with cf.ThreadPoolExecutor(max_workers=5) as ex: rec=list(ex.map(task,urls.items()))
+          try:
+              b,_=get('https://archive.org/wayback/available?'+q.urlencode({'url':orig,'timestamp':'20050101'})); (p/'availability.json').write_bytes(b)
+              a=json.loads(b).get('archived_snapshots',{}).get('closest',{})
+              if a.get('available') and a.get('url') and not any(x.get('pdf') and x['name'].startswith('science') for x in rec):
+                  rec.append(task(('science_closest',a['url'].replace('http://web.archive.org/','https://web.archive.org/'))))
+          except Exception as e: rec.append({'availability_error':str(e)})
+          (p/'receipt.json').write_text(json.dumps(rec,indent=2));print(json.dumps(rec,indent=2))
+          PY
+          for f in output/*.pdf; do [ -f "$f" ] || continue; pdftotext -layout "$f" "${f%.pdf}.txt" || true; done
+          grep -inE '11071|11182|11070|11072|OZD.?928|OZD.?929|Table S1|Table S2' output/*.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kuk-original-supplement-attempt
+          path: output/
