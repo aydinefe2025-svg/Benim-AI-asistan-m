@@ -1,0 +1,87 @@
+name: History White Sands pinned deposition replay
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: [.github/workflows/history-white-deposition-pinned-replay-20261214.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: white-targeted-deposition-model4-interpolation5-20261214
+          run-id: 49259537280
+          github-token: ${{ github.token }}
+          path: source
+      - name: Pin recovered CQL and acquire one official engine
+        shell: bash
+        run: |
+          mkdir -p output
+          echo 'b6bc4901c4bba56fffa1ea78c5f46625b0e1fe0ee4bdbec43d2421d44755b0d2  source/normalized-original.oxcal' | sha256sum -c -
+          echo 'dafb948691f59a184690145999ab08d8bfd4ef9ef50b441f313931c0eb939cd3  source/published.oxcal' | sha256sum -c -
+          curl -fsSL --connect-timeout 25 --retry 2 --max-time 120 https://c14.arch.ox.ac.uk/OxCalDistribution.zip -o oxcal.zip
+          echo '6fe4b6016ddd13e09bb90296095ea995dc4429d8ca7d0b20545200821bfd0687  oxcal.zip' | sha256sum -c -
+          unzip -q oxcal.zip -d engine
+          find engine -type f -name OxCalLinux -print > output/executables.txt
+          test "$(wc -l < output/executables.txt)" -eq 1
+          cp source/normalized-original.oxcal output/
+          cp source/source_hashes.txt output/
+      - name: Construct three explicitly distinct candidates
+        shell: bash
+        run: |
+          python - <<'PY'
+          import pathlib,re,json
+          p=pathlib.Path('output');base=pathlib.Path('source/published.oxcal').read_text()
+          assert 'P_Sequence("WHSA Extended Locality 2",1,5,U(-2,2))' in base
+          models={'replicate5':base,'interpolation10':base.replace('1,5,U(-2,2)','1,10,U(-2,2)'),'direct_sum5':base}
+          changes=[]
+          for name,a,s in [('USGS-2074',18830,220),('USGS-2075',19300,240),('USGS-2076',19520,250)]:
+              pattern=r'R_Date\("'+name+r'",\s*\d+,\s*\d+\)'
+              models['direct_sum5'],n=re.subn(pattern,f'R_Date("{name}",{a},{s})',models['direct_sum5'])
+              assert n==1;changes.append([name,a,s])
+          assert len(set(models.values()))==3
+          for name,text in models.items():
+              assert len(re.findall(r'\bR_Date\(',text))==20 and len(re.findall(r'\bDate\(',text))==22
+              (p/(name+'.oxcal')).write_text(text)
+          (p/'variants.json').write_text(json.dumps({'source_artifact':16739265543,'source_run':49259537280,'direct_sum_changes':changes,'scope':'Independent repeats and sensitivity only. No exact 500-grid author replay.'},indent=2))
+          PY
+      - name: Execute each model using the shared engine and audit output
+        shell: bash
+        run: |
+          exe="$(realpath "$(cat output/executables.txt)")"
+          chmod u+x "$exe"
+          output="$GITHUB_WORKSPACE/output"
+          cd "$(dirname "$exe")"
+          for name in direct_sum5 replicate5 interpolation10; do
+            set +e
+            timeout 600 "$exe" "$output/$name.oxcal" > "$output/$name.log" 2>&1
+            code=$?
+            set -e
+            echo "$code" > "$output/$name.exit"
+          done
+          cd "$output"
+          python - <<'PY'
+          import re,json,pathlib
+          p=pathlib.Path('.');results={}
+          for name in ('direct_sum5','replicate5','interpolation10'):
+              spec=(p/(name+'.oxcal')).read_text();expected=set(re.findall(r'\bDate\("([^"]+)"',spec))
+              assert len(expected)==22
+              f=p/(name+'.js');s=f.read_text() if f.exists() else ''
+              labels=dict(re.findall(r'ocd\[(\d+)\]\.name="([^"]+)";',s))
+              got={labels[i] for i,a in re.findall(r'ocd\[(\d+)\]\.posterior\.prob=\[([^]]+)\]',s) if i in labels and labels[i] in expected and any(float(x)>0 for x in a.split(','))}
+              code=int((p/(name+'.exit')).read_text());log=(p/(name+'.log')).read_text()
+              results[name]={'exit_code':code,'posterior_count':len(got),'missing':sorted(expected-got),'iterations':re.findall(r'MCMC\((\d+)\)',s),'warnings':[l for l in log.splitlines() if 'Warning' in l or 'agreement' in l.lower()],'computational_pass':code==0 and got==expected}
+          (p/'posterior_gate.json').write_text(json.dumps(results,indent=2))
+          print(json.dumps(results,indent=2))
+          assert all(x['computational_pass'] for x in results.values())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: white-pinned-deposition-replay-20261214
+          path: output/
+          retention-days: 7
