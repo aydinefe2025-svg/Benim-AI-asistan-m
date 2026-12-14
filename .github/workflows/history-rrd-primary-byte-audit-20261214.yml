@@ -1,0 +1,117 @@
+name: History RRD primary byte audit
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: [.github/workflows/history-rrd-primary-byte-audit-20261214.yml]
+permissions:
+  contents: read
+jobs:
+  rrd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Download bounded original public samples and verify file content
+        shell: bash
+        run: |
+          mkdir -p output
+          python - <<'PY'
+          import urllib.request,urllib.parse,concurrent.futures as cf,pathlib,hashlib,json,struct,math,os
+          p=pathlib.Path("output")
+          rgb="https://simpan.ugm.ac.id/s/9EU8gMckNx7k037/download?"
+          ply="https://simpan.ugm.ac.id/s/TanB8sjZvyBqReS/download?"
+          jobs=[]
+          for n in (1,2,3):
+              for f in ("P8151391.jpg","registered.jpg"):
+                  jobs.append((f"Boro{n}-{f}",rgb+urllib.parse.urlencode({"path":f"/Boro_{n}","files":f}),25_000_000))
+          jobs.append(("Boro1-model.ply",ply+urllib.parse.urlencode({"path":"/Boro1","files":"model.ply"}),150_000_000))
+          def get(item):
+              name,url,limit=item;r={"name":name,"url":url};tmp=p/(name+".part")
+              try:
+                  h=hashlib.sha256();size=0
+                  with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"Academic reproducibility audit"}),timeout=40) as response,tmp.open("wb") as out:
+                      r["http_status"]=response.status;r["content_type"]=response.headers.get("Content-Type")
+                      while True:
+                          block=response.read(1024*1024)
+                          if not block:break
+                          size+=len(block)
+                          if size>limit:raise ValueError("size limit")
+                          h.update(block);out.write(block)
+                  with tmp.open("rb") as f:
+                      if name.endswith(".jpg"):assert f.read(2)==b"\xff\xd8";f.seek(-2,2);assert f.read()==b"\xff\xd9"
+                      else:
+                          assert f.readline().strip()==b"ply"
+                          header=[]
+                          while True:
+                              line=f.readline()
+                              if not line or len(header)>2000:raise ValueError("invalid PLY header")
+                              header.append(line.decode("ascii").strip())
+                              if line.strip()==b"end_header":break
+                          r["ply_header"]=header;r["data_offset"]=f.tell()
+                  tmp.rename(p/name);r.update(saved=True,bytes=size,sha256=h.hexdigest())
+              except Exception as e:r.update(saved=False,error=repr(e));tmp.unlink(missing_ok=True)
+              return r
+          with cf.ThreadPoolExecutor(max_workers=3) as pool:results=list(pool.map(get,jobs))
+          by_name={x["name"]:x for x in results}
+          cams=[x for x in results if x["name"].endswith("P8151391.jpg") and x["saved"]]
+          duplicate_groups={}
+          for c in cams:duplicate_groups.setdefault(c["sha256"],[]).append(c["name"])
+          (p/"inventory.json").write_text(json.dumps({"files":results,"camera_hash_groups":duplicate_groups,"scope":"Dataset Boro1-3, not identified with I.b.86. PLY coordinates do not establish metric scale or registration accuracy."},indent=2))
+          print((p/"inventory.json").read_text())
+          PY
+      - name: Inspect image dimensions and PLY structure
+        shell: bash
+        run: |
+          python - <<'PY'
+          import pathlib,json,struct,math
+          p=pathlib.Path("output");out={}
+          for f in p.glob("*.jpg"):
+              # Read JPEG SOF dimensions without external dependencies.
+              with f.open("rb") as s:
+                  assert s.read(2)==b"\xff\xd8"
+                  while True:
+                      b=s.read(1)
+                      if not b:raise ValueError("missing JPEG SOF")
+                      if b!=b"\xff":continue
+                      m=s.read(1)
+                      while m==b"\xff":m=s.read(1)
+                      if not m:raise ValueError("truncated marker")
+                      k=m[0]
+                      if k in (0xd8,0xd9,0x01) or 0xd0<=k<=0xd7:continue
+                      n=int.from_bytes(s.read(2),"big");d=s.read(n-2);assert len(d)==n-2
+                      if k in (0xc0,0xc1,0xc2,0xc3,0xc5,0xc6,0xc7,0xc9,0xca,0xcb,0xcd,0xce,0xcf):
+                          out[f.name]={"width":int.from_bytes(d[3:5],"big"),"height":int.from_bytes(d[1:3],"big"),"bits":d[0],"components":d[5]};break
+          for f in p.glob("*.ply"):
+              with f.open("rb") as s:
+                  assert s.readline().strip()==b"ply"
+                  fmt=None;n=None;props=[];element=None
+                  while True:
+                      row=s.readline().decode("ascii").split()
+                      if not row:raise ValueError("empty header")
+                      if row[0]=="format":fmt=row[1]
+                      if row[0]=="element":
+                          element=row[1]
+                          if element=="vertex":n=int(row[2])
+                      if row[0]=="property" and element=="vertex":props.append(row[1:])
+                      if row[0]=="end_header":break
+                  keys=[x[-1] for x in props];idx=[keys.index(k) for k in ("x","y","z")]
+                  types={"char":"b","uchar":"B","int8":"b","uint8":"B","short":"h","ushort":"H","int16":"h","uint16":"H","int":"i","uint":"I","int32":"i","uint32":"I","float":"f","float32":"f","double":"d","float64":"d"}
+                  mins=[float("inf")]*3;maxs=[-float("inf")]*3;bad=0
+                  if fmt=="ascii":rows=(s.readline().split() for _ in range(n))
+                  else:
+                      assert fmt in ("binary_little_endian","binary_big_endian")
+                      st=struct.Struct(("<" if fmt=="binary_little_endian" else ">")+"".join(types[x[0]] for x in props))
+                      rows=(st.unpack(s.read(st.size)) for _ in range(n))
+                  for row in rows:
+                      v=[float(row[i]) for i in idx]
+                      if not all(math.isfinite(x) for x in v):bad+=1;continue
+                      mins=[min(a,b) for a,b in zip(mins,v)];maxs=[max(a,b) for a,b in zip(maxs,v)]
+                  out[f.name]={"vertex_count":n,"format":fmt,"nonfinite_vertices":bad,"bounds_min":mins,"bounds_max":maxs,"coordinate_units":"not established"}
+          (p/"structure.json").write_text(json.dumps(out,indent=2));print(json.dumps(out,indent=2))
+          if not out:raise SystemExit("No original byte acquisition succeeded")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: history-rrd-primary-byte-audit
+          path: output/
+          retention-days: 7
