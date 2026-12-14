@@ -39,7 +39,7 @@ jobs:
           import csv,math,pathlib,itertools,os
           out=pathlib.Path("output")
           tag=os.environ['CORRECTION']; prefix=os.environ['SAMPLE_GROUP']
-          rows=list(csv.DictReader((out/'white-8.csv').open()))
+          rows=list(csv.DictReader((out/'white-8.csv').open(encoding='utf-8-sig',newline='')))
           assert len(rows)==22
           selected=[r for r in rows if r['Sample_ID'].split('.')[0]==prefix]
           assert len(selected)=={'20WHSA1-18':11,'22WHSA1-15':7,'22WHSA1-18':4}[prefix]
