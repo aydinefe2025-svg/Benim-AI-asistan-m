@@ -1,0 +1,96 @@
+{
+  "goal_key": "complete_targeted_cormoran_all_depth_parameter_diagnostics_and_localize_oxcal_order_conflict",
+  "upano": {
+    "run": 49181249315,
+    "source_artifacts": [
+      16704163270,
+      16703608736
+    ],
+    "draws": 48000,
+    "source_sha_crc": "PASS",
+    "r_probe_max_abs_years": 3.183231456205249e-12,
+    "thresholds": {
+      "rhat_strict_max": 1.01,
+      "bulk_ess_min": 400,
+      "tail_ess_min": 400,
+      "tail_probs": [
+        0.05,
+        0.95
+      ]
+    },
+    "depth": {
+      "total": 599,
+      "passed": 599,
+      "max_rhat": 1.00251951978,
+      "min_bulk": 602.626894678,
+      "min_tail": 2098.64942943
+    },
+    "parameter": {
+      "total": 123,
+      "passed": 123,
+      "max_rhat": 1.00240040687,
+      "min_bulk": 589.163961298,
+      "min_tail": 1985.99256875
+    },
+    "arviz_reference_probes": 6,
+    "parameter_replay_exact": true,
+    "full_depth_replay_twice": false,
+    "chain_count": 2,
+    "original_author_model": false,
+    "calibration_boundary_warning_unresolved": true
+  },
+  "white": {
+    "artifact": 16704427189,
+    "dates": 22,
+    "phases": 13,
+    "cross_phase_pairs_per_model": 215,
+    "total_pairs": 645,
+    "constant": {
+      "zero_pairs": 0,
+      "feasible": true
+    },
+    "variable_published": {
+      "zero_pairs": 1,
+      "gap_years": 75
+    },
+    "variable_direct_sum": {
+      "zero_pairs": 1,
+      "gap_years": 80
+    },
+    "sole_zero_pair": [
+      "USGS-1803",
+      "USGS-2068"
+    ],
+    "minimum_single_omission_sensitivity_sets": [
+      [
+        "USGS-1803"
+      ],
+      [
+        "USGS-2068"
+      ]
+    ],
+    "replay_exact": true,
+    "scope": "rounded exported likelihood grid; no sample deletion or stratigraphic inference",
+    "new_sensitivity": {
+      "commit": "614327a17fb986c0191b1a77949eebfb2725f09a",
+      "run": 49233568890,
+      "status_at_check": "in_progress",
+      "models": 6,
+      "scientific_acceptance": false
+    }
+  },
+  "archive": {
+    "name": "HIST-20261214-FULL-CONVERGENCE-ORDER-AUDIT.zip",
+    "bytes": 21884,
+    "sha256": "97e577d5e27f3fae9cbc636777fcfd20b38dc9710b21606c0f8a53412b430f3b",
+    "crc_members": 8,
+    "manifest_members": 7,
+    "dropbox_verified": false
+  },
+  "limitations": [
+    "Two-chain candidate convergence only; author inputs absent",
+    "White Sands original CQL and three HWE anomalies open",
+    "Kalambo/Kuk original lab records not newly obtained",
+    "No email sent or source data deleted; production main and automations unchanged"
+  ]
+}
