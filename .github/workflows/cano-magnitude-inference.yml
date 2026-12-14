@@ -26,9 +26,9 @@ jobs:
             sleep 3
           done
           docker exec cano-mag-model magnitude models pull --help
-          docker exec cano-mag-model magnitude models pull LiquidAI/d1-2B-GGUF:Q4_K_M --drafter none
+          docker exec cano-mag-model magnitude models pull ggml-org/Qwen3.5-4B-GGUF:Q4_K_M --drafter none
           docker exec cano-mag-model magnitude models list
-          docker exec cano-mag-model magnitude models load LiquidAI/d1-2B-GGUF:Q4_K_M
+          docker exec cano-mag-model magnitude models load ggml-org/Qwen3.5-4B-GGUF:Q4_K_M
           python - <<'PY'
           import json, os, urllib.request
           base = "http://127.0.0.1:10100/inference/v1"
@@ -39,9 +39,9 @@ jobs:
                   return json.load(response)
           models = call("/models")["data"]
           assert models, "no model found"
-          model = next((m["id"] for m in models if "d1-2B" in m["id"]), None)
+          model = next((m["id"] for m in models if "qwen3.5-4b" in m["id"].lower()), None)
           assert model, "requested model missing"
-          response = call("/chat/completions", {"model": model, "messages":[{"role":"user","content":"Classify the sentiment of this sentence as positive or negative: I love this project."}], "max_tokens":64,"temperature":0,"stream":False})
+          response = call("/chat/completions", {"model": model, "messages":[{"role":"user","content":"Reply in one short sentence: What is two plus two?"}], "max_tokens":64,"temperature":0,"stream":False})
           answer = response["choices"][0]["message"]["content"]
           assert isinstance(answer, str) and answer.strip(), "empty model output"
           print("REAL_MAGNITUDE_INFERENCE_OK", model, "answer_chars", len(answer))
