@@ -1,0 +1,38 @@
+name: J0740 bounded t96 joint regional projection
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-t96-joint-regional.yml','research/j0740/t96_joint_regional.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate exact discrete Jacobians and compact symmetric basis
+        run: |
+          python3 -m pip install numpy scipy h5py
+          python3 research/j0740/t96_joint_regional.py --preflight
+      - name: Recover only immutable t96 checkpoint source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15293720891/zip > source.zip
+          echo '482200d5266ce8375afde6a71497f54f0272fae5afbdf864f3ad4e4909348670  source.zip' > evidence/source.sha256
+          sha256sum -c evidence/source.sha256
+      - name: Solve and verify candidate against every regional component
+        run: python3 research/j0740/t96_joint_regional.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: t96-joint-regional
+          path: evidence/
+          if-no-files-found: warn
