@@ -1,0 +1,31 @@
+name: CANO Magnitude API smoke
+on:
+  push:
+    branches: [cano/integration-five-smoke-20261214]
+    paths: ['.github/workflows/cano-magnitude-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  magnitude:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Start official Magnitude image and check local API
+        shell: bash
+        run: |
+          set -euo pipefail
+          key="$(openssl rand -hex 24)"
+          echo "::add-mask::$key"
+          docker pull magnitudedev/magnitude:latest
+          docker image inspect magnitudedev/magnitude:latest --format '{{json .RepoDigests}}'
+          docker run -d --name cano-magnitude-smoke --rm -p 127.0.0.1:10100:10100 -e MAGNITUDE_NETWORK_KEY="$key" magnitudedev/magnitude:latest
+          trap 'docker stop cano-magnitude-smoke >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --silent --show-error --fail --max-time 5 -H "Authorization: Bearer $key" http://127.0.0.1:10100/inference/v1/models > "$RUNNER_TEMP/models.json"; then
+              python -c 'import json,sys; d=json.load(open(sys.argv[1])); assert isinstance(d.get("data"),list); print("MAGNITUDE_API_OK; model count",len(d["data"]))' "$RUNNER_TEMP/models.json"
+              exit 0
+            fi
+            sleep 3
+          done
+          docker logs --tail 40 cano-magnitude-smoke
+          exit 1
