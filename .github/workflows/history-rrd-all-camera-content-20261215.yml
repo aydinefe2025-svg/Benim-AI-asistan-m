@@ -1,0 +1,71 @@
+name: History RRD all camera content
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: [.github/workflows/history-rrd-all-camera-content-20261215.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: rrd-camera-case-final-20261215
+          run-id: 49405117644
+          github-token: ${{ github.token }}
+          path: previous
+      - name: Acquire all remaining original cameras and depth images
+        shell: bash
+        run: |
+          mkdir -p output
+          cat > output/acquire.py <<'PY'
+          import urllib.request, urllib.parse, concurrent.futures as cf, pathlib, hashlib, json, shutil, time
+          p=pathlib.Path("output"); prev=pathlib.Path("previous")
+          base="https://simpan.ugm.ac.id/s/9EU8gMckNx7k037"
+          import re
+          def digest(b):return hashlib.sha256(b).hexdigest()
+          def request(u,limit=20_000_000):
+              with urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"Academic reproducibility audit"}),timeout=40) as r:b=r.read(limit+1)
+              if not 0<len(b)<=limit:raise ValueError("size limit")
+              return b
+          def work(i):
+              r={"folder":i}
+              try:
+                  names="P8151391 P8151391 P8151391 P8151412 P8151412 P8151430 P8151430 P8151442 P8151464 P8151474 P8151484 P8151484 P8151491 P8151491 P8151501 P8180003 P8151557 P8151547 P8180018 P8180030 P8180046 P8180068 P8180068 P8180068 P8180092 P8180092 P8180115 P8180157 P8180157 P8180204".split()
+                  assert len(names)==30 and len(set(names))==20
+                  name=names[i-1]+".JPG";r["camera_name"]=name
+                  for kind,f in [("camera",name),("depth","registered.jpg")]:
+                      try:
+                          target=p/f"Boro{i}-{kind}.jpg"
+                          if kind=="camera" and i<=3:
+                              b=(prev/f"Boro{i}-P8151391.JPG").read_bytes()
+                              assert digest(b)=="faaf697cee0d195040063fa20769428960c6261e742c76534412ef69e4c3fff9"
+                          else:
+                              b=request(base+"/download?"+urllib.parse.urlencode({"path":f"/Boro_{i}","files":f}))
+                          assert b[:2]==b"\xff\xd8" and b[-2:]==b"\xff\xd9"
+                          target.write_bytes(b)
+                          r[kind]={"saved":True,"file":target.name,"bytes":len(b),"sha256":digest(b)}
+                      except Exception as e:r[kind]={"saved":False,"error":repr(e)}
+              except Exception as e:r["listing_error"]=repr(e)
+              return r
+          with cf.ThreadPoolExecutor(max_workers=6) as pool:rows=list(pool.map(work,range(1,31)))
+          ref=(prev/"panel-reference.pdf").read_bytes()
+          assert digest(ref)=="16e6ace481736b23e63a021021e6e0ab3d5048918d18b963e2fcc3a21eed527a"
+          (p/"panel-reference.pdf").write_bytes(ref)
+          groups={}
+          for r in rows:
+              if r.get("camera",{}).get("saved"):groups.setdefault(r["camera"]["sha256"],[]).append(r["folder"])
+          result={"folders":rows,"camera_hash_groups":groups,"camera_count":sum(len(v) for v in groups.values()),"depth_count":sum(r.get("depth",{}).get("saved",False) for r in rows)}
+          (p/"inventory.json").write_text(json.dumps(result,indent=2));print(json.dumps(result,indent=2))
+          PY
+          python output/acquire.py
+          python -c 'import json; r=json.load(open("output/inventory.json")); assert r["camera_count"]==30 and r["depth_count"]==30'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rrd-all-camera-content-20261215
+          path: output/
+          retention-days: 7
