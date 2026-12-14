@@ -1,0 +1,148 @@
+name: History White Sands deposition grid and HWE sensitivity
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: [.github/workflows/history-white-deposition-grid-and-hwe-20261214.yml]
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - {kind: deposition, model: 3, variant: interpolation5, seconds: 900}
+          - {kind: deposition, model: 4, variant: interpolation50, seconds: 900}
+          - {kind: deposition, model: 1, variant: interpolation5, seconds: 900}
+          - {kind: deposition, model: 2, variant: interpolation5, seconds: 900}
+          - {kind: deposition, model: 4, variant: direct_sum, seconds: 900}
+          - {kind: deposition, model: 4, variant: group_extra_sigma, seconds: 900}
+    env:
+      KIND: ${{ matrix.kind }}
+      MODEL: ${{ matrix.model }}
+      VARIANT: ${{ matrix.variant }}
+      SECONDS_LIMIT: ${{ matrix.seconds }}
+    steps:
+      - name: Acquire and pin the actual published supplement and engine
+        shell: bash
+        run: |
+          mkdir -p output
+          # Retry alternate official S3 endpoint, with the identical published SHA gate.
+          if ! curl -fsSL --connect-timeout 15 --max-time 90 https://pmc-oa-opendata.s3.amazonaws.com/PMC13666055.1/sciadv.aeh0707_sm.pdf -o supplement.pdf; then
+            curl -fsSL --connect-timeout 15 --retry 1 --max-time 90 https://s3.amazonaws.com/pmc-oa-opendata/PMC13666055.1/sciadv.aeh0707_sm.pdf -o supplement.pdf
+          fi
+          echo 'a9ae3234ef3ef27a7e4cab319089ab03752f6ce47e3e3922421fbc21f8bc3a3c  supplement.pdf' | sha256sum -c -
+          curl -fsSL --retry 2 --max-time 90 https://c14.arch.ox.ac.uk/OxCalDistribution.zip -o oxcal.zip
+          echo '6fe4b6016ddd13e09bb90296095ea995dc4429d8ca7d0b20545200821bfd0687  oxcal.zip' | sha256sum -c -
+          unzip -q oxcal.zip -d engine
+          command -v pdftotext >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y poppler-utils)
+          pdftotext -layout supplement.pdf supplement.txt
+          sha256sum supplement.pdf oxcal.zip > output/source_hashes.txt
+          find engine -type f -name OxCalLinux -print > output/executables.txt
+          test "$(wc -l < output/executables.txt)" -eq 1
+      - name: Extract eight printed CQL blocks and preserve exact numeric arguments
+        shell: bash
+        run: |
+          python - <<'PY'
+          import pathlib,re,os,json
+          s=pathlib.Path("supplement.txt").read_text()
+          out=pathlib.Path("output");blocks=[]
+          for m in re.finditer(r"(?m)^\s*Plot\(\)\s*\{",s):
+              j=m.end();n=1
+              while n:
+                  n+=(s[j]=='{')-(s[j]=='}');j+=1
+              raw=s[m.start():j+1].strip()
+              blocks.append(re.sub(r'USGS-\s+','USGS-',raw))
+          assert len(blocks)==8
+          model=int(os.environ["MODEL"]);kind=os.environ["KIND"]
+          code=blocks[model-1+(4 if kind=="sequence" else 0)]
+          expected=26 if model==2 else 20
+          dates=re.findall(r'R_Date\("([^"\n]+)"\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\)',code)
+          assert len(dates)==expected and len({x[0] for x in dates})==expected
+          assert not ({'USGS-1803','USGS-1804'} & {x[0] for x in dates})
+          assert len(re.findall(r'\bDate\(',code))==(20 if kind=="sequence" else 22)
+          if kind=="sequence":assert code.count('Outlier("General",0.05)')==expected
+          # The PDF includes unquoted explanatory arguments, e.g. Date("TH1",Track Horizon 1).
+          # Preserve the printed code, then explicitly normalize only those prose annotations
+          # to Date("TH1"). No changes to dates, priors, sample groups, z, or boundaries.
+          normalized=re.sub(r'(\bDate\("[^"]+")\s*,\s*Track\s+(?:Horizon|Package)\s+(?:minus\s+)?\d+\s*\)',r'\1)',code)
+          assert re.findall(r'R_Date\("([^"\n]+)"\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\)',normalized)==dates
+          variant=os.environ["VARIANT"]; changes=[]
+          base_normalized=normalized
+          if variant.startswith("interpolation"):
+              val=int(variant.removeprefix("interpolation"))
+              normalized,n=re.subn(r'(P_Sequence\("[^"]+",1,)5e\+2(,U\(-2,2\)\))',lambda m:m[1]+str(val)+m[2],normalized)
+              assert n==1
+              changes.append({"interpolation_only":val,"original":500,"scope":"sensitivity; not exact replay"})
+          elif variant=="direct_sum":
+              # Source Table S8 direct-sum values, rounded to nearest 10 BP as printed CQL.
+              replacements={"USGS-2074":(18830,220),"USGS-2075":(19300,240),"USGS-2076":(19520,250)}
+              for name,(a,e) in replacements.items():
+                  normalized,n=re.subn(r'R_Date\("'+name+r'",\s*\d+,\s*\d+\)',f'R_Date("{name}",{a},{e})',normalized)
+                  assert n==1
+                  changes.append({"id":name,"age":a,"sigma":e})
+          elif variant=="group_extra_sigma":
+              # Illustrative independent between-measurement sigma, not a fitted author uncertainty.
+              # No measurement removed, all centers fixed.
+              import math
+              for name in ("USGS-1828","USGS-1806","USGS-2069"):
+                  pattern=r'R_Date\("'+name+r'",\s*(\d+),\s*(\d+)\)'
+                  m=re.search(pattern,normalized);assert m
+                  a,e=map(int,m.groups());new=round(math.hypot(e,450)/10)*10
+                  normalized,n=re.subn(pattern,f'R_Date("{name}",{a},{new})',normalized);assert n==1
+                  changes.append({"id":name,"age":a,"original_sigma":e,"sigma":new,"assumed_additional_sigma":450})
+          elif variant=="prose_no_old_pollen":
+              for name in ("CAMS-190357A","CAMS-190358A","CAMS-190359A"):
+                  pat=r'R_Date\("'+name+r'",\s*\d+,\s*\d+\)\s*\{\s*Outlier\("General",0.05\);\s*\};'
+                  normalized,n=re.subn(pat,'',normalized);assert n==1
+                  changes.append({"removed_in_candidate_only":name,"reason":"supplement prose says old pollen omitted"})
+          if variant in ("direct_sum","group_extra_sigma"):
+              # Deposition alternatives use the already successful interpolation density of five.
+              normalized,n=re.subn(r'(P_Sequence\("[^"]+",1,)5e\+2(,U\(-2,2\)\))',lambda m:m[1]+"5"+m[2],normalized)
+              assert n==1
+              changes.append({"interpolation_only":5,"original":500,"scope":"sensitivity; not exact replay"})
+          final_dates=re.findall(r'R_Date\("([^"\n]+)"\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)\)',normalized)
+          assert len(final_dates)==(23 if variant=="prose_no_old_pollen" else expected)
+          if variant.startswith("interpolation") or variant in ("original500","original_long"):
+              assert final_dates==dates
+          (out/"normalized-original.oxcal").write_text(base_normalized+"\n")
+          (out/"variant_receipt.json").write_text(json.dumps({"variant":variant,"changes":changes,"original_R_Date":dates,"executed_R_Date":final_dates,"scope":"Variants are not the author model; preserve all original code separately."},indent=2))
+          (out/"printed-cql.txt").write_text(code+"\n")
+          (out/"published.oxcal").write_text(normalized+"\n")
+          (out/"input_receipt.json").write_text(json.dumps({"model":model,"kind":kind,"dates":dates,"published_date_labels":re.findall(r'\bDate\("([^"]+)"',code),"removed_prose_annotations":len(re.findall(r'\bDate\("[^"]+"\s*,\s*Track\s+',code)),"scope":"Published CQL recovered from DOI supplement; rejoined PDF line-wrapped USGS IDs; removed unquoted prose-only Date arguments in executable copy. Other model content retained. No author posterior file."},indent=2))
+          PY
+      - name: Run recovered published model and verify complete horizon posterior
+        shell: bash
+        run: |
+          exe="$(realpath "$(cat output/executables.txt)")"
+          chmod u+x "$exe"
+          output="$GITHUB_WORKSPACE/output"
+          cd "$(dirname "$exe")"
+          set +e
+          timeout "$SECONDS_LIMIT" "$exe" "$output/published.oxcal" > "$output/published.log" 2>&1
+          code=$?
+          set -e
+          echo "$code" > "$output/exit_code.txt"
+          cd "$output"
+          python - <<'PY'
+          import pathlib,re,json
+          p=pathlib.Path(".");spec=json.loads((p/"input_receipt.json").read_text());exit_code=int((p/"exit_code.txt").read_text());js=p/"published.js";s=js.read_text() if js.exists() else ""
+          labels=dict(re.findall(r'ocd\[(\d+)\]\.name="([^"]+)";',s))
+          post={}
+          for i,a in re.findall(r'ocd\[(\d+)\]\.posterior\.prob=\[([^]]+)\]',s):
+              if i in labels:post[labels[i]]=any(float(x)>0 for x in a.split(','))
+          expected=set(spec["published_date_labels"]);nonempty=sorted(n for n in expected if post.get(n,False))
+          log=(p/"published.log").read_text()
+          result={"exit_code":exit_code,"expected_date_labels":sorted(expected),"nonempty":nonempty,"missing":sorted(expected-set(nonempty)),"mcmc_tags":re.findall(r'MCMC\((\d+)\)',s),"warnings":[l for l in log.splitlines() if "Warning" in l or "Cannot resolve order" in l or "agreement" in l.lower()],"engine_header":log.splitlines()[:5],"computational_pass":exit_code==0 and len(nonempty)==len(expected)}
+          (p/"posterior_gate.json").write_text(json.dumps(result,indent=2));print(json.dumps(result,indent=2))
+          assert result["computational_pass"]
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: white-deposition-grid-model${{ matrix.model }}-${{ matrix.variant }}-20261214
+          path: output/
+          retention-days: 7
