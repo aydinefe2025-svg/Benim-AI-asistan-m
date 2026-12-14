@@ -1,0 +1,59 @@
+name: J0740 axial interval and geometry source budget
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-axial-interval-budget.yml','research/j0740/axial_interval_budget.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  segment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - stage: 4
+            artifact: 15262477685
+            digest: 1f0a3cbf6ed1694489b5f1c59140cd7005725d432104b7fca4e63bf0ce83c766
+    env:
+      STAGE: ${{ matrix.stage }}
+      ARTIFACT: ${{ matrix.artifact }}
+      DIGEST: ${{ matrix.digest }}
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Preflight before source download
+        run: |
+          python3 -m pip install numpy scipy h5py
+          python3 research/j0740/axial_interval_budget.py --preflight
+      - name: Verify and extract only required immutable spatial fields
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence source
+          python3 -m pip install numpy scipy h5py
+          gh api repos/${{ github.repository }}/actions/artifacts/"$ARTIFACT"/zip > source.zip
+          printf '%s  source.zip\n' "$DIGEST" > evidence/source.sha256
+          sha256sum -c evidence/source.sha256
+          python3 - <<'PY'
+          import zipfile,pathlib,json
+          fields={'gxx','gxy','gxz','gyy','gyz','gzz','rho','eps','press','vel[0]','vel[1]','vel[2]','dens','alp','betax','betay','betaz'}
+          with zipfile.ZipFile('source.zip') as z:
+              ns=[n for n in z.namelist() if n.endswith('.xyz.h5') and pathlib.PurePosixPath(n).name.removesuffix('.xyz.h5') in fields]
+              pathlib.Path('evidence/inventory.json').write_text(json.dumps(ns,indent=2))
+              assert len(ns)==len(fields) and {pathlib.PurePosixPath(n).name.removesuffix('.xyz.h5') for n in ns}==fields,ns
+              for n in ns:z.extract(n,'source')
+          PY
+          rm source.zip
+      - name: Measure every available interval and separated geometric sources
+        run: python3 research/j0740/axial_interval_budget.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-axial-interval-${{ matrix.stage }}
+          path: evidence/
+          if-no-files-found: error
