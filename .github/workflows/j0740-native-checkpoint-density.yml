@@ -1,0 +1,50 @@
+name: J0740 density matched native constraint localization
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-native-checkpoint-density.yml','research/j0740/native_checkpoint_density.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  localization:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - iteration: 8192
+            artifact: 15263727885
+            digest: 299f1076fc513693803f0e6672831fa267cda3c7959c3fa4524328635e82fa8b
+          - iteration: 32768
+            artifact: 15269095820
+            digest: db5ea32ff90259c2faf757d20e1f7fbfd088e9635a53c3708db7e79b7e81bcd0
+    env:
+      ITERATION: ${{ matrix.iteration }}
+      ARTIFACT: ${{ matrix.artifact }}
+      DIGEST: ${{ matrix.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Run controls before downloading scientific data
+        run: |
+          python3 -m pip install numpy h5py
+          python3 research/j0740/native_checkpoint_density.py --preflight
+      - name: Recover immutable checkpoint archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          gh api repos/${{ github.repository }}/actions/artifacts/"$ARTIFACT"/zip > source.zip
+          printf '%s  source.zip\n' "$DIGEST" > evidence/source.sha256
+          sha256sum -c evidence/source.sha256
+      - name: Localize actual native H and momentum fields
+        run: python3 research/j0740/native_checkpoint_density.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-native-density-${{ matrix.iteration }}
+          path: evidence/
+          if-no-files-found: warn
