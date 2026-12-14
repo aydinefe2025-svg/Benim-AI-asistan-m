@@ -4,7 +4,7 @@
   "artifact": 16727035663,
   "source_sha256": "3a42af8413f5dddcd5c77e34ebe002db3ab90c009ad531030713186fb4e0b418",
   "source_crc": "PASS",
-  "source_members": 35,
+  "source_members": 37,
   "old_exit_codes": [
     124,
     124,
@@ -51,7 +51,45 @@
     "run": 49240980462,
     "status": "in_progress",
     "models": 6,
-    "timeout_seconds_per_model": 300
+    "timeout_seconds_per_model": 300,
+    "jobs": [
+      {
+        "id": 151487153052,
+        "name": "oxcal-candidates (variable_direct_sum, 20WHSA1-18)",
+        "status": "completed",
+        "conclusion": "failure"
+      },
+      {
+        "id": 151487153369,
+        "name": "oxcal-candidates (variable_published, 22WHSA1-18)",
+        "status": "completed",
+        "conclusion": "failure"
+      },
+      {
+        "id": 151487153409,
+        "name": "oxcal-candidates (variable_direct_sum, 22WHSA1-15)",
+        "status": "completed",
+        "conclusion": "failure"
+      },
+      {
+        "id": 151487153453,
+        "name": "oxcal-candidates (variable_published, 20WHSA1-18)",
+        "status": "completed",
+        "conclusion": "failure"
+      },
+      {
+        "id": 151487153475,
+        "name": "oxcal-candidates (variable_published, 22WHSA1-15)",
+        "status": "completed",
+        "conclusion": "failure"
+      },
+      {
+        "id": 151487153570,
+        "name": "oxcal-candidates (variable_direct_sum, 22WHSA1-18)",
+        "status": "completed",
+        "conclusion": "failure"
+      }
+    ]
   },
   "source_review": {
     "white_sands": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13666055/",
