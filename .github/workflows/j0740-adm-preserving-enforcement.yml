@@ -1,0 +1,275 @@
+name: J0740 ADM-preserving per-stage curvature enforcement
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-adm-preserving-enforcement.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [corrected]
+    env:
+      LABEL: ${{ matrix.label }}
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - name: Recover immutable accepted seam and determinant-fixed native engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/incoming evidence/run evidence/checkpoints engine
+          for pair in '15177726961 source' '15313662609 engine' '15405839254 previous'; do
+              read -r id name <<< "$pair"
+              gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$id"/zip > "$name.zip"
+          done
+          printf '%s\n' 'c34ef2530dad60bd22e0009b0aa7f298909371023ec94cdde88bfef892d63073  source.zip' '5f204eab0e25787ea42a68b457e69298b2793e62ab586dee3b15067bb0a90c2a  engine.zip' '9c5010216b32e1d3d241a8230c634b224fec71e8781b2f7275d8d22345c1f850  previous.zip' > evidence/input.sha256
+          if [ "$LABEL" = baseline ]; then
+              endpoint_id=15397892425
+              endpoint_sha=10aac6489b23efb39b4cda514365ef8279b23bb937aabf02b531bbbbe65be241
+              diag_id=15397717611
+              diag_sha=45b7df9f87d24828810a905a4526f47c636f1f1bd1fd518b4414f5d321fd6190
+          else
+              endpoint_id=15405184841
+              endpoint_sha=14cd4e8e9f204e3b67bbc10ec2dc948a4a4f63cb7d606c8f5a105997efa981c7
+              diag_id=15406939259
+              diag_sha=c441213de8fc34761e01002a70a9f533999a45fe9fadefb7fe1a53bc4f018174
+          fi
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$endpoint_id"/zip > endpoint.zip
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$diag_id"/zip > diag.zip
+          printf '%s  %s\n' "$endpoint_sha" endpoint.zip "$diag_sha" diag.zip >> evidence/input.sha256
+          sha256sum -c evidence/input.sha256
+          unzip -q source.zip control.par model_rnsid_crust.rns mpa1_eos_omni_fixed.dat image-digest.txt -d evidence
+          unzip -q engine.zip -d engine
+          (cd engine && sha256sum -c SHA256SUMS)
+          cmp evidence/image-digest.txt engine/image-digest.txt
+          cp engine/cactus_sim evidence/cactus_sim
+          sha256sum evidence/cactus_sim evidence/model_rnsid_crust.rns evidence/mpa1_eos_omni_fixed.dat > evidence/common-inputs.sha256
+          chmod +x evidence/cactus_sim
+          python3 -m pip install numpy h5py
+          python3 - <<'PY'
+          import pathlib,zipfile,shutil,json,os,re,h5py
+          d=pathlib.Path('evidence');label=os.environ['LABEL']
+          def extract(archive,name,target):
+              with zipfile.ZipFile(archive) as z:
+                  n=[n for n in z.namelist() if pathlib.PurePosixPath(n).name==name];assert len(n)==1,n
+                  with z.open(n[0]) as r,(d/target).open('wb') as f:shutil.copyfileobj(r,f,1024*1024)
+          extract('previous.zip','continuation_result.json','previous.json')
+          extract('diag.zip','continue.par','previous.par')
+          extract('diag.zip','common-inputs.sha256','previous-inputs.sha256')
+          assert (d/'common-inputs.sha256').read_bytes()==(d/'previous-inputs.sha256').read_bytes()
+          p=json.loads((d/'previous.json').read_text())
+          assert p['passing_count']==p['comparison_count']==76 and p['continued_pointwise_non_growth']
+          assert p['end_time']==252.0 and p['selected_scale']=='bound4' and p['projection_amplitude']==0.0007117167878655962
+          assert p['candidate']['core_delta']==.03 and p['physical_stability_certified'] is False
+          dst=d/'incoming/checkpoint.it_344064.h5'
+          extract('endpoint.zip',dst.name,'incoming/'+dst.name)
+          with h5py.File(dst,'r') as f:
+              names=[];f.visititems(lambda n,o:names.append(n) if isinstance(o,h5py.Dataset) else None)
+              assert len(names)==860
+              assert all(sum(bool(re.search(r'::'+q+r'(\s|$|\[)',n,re.I)) for n in names)==9 for q in ('H','M1','M2','M3'))
+          s=(d/'previous.par').read_text()
+          vals={'Cactus::cctk_final_time':'253.78125','IO::out_dir':'"/evidence/run"','IO::checkpoint_dir':'"/evidence/checkpoints"','IO::recover_dir':'"/evidence/incoming"','IO::recover':'"auto"','IO::recover_and_remove':'no'}
+          for k,v in vals.items():
+              s,n=re.subn(r'^\s*'+re.escape(k)+r'\s*=.*$',lambda _:k+' = '+v,s,flags=re.M);assert n==1,(k,n)
+          (d/'continue.par').write_text(s)
+          PY
+          sha256sum evidence/incoming/checkpoint.it_344064.h5 > evidence/checkpoint_inputs.sha256
+          rm source.zip engine.zip previous.zip endpoint.zip diag.zip
+      - name: Rebuild pinned native engine with ADM-preserving enforcement
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/prior-build
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15222628882/zip > build.zip
+          echo '0424042a07641e84bc3b2eb955dfe15c73ac4a50033202485f8ad05af9f35695  build.zip' | sha256sum -c -
+          unzip -q build.zip -d evidence/prior-build
+          docker pull "$(cat evidence/image-digest.txt)"
+          cat > evidence/rebuild_det.sh <<'SH'
+          set -euo pipefail
+          archive=/usr/etuser/Cactus.tar.gz
+          echo "cd6732c89e286b0ab9c857168348c4ecc444a751ebd1a1a37656e255dbb020dc  $archive" | sha256sum -c -
+          mkdir -p /tmp/et-control
+          tar -xzf "$archive" -C /tmp/et-control
+          root=/tmp/et-control/Cactus
+          exe="$root/exe/cactus_sim"
+          echo "123cf4abcda285d777b86ce895184b0c5e0473cbcef035f2768d9007a9338f15  $exe" | sha256sum -c -
+          b=/evidence/prior-build
+          for f in EOS_Omni_SingleVarCalls.F90 EOS_Omni_MultiVarCalls.F90; do
+            patch --batch --fuzz=0 "$root/arrangements/EinsteinEOS/EOS_Omni/src/$f" "$b/$f.patch"
+          done
+          rns="$root/arrangements/EinsteinInitialData/Hydro_RNSID/src/rnsid.c"
+          patch --batch --fuzz=0 "$rns" "$b/rnsid_atmosphere.patch"
+          patch --batch --fuzz=0 "$rns" "$b/rnsid_cold_projection.patch"
+          patch --batch --fuzz=0 "$root/arrangements/EinsteinEvolve/GRHydro/src/GRHydro_Con2Prim.F90" "$b/c2p_bracket.patch"
+          git config --global --add safe.directory "$root/cactusjar.git/.git"
+          export DET_SRC="$root/arrangements/McLachlan/ML_BSSN/src/ML_BSSN_EnforceEverywhere.cc"
+          python3 - <<'PY'
+          import pathlib,hashlib,os,difflib,json
+          p=pathlib.Path(os.environ['DET_SRC']);raw=p.read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=='d14325231f3250491f7afb4d45834b2b147a2fcd4c5159c933379d647c26f702'
+          s=raw.decode()
+          # Same determinant expression emitted by native InitialADMBase2Interior
+          # for the physical metric, with the six conformal metric components.
+          expr='kmadd(ToReal(2),kmul(gt12L,kmul(gt13L,gt23L)),knmsub(gt33L,kmul(gt12L,gt12L),kmsub(gt22L,kmsub(gt11L,gt33L,kmul(gt13L,gt13L)),kmul(gt11L,kmul(gt23L,gt23L)))))'
+          first='CCTK_REAL_VEC detgt CCTK_ATTRIBUTE_UNUSED = ToReal(1);'
+          second='    detgt = ToReal(1);'
+          assert s.count(first)==s.count(second)==1
+          t=s.replace(first,'CCTK_REAL_VEC detgt CCTK_ATTRIBUTE_UNUSED = '+expr+';').replace(second,'    detgt = '+expr+';')
+          assert t.count(expr)==2
+          def replace(a,b):
+              global t
+              assert t.count(a)==1,a
+              t=t.replace(a,b)
+          anchor='    CCTK_REAL_VEC alphaL CCTK_ATTRIBUTE_UNUSED = vec_load(alpha[index]);'
+          replace(anchor,anchor+'\n    CCTK_REAL_VEC phiL CCTK_ATTRIBUTE_UNUSED = vec_load(phi[index]);\n    CCTK_REAL_VEC trKL CCTK_ATTRIBUTE_UNUSED = vec_load(trK[index]);')
+          anchor='    gt11L = kmul(gt11L,kpow(detgt,-0.333333333333333333333333333333));'
+          replace(anchor,'    const CCTK_REAL_VEC normalization = kpow(detgt,-0.333333333333333333333333333333);\n    phiL = IfThen(conformalMethod != 0,kmul(phiL,kpow(detgt,-0.166666666666666666666666666667)),kmadd(ToReal(0.0833333333333333333333333333333),klog(detgt),phiL));\n'+''.join('    At'+i+'L = kmul(At'+i+'L,normalization);\n' for i in ('11','12','13','22','23','33'))+anchor)
+          anchor='    At11L = \n      kmadd(ToReal(-0.333333333333333333333333333333),kmul(gt11L,trAt),At11L);'
+          replace(anchor,'    trKL = kadd(trKL,trAt);\n'+anchor)
+          anchor='    vec_store_nta_partial(alpha[index],alphaL);'
+          replace(anchor,anchor+'\n    vec_store_nta_partial(phi[index],phiL);\n    vec_store_nta_partial(trK[index],trKL);')
+          replace('    "ML_BSSN::ML_metric"};','    "ML_BSSN::ML_metric",\n    "ML_BSSN::ML_log_confac",\n    "ML_BSSN::ML_trace_curv"};')
+          replace('AssertGroupStorage(cctkGH, "ML_BSSN_EnforceEverywhere", 3, groups);','AssertGroupStorage(cctkGH, "ML_BSSN_EnforceEverywhere", 5, groups);')
+          sched=p.parent.parent/'schedule.ccl'
+          sr=sched.read_bytes()
+          assert hashlib.sha256(sr).hexdigest()=='658d05d1c001d29179fa9a5a8a4d5633389012851857f358ac8e322c340f1cd3'
+          ss=sr.decode()
+          start=ss.index('  schedule ML_BSSN_EnforceEverywhere IN MoL_PostStepModify')
+          stop=ss.index('  } "ML_BSSN_EnforceEverywhere"',start)
+          block=ss[start:stop]
+          anchor='    LANG: C\n'
+          assert block.count(anchor)==1
+          block=block.replace(anchor,anchor+'    READS: ML_BSSN::phi(Everywhere)\n    READS: ML_BSSN::trK(Everywhere)\n    WRITES: ML_BSSN::phi(Everywhere)\n    WRITES: ML_BSSN::trK(Everywhere)\n')
+          st=ss[:start]+block+ss[stop:]
+          d=pathlib.Path('/evidence')
+          (d/'native_enforcement.patch').write_text(''.join(difflib.unified_diff(s.splitlines(True),t.splitlines(True),fromfile=p.name,tofile=p.name+'.fixed'))+''.join(difflib.unified_diff(ss.splitlines(True),st.splitlines(True),fromfile=sched.name,tofile=sched.name+'.fixed')))
+          p.write_text(t);sched.write_text(st)
+          (d/'det_source.json').write_text(json.dumps({'original_sha256':hashlib.sha256(raw).hexdigest(),'patched_sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'schedule_original_sha256':hashlib.sha256(sr).hexdigest(),'schedule_patched_sha256':hashlib.sha256(sched.read_bytes()).hexdigest(),'modified':'per-stage algebraic normalization preserving physical ADM metric and extrinsic curvature; diagnostics unchanged'}))
+          PY
+          make -C "$root" -j2 sim 2>&1 | tee /evidence/rebuild.log
+          cp /evidence/cactus_sim /evidence/cactus_sim.original
+          cp "$exe" /evidence/cactus_sim
+          sha256sum /evidence/cactus_sim* > /evidence/executable.sha256
+          ! cmp -s /evidence/cactus_sim /evidence/cactus_sim.original
+          SH
+          docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$(cat evidence/image-digest.txt)" /evidence/rebuild_det.sh
+          rm -f evidence/cactus_sim.original
+          sha256sum evidence/cactus_sim evidence/model_rnsid_crust.rns evidence/mpa1_eos_omni_fixed.dat > evidence/common-inputs.sha256
+      - name: Evolve exact endpoint without new correction or accepted-prefix replay
+        run: |
+          set -euo pipefail
+          docker pull "$(cat evidence/image-digest.txt)"
+          docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$(cat evidence/image-digest.txt)" -c 'set -euo pipefail; export OMP_NUM_THREADS=2 OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1; cd /evidence; ./cactus_sim /evidence/continue.par 2>&1 | tee /evidence/native.log'
+          grep -F 'Recovering parameters from checkpoint file' evidence/native.log
+          grep -F 'checkpoint.it_344064.h5' evidence/native.log
+          test -s evidence/checkpoints/checkpoint.it_346496.h5
+          if grep -Eq 'NaN/Inf value\(s\) found|scheduling graceful termination of Cactus|count > GRHydro_countmax|Setting the point to atmosphere|Could not solve quadratic equation' evidence/native.log; then exit 8; fi
+          sha256sum -c evidence/checkpoint_inputs.sha256 evidence/common-inputs.sha256
+      - name: Verify seam and endpoint inventory
+        run: |
+          python3 - <<'PY'
+          import pathlib,json,numpy as np,h5py,re,os
+          d=pathlib.Path('evidence');label=os.environ['LABEL'];old=json.loads((d/'previous.json').read_text());out={}
+          for token,red in [('ham','norm2'),('mom','norm2'),('rho','maximum'),('dens','sum')]:
+              files=[p for p in (d/'run').rglob('*.asc') if token in p.name.lower() and red in p.name.lower()]
+              assert len(files)==1,(token,files)
+              a=np.array([list(map(float,l.split())) for l in files[0].read_text().splitlines() if l.strip() and not l.lstrip().startswith('#')])
+              assert np.isfinite(a).all() and a[:,0].tolist()==list(range(344064,346497,128)),(token,a[:,0])
+              p=np.asarray(old['histories'][token][label][-1])
+              assert np.array_equal(p[:2],a[0,:2]) and a[-1,1]==253.78125
+              seam=float(np.max(abs(p[2:]-a[0,2:])/np.maximum(abs(p[2:]),1e-30)))
+              assert seam<=1e-10,(label,token,seam)
+              out[token]={'rows':a[1:].tolist(),'seam':seam}
+          with h5py.File(d/'checkpoints/checkpoint.it_346496.h5','r') as f:
+              names=[];f.visititems(lambda n,o:names.append(n) if isinstance(o,h5py.Dataset) else None)
+              assert len(names)==860
+              assert all(sum(bool(re.search(r'::'+q+r'(\s|$|\[)',n,re.I)) for n in names)==9 for q in ('H','M1','M2','M3'))
+          (d/'segment.json').write_text(json.dumps({'label':label,'candidate':old['candidate'],'projection_amplitude':old['projection_amplitude'],'histories':out,'datasets':len(names)},allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-adm-preserving-diag-${{ matrix.label }}
+          path: |
+            evidence/input.sha256
+            evidence/checkpoint_inputs.sha256
+            evidence/common-inputs.sha256
+            evidence/previous.json
+            evidence/continue.par
+            evidence/native.log
+            evidence/run/*.asc
+            evidence/segment.json
+            evidence/native_enforcement.patch
+            evidence/det_source.json
+            evidence/rebuild.log
+            evidence/executable.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-adm-preserving-endpoint-${{ matrix.label }}
+          path: evidence/checkpoints/checkpoint.it_346496.h5
+          if-no-files-found: warn
+  accept:
+    needs: evolve
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: j0740-adm-preserving-diag-*
+          path: inputs
+      - name: Compare against measured immutable reference with unchanged strict gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15408564105/zip > reference.zip
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15407982684/zip > baseline-diag.zip
+          printf '%s\n' 'd1cf75d27b2c3abaca0606eaa70d9f6b1145e891a38f6189a6ea0d583b1c9cf1  reference.zip' '589b0ada43e53332a69beae24feb6828c14cebfa89058bfdb797a4ae0736bc29  baseline-diag.zip' | sha256sum -c -
+          python3 -m pip install numpy
+          python3 - <<'PY'
+          import pathlib,json,numpy as np,zipfile
+          def member(archive,name):
+              with zipfile.ZipFile(archive) as z:
+                  names=[n for n in z.namelist() if pathlib.PurePosixPath(n).name==name]
+                  assert len(names)==1,names
+                  return z.read(names[0])
+          ref=json.loads(member('reference.zip','continuation_result.json'))
+          assert ref['passing_count']==38 and ref['comparison_count']==76
+          baseline=json.loads(member('baseline-diag.zip','segment.json'))
+          rows=[json.loads(p.read_text()) for p in pathlib.Path('inputs').rglob('segment.json')]
+          assert len(rows)==1 and rows[0]['label']=='corrected' and baseline['label']=='baseline'
+          m={'baseline':baseline,'corrected':rows[0]}
+          h=list(pathlib.Path('inputs').rglob('common-inputs.sha256'));assert len(h)==1
+          old=member('baseline-diag.zip','common-inputs.sha256').decode().splitlines()
+          new=h[0].read_text().splitlines()
+          assert len(old)==len(new)==3 and old[1:]==new[1:] and old[0]!=new[0]
+          for q in ('ham','mom','rho','dens'):
+              assert np.array_equal(np.asarray(baseline['histories'][q]['rows']),np.asarray(ref['histories'][q]['baseline']))
+          out={}
+          for q in ('ham','mom','rho','dens'):
+              b,c=[np.asarray(m[l]['histories'][q]['rows']) for l in ('baseline','corrected')]
+              assert np.array_equal(b[:,:2],c[:,:2])
+              ratio=abs(c[:,2:])/np.maximum(abs(b[:,2:]),1e-30)
+              out[q]={'baseline':b.tolist(),'corrected':c.tolist(),'seam_relative':{l:m[l]['histories'][q]['seam'] for l in m},'passing_count':int(np.count_nonzero(ratio<=1)),'comparison_count':ratio.size,'worst_pointwise_relative':ratio.max(axis=0).tolist(),'final_relative':ratio[-1].tolist(),'absolute_start':c[0,2:].tolist(),'absolute_end':c[-1,2:].tolist(),'absolute_peak':abs(c[:,2:]).max(axis=0).tolist(),'first_worse_iteration':[int(b[idx[0],0]) if len(idx:=np.flatnonzero(ratio[:,i]>1)) else None for i in range(ratio.shape[1])]}
+          n=sum(out[q]['passing_count'] for q in ('ham','mom'));total=sum(out[q]['comparison_count'] for q in ('ham','mom'));assert total==76
+          r={'scope':'native per-stage ADM-preserving enforcement from exact accepted bound4 t252 to t253.78125 against measured unchanged reference; not full-turn or absolute stability','candidate':m['corrected']['candidate'],'projection_amplitude':m['corrected']['projection_amplitude'],'end_time':253.78125,'passing_count':n,'comparison_count':total,'continued_pointwise_non_growth':n==total,'histories':out,'physical_stability_certified':False}
+          pathlib.Path('continuation_result.json').write_text(json.dumps(r,allow_nan=False))
+          print('ADM_PRESERVING_NATIVE_RESULT',json.dumps({**r,'histories':{k:{a:b for a,b in v.items() if a not in ('baseline','corrected')} for k,v in out.items()}}),flush=True)
+          assert n==total,'native constraint regression'
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-adm-preserving-acceptance
+          path: continuation_result.json
+          if-no-files-found: error
