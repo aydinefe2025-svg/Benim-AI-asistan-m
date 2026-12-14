@@ -1,0 +1,82 @@
+{
+  "run_id": "HIST-20261214-EXACT-ORDER-PROBABILITY",
+  "topic_key": "research.history/dating",
+  "goal_key": "diagnose_timeout_and_exact_finite_grid_order_probability",
+  "previous_run": 49233568890,
+  "artifact": 16727035663,
+  "exit_codes": [
+    124,
+    124,
+    124,
+    124,
+    124,
+    124
+  ],
+  "positive_posterior_arrays": 0,
+  "diagnosis": "All six 90-second timeouts; no completed posterior, not a mathematical infeasibility proof.",
+  "scope": "Normalized independent OxCal individual likelihoods, five-year grid, six-decimal printed arrays, group max DP. Not author Sequence posterior or archaeological model evidence.",
+  "checks": {
+    "toy_brute_force": 6,
+    "mc_campaign": 6,
+    "mc_total_draws": 3000000,
+    "max_abs_mc_z": 1.1607673840029369,
+    "full_repeat": "interrupted_by_session_limit"
+  },
+  "results": {
+    "full_strict": {
+      "constant": 1.6895449505245655e-12,
+      "published": 0,
+      "direct_sum": 0
+    },
+    "merge_boundary_8": {
+      "constant": 2.6455087932145314e-11,
+      "published": 5.519768945614317e-34,
+      "direct_sum": 1.546512810363012e-34
+    },
+    "campaign_2020": {
+      "constant": 0.0023323555534946463,
+      "published": 0.0008367039740157082,
+      "direct_sum": 0.0008354705947018772
+    },
+    "campaign_2022": {
+      "constant": 0.0006745079696498013,
+      "published": 0.00118941918088429,
+      "direct_sum": 0.0008470046106012536
+    },
+    "published_omit_1803": 2.3503385591287493e-27,
+    "published_omit_2068": 1.175978765161914e-31
+  },
+  "archive": {
+    "path": "/CANO_KALICI_KUTUPHANE/04_Tarih/",
+    "files": [
+      {
+        "name": "HIST-20261214-EXACT-ORDER-PROBABILITY.zip",
+        "id": "id:B3_EnCW1Sx8AAAAAAAAAYw",
+        "sha256": "ef726c1941a39b0ede5758280b506ab122996ffbb1e46920ff75a30c39616a50",
+        "bytes": 1013895
+      },
+      {
+        "name": "White-Sands-OxCal-order-sensitivity.zip",
+        "id": "id:B3_EnCW1Sx8AAAAAAAAAYg",
+        "sha256": "3a42af8413f5dddcd5c77e34ebe002db3ab90c009ad531030713186fb4e0b418",
+        "bytes": 453208
+      }
+    ],
+    "byte_identical_readback": 2,
+    "total_bytes": 1467103,
+    "crc_entries": 43,
+    "manifest_members": 4
+  },
+  "next": {
+    "run_id": 49242464239,
+    "commit": "555399c3c6dc6b41f01422b15786ffe3c148ccfb",
+    "status": "in_progress",
+    "scope": "Public supplementary inventory for both exact DOI articles; no outreach"
+  },
+  "open": [
+    "Original CQL and HWE three row origin",
+    "Original Cormoran CSV and posterior, calibration limit warnings",
+    "Separate campaign physical stratigraphic justification absent",
+    "Other historical source gaps not closed in this turn"
+  ]
+}
