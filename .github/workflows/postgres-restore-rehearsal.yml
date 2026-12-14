@@ -16,6 +16,7 @@ on:
       - 'tests/test_postgres_backup_manifest_empty_target_e2e.py'
       - 'tests/test_cano_pg_backup.py'
       - 'tests/test_postgres_restore_rehearsal.py'
+      - 'tests/test_postgres_client_install_workflow.py'
       - '.github/workflows/postgres-restore-rehearsal.yml'
   workflow_dispatch:
 
@@ -56,6 +57,8 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
+      - name: Check PostgreSQL client source regression guards
+        run: python -m unittest discover -s tests -p 'test_postgres_client_install_workflow.py' -v
       - name: Install a matching PostgreSQL client for each tested server
         run: |
           # Use only official Ubuntu and (when needed) signed PGDG sources.
