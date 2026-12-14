@@ -1,0 +1,58 @@
+name: Kuk public archive source resolution
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: [.github/workflows/history-kuk-public-archive-resolve-20261215.yml]
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Resolve public archive and publisher supplementary links
+        run: |
+          mkdir -p output
+          python - <<'PY'
+          import urllib.request as u, urllib.parse as q, json, pathlib as P, re, html, concurrent.futures as cf
+          p=P.Path('output')
+          cam='https://www.cambridge.org/core/journals/antiquity/article/abs/new-evidence-and-revised-interpretations-of-early-agriculture-in-highland-new-guinea/ED9F4A5DE31A96D8273A6B41E96F1BC3'
+          targets={'cambridge':cam}
+          for i,url in enumerate(['http://www.sciencemag.org/cgi/content/full/1085255/DC1','http://www.sciencemag.org/cgi/content/full/301/5630/189/DC1','http://www.sciencemag.org/content/suppl/2003/07/09/1085255.DC1.html']):
+              targets['archive'+str(i)]='https://archive.org/wayback/available?'+q.urlencode({'url':url,'timestamp':'20050101'})
+          def get(url):
+              with u.urlopen(u.Request(url,headers={'User-Agent':'Academic reproducibility audit'}),timeout=18) as r:
+                  b=r.read(12000001)
+                  if len(b)>12000000: raise ValueError('size limit')
+                  return b
+          def task(item):
+              name,url=item
+              try:
+                  b=get(url); (p/(name+'.response')).write_bytes(b)
+                  return {'name':name,'url':url,'bytes':len(b)}
+              except Exception as e: return {'name':name,'url':url,'error':str(e)}
+          with cf.ThreadPoolExecutor(max_workers=4) as ex: rec=list(ex.map(task,targets.items()))
+          links={}
+          for f in p.glob('archive*.response'):
+              try:
+                  a=json.loads(f.read_bytes()).get('archived_snapshots',{}).get('closest',{})
+                  if a.get('available') and a.get('url'): links[f.stem]=a['url'].replace('http://web.archive.org/','https://web.archive.org/')
+              except Exception: pass
+          f=p/'cambridge.response'
+          if f.exists():
+              s=f.read_text(errors='replace')
+              for h in re.findall(r'href=["\x27]([^"\x27]+)["\x27]',s):
+                  h=html.unescape(h)
+                  if re.search(r'supplement|suppl|denham.*\.pdf',h,re.I) and ('.pdf' in h.lower() or 'supplementary' in h.lower()):
+                      url=q.urljoin(cam,h)
+                      if url.startswith('https://www.cambridge.org/') or url.startswith('https://static.cambridge.org/'): links['cambridge'+str(len(links))]=url
+          (p/'resolved-links.json').write_text(json.dumps(links,indent=2))
+          with cf.ThreadPoolExecutor(max_workers=4) as ex: rec.extend(ex.map(task,list(links.items())[:8]))
+          (p/'receipt.json').write_text(json.dumps(rec,indent=2))
+          print(json.dumps(rec,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kuk-public-archive-resolution
+          path: output/
