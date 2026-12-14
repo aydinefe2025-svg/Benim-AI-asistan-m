@@ -1,0 +1,57 @@
+name: History Kuk original published supplementary sources
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: [.github/workflows/history-kuk-publisher-supplement-20261215.yml]
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Acquire publisher supplement from public PMC object inventory
+        run: |
+          mkdir -p output
+          python - <<'PY'
+          import urllib.request as u, xml.etree.ElementTree as E, pathlib as P, json, hashlib, concurrent.futures
+          p=P.Path('output')
+          base='https://pmc-oa-opendata.s3.amazonaws.com/'
+          def get(url):
+              with u.urlopen(u.Request(url,headers={'User-Agent':'Academic reproducibility audit'}),timeout=20) as r:
+                  b=r.read(30000001)
+                  assert len(b)<=30000000
+                  return b
+          def task(name,url):
+              try:
+                  b=get(url)
+                  if not b.startswith(b'%PDF-'): raise ValueError('not PDF')
+                  (p/name).write_bytes(b)
+                  return {'name':name,'url':url,'size':len(b),'sha256':hashlib.sha256(b).hexdigest()}
+              except Exception as e: return {'name':name,'url':url,'error':str(e)}
+          rec=[]
+          try:
+              b=get(base+'?list-type=2&prefix=PMC7096170')
+              (p/'pmc-inventory.xml').write_bytes(b)
+              keys=[e.text for e in E.fromstring(b).iter() if e.tag.endswith('}Key')]
+              targets=[(k.split('/')[-1],base+k) for k in keys if k.lower().endswith('.pdf') and ('sm' in k.lower() or 'supp' in k.lower())]
+          except Exception as e:
+              rec.append({'inventory_error':str(e)})
+              targets=[]
+          if not targets:
+              targets=[('aay4573_SM.pdf','https://pmc.ncbi.nlm.nih.gov/articles/instance/7096170/bin/aay4573_SM.pdf')]
+          targets.extend([('science-2003-supplement.pdf','https://www.science.org/doi/suppl/10.1126/science.1085255/suppl_file/1085255s1.pdf'),('science-2003-article.pdf','https://faculty.washington.edu/plape/pacificarchaut12/Denham%20et%20al%202003.pdf')])
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex: rec.extend(ex.map(lambda x:task(*x),targets))
+          (p/'receipt.json').write_text(json.dumps(rec,indent=2))
+          print(json.dumps(rec,indent=2))
+          assert any('sha256' in x and 'aay4573' in x.get('name','').lower() for x in rec)
+          PY
+          sudo apt-get -qq install -y poppler-utils
+          for f in output/*.pdf; do pdftotext -layout "$f" "${f%.pdf}.txt"; done
+          grep -inE 'ANU[- ]11071|ANU[- ]11182|Phase 1 palaeochannel' output/*txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kuk-publisher-supplement
+          path: output/
+          retention-days: 7
