@@ -1,0 +1,77 @@
+{
+  "goal_key": "recover_Kuk_individual_published_measurements_without_external_contact",
+  "source": {
+    "doi": "10.25900/gpvr-ay04",
+    "service": "http://geoserver.octopusdata.org/geoserver/wfs",
+    "layer": "be10-denude:sahularch_c14",
+    "run": 49405264222,
+    "commit": "f29e0199c9b8189664d4005240adea246003b36c",
+    "artifact": 16814742291,
+    "sha256": "84a42656637bfdb6bc96bfcde4eb9fa0e826e9d9da4610d4498d34a66b16a519",
+    "rows": 114,
+    "kuk_rows": 109,
+    "other_site_rows": 5,
+    "unique_kuk_lab_codes": 109,
+    "channel101_label_rows": 11,
+    "source_crc": 4,
+    "https_tls_failed": true,
+    "http_documented_public_endpoint_success": true
+  },
+  "crosscheck": {
+    "doi": "10.1126/sciadv.aay4573",
+    "source": "https://www.academia.edu/42321557/Supplementary_Materials_for_Emergence_of_a_Neolithic_in_highland_New_Guinea_by_5000_to_4000_years_ago",
+    "table": "S1",
+    "matched": 23,
+    "total": 23,
+    "phase1_six_matched": 6,
+    "phase1_six": [
+      [
+        "ANU-11070",
+        8840,
+        240
+      ],
+      [
+        "ANU-11071",
+        9050,
+        90
+      ],
+      [
+        "ANU-11072",
+        9040,
+        80
+      ],
+      [
+        "ANU-11182",
+        8800,
+        100
+      ],
+      [
+        "OZD-928",
+        9030,
+        60
+      ],
+      [
+        "OZD-929",
+        8840,
+        60
+      ]
+    ],
+    "nominal_pooled_CRA": 8951.223068200226,
+    "nominal_sigma": 32.39957880821322,
+    "nominal_Q": 10.097726209118562,
+    "df": 5,
+    "p": 0.0725131024200287,
+    "context_discrepancy": "ANU-11071 and ANU-11182 classified under phase1 palaeochannel in Shaw S1, grey clay context note and no Channel101 label in SahulArch. Both sources may reuse same original determinations. No proof of exact 2003 S2 membership or raw laboratory readings.",
+    "thesis_doi_from_database": "10.25911/5d5141030f57f"
+  },
+  "archive": {
+    "name": "HIST-20261215-KUK-109-RECORDS.zip",
+    "bytes": 18274,
+    "sha256": "ed84cd51cc585f001d66356aafacb6292a36c089cf69dea620bf4b7131afdf89",
+    "crc": 7,
+    "manifest": 6,
+    "repeat_exact": true,
+    "dropbox_verified": false
+  },
+  "decision": "Published individual measurement recovery PASS. Original lab sheets, exact source S2 model and context verification remain open. No email, forms, Windows writes, deletion or production branch changes."
+}
