@@ -65,7 +65,7 @@ jobs:
                   assert sum(bool(re.search(r'::'+q+r'(\s|$|\[)',n,re.I)) for n in names)==9,(q,names)
           p=(d/'original/continue.par').read_text()
           substitutions={
-            'Cactus::cctk_final_time':'252.1875',
+            'Cactus::cctk_final_time':'253.78125',
             'IO::recover':'"auto"',
             'IO::recover_and_remove':'no',
           }
@@ -104,8 +104,8 @@ jobs:
           baseline_lines=baseline.splitlines(); control_lines=control.splitlines()
           diffs=[(a,b) for a,b in zip(baseline_lines,control_lines) if a!=b]
           assert len(diffs)==2 and all(a.strip().startswith('TmunuBase::') and b.strip().startswith('TmunuBase::') for a,b in diffs),diffs
-          assert any(a.strip().endswith('=  1') and b.strip().endswith('=  3') for a,b in diffs),diffs
-          assert any(a.strip().endswith('= none') and 'Lagrange' in b for a,b in diffs),diffs
+          assert any(a.strip().split('=')[0].strip().endswith('timelevels') and a.strip().endswith('=  1') and b.strip().endswith('=  3') for a,b in diffs),diffs
+          assert any(a.strip().split('=')[0].strip().endswith('prolongation_type') and a.strip().endswith('= none') and 'Lagrange' in b for a,b in diffs),diffs
           PY
           sha256sum evidence/input/checkpoint.it_344064.h5 > evidence/checkpoint.sha256
           sha256sum evidence/baseline/incoming/checkpoint.it_344064.h5 evidence/control/incoming/checkpoint.it_344064.h5 > evidence/copied_checkpoints.sha256
@@ -143,8 +143,10 @@ jobs:
           git config --global --add safe.directory "$root/cactusjar.git/.git"
           export DET_SRC="$root/arrangements/McLachlan/ML_BSSN/src/ML_BSSN_EnforceEverywhere.cc"
           export MOL_SRC="$root/arrangements/CactusNumerical/MoL/src/Counter.c"
+          export TUNMU_CCL="$root/arrangements/EinsteinBase/TmunuBase/param.ccl"
+          export CACTUS_ROOT="$root"
           python3 - <<'PY'
-          import pathlib,hashlib,os,difflib,json
+          import pathlib,hashlib,os,difflib,json,re
           p=pathlib.Path(os.environ['DET_SRC']);raw=p.read_bytes()
           assert hashlib.sha256(raw).hexdigest()=='d14325231f3250491f7afb4d45834b2b147a2fcd4c5159c933379d647c26f702'
           s=raw.decode()
@@ -155,8 +157,25 @@ jobs:
           t=s.replace(first,'CCTK_REAL_VEC detgt CCTK_ATTRIBUTE_UNUSED = '+expr+';').replace(second,'    detgt = '+expr+';')
           assert t.count(expr)==2
           d=pathlib.Path('/evidence')
+          srcroot=pathlib.Path(os.environ['CACTUS_ROOT']);sd=d/'source_terms';sd.mkdir(exist_ok=True)
+          rels=['arrangements/McLachlan/ML_BSSN/src/ML_BSSN_EvolutionInteriorSplitBy1.cc','arrangements/McLachlan/ML_BSSN/src/ML_BSSN_EvolutionInteriorSplitBy2.cc','arrangements/McLachlan/ML_BSSN/src/ML_BSSN_EvolutionInteriorSplitBy3.cc','arrangements/McLachlan/ML_BSSN/src/ML_BSSN_EnforceEverywhere.cc','arrangements/McLachlan/ML_BSSN/schedule.ccl','arrangements/EinsteinBase/TmunuBase/schedule.ccl','arrangements/EinsteinBase/TmunuBase/param.ccl']
+          rels += [str(x.relative_to(srcroot)) for x in sorted(srcroot.glob('arrangements/EinsteinEvolve/GRHydro/src/*Tmunu*'))]
+          manifest=[]
+          for rel in dict.fromkeys(rels):
+              qsrc=srcroot/rel
+              assert qsrc.is_file(),rel
+              dst=sd/rel.replace('/','__');data=qsrc.read_bytes();dst.write_bytes(data)
+              manifest.append({'path':rel,'sha256':hashlib.sha256(data).hexdigest(),'bytes':len(data)})
+          (sd/'source_manifest.json').write_text(json.dumps(manifest,indent=2))
           (d/'native_determinant.patch').write_text(''.join(difflib.unified_diff(s.splitlines(True),t.splitlines(True),fromfile=p.name,tofile=p.name+'.fixed')))
           p.write_text(t)
+          q=pathlib.Path(os.environ['TUNMU_CCL']);qr=q.read_bytes();qs=qr.decode()
+          matches=list(re.finditer(r'(?m)^( *STRING +prolongation_type.*)$',qs))
+          assert len(matches)==1 and 'STEERABLE=' not in matches[0].group(1),[(m.group(0)) for m in matches]
+          qt=qs[:matches[0].start(1)]+matches[0].group(1)+' STEERABLE=RECOVER'+qs[matches[0].end(1):]
+          assert qt.count('prolongation_type')==qs.count('prolongation_type')
+          (d/'tmunu_param_recovery.patch').write_text(''.join(difflib.unified_diff(qs.splitlines(True),qt.splitlines(True),fromfile=q.name,tofile=q.name+'.recovery-steerable')))
+          q.write_text(qt)
           c=pathlib.Path(os.environ['MOL_SRC']);cr=c.read_bytes()
           assert hashlib.sha256(cr).hexdigest()=='40865f8bc42da17d7c0a8cf312cfbea2907e8a8a7b5311a8a31ca148725cff0a'
           cs=cr.decode()
@@ -171,7 +190,7 @@ jobs:
           ct=cs[:begin]+function.replace(anchor,addition,1)+cs[finish:]
           (d/'runtime_prolongation.patch').write_text(''.join(difflib.unified_diff(cs.splitlines(True),ct.splitlines(True),fromfile=c.name,tofile=c.name+'.probe')))
           c.write_text(ct)
-          (d/'build_source_manifest.json').write_text(json.dumps({'source_commit':'06d078224491b3b36f342c523821e1eb128d7c69','container_image':pathlib.Path('/evidence/image-digest.txt').read_text().strip(),'cactus_archive_sha256':'cd6732c89e286b0ab9c857168348c4ecc444a751ebd1a1a37656e255dbb020dc','base_engine_artifact_sha256':'5f204eab0e25787ea42a68b457e69298b2793e62ab586dee3b15067bb0a90c2a','determinant_source_original_sha256':hashlib.sha256(raw).hexdigest(),'determinant_source_probe_sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'mol_counter_original_sha256':hashlib.sha256(cr).hexdigest(),'mol_counter_probe_sha256':hashlib.sha256(c.read_bytes()).hexdigest(),'build_command':'make -C /tmp/et-control/Cactus -j2 sim','mode':'compile once; same binary uses J0740_FORCE_RK_PROLONGATION=0/1 in paired runs'},indent=2)+'\n')
+          (d/'build_source_manifest.json').write_text(json.dumps({'source_commit':'06d078224491b3b36f342c523821e1eb128d7c69','container_image':pathlib.Path('/evidence/image-digest.txt').read_text().strip(),'cactus_archive_sha256':'cd6732c89e286b0ab9c857168348c4ecc444a751ebd1a1a37656e255dbb020dc','base_engine_artifact_sha256':'5f204eab0e25787ea42a68b457e69298b2793e62ab586dee3b15067bb0a90c2a','determinant_source_original_sha256':hashlib.sha256(raw).hexdigest(),'determinant_source_probe_sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'source_manifest':json.loads((d/'source_terms/source_manifest.json').read_text()),'tmunu_param_original_sha256':hashlib.sha256(qr).hexdigest(),'tmunu_param_probe_sha256':hashlib.sha256(q.read_bytes()).hexdigest(),'mol_counter_original_sha256':hashlib.sha256(cr).hexdigest(),'mol_counter_probe_sha256':hashlib.sha256(c.read_bytes()).hexdigest(),'build_command':'make -C /tmp/et-control/Cactus -j2 sim','mode':'compile once; same binary uses J0740_FORCE_RK_PROLONGATION=0/1 in paired runs'},indent=2)+'\n')
           PY
           gcc --version > /evidence/compiler.txt
           gfortran --version >> /evidence/compiler.txt
@@ -203,7 +222,7 @@ jobs:
             sha256sum -c evidence/executable.sha256 || status=22
             if [ "$rc" -ne 0 ]; then status=1; fi
             if ! grep -F 'checkpoint.it_344064.h5' "evidence/$arm/native.log"; then status=1; fi
-            if ! test -s "evidence/$arm/checkpoints/checkpoint.it_344320.h5"; then status=1; fi
+            if ! test -s "evidence/$arm/checkpoints/checkpoint.it_346496.h5"; then status=1; fi
             if grep -Eq 'NaN/Inf value\(s\) found|scheduling graceful termination of Cactus|count > GRHydro_countmax|Setting the point to atmosphere|Could not solve quadratic equation' "evidence/$arm/native.log"; then status=1; fi
           done
           exit "$status"
@@ -212,10 +231,10 @@ jobs:
         run: |
           python3 - <<'PY'
           import pathlib,json,math
-          root=pathlib.Path('evidence');report={'engine_sha256':(root/'executable.sha256').read_text().split()[0] if (root/'executable.sha256').exists() else None,'single_executable_used_for_both_arms':True,'hypothesis':'TmunuBase AMR boundary settings: baseline timelevels=1/prolongation=none; control timelevels=3/prolongation=Lagrange','baseline_reproduction':{},'arms':{},'physical_stability_certified':False}
+          root=pathlib.Path('evidence');report={'engine_sha256':(root/'executable.sha256').read_text().split()[0] if (root/'executable.sha256').exists() else None,'single_executable_used_for_both_arms':True,'hypothesis':'physically paired TmunuBase AMR setting: baseline timelevels=1/prolongation=none; control timelevels=3/prolongation=Lagrange (documented requirement)','baseline_reproduction':{},'arms':{},'physical_stability_certified':False}
           expected={344064:[2.40484603317919e-06,2.40484660331281e-06,1.55910037124154e-06],344192:[2.4032184541256e-06,2.40321890101417e-06,1.55719244389886e-06]}
           for arm in ('baseline','control'):
-              d=root/arm; rec={'exit_code':(d/'exit_code.txt').read_text().strip() if (d/'exit_code.txt').exists() else None,'series':{},'endpoint_checkpoint':(d/'checkpoints/checkpoint.it_344320.h5').exists()}
+              d=root/arm; rec={'exit_code':(d/'exit_code.txt').read_text().strip() if (d/'exit_code.txt').exists() else None,'series':{},'endpoint_checkpoint':(d/'checkpoints/checkpoint.it_346496.h5').exists()}
               for path in sorted((d/'run').rglob('*.asc')):
                   if any(t in path.name.lower() for t in ('ml_mom.norm2','ml_ham.norm2','dens.maximum','dens.sum')):
                       rows=[]
@@ -250,8 +269,8 @@ jobs:
                       raise SystemExit(f'{arm}: missing raw time series {required}')
               for required in ('ml_bssn-ml_mom.norm2.asc','ml_bssn-ml_ham.norm2.asc','grhydro-dens.sum.asc','grhydro-dens.maximum.asc'):
                   rows=rec['series'][required]
-                  if rows[0][0] != 344064 or rows[-1][0] != 344320 or rows[-1][1] != 252.1875:
-                      raise SystemExit(f'{arm}: requested endpoint t=252.1875/iteration 344320 not reached for {required}; artifacts preserved')
+                  if rows[0][0] != 344064 or rows[-1][0] != 346496 or rows[-1][1] != 253.78125:
+                      raise SystemExit(f'{arm}: requested endpoint t=253.78125/iteration 346496 not reached for {required}; artifacts preserved')
               report['arms'][arm]=rec
           if report['arms']['baseline']['normalized_parameter_sha256'] == report['arms']['control']['normalized_parameter_sha256']:
               raise SystemExit('TmunuBase intervention missing from control parameters')
@@ -301,12 +320,12 @@ jobs:
             evidence/baseline/exit_code.txt
             evidence/baseline/native.log
             evidence/baseline/run/**/*.asc
-            evidence/baseline/checkpoints/checkpoint.it_344320.h5
+            evidence/baseline/checkpoints/checkpoint.it_346496.h5
             evidence/control/continue.par
             evidence/control/exit_code.txt
             evidence/control/native.log
             evidence/control/run/**/*.asc
-            evidence/control/checkpoints/checkpoint.it_344320.h5
+            evidence/control/checkpoints/checkpoint.it_346496.h5
             evidence/amr_ablation_report.json
           if-no-files-found: warn
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -318,6 +337,7 @@ jobs:
             evidence/executable.sha256
             evidence/checkpoint.sha256
             evidence/build_source_manifest.json
+            evidence/source_terms/**
             evidence/baseline/exit_code.txt
             evidence/baseline/continue.par
             evidence/baseline/native.log
