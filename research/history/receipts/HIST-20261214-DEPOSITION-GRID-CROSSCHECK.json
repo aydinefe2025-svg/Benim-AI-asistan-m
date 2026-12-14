@@ -1,0 +1,139 @@
+{
+  "run_id": "HIST-20261214-DEPOSITION-GRID-CROSSCHECK",
+  "topic_key": "research.history/dating",
+  "goal_key": "verify_all_deposition_grid5_horizons_and_recover_missing_direct_sum",
+  "source_run": 49270045887,
+  "source_commit": "0ca22b2f95557ac7cce0eeb755c614dfb524e8ef",
+  "new_iterations": 19584000,
+  "checks": 450,
+  "repeat_byte_identical": true,
+  "models": {
+    "m1": {
+      "exit": 0,
+      "iterations": 5952000,
+      "posterior": 22
+    },
+    "m2": {
+      "exit": 0,
+      "iterations": 4416000,
+      "posterior": 22
+    },
+    "m3": {
+      "exit": 0,
+      "iterations": 4608000,
+      "posterior": 22
+    },
+    "m4_extra": {
+      "exit": 0,
+      "iterations": 4608000,
+      "posterior": 22
+    },
+    "m4_grid50": {
+      "exit": 124,
+      "posterior": 0
+    },
+    "m4_direct_sum": {
+      "engine_download": "curl28 after source PDF SHA verified",
+      "calculation_started": false
+    }
+  },
+  "comparison": {
+    "m3_published": {
+      "overlap": 22,
+      "max_midpoint_delta": 35.25,
+      "max_endpoint_delta": 91.5,
+      "median_midpoint_delta": 10.875
+    },
+    "m4_published": {
+      "overlap": 22,
+      "max_midpoint_delta": 46.25,
+      "max_endpoint_delta": 92.5
+    },
+    "m4_extra_published": {
+      "overlap": 22,
+      "max_midpoint_delta": 68,
+      "max_endpoint_delta": 152.5
+    },
+    "m4_extra_vs_m4": {
+      "overlap": 22,
+      "max_midpoint_delta": 69,
+      "max_endpoint_delta": 116
+    },
+    "m1_vs_m4": {
+      "overlap": 17,
+      "max_midpoint_delta": 2069
+    },
+    "m2_vs_m4": {
+      "overlap": 17,
+      "max_midpoint_delta": 1691.5
+    },
+    "m3_vs_m4": {
+      "overlap": 5,
+      "max_midpoint_delta": 1452.5,
+      "max_endpoint_delta": 1853
+    },
+    "endpoint_midpoint_spans": {
+      "m1": 3565.75,
+      "m2": 3253.75,
+      "m3": 3283.25,
+      "m4": 1814,
+      "m4_extra": 1855
+    },
+    "scope": "95.4% outer interval envelope; midpoint difference, not joint duration posterior. Grid5 is not original500. Illustrative added sigma not validated physically."
+  },
+  "next": {
+    "run_id": 49276848432,
+    "commit": "af23580513b69fb1f4aa5adfc0e082126540b787",
+    "source_artifact": 16739265543,
+    "variants": [
+      "direct_sum5",
+      "replicate5",
+      "interpolation10"
+    ],
+    "source_acquisition": "success",
+    "calculation": "in_progress",
+    "bounded_shared_engine": true
+  },
+  "archive": {
+    "dropbox_folder": "/CANO_KALICI_KUTUPHANE/04_Tarih",
+    "files": [
+      {
+        "name": "White-deposition-grid-model2-interpolation5.zip",
+        "id": "id:B3_EnCW1Sx8AAAAAAAAAcw"
+      },
+      {
+        "name": "White-deposition-grid-model4-group_extra_sigma.zip",
+        "id": "id:B3_EnCW1Sx8AAAAAAAAAdA"
+      },
+      {
+        "name": "White-deposition-grid-model4-interpolation50.zip",
+        "id": "id:B3_EnCW1Sx8AAAAAAAAAdg"
+      },
+      {
+        "name": "White-deposition-grid-model1-interpolation5.zip",
+        "id": "id:B3_EnCW1Sx8AAAAAAAAAdw"
+      },
+      {
+        "name": "White-deposition-grid-model3-interpolation5.zip",
+        "id": "id:B3_EnCW1Sx8AAAAAAAAAeA"
+      }
+    ],
+    "binary_readback": 5,
+    "bytes": 599397,
+    "crc_entries": 61,
+    "local_bundle": "HIST-20261214-DEPOSITION-GRID-CROSSCHECK.zip",
+    "local_bundle_bytes": 10852024,
+    "local_bundle_sha256": "127c2eee9b195d8ece68a4ab740ebefb11e2c6c90ff9f2f22fa9ddd81aff308f",
+    "manifest": 15,
+    "crc": 16,
+    "code_sha256": "a25fdb55028e550573675381a721b93e86dff76cb050b72b834af37ff7fc38cb",
+    "results_sha256": "3605ba3ab3e527098c4f8bbebaf931ae8586bf18c623c908e78f134f7d481488",
+    "bundle_dropbox_uploaded": false
+  },
+  "open": [
+    "Original500 replay absent; grid50 timed out",
+    "Model4 low agreement and original HWE arithmetic cause",
+    "Original Upano input/posterior",
+    "Demography raw measurements"
+  ]
+}
