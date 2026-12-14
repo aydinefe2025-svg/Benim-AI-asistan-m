@@ -1,0 +1,80 @@
+{
+  "scope": "Final determination of presently available dating evidence; not a claim of historical chronology falsification or complete original-model replication.",
+  "white_sands": {
+    "run": 49276848432,
+    "artifact": 16747598325,
+    "sha256": "4cf8498572d57ac3092e41fd5e39c3ef3984bf298f2721b36dcaad91ab6acdcc",
+    "models_completed": 3,
+    "positive_horizon_posteriors": 66,
+    "iterations": 17088000,
+    "agreement": {
+      "replicate5": [
+        13.86,
+        13.65
+      ],
+      "interpolation10": [
+        15.13,
+        14.94
+      ],
+      "direct_sum5": [
+        12.42,
+        12.92
+      ]
+    },
+    "comparisons": {
+      "same_input_replicate": {
+        "overlap": 22,
+        "max_median_shift": 33,
+        "max_endpoint_shift": 77
+      },
+      "interpolation10_vs_replicate5": {
+        "overlap": 22,
+        "max_median_shift": 33.5,
+        "max_endpoint_shift": 69.5
+      },
+      "direct_sum_repeat": {
+        "overlap": 22,
+        "max_median_shift": 59,
+        "max_endpoint_shift": 106.5
+      },
+      "direct_sum_vs_replicate": {
+        "overlap": 22,
+        "max_median_shift": 149,
+        "max_endpoint_shift": 180.5
+      }
+    },
+    "verdict": "Computational sensitivity audit complete at tested settings; exact 500 replay and Model4 scientific acceptance NOT demonstrated. Three HWE inconsistencies documented, source computation absent."
+  },
+  "upano": {
+    "run": 49277749457,
+    "artifact": 16746811254,
+    "source_sha256": "be84e057411fde7bfad86af9f1148285ca10adf64af18331a08703ed8f95aa42",
+    "version": "4.0.2",
+    "source_paths": [
+      "rbacon/src/bacon.h:178-194",
+      "rbacon/src/bacon.h:435-439",
+      "rbacon/src/twalk.h:351-364,422,457"
+    ],
+    "finding": "Surface-limit branch increments warning and rejects via rt=0; bottom-limit branch only increments counter in SetThetas. Counter also includes initial support evaluations, not exact rejected-proposal count.",
+    "saved_draws": 144000,
+    "full_grid_bottom_depth_cm": 605,
+    "maximum_saved_bottom_calBP": 3282.336146999999,
+    "violations": 0,
+    "verdict": "Candidate convergence and calendar warning impact audit complete for saved chains. Exact author inputs and posterior absent."
+  },
+  "kalambo": {
+    "verdict": "Published-data audit completed to available data; raw laboratory signals not acquired, raw-signal validation not demonstrated."
+  },
+  "kuk_swamp": {
+    "verdict": "Published-data audit completed to available data; ANUA720 box 3 identified, original sample sheets not acquired."
+  },
+  "verification": {
+    "source_zip_sha_pass": 10,
+    "crc": 138,
+    "repeat_byte_identical": true,
+    "script_sha256": "697c10968be0839fd2b6894cdcf5fc7c2f1c1504e675c396532061578ce96337",
+    "result_sha256": "077d10c407bab744ce0cfe77e3f40838359935498b6ed1ec7ca2038d5166546c"
+  },
+  "decision": "Do not initiate further duplicate sensitivity runs without genuinely new evidence. Original-data availability is a separate blocked acceptance gate, not a reason to repeat finished numerical tests.",
+  "constraints": "No new CI, email, Windows writes, deletion, main branch or automation changes. New artifacts Dropbox archival not verified."
+}
