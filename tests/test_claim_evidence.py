@@ -29,6 +29,32 @@ class ReviewQueueFilterTests(unittest.TestCase):
         self.assertTrue(has_readable_source_excerpt(readable))
         self.assertTrue(has_readable_source_excerpt(json.dumps(readable)))
 
+    def test_ncbi_fallback_enters_review_queue(self):
+        stages = [{"source_documents": [{
+            "status": "full_text_excerpt", "doi": DOI,
+            "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC1234567/",
+            "excerpt": QUOTE,
+        }]}]
+        self.assertTrue(has_readable_source_excerpt(stages))
+        self.assertTrue(has_readable_source_excerpt(json.dumps(stages)))
+
+    def test_ncbi_unsafe_url_variants_remain_rejected(self):
+        for url in (
+            "http://pmc.ncbi.nlm.nih.gov/articles/PMC1234567/",
+            "https://pmc.ncbi.nlm.nih.gov.evil.example/articles/PMC1234567/",
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC1234567/?x=1",
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC123456789012345/",
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC1234567",
+            "https://pmc.ncbi.nlm.nih.gov/articles/PMC1234567/../",
+        ):
+            with self.subTest(url=url):
+                self.assertFalse(has_readable_source_excerpt([{
+                    "source_documents": [{
+                        "status": "full_text_excerpt", "doi": DOI,
+                        "url": url, "excerpt": QUOTE,
+                    }],
+                }]))
+
     def test_excludes_metadata_only_missing_and_unsafe_sources(self):
         cases = [
             [{"source_documents": [{
@@ -164,6 +190,39 @@ class ClaimQuoteAuditTests(unittest.TestCase):
         self.assertEqual(read, [DOI, correction])
         self.assertEqual([item["excerpt"] for item in refreshed],
                          ["Fresh " + DOI, "Fresh " + correction])
+
+    def test_ncbi_fallback_quote_and_explicit_owner_review_use_original_url(self):
+        url = "https://pmc.ncbi.nlm.nih.gov/articles/PMC1234567/"
+        docs = self.manager.inspect_source_documents(
+            self.mission_id, reader=lambda doi: {
+                "doi": doi, "status": "full_text_excerpt",
+                "title": "Original research fixture", "url": url,
+                "excerpt": QUOTE, "claim_verified": False,
+            })
+        self.assertEqual(docs[0]["url"], url)
+        self.assertTrue(has_readable_source_excerpt(
+            self.manager.get(self.mission_id)["stages"]))
+        model = QuoteModel([{"claim": "Nucleases are genome tools",
+                             "doi": DOI, "quote": QUOTE}])
+        result = audit_claim_quotes(self.manager, self.mission_id,
+                                    client=model, model="stub")
+        self.assertEqual(result[0]["citation_url"], url)
+        self.assertEqual(result[0]["status"], "quote_found_unverified")
+        self.assertFalse(result[0]["claim_verified"])
+        self.assertEqual(len(model.calls), 2)
+        with self.assertRaises(PermissionError):
+            record_source_claim_review(
+                self.manager, self.mission_id, 0, reviewer_id="unverified",
+                supported=True, rationale="The test fixture supports the claim.",
+                primary_source_confirmed=True)
+        reviewed = record_source_claim_review(
+            self.manager, self.mission_id, 0, reviewer_id="oidc_" + "a" * 64,
+            supported=True, rationale="The test fixture supports the claim.",
+            primary_source_confirmed=True)
+        self.assertTrue(reviewed["claim_verified"])
+        self.assertEqual(reviewed["citation_url"], url)
+        self.assertEqual(self.manager.get(self.mission_id)["status"],
+                         "review_pending")
 
     def test_verbatim_excerpt_quote_is_cited_but_never_fact_verified(self):
         self.add_excerpt()

@@ -64,7 +64,9 @@ def _citation_for(doc):
     doi = doc.get("doi")
     if not isinstance(url, str) or not isinstance(doi, str):
         return None
-    if re.fullmatch(r"https://europepmc\.org/articles/PMC[0-9]{1,14}", url):
+    if re.fullmatch(
+            r"(?:https://europepmc\.org/articles/PMC[0-9]{1,14}|"
+            r"https://pmc\.ncbi\.nlm\.nih\.gov/articles/PMC[0-9]{1,14}/)", url):
         return url
     if url.casefold() == "https://doi.org/" + doi.casefold() and DOI_LEAD_URL.fullmatch(url):
         return url
