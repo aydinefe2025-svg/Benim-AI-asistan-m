@@ -1,0 +1,102 @@
+{
+  "run_id": "HIST-20261214-DEPOSITION-HWE-SENSITIVITY",
+  "topic_key": "research.history/dating",
+  "goal_key": "deposition_model_recovery_and_HWE_sensitivity",
+  "source_run": 49259537280,
+  "success": 5,
+  "source_download_timeout": 3,
+  "checks": 420,
+  "repeat_byte_identical": true,
+  "iterations": 21888000,
+  "comparison": {
+    "deposition4_interp5_vs_USGS9b": {
+      "n": 22,
+      "overlap": 22,
+      "max_midpoint_delta": 46.25,
+      "max_endpoint_delta": 92.5,
+      "median_abs_midpoint_delta": 13.25,
+      "THminus3": [
+        23137,
+        23793
+      ],
+      "TP16": [
+        21361.5,
+        21940.5
+      ],
+      "min_engine_convergence": 98.2,
+      "global_agreement_warnings": [
+        15.3,
+        14.8
+      ],
+      "combine_test_Q": 56.466
+    },
+    "sequence4_direct_sum": {
+      "n": 20,
+      "overlap": 20,
+      "max_midpoint_delta": 52.25,
+      "max_endpoint_delta": 54.5
+    },
+    "sequence4_extra_sigma": {
+      "n": 20,
+      "overlap": 20,
+      "max_midpoint_delta": 95.75,
+      "max_endpoint_delta": 167,
+      "global_agreement_warnings": [
+        51.4,
+        45.7
+      ]
+    },
+    "sequence2_no_old_pollen": {
+      "n": 20,
+      "overlap": 20,
+      "max_midpoint_delta": 270.25,
+      "max_endpoint_delta": 335.5
+    }
+  },
+  "group_Q": {
+    "published": 55.74337805297559,
+    "extra_sigma": 2.16351606805293,
+    "extra_sigma_p": 0.33899902963938905,
+    "illustrative_only": true
+  },
+  "additional_long_run": {
+    "id": 49259735076,
+    "deposition_timeout": 4,
+    "last_log_stage": "Depth_Model",
+    "positive_posterior_arrays": 0,
+    "sequence2_success": 1,
+    "sequence2_iterations": 3840000,
+    "sequence2_replicate_overlap": 20,
+    "sequence2_replicate_max_midpoint_difference": 707.5,
+    "sequence2_replicate_max_endpoint_difference": 1299
+  },
+  "archive": {
+    "dropbox_folder": "/CANO_KALICI_KUTUPHANE/04_Tarih",
+    "raw_files": 10,
+    "byte_identical": 10,
+    "total_bytes": 1566683,
+    "zip_crc_members": 114,
+    "local_bundle": "HIST-20261214-DEPOSITION-HWE-SENSITIVITY.zip",
+    "bundle_bytes": 11797791,
+    "bundle_sha256": "e102204a771c00d2abf1f49b9235320a7acc05e956ca091ce0c13ea2330c5903",
+    "manifest": 18,
+    "bundle_crc": 19,
+    "combined_bundle_dropbox_uploaded": false,
+    "code_sha256": "a0dafc6ac4504ed39e09ea97a0c168aff25de5cfc2d12beeff9f9f3358360c04",
+    "results_sha256": "c97958164a6e123ef4b3206d056812d173aa197157e9fffa188454276cb7431f",
+    "horizons_sha256": "9e7dfcdd6770cbe032df85577cf94a6d166bcd555d712c84e8b57ac9f21bb8b0",
+    "long_run_sha256": "e54873c7d7f369ea54e6c10e1d0af67399a2f4124a5d4b91da567173d347eecc"
+  },
+  "next_run": {
+    "id": 49270045887,
+    "commit": "0ca22b2f95557ac7cce0eeb755c614dfb524e8ef",
+    "last_status": "2 running 4 queued",
+    "models": "deposition 1/2/3 interp5, 4 interp50, 4 direct_sum interp5, 4 extra_sigma interp5"
+  },
+  "limitations": [
+    "Interpolation 5 differs from author 500; not exact reproduction",
+    "Low agreement and common-age group rejection remain",
+    "Three HWE arithmetic origins unknown, illustrative uncertainty not scientific correction",
+    "Upano original Cormoran input/posterior and demographic raw records remain open"
+  ]
+}
