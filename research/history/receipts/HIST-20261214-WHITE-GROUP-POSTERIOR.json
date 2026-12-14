@@ -1,0 +1,100 @@
+{
+  "topic_key": "history.america.usa.white_sands",
+  "goal_key": "verify_grouped_oxcal_candidate_posterior_and_agreement",
+  "acceptance_test": "all_6_candidate_artifacts_and_56_posterior_distributions",
+  "source_run": 49241296731,
+  "source_commit": "222d2830502597a2a8e382cb4f39e1e1b5d98f47",
+  "source_data": "https://doi.org/10.5066/P13W7HTM",
+  "source_artifacts": [
+    16730305113,
+    16729687507,
+    16729004923,
+    16728698059,
+    16728698011,
+    16728598544
+  ],
+  "digest_and_crc": "6/6 hashes, 66/66 members",
+  "iterations": 15360000,
+  "posterior_count": 56,
+  "dates_per_correction": 22,
+  "groups": [
+    11,
+    7,
+    4
+  ],
+  "models": [
+    {
+      "correction": "published",
+      "group": "20WHSA1-18",
+      "overall": 54.2,
+      "model": 41.4,
+      "below60": {
+        "USGS-1804": 43.4,
+        "USGS-1806": 21.4
+      }
+    },
+    {
+      "correction": "direct_sum",
+      "group": "20WHSA1-18",
+      "overall": 54.3,
+      "model": 41.5,
+      "below60": {
+        "USGS-1804": 43.6,
+        "USGS-1806": 21.3
+      }
+    },
+    {
+      "correction": "published",
+      "group": "22WHSA1-15",
+      "overall": 81.9,
+      "model": 79.6,
+      "below60": {
+        "USGS-2071": 59.8
+      }
+    },
+    {
+      "correction": "direct_sum",
+      "group": "22WHSA1-15",
+      "overall": 81.7,
+      "model": 79.4,
+      "below60": {}
+    },
+    {
+      "correction": "published",
+      "group": "22WHSA1-18",
+      "overall": 111.7,
+      "model": 109.3,
+      "below60": {}
+    },
+    {
+      "correction": "direct_sum",
+      "group": "22WHSA1-18",
+      "overall": 108.9,
+      "model": 110.3,
+      "below60": {}
+    }
+  ],
+  "max_median_difference_years": 158,
+  "max_95_outer_endpoint_difference_years": 256.5,
+  "largest_difference_sample": "USGS-2074",
+  "test_command": "python audit.py DIRECTORY_WITH_SIX_ZIPS > result.json",
+  "repeat_cmp": "PASS",
+  "claim_level": "computational_PASS_scientific_OPEN",
+  "archive": {
+    "name": "HIST-20261214-WHITE-GROUP-POSTERIOR.zip",
+    "size": 436956,
+    "sha256": "9197faede01fdfc514c7022c53f07e94e03f692e3e946d21d34444bdba007775",
+    "code_sha256": "cc7a3f1a3818a8b22cd0a85597868adcacd0dcb2162d6531840ab60943b80be0",
+    "result_sha256": "496956dc183af0a36555f55a50410ba3f1d79120a15603d05cb6692b73f88be0",
+    "library": "failed_storage_quota",
+    "dropbox": "not_uploaded"
+  },
+  "remaining_gap": [
+    "original author CQL",
+    "physical justification of sample-ID grouping",
+    "HWE correction discrepancies",
+    "poor agreement USGS-1804 and USGS-1806",
+    "permanent archive"
+  ],
+  "notion_url": "https://app.notion.com/40a2bd61682a81c8a078ccea752cb76b"
+}
