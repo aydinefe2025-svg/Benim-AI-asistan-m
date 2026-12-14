@@ -21,7 +21,9 @@ jobs:
           source .venv/bin/activate
           python -m pip install '.[render]'
           harness2-demo --output runs/demo --k 2
-          find runs/demo -type f | head -n 50
+          test -s runs/demo/demo.json
+          find runs/demo -type f > "$RUNNER_TEMP/harness-files.txt"
+          head -n 50 "$RUNNER_TEMP/harness-files.txt"
   cortical-simulator:
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -53,7 +55,7 @@ jobs:
           set -euo pipefail
           python3.12 -m venv "$RUNNER_TEMP/kaggle"
           source "$RUNNER_TEMP/kaggle/bin/activate"
-          python -m pip install kaggle
+          python -m pip install kaggle==2.2.5 six
           kaggle --version
           kaggle auth login --help
           kaggle kernels push --help
