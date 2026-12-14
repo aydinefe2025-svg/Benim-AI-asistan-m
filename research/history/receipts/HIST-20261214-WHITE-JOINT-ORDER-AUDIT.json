@@ -1,0 +1,90 @@
+{
+  "goal_key": "quantify_joint_order_constraint_and_test_all_date_group_sensitivity",
+  "old_run": 49233568890,
+  "artifact": 16727035663,
+  "source_sha256": "3a42af8413f5dddcd5c77e34ebe002db3ab90c009ad531030713186fb4e0b418",
+  "source_crc": "PASS",
+  "source_members": 35,
+  "old_exit_codes": [
+    124,
+    124,
+    124,
+    124,
+    124,
+    124
+  ],
+  "source_csv_byte_identity": true,
+  "independent_dp": {
+    "bruteforce_checks": 96,
+    "repeat_byte_identical": true,
+    "grid_resolution_years": 5,
+    "scope": "Probability under independent normalized rounded exported likelihoods, conditioned only on phase-order event; no boundary priors, reservoir covariance, or OxCal posterior equivalence.",
+    "weak_order_probability": {
+      "constant_original": 2.3817941833112916e-12,
+      "published_original": 0,
+      "direct_sum_original": 0,
+      "published_omit1803": 8.67342112117167e-27,
+      "published_omit2068": 4.094349754502437e-31,
+      "published_merge": 2.3730210403363215e-33,
+      "direct_sum_omit1803": 2.591464371654007e-27,
+      "direct_sum_omit2068": 1.2251558661109568e-31,
+      "direct_sum_merge": 7.044810489035156e-34,
+      "published_two_prefix_groups": 0.0000014170587774036165,
+      "direct_sum_two_prefix_groups": 0.0000010524497905246794,
+      "published_three_groups": 0.000004794071774929748,
+      "direct_sum_three_groups": 0.000007266403110587925
+    },
+    "strict_order_probability": {
+      "published_three_groups": 0.0000035658682385922973,
+      "direct_sum_three_groups": 0.000005417984836198518
+    },
+    "groups": {
+      "20WHSA1-18": 11,
+      "22WHSA1-15": 7,
+      "22WHSA1-18": 4
+    },
+    "all_dates_retained": true,
+    "group_stratigraphy_unverified": true
+  },
+  "new_workflow": {
+    "commit": "989091e461c4d60ba99ef9964882b48f6f0cf3b5",
+    "run": 49240980462,
+    "status": "in_progress",
+    "models": 6,
+    "timeout_seconds_per_model": 300
+  },
+  "source_review": {
+    "white_sands": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13666055/",
+    "HWE": "hard-water effect",
+    "upano": "https://www.nature.com/articles/s41467-025-62315-7",
+    "kalambo": "https://www.nature.com/articles/s41586-023-06557-9",
+    "kuk_new_archive": {
+      "series": "ANUA 720",
+      "box": 3,
+      "printed_pages": [
+        2,
+        3
+      ],
+      "catalog": "https://archivescollection.anu.edu.au/downloads/jack-golson-administrative-files-on-kuk-and-other-papers.pdf",
+      "target": "Kuk Samples Submitted; radiocarbon sample record sheet photocopies, date/sample notes",
+      "actual_sheets_obtained": false,
+      "screenshot_failed": true
+    }
+  },
+  "archive": {
+    "name": "HIST-20261214-WHITE-JOINT-ORDER-AUDIT.zip",
+    "bytes": 1012920,
+    "sha256": "9541ea0cddaa25bc23b9b41130cad6b0a0df659a2c75ce1c2fd48253c1f9f474",
+    "members": 5,
+    "manifest": 4,
+    "script_sha256": "df64bf01c6ad6493a6d1fb2cd6efe4fa50b285480d9fe3cede400fbe1cee7e9b",
+    "result_sha256": "f1fe2527450d9ac33d192675efa62db8a38ad854e659da1f4918e6fdb3017c8c",
+    "dropbox_verified": false
+  },
+  "limitations": [
+    "Original author CQL and HWE 3 discrepancies still open",
+    "Independent group labels are hypothesis, not valid stratigraphic separation",
+    "Upano author inputs, Kalambo lab signals, Kuk original sheets not obtained",
+    "No new emails, main branch, deletion, or automation changes"
+  ]
+}
