@@ -59,6 +59,11 @@ def is_local_provider(label):
 def workspace_provider_options(providers):
     """Prefer installed local inference; never default to a remote model."""
     local = tuple(label for label in providers if is_local_provider(label))
+    # Prefer the locally tested Qwen3 model only when it is installed.
+    # All other local choices remain available in their original order.
+    preferred = "Ollama (Yerel): qwen3:8b"
+    if preferred in local:
+        local = (preferred, *(label for label in local if label != preferred))
     remote = tuple(label for label in providers if not is_local_provider(label))
     return (*local, OFFLINE_WORKSPACE, *remote)
 
