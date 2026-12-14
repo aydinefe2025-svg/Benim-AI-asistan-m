@@ -1,0 +1,60 @@
+name: CANO external technology smoke
+on:
+  push:
+    branches: [cano/integration-five-smoke-20261214]
+    paths: ['.github/workflows/cano-external-tech-smoke.yml']
+permissions:
+  contents: read
+jobs:
+  harness2:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Install upstream and run credential-free demo
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 https://github.com/google-research/harness2.git "$RUNNER_TEMP/harness2"
+          cd "$RUNNER_TEMP/harness2"
+          git rev-parse HEAD
+          python3.12 -m venv .venv
+          source .venv/bin/activate
+          python -m pip install '.[render]'
+          harness2-demo --output runs/demo --k 2
+          find runs/demo -type f | head -n 50
+  cortical-simulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Install actual CL SDK and read simulated samples
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3.12 -m venv "$RUNNER_TEMP/cl"
+          source "$RUNNER_TEMP/cl/bin/activate"
+          python -m pip install cl-sdk
+          python - <<'PY'
+          import cl
+          from importlib.metadata import version
+          print("cl-sdk", version("cl-sdk"))
+          with cl.open() as neurons:
+              frames = neurons.read(250)
+              print("simulated result type:", type(frames).__name__)
+              assert frames is not None
+          print("CL_SIMULATOR_READ_OK; not biological hardware")
+          PY
+  kaggle-cli:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Install official CLI without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3.12 -m venv "$RUNNER_TEMP/kaggle"
+          source "$RUNNER_TEMP/kaggle/bin/activate"
+          python -m pip install kaggle
+          kaggle --version
+          kaggle auth login --help
+          kaggle kernels push --help
+          echo "CLI check only; no account or GPU execution"
