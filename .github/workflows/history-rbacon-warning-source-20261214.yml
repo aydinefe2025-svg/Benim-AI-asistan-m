@@ -1,0 +1,49 @@
+name: History rbacon exact warning source
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: [.github/workflows/history-rbacon-warning-source-20261214.yml]
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Acquire exact CRAN source and locate warning path
+        shell: bash
+        run: |
+          mkdir -p output
+          for url in https://cran.r-project.org/src/contrib/rbacon_4.0.2.tar.gz https://cran.r-project.org/src/contrib/Archive/rbacon/rbacon_4.0.2.tar.gz https://cloud.r-project.org/src/contrib/rbacon_4.0.2.tar.gz; do
+            if curl -fsSL --connect-timeout 10 --max-time 45 "$url" -o output/rbacon_4.0.2.tar.gz; then
+              printf '%s\n' "$url" > output/source-url.txt
+              break
+            fi
+          done
+          test -s output/rbacon_4.0.2.tar.gz
+          sha256sum output/rbacon_4.0.2.tar.gz > output/source.sha256
+          python - <<'PY'
+          import tarfile,pathlib,re,json
+          p=pathlib.Path("output")
+          with tarfile.open(p/"rbacon_4.0.2.tar.gz","r:gz") as t:
+              desc=t.extractfile("rbacon/DESCRIPTION").read().decode()
+              assert re.search(r"(?m)^Version:\s*4\.0\.2\s*$",desc)
+              hits=[]
+              for m in t.getmembers():
+                  if not m.isfile() or not (m.name.startswith("rbacon/src/") or m.name.startswith("rbacon/R/")): continue
+                  if m.size>2000000: continue
+                  s=t.extractfile(m).read().decode("utf8",errors="replace")
+                  lines=s.splitlines()
+                  for i,line in enumerate(lines):
+                      if re.search(r"WarnBeyondLimits|youngest\.age|beyond.{0,30}limits",line,re.I):
+                          hits.append({"file":m.name,"line":i+1,"context":[{"line":j+1,"text":lines[j]} for j in range(max(0,i-12),min(len(lines),i+13))]})
+              (p/"warning-source.json").write_text(json.dumps({"version":"4.0.2","hits":hits},indent=2))
+              assert any("WarnBeyondLimits" in str(x) for x in hits)
+              print("Source version 4.0.2; relevant contexts",len(hits))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: history-rbacon-warning-source-4.0.2
+          path: output/
+          retention-days: 7
