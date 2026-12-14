@@ -1,0 +1,53 @@
+{
+  "schema": "j0740.conformal-coupling-diagnostic.v1",
+  "date_utc": "2026-12-02",
+  "pull_request": "https://github.com/aydinefe2025-svg/Benim-AI-asistan-m/pull/1209",
+  "branch": "science/j0740-hamilton-conformal-predictor-20261202",
+  "head_commit": "8117880100de4ee0476d95ebab6ec7431b7ca892",
+  "scope": "Independent audit of exact archived RNSID 64^3 cell data plus a derived-Lorentz-factor code correction. No raw grid or source archive included.",
+  "source_identity": {
+    "original_direct_grid_sha256": "0d74b8bfbe62b26a1fa2fe6fc5cdefb9698f00489e9ab2f09681159f3ba75587",
+    "conformal_factor_sha256": "e2d52755c0fe180e5e02a2c1ca1b7026caf06cae9ee7caedda8f18141f24b0d2",
+    "candidate_artifact_id": 15595540463,
+    "candidate_artifact_bytes": 11991,
+    "candidate_artifact_sha256": "cc4fb0ff1bed7c10264b36846790934f8f351dd3b989285d1c56e23cbb5297b2"
+  },
+  "native_integral_audit": {
+    "run_id": 46862095314,
+    "audit_step": "success",
+    "grid": "64^3 cell centers, dx=0.75 km, exact 23-field native input layout",
+    "baseline_baryon_mass_geometric_units": 2.410068753638905,
+    "candidate_baryon_mass_geometric_units": 2.390240873724728,
+    "relative_baryon_mass_change": 0.008227101357270117,
+    "baseline_angular_momentum_geometric_units": 0.6872385859682142,
+    "candidate_angular_momentum_geometric_units": 0.6784761581008787,
+    "relative_angular_momentum_change": 0.012750197742448566,
+    "cell_stored_vs_metric_velocity_lorentz_max_relative_difference": 0.01763799867113616,
+    "cell_stored_vs_metric_velocity_lorentz_p99_relative_difference": 0.011980308409601221,
+    "RNSID_tangential_velocity_rms_fraction": 2.2926497814574694e-17,
+    "candidate_lorentz_recomputed_max_relative_difference": 0.0,
+    "conservation_gate": 0.002,
+    "conservation_gate_pass": false
+  },
+  "code_change": {
+    "commit": "a19c5835057145854ae1b91f3f54b276f552628d",
+    "file": "research/j0740/apply_conformal_predictor.py",
+    "change": "Recompute derived HydroBase W from the updated metric and contravariant Eulerian velocity; preserve rho, eps, pressure, lapse, shift and velocity unchanged; add manufactured W-refresh selftest.",
+    "selftest": "PASS in run 46863167798 replay job"
+  },
+  "verification": {
+    "source_replay_and_factor_solve": "PASS; final predictor relative residual 9.855117292187275e-12; envelope residual ratio 6.977642493377727e-13; maximum metric change 0.007212329557201191",
+    "new_independent_integral_and_primitive_audit": "PASS as a computation; physical conservation acceptance FAIL",
+    "post_fix_mass_and_J_gate": "FAIL; relative changes remain 0.008227101357272892 and 0.012750197742453007, both above 0.002",
+    "native_time_evolution": "NOT_RUN; correctly skipped after conservation failure",
+    "core_tests_linux_windows_post_fix": "PASS; run 46863167453",
+    "physical_initial_data_acceptance": "NOT_ESTABLISHED",
+    "canonical_76_of_76": "NOT_ESTABLISHED"
+  },
+  "diagnosis": {
+    "confirmed": "The conformal Hamilton solve converges, but the geometry-only update with frozen fluid primitives is not a conservative coupled equilibrium. Recomputing derived W fixes an internal consistency defect but does not restore baryon mass or angular momentum.",
+    "separate_open_issue": "The archived RNSID cell data have a nonzero stored-W versus metric-velocity identity discrepancy; its precise upstream interpolation/source cause is not yet established.",
+    "next_required_method": "Coupled matter/EOS and geometry iteration with Hamilton and momentum constraints plus relativistic Euler balance and global M0/J constraints. No scale fitting or relaxed gates."
+  },
+  "final_eos_or_evolution_claim": "NONE"
+}
