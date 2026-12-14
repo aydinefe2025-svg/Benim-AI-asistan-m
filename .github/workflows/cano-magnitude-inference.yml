@@ -1,0 +1,48 @@
+name: CANO Magnitude real model inference
+on:
+  push:
+    branches: [cano/integration-five-smoke-20261214]
+    paths: ['.github/workflows/cano-magnitude-inference.yml']
+permissions:
+  contents: read
+jobs:
+  inference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Download small public model and run real API inference
+        shell: bash
+        run: |
+          set -euo pipefail
+          image='magnitudedev/magnitude@sha256:1049bf9519be03ccde40a9deff92ced0297160fb4ea3fa311e986c68d1a2f939'
+          key="$(openssl rand -hex 24)"
+          echo "::add-mask::$key"
+          docker pull "$image"
+          docker run -d --rm --name cano-mag-model -p 127.0.0.1:10100:10100 -e MAGNITUDE_NETWORK_KEY="$key" "$image"
+          trap 'docker stop cano-mag-model >/dev/null 2>&1 || true' EXIT
+          export MAGNITUDE_TEST_KEY="$key"
+          for i in $(seq 1 40); do
+            if curl -fsS --max-time 5 -H "Authorization: Bearer $key" http://127.0.0.1:10100/inference/v1/models >/dev/null; then break; fi
+            sleep 3
+          done
+          docker exec cano-mag-model magnitude models pull --help
+          docker exec cano-mag-model magnitude models pull magnitudedev/d1-2B-GGUF
+          docker exec cano-mag-model magnitude models list
+          docker exec cano-mag-model magnitude models load magnitudedev/d1-2B-GGUF
+          python - <<'PY'
+          import json, os, urllib.request
+          base = "http://127.0.0.1:10100/inference/v1"
+          headers = {"Authorization": "Bearer " + os.environ["MAGNITUDE_TEST_KEY"], "Content-Type": "application/json"}
+          def call(path, body=None):
+              request = urllib.request.Request(base + path, headers=headers, data=None if body is None else json.dumps(body).encode())
+              with urllib.request.urlopen(request, timeout=180) as response:
+                  return json.load(response)
+          models = call("/models")["data"]
+          assert models, "no model found"
+          model = next((m["id"] for m in models if "d1-2B" in m["id"]), None)
+          assert model, "requested model missing"
+          response = call("/chat/completions", {"model": model, "messages":[{"role":"user","content":"Reply with a short greeting."}], "max_tokens":64,"temperature":0,"stream":False})
+          answer = response["choices"][0]["message"]["content"]
+          assert isinstance(answer, str) and answer.strip(), "empty model output"
+          print("REAL_MAGNITUDE_INFERENCE_OK", model, "answer_chars", len(answer))
+          PY
