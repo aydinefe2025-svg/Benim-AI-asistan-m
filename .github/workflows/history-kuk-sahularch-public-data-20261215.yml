@@ -1,0 +1,46 @@
+name: History Kuk SahulArch public records
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: [.github/workflows/history-kuk-sahularch-public-data-20261215.yml]
+permissions:
+  contents: read
+jobs:
+  acquisition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Query official documented public radiocarbon data service
+        shell: bash
+        run: |
+          mkdir -p output
+          python - <<'PY'
+          import urllib.request, urllib.parse, pathlib, csv, io, json, hashlib
+          p=pathlib.Path("output")
+          attempts=[]
+          for scheme in ("https","http"):
+            for field in ("SITENAME","ALTNAME1","ALTNAME2"):
+              args={"service":"WFS","version":"2.0.0","request":"GetFeature","typeName":"be10-denude:sahularch_c14","CQL_FILTER":field+" ILIKE '%Kuk%'","outputFormat":"csv"}
+              url=scheme+"://geoserver.octopusdata.org/geoserver/wfs?"+urllib.parse.urlencode(args)
+              try:
+                with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"Research reproducibility audit"}),timeout=25) as r:
+                  b=r.read(20_000_001)
+                  assert len(b)<=20_000_000
+                (p/f"{scheme}-{field}.csv").write_bytes(b)
+                rows=list(csv.DictReader(io.StringIO(b.decode("utf-8-sig"))))
+                cols=list(rows[0]) if rows else next(csv.reader(io.StringIO(b.decode("utf-8-sig"))),[])
+                assert any(c.upper()=="SITENAME" for c in cols), "unexpected response"
+                attempts.append({"url":url,"rows":len(rows),"sha256":hashlib.sha256(b).hexdigest(),"fields":cols})
+              except Exception as e:
+                attempts.append({"url":url,"error":str(e)})
+            if any("rows" in x for x in attempts): break
+          (p/"receipt.json").write_text(json.dumps(attempts,indent=2))
+          print(json.dumps(attempts,indent=2))
+          assert any(x.get("rows",0)>0 for x in attempts), "No Kuk records acquired"
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kuk-sahularch-public-records
+          path: output/
+          retention-days: 7
