@@ -1,0 +1,18 @@
+{
+  "scope": "Compare actual first RK step to perturbation NewRad on chi at the exact untouched outer mask.",
+  "boundary_points": 69246,
+  "raw_Chi_RHS_norm": 0.017200556385732365,
+  "replay_error": 4.617648796362173e-13,
+  "fixed_inf_value_control": 1.239363583032088e-15,
+  "corrected_Chi_RHS": 6.880232352447613e-07,
+  "outer_accepted_slab": {
+    "actual_ricci_change": 0.004126498667178257,
+    "subtract_background": 3.1208447805243756e-05,
+    "reverse_sign": 0.008253880946498047
+  },
+  "all_accepted_cells": {
+    "actual_ricci_change": 0.004390755880519521,
+    "subtract_background": 0.001475528807567095,
+    "reverse_sign": 0.008402440800392269
+  }
+}
