@@ -1,0 +1,179 @@
+{
+  "run_id": "HIST-20261215-RRD-COMPLETE-IMAGE-AUDIT",
+  "topic_key": "research.history/borobudur",
+  "goal_key": "complete_30_folder_camera_and_depth_inventory_and_target_panel_screen",
+  "source": {
+    "doi": "10.1016/j.dib.2021.106853",
+    "reference_pdf": "https://www.ritsumei.ac.jp/file.jsp?id=674333",
+    "reference_sha256": "16e6ace481736b23e63a021021e6e0ab3d5048918d18b963e2fcc3a21eed527a",
+    "first_run": 49406409524,
+    "first_result": "30/30 dynamic HTML listing failures; erroneous workflow green, no images",
+    "corrected_run": 49406628872,
+    "commit": "50973aff7f7ce0935e0a149f4d75f1da0dac2579",
+    "artifact": 16816050999
+  },
+  "files": {
+    "camera": 30,
+    "depth": 30,
+    "verified_sha256": 60,
+    "dimensions": [
+      4608,
+      3456
+    ],
+    "camera_mode": "RGB",
+    "depth_mode": "L",
+    "unique_camera_hashes": 20,
+    "groups": [
+      [
+        1,
+        2,
+        3
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        8
+      ],
+      [
+        9
+      ],
+      [
+        10
+      ],
+      [
+        11,
+        12
+      ],
+      [
+        13,
+        14
+      ],
+      [
+        15
+      ],
+      [
+        16
+      ],
+      [
+        17
+      ],
+      [
+        18
+      ],
+      [
+        19
+      ],
+      [
+        20
+      ],
+      [
+        21
+      ],
+      [
+        22,
+        23,
+        24
+      ],
+      [
+        25,
+        26
+      ],
+      [
+        27
+      ],
+      [
+        28,
+        29
+      ],
+      [
+        30
+      ]
+    ]
+  },
+  "split": {
+    "all_uniform_test10": 30045015,
+    "group_disjoint": 46866,
+    "mixed_probability": 0.9984401405690762,
+    "actual_train_test_membership_unknown": true
+  },
+  "screening": {
+    "method": "OpenCV 4.13 SIFT, 1200 pixel width, 2500 features, CLAHE 2.0 8x8, Lowe .75, RANSAC 3px, 5000 iterations, .999 confidence. Four reference crops from page54 raster. Candidate gate >=20 inliers and >=.4 inlier fraction; diagnostic heuristic.",
+    "positive_control": "each camera rotated 2 degrees and scaled .8",
+    "controls_passed": 20,
+    "min_control_inliers": 841,
+    "min_control_fraction": 0.9902395740905058,
+    "comparisons": 80,
+    "max_target_inliers": 6,
+    "candidates": 0,
+    "group_max_inliers": [
+      5,
+      4,
+      4,
+      6,
+      5,
+      5,
+      4,
+      5,
+      6,
+      5,
+      0,
+      4,
+      4,
+      4,
+      5,
+      4,
+      4,
+      4,
+      6,
+      4
+    ],
+    "group_positive_control_inliers": [
+      1052,
+      1151,
+      1065,
+      1023,
+      1022,
+      1166,
+      1128,
+      1272,
+      976,
+      1116,
+      918,
+      968,
+      841,
+      880,
+      1143,
+      1237,
+      1124,
+      1020,
+      1105,
+      1038
+    ],
+    "full_resolution_initial_timeout": true,
+    "all_groups_screened_once_in_three_batches": true,
+    "contact_sheet_visually_inspected": true,
+    "result_sha256": "9fd8697995f93033df7f5dcdfcd8e00154ae77c91983d91aa62b043c911b2dac"
+  },
+  "archive": {
+    "raw_name": "HIST-20261215-RRD-ALL-60-IMAGES.zip",
+    "bytes": 116609628,
+    "sha256": "0f01219484bcf4ae8230d2a60510dc4fddb1c6b16f910c95bdc144bd7f9ebf43",
+    "crc_entries": 63,
+    "dropbox_id": "id:B3_EnCW1Sx8AAAAAAAAAhg",
+    "dropbox_content_hash": "ac4d8d53fad7bf01f1f8b3f26c1b52731275faeaaaeec23ed3a981a6a68bb3cf",
+    "metadata_hash_verified": true,
+    "full_binary_readback": false,
+    "readback_error": "Dropbox file materialize failed",
+    "analysis_bundle_sha256": "be3b5fbbcaabf992f15b4f1541b7f604839dfb62e5782ab48015c62b4c2f5904",
+    "analysis_bundle_bytes": 2317167,
+    "analysis_manifest": 9,
+    "analysis_bundle_durable_upload": false
+  },
+  "decision": "All 30 folders and 60 images acquired and verified. Entire available camera inventory screened; no credible match demonstrated under tested method. This is not proof of absence from all possible views or a metric calibration. Exact I.b.86 identity and source control points NOT DEMONSTRATED; actual split membership unknown. No further duplicate tests without new identity/metric evidence. Other topics unchanged. No email, Windows disk writes, deletion, main branch or automation change."
+}
