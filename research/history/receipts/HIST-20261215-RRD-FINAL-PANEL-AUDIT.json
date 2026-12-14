@@ -1,0 +1,71 @@
+{
+  "run_id": "HIST-20261215-RRD-FINAL-PANEL-AUDIT",
+  "topic_key": "research.history/borobudur",
+  "goal_key": "resolve_exact_filename_and_test_target_identity",
+  "source_run": 49405117644,
+  "artifact": 16814732757,
+  "source_commit": "4084737e93f2b04986f1b535d615ed75d653c042",
+  "camera": {
+    "files": 3,
+    "byte_equal": true,
+    "bytes_each": 3958411,
+    "sha256": "faaf697cee0d195040063fa20769428960c6261e742c76534412ef69e4c3fff9",
+    "dimensions": [
+      4608,
+      3456
+    ],
+    "root_cause": "Case-sensitive uppercase JPG confirmed by original public folder listing; previous lowercase jpg gave 404."
+  },
+  "reference": {
+    "url": "https://www.ritsumei.ac.jp/file.jsp?id=674333",
+    "printed_page": 54,
+    "sha256": "16e6ace481736b23e63a021021e6e0ab3d5048918d18b963e2fcc3a21eed527a",
+    "web_screenshot_failed": true,
+    "local_render_inspected": true
+  },
+  "panel_test": {
+    "method": "OpenCV SIFT, Lowe 0.75, RANSAC 3 px, 180 dpi PDF render, repeat byte-identical",
+    "positive_control": {
+      "matches": 2823,
+      "inliers": 2815
+    },
+    "figure1A": {
+      "matches": 13,
+      "inliers": 6
+    },
+    "lower_panel": {
+      "matches": 14,
+      "inliers": 5
+    },
+    "lower_left": {
+      "matches": 6,
+      "inliers": 4
+    },
+    "figure1B": {
+      "matches": 18,
+      "inliers": 5
+    },
+    "visual_observation": "Original camera shows a different tiered stone structure; reference depicts wooden house and ship. No reliable target-panel match demonstrated.",
+    "verdict": "I.b.86 identity NOT DEMONSTRATED for Boro1-3; remaining 27 scans not classified. Metric calibration and original control points absent."
+  },
+  "archives": [
+    {
+      "name": "HIST-20261215-RRD-CAMERA-REFERENCE.zip",
+      "id": "id:B3_EnCW1Sx8AAAAAAAAAgw",
+      "bytes": 12272068,
+      "sha256": "98575959c398d20d60d7ebf83ca73f69ccd329c40e6cde57b357c1fda7d553fc"
+    },
+    {
+      "name": "HIST-20261215-RRD-FINAL-PANEL-AUDIT.zip",
+      "id": "id:B3_EnCW1Sx8AAAAAAAAAhA",
+      "bytes": 4559428,
+      "sha256": "569603402ef6d538294e6c4cd3977d754720ffeee078b756815a931197e39408"
+    }
+  ],
+  "readback": {
+    "byte_equal": 2,
+    "total_bytes": 16831496,
+    "crc": 12
+  },
+  "closure": "Original camera acquisition gate closed; actual duplicate identity proven for this three-folder group only. Actual train/test list absent. Existing present-evidence closure preserved; no duplicate experiments, no scientific acceptance of blocked targets, no email, Windows writes, deletion or automation changes."
+}
