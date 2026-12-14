@@ -1,0 +1,59 @@
+name: History author inputs public supplement inventory
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: [.github/workflows/history-author-inputs-public-supplements-20261214.yml]
+permissions:
+  contents: read
+jobs:
+  public-supplements:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Bounded public manuscript and supplement inventory
+        shell: bash
+        run: |
+          mkdir -p output
+          python - <<'PY'
+          import urllib.request, xml.etree.ElementTree as ET, json, zipfile, pathlib, hashlib, io
+          from concurrent.futures import ThreadPoolExecutor
+          output=pathlib.Path("output")
+          ids={"white":("PMC13666055","10.1126/sciadv.aeh0707"),"upano":("PMC12354841","10.1038/s41467-025-62315-7")}
+          requests=[]
+          for tag,(pmc,doi) in ids.items():
+              base="https://www.ebi.ac.uk/europepmc/webservices/rest/"+pmc
+              requests.extend([(tag,"xml",base+"/fullTextXML"),(tag,"zip",base+"/supplementaryFiles"),(tag,"oa","https://www.ncbi.nlm.nih.gov/pmc/utils/oa/oa.fcgi?id="+pmc)])
+          def fetch(item):
+              tag,kind,url=item
+              r={"topic":tag,"kind":kind,"url":url}
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"Academic reproducibility audit"}),timeout=45) as response:
+                      b=response.read(45_000_001)
+                  if len(b)>45_000_000:raise ValueError("bounded size exceeded")
+                  if kind=="zip":
+                      z=zipfile.ZipFile(io.BytesIO(b)); assert sum(i.file_size for i in z.infolist())<=150_000_000; assert z.testzip() is None
+                      r["members"]=[{"name":i.filename,"bytes":i.file_size} for i in z.infolist()]
+                      r["candidate_code_members"]=[i.filename for i in z.infolist() if i.filename.lower().endswith((".oxcal",".cql",".bacon",".out",".r",".csv",".xlsx",".docx"))]
+                  else:
+                      x=ET.fromstring(b)
+                      if kind=="xml":
+                          doi=ids[tag][1]; assert any((el.text or "").strip()==doi for el in x.iter("article-id"))
+                          r["supplement_refs"]=[{"id":el.get("id"),"text":" ".join("".join(el.itertext()).split())[:1000],"hrefs":[v for sub in el.iter() for k,v in sub.attrib.items() if k.endswith("href")]} for el in x.iter("supplementary-material")]
+                          r["data_code_sections"]=[" ".join("".join(el.itertext()).split())[:5000] for el in x.iter("sec") if any("availability" in (t.text or "").lower() for t in el.findall("title"))]
+                      else:r["oa_links"]=[dict(el.attrib) for el in x.iter("link")]
+                  name=f"{tag}-{kind}."+("zip" if kind=="zip" else "xml")
+                  (output/name).write_bytes(b)
+                  r.update(saved=True,bytes=len(b),sha256=hashlib.sha256(b).hexdigest(),name=name)
+              except Exception as e:r.update(saved=False,error=str(e))
+              return r
+          with ThreadPoolExecutor(max_workers=6) as pool:result=list(pool.map(fetch,requests))
+          (output/"inventory.json").write_text(json.dumps(result,indent=2))
+          print(json.dumps(result,indent=2))
+          # Acquisition is not proof the original author input or posterior is present.
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: history-author-inputs-public-supplements
+          path: output/
+          retention-days: 7
