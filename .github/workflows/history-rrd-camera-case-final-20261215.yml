@@ -1,0 +1,46 @@
+name: History RRD exact case and panel reference
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: [.github/workflows/history-rrd-camera-case-final-20261215.yml]
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Acquire exact listed camera files and panel reference
+        shell: bash
+        run: |
+          mkdir -p output
+          python - <<'PY'
+          import urllib.request,urllib.parse,concurrent.futures as cf,pathlib,hashlib,json
+          p=pathlib.Path("output")
+          base="https://simpan.ugm.ac.id/s/9EU8gMckNx7k037/download?"
+          items=[(f"Boro{i}-P8151391.JPG",base+urllib.parse.urlencode({"path":f"/Boro_{i}","files":"P8151391.JPG"})) for i in (1,2,3)]
+          items.append(("panel-reference.pdf","https://www.ritsumei.ac.jp/file.jsp?id=674333"))
+          def get(item):
+              n,u=item;r={"name":n,"url":u}
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(u,headers={"User-Agent":"Academic reproducibility audit"}),timeout=45) as response:b=response.read(25_000_001)
+                  assert 0<len(b)<=25_000_000
+                  if n.endswith(".JPG"):assert b[:2]==b"\xff\xd8" and b[-2:]==b"\xff\xd9"
+                  else:assert b.startswith(b"%PDF-") and b"%%EOF" in b[-4096:]
+                  (p/n).write_bytes(b);r.update(saved=True,bytes=len(b),sha256=hashlib.sha256(b).hexdigest())
+              except Exception as e:r.update(saved=False,error=repr(e))
+              return r
+          with cf.ThreadPoolExecutor(max_workers=3) as pool:r=list(pool.map(get,items))
+          imgs=[x for x in r if x["saved"] and x["name"].endswith(".JPG")]
+          groups={}
+          for x in imgs:groups.setdefault(x["sha256"],[]).append(x["name"])
+          result={"files":r,"hash_groups":groups,"scope":"Original public filenames; identity and metric calibration remain separate."}
+          (p/"inventory.json").write_text(json.dumps(result,indent=2));print(json.dumps(result,indent=2))
+          assert len(imgs)==3
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rrd-camera-case-final-20261215
+          path: output/
+          retention-days: 7
