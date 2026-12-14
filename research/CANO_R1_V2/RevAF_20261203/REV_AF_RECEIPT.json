@@ -1,0 +1,55 @@
+{
+  "revision": "Rev AF",
+  "upstream_commit": "554da451402acb1a7d6b96e4dd5ce1ba89b67ec6",
+  "scope": "unpowered custom smooth pulley blanks and conservative belt clearance only",
+  "catalog": "https://my.c.misumi-ec.com/book/en_sea_2014_msm_fa_01/pdf/2382.pdf",
+  "catalog_pdf_render_available": false,
+  "center_mm": 62.70278527202824,
+  "pitch_length_mm": 208,
+  "pitch_brep_perimeter_mm": 208,
+  "small_wrap_deg": 156.56814634072938,
+  "geometric_tooth_intervals": 8.698230352262744,
+  "face_mm": 7,
+  "overall_width_mm": 10.3,
+  "flanges_mm": [
+    17,
+    42
+  ],
+  "old_spacer_overlap_mm3": 1.3346554207079464,
+  "new_overlap_mm3": 0,
+  "drive_integral_blank": true,
+  "actual_tooth_mesh_verified": false,
+  "manufacturer_horn_candidate": {
+    "part": "HNX330-N101",
+    "sku": "903-0314-000",
+    "url": "https://en.robotis.com/shop_en/item.php?it_id=903-0314-000",
+    "official_step_verified": false
+  },
+  "tests": {
+    "parts": 29,
+    "belt_envelope": 1,
+    "pair_boolean": "406/406",
+    "belt_fixed": "6/6",
+    "unit": "10/10",
+    "step_reimport": "30/30",
+    "watertight": "30/30",
+    "manifest": "70/70",
+    "upstream_manifest": "69/69"
+  },
+  "archive": {
+    "name": "CANO_R1_V2_RevAF_Belt_Clearance.zip",
+    "sha256": "2584c548885a519c63a5a7d6b307bf8a4e7ca351e6c7cc9c53c97d8034878b4d",
+    "bytes": 749179,
+    "library_file_id": "libfile_aa4efbd49ac08191adb573630c076578"
+  },
+  "unresolved": [
+    "OEM tooth profile and actual belt engagement",
+    "OEM horn CAD and motor coupling",
+    "output yaw coupling",
+    "real robot frame",
+    "bearing fits, load, fatigue, brake, power, E-stop and physical trials"
+  ],
+  "physical_robot_release": "NO_GO",
+  "energization_authorized": false,
+  "real_robot_manufacture_authorized": false
+}

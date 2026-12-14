@@ -1,0 +1,45 @@
+{
+  "revision": "Rev AB",
+  "upstream_commit": "256f24f54a9748f1d270d941cc7cc98730b73dc5",
+  "scope": "UNPOWERED bench concept, no release",
+  "geometry": {
+    "journal_mm": 5,
+    "central_d_mm": 8,
+    "flat_x_mm": 3.2,
+    "length_mm": 6,
+    "nominal_clearance_mm": 0.05,
+    "hub_axial_travel_mm": 0.2,
+    "hub_total_angular_backlash_deg": 2.4216198994105085
+  },
+  "screen": {
+    "revAA_bending_mpa": 34.81263066210997,
+    "new_center_bound_mpa": 9.584748044706567,
+    "journal_transition_nominal_bending_mpa": 20.638406575523195,
+    "journal_nominal_vm_stall_mpa": 183.14173606719498,
+    "journal_nominal_vm_lossless_mpa": 209.92458468620538
+  },
+  "tests": {
+    "unit": "8/8",
+    "pair_boolean": "15/15",
+    "insertion_samples": "16/16",
+    "step_reimport": "6/6",
+    "mesh_watertight": "6/6",
+    "manifest": "19/19"
+  },
+  "archive": {
+    "library_file_id": "libfile_f963977be3988191a1a179e1f55f4c31",
+    "name": "CANO_R1_V2_RevAB_DoubleD.zip",
+    "sha256": "7adad3f73b19e709b7b0d048a42d73f4b72f9e62505b202b10f2868ac7207e29"
+  },
+  "unresolved": [
+    "shaft axial retention",
+    "bearing actual inner race and housing fit",
+    "shoulder stress concentration, fatigue and contact stress",
+    "angular backlash acceptance",
+    "real GT2, motor and yaw connections",
+    "brake and E-stop, actual power and physical tests"
+  ],
+  "physical_robot_release": "NO_GO",
+  "energization_authorized": false,
+  "real_robot_manufacture_authorized": false
+}

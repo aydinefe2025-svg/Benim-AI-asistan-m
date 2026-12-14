@@ -1,0 +1,78 @@
+{
+  "OEM_CAD_NOT_DOWNLOADED": true,
+  "actual_motor_mount_can_be_assembled": false,
+  "actuator_commands_generated": false,
+  "base_rule_pass": true,
+  "base_static_axis_gap_mm": 13.0,
+  "candidate_center_xyz_mm": [
+    0.0,
+    -58.0,
+    26.0
+  ],
+  "ground_gap_mm": 9.0,
+  "ground_rule_min_mm": 8.0,
+  "ground_rule_pass": true,
+  "hardware_energization_authorized": false,
+  "limitations": [
+    "Model-only and unmeasured motor orientation",
+    "AABB envelope, not OEM mounting CAD",
+    "Rigid provisional kinematics/axes and 35 model solid candidates",
+    "10 excluded CAD items not included",
+    "Swept motor cable, drivetrain, link flexibility and impacts not represented",
+    "No finite-precision formal certificate or physical experiment"
+  ],
+  "missing_physical_items": [
+    "motor shaft datum and horn",
+    "real OEM motor STEP",
+    "mount hole/thread and support load path",
+    "belt/gear or direct drive kinematics",
+    "bearing and torque capacity",
+    "cable routing/strain relief",
+    "brake and independent fall arrest",
+    "dual-channel hardware emergency stop",
+    "real tolerances, materials, fatigue, thermal test and actual motor"
+  ],
+  "motor_box_dimensions_are_not_oem_step": true,
+  "motor_drive_transfer_defined": false,
+  "moving_links_all_angle_clearance": {
+    "forearm": {
+      "intervals_checked": 15,
+      "method": "WHOLE_DOMAIN_INTERVAL_AABB",
+      "minimum_proven_interval_axis_gap_mm": 19.106886036460203,
+      "pass": true,
+      "unresolved": 0
+    },
+    "upper": {
+      "method": "REV_M_ANALYTIC_Z_LOWER_BOUND",
+      "minimum_proven_interval_axis_gap_mm": 14.99995867052614,
+      "pass": true,
+      "unresolved": 0
+    },
+    "wrist": {
+      "intervals_checked": 2281,
+      "method": "WHOLE_DOMAIN_INTERVAL_AABB",
+      "minimum_proven_interval_axis_gap_mm": 10.040137185104768,
+      "pass": true,
+      "unresolved": 0
+    },
+    "yaw": {
+      "intervals_checked": 1,
+      "method": "WHOLE_DOMAIN_INTERVAL_AABB",
+      "minimum_proven_interval_axis_gap_mm": 16.499999899999573,
+      "pass": true,
+      "unresolved": 0
+    }
+  },
+  "nominal_yaw_motor_center_to_joint_axis_mm": 61.032778078668514,
+  "physical_release": "NO_GO",
+  "prototype_mount_strength_verified": false,
+  "reference_motor_box_xyz_mm": [
+    20.0,
+    26.0,
+    34.0
+  ],
+  "requested_reference_gap_mm": 10.0,
+  "revision": "Rev R",
+  "source_sha256": "d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d",
+  "status": "MODEL_SIDE_CAR_ENVELOPE_CLEAR"
+}

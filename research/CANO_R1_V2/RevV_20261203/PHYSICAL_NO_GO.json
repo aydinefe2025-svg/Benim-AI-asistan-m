@@ -1,0 +1,32 @@
+{
+  "project": "CANO R1 V2 Rev V bench alignment fixture",
+  "date": "2026-12-03",
+  "design_status": "BENCH_FIT_ONLY",
+  "physical_robot_release": "NO_GO",
+  "manufacture_load_bearing_robot_components_authorized": false,
+  "motor_power_authorized": false,
+  "use_case": "Unpowered, off-robot 208-2GT belt/pulley center-distance fit gauge only",
+  "validated": {
+    "authentic_original_RevC_GLBSHA": true,
+    "104_tooth_2GT_pulley_center_geometry": true,
+    "625_boundary_dimension_catalog_check": true,
+    "OCC_reference_BRep_solids": true,
+    "two_prototype_bearing_pockets_common_z": true,
+    "bearing_envelopes_no_CAD_interpenetration": true
+  },
+  "not_validated": {
+    "physical_3d_print_fit_and_shrinkage": true,
+    "actual_625_bearing_installation": true,
+    "actual_208_2GT_belt_fit": true,
+    "real_pulley_gt2_tooth_geometry": true,
+    "genuine_ROBOTIS_output_spline_and_bolts": true,
+    "yaw_bearing_motor_side_load_rating": true,
+    "real_yaw_torque_coupling_and_mount_to_base": true,
+    "real_belt_pretension_and_tooth_skip_load": true,
+    "full_motion_collision_and_motor_body_clearance": true,
+    "real_counterbalance_and_independent_drop_brake": true,
+    "dual_channel_hardware_e_stop": true,
+    "motor_thermal_and_duty_cycle_testing": true,
+    "structural_fea_and_fatigue_testing": true
+  }
+}

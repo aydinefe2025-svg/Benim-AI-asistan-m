@@ -1,0 +1,42 @@
+{
+  "revision": "Rev AE",
+  "upstream_commit": "3470e224d1759cf0c37d256d76ae65b3c998e99b",
+  "upstream_zip_sha256": "969e7f6b58177d2ec2f9d02dc929736d77b7977bab835b41e54f3359d9d48b97",
+  "rev_y_geometry_reference": "7de6ab8759da064b7fc6561242cf3db58017c370",
+  "scope": "unpowered nominal reference bench only; not actual robot frame",
+  "old_plate_shaft_overlap_mm3": [
+    191.54290408936959,
+    191.54290408936956
+  ],
+  "new_nominal_overlap_mm3": 0,
+  "upper_cap_access_d_mm": 24,
+  "drive_station_local_symmetric_difference_mm3": [
+    0,
+    0
+  ],
+  "tests": {
+    "parts": 30,
+    "pair_boolean": "435/435",
+    "cap_access_samples": "28/28",
+    "unit": "8/8",
+    "step_reimport": "30/30",
+    "watertight": "30/30",
+    "manifest": "69/69",
+    "upstream_manifest": "53/53"
+  },
+  "archive": {
+    "name": "CANO_R1_V2_RevAE_Bench_Integration.zip",
+    "sha256": "6a37142a7eafc6d2d76a35b3ecc241be2648d01b454fe976bb91c3ba014c749d",
+    "bytes": 693483,
+    "library_file_id": "libfile_d1843cda0224819181a63aa8675ee980"
+  },
+  "unresolved": [
+    "actual robot frame integration, assembly sequence and tool access",
+    "drive shaft and motor torque path, real GT2 and output coupling",
+    "actual bearing fits, threads, material strength and fatigue",
+    "power, brake, hardware E-stop and physical tests"
+  ],
+  "physical_robot_release": "NO_GO",
+  "energization_authorized": false,
+  "real_robot_manufacture_authorized": false
+}

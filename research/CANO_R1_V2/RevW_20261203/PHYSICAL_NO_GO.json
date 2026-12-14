@@ -1,0 +1,49 @@
+{
+  "actual_servo_hole_threads_verified": false,
+  "belt_positive_tooth_profile_verified": false,
+  "candidate_mirror_sha256": "410c6899a6f1c8c3c56ef22dad53168c109f1faef652942b0d532e3ef8d49b94",
+  "canonical_official_step_verified": false,
+  "circle_radius_extracted_mm": 0.8,
+  "coupons_authorized_as_robot_mount": false,
+  "digest_conflict": true,
+  "dual_channel_hardware_emergency_stop_tested": false,
+  "fixture_hole_diameters_mm": [
+    2.0,
+    2.2,
+    2.4
+  ],
+  "fixture_pattern_source": "untrusted mirror STEP CIRCLE centres, original datum unspecified",
+  "independent_brake_or_fall_protection_verified": false,
+  "inferred_bench_pitch_x_mm": 16.0,
+  "inferred_bench_pitch_y_mm": 30.0,
+  "intent": "unpowered experimental hole-spacing coupon ONLY",
+  "load_bearing_yaw_shaft_bearing_design_verified": false,
+  "manufacturer_oem_step_link": "https://emanual.robotis.com/docs/en/dxl/x/xl330-m288/",
+  "mirror_snapshot_url": "https://github.com/amyleesterling/humanoid-robot/blob/49366545668241b4082c389c75da1d43b092b3b3/cad/vendor/robotis/xc330/XL-XC-330-official-source.stp",
+  "physical_load_thermal_fatigue_tests_completed": false,
+  "physical_robot_release": "NO_GO",
+  "pin_verified_for_external_mirror": true,
+  "published_historical_sha256": "e2f7b060801a1d6a21f23bca2554f29a402f7d73b8498cb201c9e6adf3139eb6",
+  "referenced_vendor_git_sha1": "71333f095d26cca626eab52f039126109d2fdb30",
+  "revision": "Rev W (2026-12-03)",
+  "robot_energization_authorized": false,
+  "unregistered_step_xy_holes_mm": [
+    [
+      -8.0,
+      7.5
+    ],
+    [
+      8.0,
+      7.5
+    ],
+    [
+      -8.0,
+      -22.5
+    ],
+    [
+      8.0,
+      -22.5
+    ]
+  ],
+  "vendor_spline_or_horn_fit_verified": false
+}

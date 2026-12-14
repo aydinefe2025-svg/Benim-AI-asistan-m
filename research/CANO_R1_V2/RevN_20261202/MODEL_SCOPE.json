@@ -1,0 +1,21 @@
+{
+  "program": "CANO R1-V2",
+  "revision": "Rev N",
+  "verified_source": "45-geometry Rev C GLB",
+  "source_glb_sha256": "d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d",
+  "evaluated_link_pair_type": "NONADJACENT_ONLY",
+  "number_of_pairs": 6,
+  "included_candidate_meshes": 35,
+  "excluded_reference_or_unmeasured_meshes": 10,
+  "nominal_model_separation_screen_mm": 10,
+  "whole_domain_nonadjacent_model_gate_passed": true,
+  "adjacent_links_inspected": false,
+  "motors_brakes_cables_included_in_collision_gate": false,
+  "actual_axis_and_link_ancestry_metrology": false,
+  "physical_tolerance_stack_verified": false,
+  "genuine_motor_attachment_assembly_verified": false,
+  "independent_drop_arrest_and_dual_hardware_estop_verified": false,
+  "motion_command_generated": false,
+  "physical_release": "NO_GO",
+  "all_collisions_proven_absent": false
+}

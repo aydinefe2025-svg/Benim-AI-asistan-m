@@ -1,0 +1,53 @@
+{
+  "revision": "Rev AA analytical screen",
+  "source_commit": "7de6ab8759da064b7fc6561242cf3db58017c370",
+  "source_paths": [
+    "RevZ_20261203/revZ_keyed_hub.py",
+    "RevY_20261203/REV_Y_DUAL625_LOAD_GATE.json",
+    "RevX_20261203/REV_X_BELT_LOAD_POWER_GATE.json"
+  ],
+  "test_run": {
+    "passed": 8,
+    "total": 8,
+    "quadrature_max_abs_delta": 8.234053439082345e-10
+  },
+  "section": {
+    "area_mm2": 17.97168594953649,
+    "removed_pct": 8.470955053955368,
+    "centroid_x_mm": -0.18677527951979592,
+    "Ixx_mm4": 30.162056562446967,
+    "Iyy_mm4": 23.179606741352806,
+    "section_mod_x_mm3": 12.064822624978786,
+    "section_mod_y_mm3": 9.353921007426447,
+    "section_mod_full_mm3": 12.27184630308513,
+    "shaft_contact_height_mm": 0.6912878474779198
+  },
+  "cases": [
+    {
+      "torque_nm": 0.4692,
+      "moment_nm": 0.3256345972740885,
+      "shaft_flank_uniform_pressure_mpa": 58.14126394052045,
+      "nominal_smooth_bending_mpa": 26.53509416852982,
+      "net_axis_y_bending_mpa": 34.81263066210997
+    },
+    {
+      "torque_nm": 2.346,
+      "moment_nm": 1.2354984304313348,
+      "shaft_flank_uniform_pressure_mpa": 290.7063197026023,
+      "net_axis_y_bending_mpa": 132.08347915814383
+    },
+    {
+      "torque_nm": 2.76,
+      "moment_nm": 1.2354984304313348,
+      "shaft_flank_uniform_pressure_mpa": 342.00743494423796,
+      "net_axis_y_bending_mpa": 132.08347915814383
+    }
+  ],
+  "method": "Simpson and midpoint quadrature of circular cross section minus rectangular keyseat; torque balance under uniform flank pressure; no stress concentration or fatigue qualification",
+  "artifact_name": "CANO_R1_V2_RevAA_Section_Screen.zip",
+  "artifact_sha256": "1ef52dfc1adfaa52748b16ddb52379e7b3a7966f66c62b962e099ff59fd6798e",
+  "physical_robot_release": "NO_GO",
+  "real_robot_manufacture_authorized": false,
+  "energization_authorized": false,
+  "limitations": "No actual material, tolerance, axial retention, real GT2, motor/yaw couplings, brake, hardware E-stop, thermal, fatigue or physical tests. No CAD change. Rev Z preserved."
+}

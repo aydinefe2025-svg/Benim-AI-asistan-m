@@ -1,0 +1,9 @@
+{
+  "project": "CANO R1-V2 Rev M",
+  "date": "2026-12-02",
+  "geometry_source": "Rev C SHA256 d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d",
+  "mathematical_ground_gate": "PASS_ONLY_FOR_PROPOSED_MODEL_LIMITS",
+  "physical_hardware_release": "NO_GO",
+  "all_actuation_disabled": true,
+  "unproven": ["real axes and ancestry", "joint hard stop calibration", "continuous full-volume link collisions", "yaw motor power transmission", "four servo thermal and continuous output", "counterbalance mechanism", "independent falling-arm arrest", "two-channel E-stop", "M2 pad clamp preload and creep", "structural fatigue/thermal and electrical validation"]
+}

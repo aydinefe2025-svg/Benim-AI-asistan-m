@@ -1,0 +1,42 @@
+{
+  "revision": "Rev AD",
+  "upstream_commit": "8edcca7142494e748dae88f8a0817be10c3a833b",
+  "upstream_zip_sha256": "72f3c8a2134bf807cc1dfb08cf95f4042a2aeae6b284b947f83443d578860517",
+  "scope": "nominal unpowered CAD, local opening correction and fixed/floating bearing capture proxies only",
+  "old_bore_mm": 5.4,
+  "new_local_bore_mm": 10.5,
+  "old_overlap_mm3": 136.81636006383545,
+  "new_overlap_mm3": 0,
+  "shaft_abutment_mm": 9.4,
+  "housing_abutment_mm": 14.4,
+  "upper_nominal_axial_float_mm": 1,
+  "lower_nominal_axial_float_mm": 0,
+  "lower_max_width_tolerance_gap_mm": 0.12,
+  "tests": {
+    "unit": "10/10",
+    "pair_boolean": "231/231",
+    "positive_stop": "10/10",
+    "step_reimport": "22/22",
+    "watertight": "22/22",
+    "sha256": "53/53",
+    "upstream_manifest": "20/20"
+  },
+  "archive": {
+    "name": "CANO_R1_V2_RevAD_Axial_Capture.zip",
+    "sha256": "969e7f6b58177d2ec2f9d02dc929736d77b7977bab835b41e54f3359d9d48b97",
+    "library_file_id": "libfile_14c776f002748191a744f4919e4f9eae"
+  },
+  "catalog": [
+    "https://studylib.net/doc/25681337/628-8-2rs1-20211220",
+    "https://www.coolenbearings.com/skf/ball-bearings/deep-groove/6288-2rs1"
+  ],
+  "unresolved": [
+    "actual bearing fit, inner and outer ring geometry and shim measurement",
+    "actual threads, fastening and axial load qualification",
+    "full frame and motor/yaw coupling integration, actual GT2",
+    "fatigue, brake, separate power rails, hardware E-stop and physical tests"
+  ],
+  "physical_robot_release": "NO_GO",
+  "energization_authorized": false,
+  "real_robot_manufacture_authorized": false
+}

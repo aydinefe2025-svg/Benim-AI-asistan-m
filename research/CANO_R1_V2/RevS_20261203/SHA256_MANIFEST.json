@@ -1,0 +1,28 @@
+{
+  "files_sha256": {
+    "PHYSICAL_RELEASE_GATE.json": "3530ea5ba4a4b1043f8c065f288d16ec23de0d98a5473e089cf543915f6c487a",
+    "README_TR.md": "7c52a7455a360a5e00df60db5ad267a9ab5f2067efec2402e95fe9afb9b798e5",
+    "build_revS_previews.py": "77821007ae7b03fec851049e5a41e6608143711566e27d3232a5ef2f10ee6bc9",
+    "output/REV_S_ORIENTATION_AND_TOLERANCE_AUDIT.json": "b46b0a7ac2ed6d20922a6a074ed96941d7f901f1cf6a4551364464beafa5f953",
+    "output/previews/PREVIEW_MANIFEST.json": "a41d4bd183def05cdcb761b5e8f751b574ec9688de3f34d41fabaae64ba8fe38",
+    "output/previews/REV_R_SINGLE_ASSUMED_46NODE_REFERENCE_ONLY.glb": "bffcb1e76ed64162281f192c51e9d06cad44287ef67d5db46388c58c3d77a3c8",
+    "output/previews/REV_R_SINGLE_ASSUMED_NO_MOUNTING_DATA.step": "11a71dfca2746cb9c650eb6bf4ba9da0911bd6c07a748a3307214aa222fa2dca",
+    "output/previews/REV_S_ROTATED_ALTERNATIVE_46NODE_REFERENCE_ONLY.glb": "07a798c9d2a424220a93e83e997ef72eaaefe02407562c8fbbbd7bcfa40cd98a",
+    "output/previews/REV_S_ROTATED_ALTERNATIVE_NO_MOUNTING_DATA.step": "f16ea84d809b1953626a3a04ab3e293e526cd9b903dc6c6d14a6e693eb3c1d83",
+    "output/previews/REV_S_ROTATED_WITH_2MM_UNCERTAINTY_46NODE_REFERENCE_ONLY.glb": "3c55cb29238ad249bce007073f51b290ee0e4a94c726c487be7b11e26014fc6f",
+    "output/previews/REV_S_ROTATED_WITH_2MM_UNCERTAINTY_NO_MOUNTING_DATA.step": "6cfe48a3fdb76713a09cbffc3b49fa295ef8238e49acdfe93114a0c7c6d378ac",
+    "requirements.txt": "04e0fe3554090573927ea206d2af717a13f0d75238222920ae4d2268cecc3027",
+    "revH_screen.py": "c3106d712804021fedb85ffb32cb3ea0ad6d046b7b0945a439b18cd04062160e",
+    "revL_4dof.py": "a2763adaadffb91be9b378cdd03319fc9757587170bc16aaa0902a99cf067bfb",
+    "revM_ground_gate.py": "09de63462a78f17c3bc348761023cbc260d947bd8fe9a2f7ac4486ea763e0d98",
+    "revN_collision_gate.py": "b0479d1b7f9c54db94baaeb797250e34ef00dcd801e1c94ce355678c0d7abb9d",
+    "revR_yaw_sidecar.py": "ce4085fef7a3d4245ee931b6d890fd35817f0fe4b0663a9a96bb096e100888cb",
+    "revS_orientation_gate.py": "2dc41b283ece53edce1e105708e889f3054beddf18b7336381b8f7d564079ab3",
+    "source/R1_V2_M2_BOLT_CORRECTED_45PART_DEMO.glb": "d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d",
+    "test_revR.py": "d1060956b730a4b3f32e3b78cbab33ab8ee0d869b3f71a30cc517346dd567055",
+    "test_revS.py": "07942932db354f23720cafc7a815674ef7f40d6c0ba031289f16df023e05df1b",
+    "test_revS_preview.py": "32ec7714bbcefd2cc0024a707ad6eb1142905f04fbb6df51fad6fcc8337a94a9",
+    "verify_revS_package.py": "044db03a025a30cae1f720fb2fef54e555159e93e1aa7f5bf8e8a02be9fb1c32"
+  },
+  "revision": "Rev S"
+}

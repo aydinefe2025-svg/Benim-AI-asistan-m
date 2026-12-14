@@ -1,0 +1,17 @@
+{
+  "project": "CANO R1-V2 Rev L",
+  "state": "NO_GO",
+  "accepted_code_tests": "48/48",
+  "gates": {
+    "source_hash_verified": true,
+    "model_4dof_consistency": true,
+    "real_motor_mechanical_interface": false,
+    "real_motor_continuous_thermal": false,
+    "real_counterbalance": false,
+    "real_drop_guard": false,
+    "dual_channel_hardware_emergency_stop": false,
+    "physical_m2_and_pad_metrology": false,
+    "full_motion_collision": false,
+    "physical_fea_fatigue_testing": false
+  }
+}

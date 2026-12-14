@@ -1,0 +1,48 @@
+{
+  "revision": "Rev AC",
+  "upstream_commit": "349a394efed76392109714b0c93b85abd56778cd",
+  "upstream_zip_sha256": "7adad3f73b19e709b7b0d048a42d73f4b72f9e62505b202b10f2868ac7207e29",
+  "scope": "unpowered CAD and nominal analytical screening only",
+  "geometry": {
+    "journal_mm": 8,
+    "central_d_mm": 10,
+    "flat_half_width_mm": 4.5,
+    "shoulder_radius_mm": 0.4,
+    "bearing": "SKF 628/8-2RS1, nominal 8x16x5 mm",
+    "clearance_one_side_mm": 0.02
+  },
+  "nominal_results": {
+    "old_angular_backlash_deg": 2.4216198994105085,
+    "new_angular_backlash_deg": 1.0617352153602377,
+    "backlash_at_0_05_mm_deg": 2.694568583494978,
+    "old_stall_journal_vm_mpa": 183.14173606719498,
+    "new_stall_journal_vm_mpa": 44.71233790703003,
+    "old_lossless_vm_mpa": 209.92458468620538,
+    "new_lossless_vm_mpa": 51.2511193081556
+  },
+  "tests": {
+    "unit": "10/10",
+    "pair_boolean": "15/15",
+    "insertion_samples": "16/16",
+    "step_reimport": "6/6",
+    "sha256": "20/20"
+  },
+  "archive": {
+    "name": "CANO_R1_V2_RevAC_Bearing_Shoulder.zip",
+    "sha256": "72f3c8a2134bf807cc1dfb08cf95f4042a2aeae6b284b947f83443d578860517",
+    "library_file_id": "libfile_70c6d2acc6908191bf6dbbc753b6a2d8"
+  },
+  "unresolved": [
+    "actual tolerance and backlash acceptance",
+    "shoulder stress concentration and fatigue",
+    "actual bearing ring and housing fit",
+    "shaft axial retention",
+    "motor and yaw coupling and real GT2",
+    "frame integration",
+    "brake, power and hardware E-stop",
+    "physical verification"
+  ],
+  "physical_robot_release": "NO_GO",
+  "energization_authorized": false,
+  "real_robot_manufacture_authorized": false
+}

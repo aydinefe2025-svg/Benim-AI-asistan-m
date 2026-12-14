@@ -1,0 +1,24 @@
+{
+  "robot": "CANO R1-V2",
+  "revision": "Rev P",
+  "decision": "NO_GO",
+  "numerical_model_checks": {
+    "210_adjacent_pairs_model_nonintersection": true,
+    "physical_clearance_measured": false,
+    "source_joint_axes_measured": false,
+    "source_link_assignments_measured": false
+  },
+  "hardware_required_before_power": {
+    "motor_output_mounting_verified": false,
+    "four_motor_continuous_torque_thermal_verified": false,
+    "yaw_drive_bearing_verified": false,
+    "actual_counterbalance_verified": false,
+    "independent_drop_protection_verified": false,
+    "two_channel_hardware_estop_verified": false,
+    "manufacturing_pin_bore_pad_tolerance_measured": false,
+    "complete_robot_collision_with_motors_and_cables_verified": false,
+    "physical_static_dynamic_fatigue_tests_verified": false
+  },
+  "actuator_commands_authorized": false,
+  "manufacturing_approved": false
+}

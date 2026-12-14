@@ -1,0 +1,45 @@
+{
+  "revision": "Rev AI and Rev AJ",
+  "upstream_commit": "6ec7d561b2c88fd3d9520bfada24724b29e01745",
+  "scope": "unpowered CAD; physical release blocked",
+  "AI": {
+    "archive_sha256": "b15d1b86c50be9641fc62e857e7f78f419946a05c847196ff961d098b3db1a1b",
+    "manifest": 12,
+    "library_copy": "/CANO_R1_V2_RevAI_Supplier_Alignment(1).zip",
+    "library_file_id": "libfile_db033722d8f881918c25e89c0806f590",
+    "catalog_stock_20T_bore_mm": 4.7752,
+    "interference_mm": 0.2248,
+    "round_bore_not_positive_double_D": true,
+    "independent_plate_tilt_deg": 4.23639479905884
+  },
+  "AJ": {
+    "archive_sha256": "255a3307dbe412957d3df43aa2a2736b8411fc26c069c03b8fdbd4d5a9573b25",
+    "archive": "/CANO_R1_V2_RevAJ_Rigid_Cassette.zip",
+    "bytes": 390774,
+    "library_file_id": "libfile_d06ce6429b90819182ad74931b30dbe0",
+    "parts": 50,
+    "one_solid_carriage": true,
+    "offsets_mm": [
+      -1,
+      0,
+      1
+    ],
+    "pairs": 3675,
+    "exact_boolean": 318,
+    "belt_checks": 33,
+    "shank_checks": 168,
+    "assembly_step_reimport_solids": 50,
+    "added_volume_mm3": 5760,
+    "bad_web_overlap_mm3": 1365.37230511252,
+    "manifest": 8
+  },
+  "unresolved": [
+    "actual matched tooth profile and load capacity",
+    "OEM horn and motor/yaw connections",
+    "structural stiffness and actual manufacturing and assembly sequence",
+    "power isolation, brake, hardware E-stop, physical tests"
+  ],
+  "physical_robot_release": "NO_GO",
+  "energization_authorized": false,
+  "manufacture_authorized": false
+}

@@ -1,0 +1,89 @@
+{
+  "assumed_motor_revolutions_at_yaw_plusminus_120": [
+    -1,
+    1
+  ],
+  "belt_analytic_pitch_length_mm": 208.0,
+  "belt_polygonal_length_mm": 207.9971025337662,
+  "belt_teeth": 104,
+  "belt_tensioner_and_installation_tolerance_defined": false,
+  "belt_tooth_profile_defined": false,
+  "belt_type_reference_only": "2mm pitch synchronous / GT2-like; tooth geometry NOT modeled",
+  "belt_z_span_mm": [
+    48.0,
+    54.0
+  ],
+  "center_distance_mm": 62.70278527202826,
+  "driven_pitch_radius_mm": 19.098593171027442,
+  "driven_teeth": 60,
+  "driver_pitch_radius_mm": 6.366197723675814,
+  "driver_teeth": 20,
+  "drivetrain_flex_and_swept_collision_clearance_proved": false,
+  "manufacturing_ready": false,
+  "motor_actual_shaft_axis_and_OEM_STEP_not_verified": true,
+  "motor_center_xyz_mm": [
+    0,
+    -62.70278527202826,
+    28.0
+  ],
+  "motor_extended_position_and_absolute_output_homing_required": true,
+  "motor_power_permission": false,
+  "motor_turns_per_yaw_turn": 3.0,
+  "note": "An OCC reference shape and open-belt pitch-line drawing only. No real GT2 grooves/tooth engagement, fastener mount, bearings or physical reliability evidence.",
+  "physical_release": "NO_GO",
+  "pulley_bearing_support_and_fastener_loadpath_defined": false,
+  "pulley_to_yaw_torque_coupling_defined": false,
+  "real_servo_thermal_torque_test_proved": false,
+  "reduction_ratio_output_turns_per_motor_turn": 0.3333333333333333,
+  "reference_motor_body_top_mm": 45.0,
+  "revision": "yaw_reference_v1",
+  "sampled_yaw_section": {
+    "max_sampled_yaw_radius_mm": 9.00000392798696,
+    "nominal_bore_to_yaw_sample_gap_mm": 1.1999960720130396,
+    "sampled_only_not_continuous_cad_boolean_or_measured_fdm_fit": true,
+    "samples": [
+      {
+        "max_xy_radius_mm": 9.00000392798696,
+        "z_mm": 48.0
+      },
+      {
+        "max_xy_radius_mm": 9.00000392798696,
+        "z_mm": 49.0
+      },
+      {
+        "max_xy_radius_mm": 9.00000392798696,
+        "z_mm": 50.0
+      },
+      {
+        "max_xy_radius_mm": 9.00000392798696,
+        "z_mm": 51.0
+      },
+      {
+        "max_xy_radius_mm": 9.00000392798696,
+        "z_mm": 52.0
+      },
+      {
+        "max_xy_radius_mm": 9.00000392798696,
+        "z_mm": 53.0
+      },
+      {
+        "max_xy_radius_mm": 9.00000392798696,
+        "z_mm": 54.0
+      }
+    ]
+  },
+  "source_sha256": "d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d",
+  "static_base_top_mm": 36.0,
+  "static_z_gap_belt_base_mm": 12.0,
+  "unverified_motor_shaft_adaptor_bridge_gap_mm": 3.0,
+  "yaw_axis_xyz_mm": [
+    0,
+    0,
+    45
+  ],
+  "yaw_motor_separation_center_3d_mm": 64.96644734684268,
+  "yaw_output_deg_range": [
+    -120,
+    120
+  ]
+}
