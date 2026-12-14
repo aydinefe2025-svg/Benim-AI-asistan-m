@@ -49,7 +49,7 @@
   "new_workflow": {
     "commit": "989091e461c4d60ba99ef9964882b48f6f0cf3b5",
     "run": 49240980462,
-    "status": "in_progress",
+    "status": "completed_failure",
     "models": 6,
     "timeout_seconds_per_model": 300,
     "jobs": [
@@ -88,6 +88,17 @@
         "name": "oxcal-candidates (variable_direct_sum, 22WHSA1-18)",
         "status": "completed",
         "conclusion": "failure"
+      }
+    ],
+    "engine_executed": false,
+    "error": "KeyError Sample_ID from UTF-8 BOM in verified source CSV",
+    "fix_commit": "222d2830502597a2a8e382cb4f39e1e1b5d98f47",
+    "local_bom_regression": "Original UTF-8 yields U+FEFF Sample_ID; UTF-8-sig yields correct header, group counts 11/7/4",
+    "fix_run": [
+      {
+        "id": 49241296731,
+        "status": "in_progress",
+        "conclusion": null
       }
     ]
   },
