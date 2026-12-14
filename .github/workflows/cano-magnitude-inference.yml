@@ -27,8 +27,19 @@ jobs:
           done
           docker exec cano-mag-model magnitude models pull --help
           docker exec cano-mag-model magnitude models pull ggml-org/Qwen3.5-4B-GGUF:Q4_K_M --drafter none
-          docker exec cano-mag-model magnitude models list
-          docker exec cano-mag-model magnitude models load ggml-org/Qwen3.5-4B-GGUF:Q4_K_M
+          model='hf:ggml-org/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_K_M.gguf'
+          ready=0
+          for attempt in $(seq 1 100); do
+            status="$(docker exec cano-mag-model magnitude models list)"
+            printf '%s\n' "$status" | grep -F "$model" || true
+            if printf '%s\n' "$status" | grep -F "$model" | grep -qiE 'downloading|queued|pending'; then
+              sleep 5
+              continue
+            fi
+            if docker exec cano-mag-model magnitude models load "$model"; then ready=1; break; fi
+            sleep 5
+          done
+          test "$ready" = 1
           python - <<'PY'
           import json, os, urllib.request
           base = "http://127.0.0.1:10100/inference/v1"
