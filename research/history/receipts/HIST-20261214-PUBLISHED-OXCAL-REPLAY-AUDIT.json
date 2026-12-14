@@ -1,0 +1,143 @@
+{
+  "run_id": "HIST-20261214-PUBLISHED-OXCAL-REPLAY-AUDIT",
+  "source_run": 49257280195,
+  "source_commit": "eef84f3caa80f99645b16dbe06f7ea699cbe01d9",
+  "artifact_count": 8,
+  "artifact_sha_crc_verified": true,
+  "artifact_crc_members": 85,
+  "local_checks": 118,
+  "repeat_byte_identical": true,
+  "models": {
+    "sequence_1": {
+      "exit": 0,
+      "horizons": 20,
+      "final_iterations": 3840000
+    },
+    "sequence_2": {
+      "exit": 124,
+      "horizons": 0
+    },
+    "sequence_3": {
+      "exit": 0,
+      "horizons": 20,
+      "final_iterations": 3840000,
+      "overall_agreement": 145.7,
+      "dynamic_agreement": 152.4
+    },
+    "sequence_4": {
+      "exit": 0,
+      "horizons": 20,
+      "final_iterations": 3840000,
+      "low_agreement": {
+        "USGS-1805": 45.4,
+        "USGS-2069": 44.8,
+        "USGS-1806": 7.9,
+        "USGS-1828": 5.7,
+        "USGS-2065": 6.9
+      },
+      "global_warning_values": [
+        13.6,
+        10.8
+      ]
+    },
+    "deposition_1": {
+      "exit": 124,
+      "horizons": 0
+    },
+    "deposition_2": {
+      "exit": 124,
+      "horizons": 0
+    },
+    "deposition_3": {
+      "exit": 124,
+      "horizons": 0
+    },
+    "deposition_4": {
+      "exit": 124,
+      "horizons": 0
+    }
+  },
+  "total_final_iterations": 11520000,
+  "source_age_comparison": {
+    "scope": "95.4% outer interval endpoints vs USGS S9c/S9d P_Sequence summaries; use 1950 minus engine astronomical CE coordinate; not exact reproduction",
+    "model3": {
+      "overlap": 20,
+      "total": 20,
+      "max_abs_midpoint_difference_years": 435,
+      "max_endpoint_difference_years": 490.5
+    },
+    "model4": {
+      "overlap": 20,
+      "total": 20,
+      "max_abs_midpoint_difference_years": 274.75,
+      "max_endpoint_difference_years": 368,
+      "THminus3_replay_BP": [
+        22987.5,
+        23437
+      ],
+      "TP16_replay_BP": [
+        21626,
+        22289
+      ]
+    }
+  },
+  "R_Combine": {
+    "count": 15,
+    "nominal_rejected": 5,
+    "assumption": "independent normal conventional radiocarbon age errors; exact printed rounded inputs; independent pairwise identity check",
+    "model4_group": "USGS-1828/1806/2069",
+    "nominal_Q": 55.74337805297557,
+    "df": 2,
+    "p": 7.861026394320206e-13,
+    "engine_Q": 56.466,
+    "model3_same_group_Q": 3.260641312509771,
+    "model3_same_group_p": 0.19586675815515384,
+    "engine_difference_not_exact_reproduction": true
+  },
+  "hwe_alternative_rounded": {
+    "USGS-2074": [
+      18830,
+      220
+    ],
+    "USGS-2075": [
+      19300,
+      240
+    ],
+    "USGS-2076": [
+      19520,
+      250
+    ]
+  },
+  "targeted": {
+    "commit": "192d1b44f845caeedd0f9c9c6b14b7f6ee965640",
+    "run_id": 49259537280,
+    "last_status": "in_progress",
+    "jobs": 8,
+    "variants": [
+      "model4 original deposition longer limit",
+      "model4 interpolation 5/50",
+      "model3 interpolation 5",
+      "model4 Sequence direct sum three rows",
+      "model4 Sequence extra independent sigma 450 yr on three heterogeneous group members (illustrative)",
+      "model2 Sequence original longer limit and prose no old CAMS pollen"
+    ],
+    "no_source_mutation": true
+  },
+  "archive": {
+    "name": "HIST-20261214-PUBLISHED-OXCAL-REPLAY-AUDIT.zip",
+    "id": "id:B3_EnCW1Sx8AAAAAAAAAZw",
+    "path": "/CANO_KALICI_KUTUPHANE/04_Tarih/HIST-20261214-PUBLISHED-OXCAL-REPLAY-AUDIT.zip",
+    "bytes": 11381084,
+    "sha256": "e1f9d49fe1da8c83132a8552c0fa38650968a040737e67b6dae32546cdfc78a3",
+    "dropbox_hash": "bd6b618dbe87c37656f0403b7cb5ba27e24d91c7dbd561d86501e99f4fdf13fd",
+    "full_binary_readback": true,
+    "manifest": 14,
+    "zip_crc": 15
+  },
+  "open": [
+    "P_Sequence and model2 Sequence timeout; targeted outputs pending",
+    "Three HWE origin; exact author posterior absent",
+    "Upano author original Cormoran inputs and calibration warning mechanism",
+    "Five demographic individual density rows and original bootstrap/raw records"
+  ]
+}
