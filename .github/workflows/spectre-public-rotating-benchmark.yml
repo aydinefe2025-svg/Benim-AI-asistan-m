@@ -1,0 +1,119 @@
+name: Independent SpECTRE public rotating-star reproduction
+on:
+  push:
+    branches: [science/spectre-upstream-rotating-benchmark-20261215]
+    paths: ['.github/workflows/spectre-public-rotating-benchmark.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: spectre-public-rotating-benchmark
+  cancel-in-progress: false
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - name: Fetch official release and verify public source files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/spectre-public"
+          cd "$RUNNER_TEMP/spectre-public"
+          git clone --depth 1 --branch v2026.06.30 https://github.com/sxs-collaboration/spectre.git source
+          git -C source rev-parse HEAD
+          test "$(git -C source hash-object src/Evolution/Executables/GrMhd/GhValenciaDivClean/CMakeLists.txt)" = 9ebf73cf48e4af4cb934111db191f6a57ecc2401
+          test "$(git -C source hash-object tests/Unit/PointwiseFunctions/AnalyticSolutions/RelativisticEuler/RotatingStarId.dat)" = d85ed7ac7c065cddc228edd5d4f9bbf3471515a2
+          docker pull sxscollaboration/spectre:dev
+          docker image inspect sxscollaboration/spectre:dev --format '{{json .RepoDigests}}'
+          mkdir -p build runs
+      - name: Build official unmodified dynamical GRMHD target
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/spectre-public"
+          docker run --rm -v "$PWD:/job" sxscollaboration/spectre:dev /bin/bash -lc '
+            set -euo pipefail
+            charm="$(find /work -type d -name multicore-linux-x86_64-gcc | head -n 1)"
+            test -n "$charm"
+            cmake -S /job/source -B /job/build -D CMAKE_C_COMPILER=gcc -D CMAKE_CXX_COMPILER=g++ -D CMAKE_Fortran_COMPILER=gfortran -D CMAKE_BUILD_TYPE=Release -D CHARM_ROOT="$charm" -D SPECTRE_FETCH_MISSING_DEPS=ON -D MEMORY_ALLOCATOR=SYSTEM
+            cmake --build /job/build --target EvolveGhValenciaDivClean -j2
+            test -x /job/build/bin/EvolveGhValenciaDivClean
+            sha256sum /job/build/bin/EvolveGhValenciaDivClean
+          '
+      - name: Run upstream unmodified executable smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/spectre-public"
+          docker run --rm -v "$PWD:/job" sxscollaboration/spectre:dev /bin/bash -lc '
+            set -euo pipefail
+            mkdir /job/runs/stock-tov
+            cd /job/runs/stock-tov
+            /job/build/bin/EvolveGhValenciaDivClean --input-file /job/source/tests/InputFiles/GrMhd/GhValenciaDivClean/GhMhdTovStar.yaml +p2
+            test -s GhMhdTovStarReductions.h5
+          '
+      - name: Prepare independent public rotating benchmark (not PSR J0740)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/spectre-public"
+          python3 - <<'PY'
+          from pathlib import Path
+          import math
+          s=Path('source/tests/InputFiles/GrMhd/GhValenciaDivClean/GhMhdTovStar.yaml').read_text()
+          d=Path('source/tests/Unit/PointwiseFunctions/AnalyticSolutions/RelativisticEuler/RotatingStarId.dat').read_text().splitlines()
+          r,n=map(float,d[2].split())
+          omega,profile=map(float,d[3].split())
+          assert profile==0
+          period=2*math.pi/(omega/(100**(n/2)*r))
+          assert 160<period<170
+          old=s[s.index('  GeneralizedHarmonic(TovStar):'):s.index('\nEquationOfState:')]
+          assert 'PolytropicConstant: 100.0' in old
+          s=s.replace(old,'  GeneralizedHarmonic(RotatingStar):\n    RotNsFilename: /job/source/tests/Unit/PointwiseFunctions/AnalyticSolutions/RelativisticEuler/RotatingStarId.dat\n    PolytropicConstant: 100.0\n',1)
+          def rep(a,b):
+              global s
+              assert s.count(a)==1,a
+              s=s.replace(a,b)
+          rep('LowerBound: [-5.0, -5.0, -5.0]','LowerBound: [-20.0, -20.0, -20.0]')
+          rep('UpperBound: [5.0, 5.0, 5.0]','UpperBound: [20.0, 20.0, 20.0]')
+          rep('InitialRefinement: [1, 1, 1]','InitialRefinement: [2, 2, 2]')
+          rep('InitialGridPoints: [5, 5, 5]','InitialGridPoints: [6, 6, 6]')
+          rep('MonotonisedCentralPrim:\n        AtmosphereTreatment: Never','PositivityPreservingAdaptiveOrderPrim:\n        Alpha5: 3.8\n        Alpha7: None\n        Alpha9: None\n        LowOrderReconstructor: MonotonisedCentral\n        AtmosphereTreatment: Never')
+          rep('Slabs:\n        Specified:\n          Values: [3]\n    Events:\n      - Completion','TimeCompares:\n        Comparison: GreaterThanOrEqualTo\n        Value: '+str(period)+'\n    Events:\n      - Completion')
+          rep('            - Name: Error(RestMassDensity)\n              NormType: L2Norm\n              Components: Sum','            - Name: Error(RestMassDensity)\n              NormType: L2Norm\n              Components: Sum\n            - Name: RestMassDensity\n              NormType: Max\n              Components: Sum')
+          # Avoid repeated large volume output; keep original reduction cadence.
+          a=s.index('  - Trigger:\n      Slabs:\n        EvenlySpaced:\n          Interval: 2\n')
+          b=s.index('  - Trigger:\n      TimeCompares:',a)
+          s=s[:a]+s[b:]
+          s=s.replace('GhMhdTovStarReductions','PublicRotatingReductions').replace('GhMhdTovStarVolume','PublicRotatingVolume')
+          Path('runs/rotating.yaml').write_text(s)
+          print('Reference model period (geometric time units):',period)
+          print('Independent low-resolution rotating benchmark, not a reproduction of the paper configuration or J0740.')
+          PY
+      - name: Execute independent public rotating model for one nominal period
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/spectre-public"
+          docker run --rm -v "$PWD:/job" sxscollaboration/spectre:dev /bin/bash -lc '
+            set -euo pipefail
+            mkdir /job/runs/rotating
+            cd /job/runs/rotating
+            /job/build/bin/EvolveGhValenciaDivClean --input-file /job/runs/rotating.yaml +p4
+            test -s PublicRotatingReductions.h5
+            python3 - << "PY"
+          import h5py,numpy as np
+          with h5py.File("PublicRotatingReductions.h5","r") as f:
+              def check(name,obj):
+                  if not isinstance(obj,h5py.Dataset): return
+                  x=np.asarray(obj)
+                  if x.ndim!=2 or not x.size or x.dtype.kind not in "fiu": return
+                  assert np.isfinite(x).all(),name
+                  print(name,"shape",x.shape,"first",x[0].tolist(),"last",x[-1].tolist())
+              f.visititems(check)
+              x=np.asarray(f["Errors.dat"])
+              assert x.shape[0]>=2 and x[-1,0]>=163.0
+          print("Public benchmark elapsed-time and finite reductions checked; material rotation, full constraints, and J0740 final acceptance NOT certified.")
+          PY
+          '
