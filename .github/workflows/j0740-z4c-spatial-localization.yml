@@ -1,0 +1,84 @@
+name: J0740 archived native momentum localization
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/j0740-z4c-spatial-localization.yml'
+      - 'research/j0740/spatial_audit.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  spatial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arm: baseline
+            final: 4
+            aid: 15544041535
+            sha: 21dc8fb08435d0a82ea555e8d5c9e3835fbc428fedb05be41932170e83f6c0ec
+          - arm: half_dt
+            final: 8
+            aid: 15545127646
+            sha: 1d2f81cb460fa7acf1dc22075a3ce52b7b78647d7849871440e3e9a649b97bce
+          - arm: damping
+            final: 4
+            aid: 15544126450
+            sha: 3e05213d22cdfc34c6563e7db8e6632ef9f0c943670e85dfafb9bb3d7c898fac
+          - arm: boundary
+            final: 4
+            aid: 15543009857
+            sha: 658ee95bb6b56aca021cd1c87fdbf3abf93e02cf78bbf2abe5a198954c3361e5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check manufactured ownership and missing-point rejection
+        run: |
+          python3 -m venv /tmp/j0740-audit
+          /tmp/j0740-audit/bin/pip install numpy==2.2.6
+          PYTHONPATH=research/j0740 /tmp/j0740-audit/bin/python - <<'PY'
+          import numpy as np
+          from spatial_audit import unique_grid,partition
+          q=np.indices((3,3,3)).reshape(3,-1).T
+          a=np.column_stack((np.zeros((27,4)),np.zeros(27),q,q.astype(float),np.arange(27)))
+          b=a.copy();b[:,4]=1;b[13,11]=99;b=b[b[:,5]==1]
+          v,m=unique_grid(np.vstack((a,b)),3,0.,1.,1)
+          assert v[1,1,1,0]==13 and m['physical_points']==27
+          try: unique_grid(a[:-1],3,0.,1.,1)
+          except ValueError: pass
+          else: raise AssertionError('missing point accepted')
+          rho=np.zeros((5,5,5));rho[2,2,2]=1
+          m=partition(rho,1)
+          assert (m[2,2,2],m[0,2,2],m[1,1,1])==(1,0,3)
+          print('Manufactured tests PASS; not physical evidence')
+          PY
+      - name: Restore exact existing native output, no new evolution
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AID: ${{ matrix.aid }}
+          SHA: ${{ matrix.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          curl --fail --silent --show-error --location --retry 4 --retry-delay 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$AID/zip" -o /tmp/native.zip
+          echo "$SHA  /tmp/native.zip" | sha256sum -c | tee evidence/archive-sha-check.txt
+          /tmp/j0740-audit/bin/python -m zipfile -l /tmp/native.zip > evidence/inventory.txt
+      - name: Measure actual initial and final 3D momentum fields
+        env:
+          ARM: ${{ matrix.arm }}
+          FINAL: ${{ matrix.final }}
+        run: |
+          set -euo pipefail
+          /tmp/j0740-audit/bin/python research/j0740/spatial_audit.py /tmp/native.zip "$ARM" "$FINAL" | tee evidence/region-result.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-spatial-audit-${{ matrix.arm }}
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
