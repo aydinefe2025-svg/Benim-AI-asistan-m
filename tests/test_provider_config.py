@@ -58,6 +58,22 @@ class WorkspaceProviderTests(unittest.TestCase):
         self.assertEqual(result[:2], ("Ollama (Yerel): qwen3:8b", OFFLINE_WORKSPACE))
         self.assertEqual(set(result[2:]), set(providers[:-1]))
 
+    def test_installed_qwen3_precedes_small_model_regardless_of_tag_order(self):
+        from core.provider_config import OFFLINE_WORKSPACE, workspace_provider_options
+        providers = available_providers({"GROQ_API_KEY": "fixture"},
+                                       ["smollm2:135m", "qwen3:8b"])
+        result = workspace_provider_options(providers)
+        self.assertEqual(result[:3], ("Ollama (Yerel): qwen3:8b",
+                                     "Ollama (Yerel): smollm2:135m",
+                                     OFFLINE_WORKSPACE))
+        self.assertIn("Groq", result[3])
+
+    def test_preferred_model_absent_keeps_other_local_choices(self):
+        from core.provider_config import OFFLINE_WORKSPACE, workspace_provider_options
+        providers = available_providers({}, ["smollm2:135m", "other:1b"])
+        self.assertEqual(workspace_provider_options(providers),
+                         (*providers, OFFLINE_WORKSPACE))
+
     def test_unavailable_local_inference_does_not_default_to_cloud(self):
         from core.provider_config import OFFLINE_WORKSPACE, workspace_provider_options
         self.assertEqual(workspace_provider_options(()), (OFFLINE_WORKSPACE,))
