@@ -1,8 +1,20 @@
 """Explicit OpenAI Responses API adapter; no retries, no automatic paid fallback."""
 from __future__ import annotations
 
-import requests
+import json
+import http.client
+import urllib.error
+import urllib.request
 from core.safety_policy import safe_response_for_prompt
+
+
+class _RejectRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _open(request, *, timeout):
+    return urllib.request.build_opener(_RejectRedirect()).open(request, timeout=timeout)
 
 
 class OpenAIChatClient:
@@ -27,25 +39,30 @@ class OpenAIChatClient:
             raise ValueError("OpenAI model is required")
         if not isinstance(system, str) or not isinstance(prompt, str):
             raise ValueError("System and prompt must be strings")
+        payload = {"model": model, "instructions": system[:24000],
+                   "input": prompt[-64000:], "store": False,
+                   "max_output_tokens": 1500}
+        request = urllib.request.Request(
+            self.endpoint, data=json.dumps(payload).encode("utf-8"),
+            headers={"Authorization": "Bearer " + self._api_key,
+                     "Content-Type": "application/json"}, method="POST")
         try:
-            response = requests.post(
-                self.endpoint,
-                headers={"Authorization": "Bearer " + self._api_key},
-                json={"model": model, "instructions": system[:24000],
-                      "input": prompt[-64000:], "store": False,
-                      "max_output_tokens": 1500},
-                timeout=self.timeout, allow_redirects=False,
-            )
-        except requests.RequestException:
+            with _open(request, timeout=self.timeout) as response:
+                if response.status != 200:
+                    raise urllib.error.HTTPError(self.endpoint, response.status, "", None, None)
+                raw = response.read(1048577)
+        except urllib.error.HTTPError as exc:
+            error = RuntimeError("OpenAI request rejected")
+            error.status_code = exc.code
+            raise error from None
+        except (OSError, http.client.HTTPException):
             error = RuntimeError("OpenAI network request failed")
             error.failure_kind = "network"
             raise error from None
-        if response.status_code != 200:
-            error = RuntimeError("OpenAI request rejected")
-            error.status_code = response.status_code
-            raise error
         try:
-            result = response.json()
+            if len(raw) > 1048576:
+                raise ValueError("Response exceeds limit")
+            result = json.loads(raw.decode("utf-8"))
             if result.get("status") != "completed":
                 raise ValueError("Incomplete response")
             parts = [part["text"] for item in result["output"]
