@@ -45,8 +45,9 @@ def recover_days(root: str | Path, *, day: str, lookback_days: int = DEFAULT_LOO
             anchor_tick = previous["anchor"]["ticks"]
             reserve_history = previous["schema"] != V2
             if reserve_history:
-                from .reserve_v3 import validate_target
-                validate_target(previous["anchor"], target_tick)
+                from .reserve_v3 import validate_target, plan_for_pin
+                plan = plan_for_pin(previous["plan_sha256"])
+                validate_target(previous["anchor"], target_tick, plan)
 
     start = max(EPOCH, target_date - timedelta(days=lookback_days))
     # V3: verify all existing post-anchor reports before publishing any missing
@@ -63,7 +64,7 @@ def recover_days(root: str | Path, *, day: str, lookback_days: int = DEFAULT_LOO
             if candidate.is_symlink():
                 raise ValueError("Unsafe daily report symlink")
             if candidate.exists():
-                _read_report(candidate, reserve_report(previous["anchor"], candidate_day))
+                _read_report(candidate, reserve_report(previous["anchor"], candidate_day, plan))
     created = []
     skipped_v1 = []
     for days_from_start in range((target_date - start).days + 1):
