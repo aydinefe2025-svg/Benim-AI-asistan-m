@@ -1,0 +1,74 @@
+name: AgentShield independent read-only advisory scanner comparison
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/agentshield-independent-scanner-20261211.yml'
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install only the independent scanner, never audited dependencies
+        run: |
+          python -m venv "$RUNNER_TEMP/audit-venv"
+          source "$RUNNER_TEMP/audit-venv/bin/activate"
+          python -m pip install --disable-pip-version-check 'pip-audit==2.10.1'
+          python -m pip freeze
+      - name: Compare exact archived guard and scanner against published advisory
+        run: |
+          source "$RUNNER_TEMP/audit-venv/bin/activate"
+          python - <<'PY'
+          import base64,gzip,hashlib,importlib.metadata as md,json,pathlib,subprocess,sys,tempfile,urllib.request
+          assert md.version('pip-audit')=='2.10.1'
+          guard=gzip.decompress(base64.b64decode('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'))
+          assert hashlib.sha256(guard).hexdigest()=='451210b7c6f9d1b9fe2f7ebcd0421210090866d82347021969901f6734c45f9f'
+          url='https://raw.githubusercontent.com/ossf/malicious-packages/5f547b67f2daa8aa50d74a937b4c2077cccc495b/osv/malicious/pypi/agent-framework/MAL-2026-20101.json'
+          with urllib.request.urlopen(url,timeout=30) as r:
+              raw=r.read(100001)
+          assert len(raw)<100001
+          assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()=='f4de2441d76472c07c7e82bc3143e0151cae1681'
+          adv=json.loads(raw); aid=adv['id']
+          assert aid=='MAL-2026-20101'
+          affected=adv['affected'][0]
+          assert affected['package']=={'name':'agent-framework','ecosystem':'PyPI'}
+          bad=set(affected['versions']); assert bad=={'1.26.1','1.26.2'}
+          with urllib.request.urlopen('https://pypi.org/pypi/agent-framework/json',timeout=30) as r:
+              registry=json.load(r)
+          assert '1.26.0' in registry['releases']
+          assert not bad.intersection(registry['releases'])
+          # The manifests are metadata-only constructed controls, not customer inventory.
+          # Disable pip resolution explicitly; never install or execute the target package.
+          with tempfile.TemporaryDirectory() as td:
+              root=pathlib.Path(td)
+              (root/'guard.py').write_bytes(guard)
+              (root/'advisory.json').write_bytes(raw)
+              for ver in sorted(bad|{'1.26.0'}):
+                  req=root/'requirements.txt'
+                  req.write_text('agent-framework=='+ver+'\n')
+                  wanted=ver in bad
+                  g=subprocess.run([sys.executable,str(root/'guard.py'),'--advisory',str(root/'advisory.json'),str(req)],capture_output=True,text=True,timeout=30)
+                  assert g.returncode==(2 if wanted else 0)
+                  gr=json.loads(g.stdout)
+                  assert len(gr['results'])==1
+                  out=root/'scanner.json'
+                  if out.exists():out.unlink()
+                  cmd=['pip-audit','-r',str(req),'--no-deps','--disable-pip','--vulnerability-service','osv','--progress-spinner','off','--format','json','--output',str(out),'--timeout','20']
+                  s=subprocess.run(cmd,capture_output=True,text=True,timeout=70)
+                  assert s.returncode in (0,1) and out.is_file(),('scanner_failed',s.returncode,s.stderr[-1000:])
+                  sr=json.loads(out.read_text())
+                  deps=sr['dependencies']
+                  assert len(deps)==1 and deps[0].get('version')==ver and 'skip_reason' not in deps[0],('scanner_skipped',deps)
+                  ids={x['id'] for x in deps[0]['vulns']}
+                  hit=aid in ids or any(aid in x.get('aliases',[]) for x in deps[0]['vulns'])
+                  print(json.dumps(dict(version=ver,expected=wanted,guard=gr['results'][0]['status'],scanner_hit=hit,scanner_exit=s.returncode,other_advisories=len(ids-{aid}),report_sha256=hashlib.sha256(out.read_bytes()).hexdigest())),flush=True)
+                  assert hit==wanted,('parity_failed',ver,hit,wanted)
+              # Only scanner and its own dependencies were installed.
+              assert not any(d.metadata.get('Name','').lower().replace('_','-')=='agent-framework' for d in md.distributions())
+          print(json.dumps(dict(source_sha256=hashlib.sha256(raw).hexdigest(),guard_sha256=hashlib.sha256(guard).hexdigest(),scanner='pip-audit 2.10.1',registry_delisted=len(bad),target_package_installed=False,controls=3,customer_inventory=False)),flush=True)
+          print('AGENTSHIELD_SCANNER_PARITY_PASS',flush=True)
+          PY

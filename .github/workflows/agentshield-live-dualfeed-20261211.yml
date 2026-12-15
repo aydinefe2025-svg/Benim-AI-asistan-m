@@ -1,0 +1,54 @@
+name: AgentShield live dual-feed public metadata acceptance
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/agentshield-live-dualfeed-20261211.yml'
+      - 'research/agentshield/live_collect.py'
+      - 'research/agentshield/reconcile.py'
+permissions:
+  contents: read
+jobs:
+  dualfeed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Read exact public manifest and verify all live source identities
+        run: |
+          python - <<'PY'
+          import hashlib,json,pathlib,subprocess,sys,tempfile,urllib.request
+          code=pathlib.Path('research/agentshield')
+          for file,sha in [('live_collect.py','2c702ba7f0c2ecb07bb594933f562a91db19b7bce8ed971686b4d0894899384e'),('reconcile.py','d237406ec46092c81fcfeda37f539eb91f19dbe1112cd1fe6d6c5197761ce7ee')]:
+              assert hashlib.sha256((code/file).read_bytes()).hexdigest()==sha
+          url='https://raw.githubusercontent.com/pallets/flask/3.1.0/requirements/dev.txt'
+          with urllib.request.urlopen(url,timeout=30) as r:
+              raw=r.read(100001)
+          assert len(raw)<100001
+          assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()=='e10562069b4bb4c1aafcd6b3087dfa547da724fd'
+          sha=hashlib.sha256(raw).hexdigest()
+          assert sha=='b87e38a26a1b5447d21dadef1bf65ad292b8ec339646f650bd3135c1a4cf67c9'
+          sys.path.insert(0,str(code))
+          from live_collect import parse_manifest
+          from reconcile import reconcile
+          pins=parse_manifest(raw); assert len(pins)==53
+          with tempfile.TemporaryDirectory() as td:
+              p=pathlib.Path(td)/'manifest.txt';p.write_bytes(raw)
+              proc=subprocess.run([sys.executable,str(code/'live_collect.py'),str(p),'--sha256',sha],capture_output=True,text=True,timeout=340)
+              assert proc.returncode in (0,1),(proc.returncode,proc.stdout[-500:],proc.stderr[-500:])
+              report=json.loads(proc.stdout)
+              assert report['manifest_sha256']==sha
+              assert len(report['rows'])==53 and len(report['sources'])==54
+              assert report['result']==reconcile(pins,report['rows'])
+              assert report['result']==reconcile(list(reversed(pins)),list(reversed(report['rows'])))
+              assert report['result']['stats']['pins']==53
+              assert proc.returncode==int(bool(report['result']['stats']['flagged']))
+              assert all(len(s['sha256'])==64 and s['bytes']>0 for s in report['sources'])
+              assert len({s['url'] for s in report['sources']})==54
+              print(json.dumps({'manifest_sha256':sha,'stats':report['result']['stats'],'decision':report['result']['decision'],'sources':len(report['sources']),'source_only_packages':report['result']['source_only_packages'],'source_hashes':report['sources'],'report_sha256':hashlib.sha256(proc.stdout.encode()).hexdigest(),'customer_inventory':False,'target_packages_installed':False}),flush=True)
+              print('AGENTSHIELD_LIVE_DUALFEED_PASS',flush=True)
+          PY

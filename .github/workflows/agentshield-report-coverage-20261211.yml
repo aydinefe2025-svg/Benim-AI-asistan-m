@@ -1,0 +1,76 @@
+name: AgentShield complete scanner result coverage
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/agentshield-report-coverage-20261211.yml'
+      - 'research/agentshield/report_coverage_gate.py'
+permissions:
+  contents: read
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install scanner only
+        run: |
+          python -m venv "$RUNNER_TEMP/audit-venv"
+          source "$RUNNER_TEMP/audit-venv/bin/activate"
+          python -m pip install --disable-pip-version-check 'pip-audit==2.10.1'
+          python -m pip freeze
+      - name: Verify every reported advisory and fail closed on incomplete coverage
+        run: |
+          source "$RUNNER_TEMP/audit-venv/bin/activate"
+          python - <<'PY'
+          import copy,hashlib,importlib.metadata as md,json,pathlib,subprocess,sys,tempfile
+          path=pathlib.Path('research/agentshield/report_coverage_gate.py')
+          assert hashlib.sha256(path.read_bytes()).hexdigest()=='a2bcf8b155724022297644fe26c6dcb68ed7635a1deaef0aa1e8d3b2db7b4e59'
+          sys.path.insert(0,str(path.parent))
+          from report_coverage_gate import inspect,load_json
+          assert md.version('pip-audit')=='2.10.1'
+          negatives=0
+          with tempfile.TemporaryDirectory() as td:
+              root=pathlib.Path(td)
+              for ver,expected in [('1.26.0',0),('1.26.1',1),('1.26.2',1)]:
+                  inventory=[{'name':'agent-framework','version':ver}]
+                  req=root/'requirements.txt'
+                  req.write_text('agent-framework=='+ver+'\n')
+                  out=root/'scanner.json'
+                  if out.exists():out.unlink()
+                  s=subprocess.run(['pip-audit','-r',str(req),'--no-deps','--disable-pip','--vulnerability-service','osv','--progress-spinner','off','--format','json','--output',str(out),'--timeout','20'],capture_output=True,text=True,timeout=70)
+                  assert s.returncode==expected and out.is_file(),(s.returncode,s.stderr[-1000:])
+                  sr=load_json(out.read_text())
+                  result=inspect(inventory,sr,s.returncode)
+                  assert result['status']==('BLOCK' if expected else 'NO_REPORTED_FINDINGS'),result
+                  findings=result['findings']
+                  all_source=sr['dependencies'][0]['vulns']
+                  assert len(findings)==len(all_source)
+                  assert {v['id'] for v in findings}=={v['id'] for v in all_source}
+                  for f in findings:
+                      original=next(v for v in all_source if v['id']==f['id'])
+                      assert f['aliases']==original.get('aliases',[])
+                      assert f['fix_versions']==original.get('fix_versions',[])
+                  if expected:
+                      assert len(findings)>=2
+                      assert any('MAL-2026-20101' in [f['id'],*f['aliases']] for f in findings)
+                  for defect in ('missing','duplicate','wrong_version','skip','exit'):
+                      tampered=copy.deepcopy(sr)
+                      rc=s.returncode
+                      if defect=='missing':tampered['dependencies']=[]
+                      elif defect=='duplicate':tampered['dependencies']*=2
+                      elif defect=='wrong_version':tampered['dependencies'][0]['version']='0.0'
+                      elif defect=='skip':tampered['dependencies'][0]['skip_reason']='unavailable'
+                      else:rc=1-rc
+                      assert inspect(inventory,tampered,rc)['status']=='REJECT',defect
+                      negatives+=1
+                  print(json.dumps(dict(version=ver,decision=result['status'],findings=findings,report_sha256=hashlib.sha256(out.read_bytes()).hexdigest())),flush=True)
+          assert not any(d.metadata.get('Name','').lower().replace('_','-')=='agent-framework' for d in md.distributions())
+          assert negatives==15
+          print(json.dumps(dict(controls=3,negative_controls=negatives,customer_inventory=False,target_package_installed=False)),flush=True)
+          print('AGENTSHIELD_COMPLETE_FINDINGS_PASS',flush=True)
+          PY
