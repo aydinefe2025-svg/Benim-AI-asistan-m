@@ -15,3 +15,121 @@ jobs:
           python-version: '3.13'
       - run: git clone --depth 1 --branch 2025.11.0 https://github.com/home-assistant/core.git ha-source
       - run: python -m py_compile audit_orjson_surface.py && python -u audit_orjson_surface.py ha-source
+      - name: Install publisher-recommended patched fork in isolated CI
+        run: |
+          python -m venv "$RUNNER_TEMP/agent-json"
+          "$RUNNER_TEMP/agent-json/bin/python" -m pip install --only-binary=:all: meteorjson==3.13.0
+          "$RUNNER_TEMP/agent-json/bin/python" -m pip check
+      - name: Backport direct imports and exercise actual four source surfaces
+        run: |
+          "$RUNNER_TEMP/agent-json/bin/python" - <<'PY'
+          import ast, asyncio, datetime, functools, importlib.metadata as md, json, logging, pathlib, subprocess, sys, tempfile, types, typing
+          import meteorjson as mj
+          root=pathlib.Path("ha-source")
+          assert subprocess.check_output(["git","-C",str(root),"rev-parse","HEAD"],text=True).strip()=="0b91a92554a8dbcaa64cafef00bea84155059d8d"
+          assert md.version("meteorjson")=="3.13.0"
+          try: md.version("orjson")
+          except md.PackageNotFoundError: pass
+          else: raise AssertionError("Original orjson distribution installed")
+          files={
+              "util":"homeassistant/util/json.py",
+              "helpers":"homeassistant/helpers/json.py",
+              "flo":"homeassistant/components/flo/coordinator.py",
+              "template":"homeassistant/helpers/template/__init__.py",
+          }
+          def imports(tree):
+              return [n for n in ast.walk(tree) if (isinstance(n,ast.Import) and any(a.name=="orjson" for a in n.names)) or (isinstance(n,ast.ImportFrom) and n.module=="orjson")]
+          # Red: the actual original sources do not meet the direct-import gate.
+          assert all(imports(ast.parse((root/p).read_text())) for p in files.values())
+          print("RED: 4 original files import orjson")
+          trees={}
+          for key,rel in files.items():
+              p=root/rel; src=p.read_text(); original=ast.parse(src)
+              assert len(imports(original))==1
+              if key=="flo":
+                  assert src.count("from orjson import JSONDecodeError")==1
+                  changed=src.replace("from orjson import JSONDecodeError","from meteorjson import JSONDecodeError")
+              else:
+                  assert src.count("\nimport orjson\n")==1
+                  changed=src.replace("\nimport orjson\n","\nimport meteorjson as orjson\n")
+              p.write_text(changed); trees[key]=ast.parse(changed); compile(changed,str(p),"exec")
+          count=0
+          for p in (root/"homeassistant").rglob("*.py"):
+              assert not imports(ast.parse(p.read_text())), str(p)
+              count+=1
+          assert count==8521
+          def select(tree,names,env):
+              nodes=[]
+              for n in tree.body:
+                  if isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)) and n.name in names: nodes.append(n)
+                  elif isinstance(n,(ast.Assign,ast.AnnAssign)):
+                      ts=n.targets if isinstance(n,ast.Assign) else [n.target]
+                      if any(isinstance(t,ast.Name) and t.id in names for t in ts): nodes.append(n)
+                  elif isinstance(n,ast.If) and "json_bytes" in names and isinstance(n.test,ast.Name) and n.test.id=="TYPE_CHECKING": nodes.extend(n.orelse)
+                  elif isinstance(n,ast.Import) and any(a.name=="meteorjson" for a in n.names): nodes.append(n)
+                  elif isinstance(n,ast.ImportFrom) and n.module=="meteorjson": nodes.append(n)
+              mod=ast.Module(body=nodes,type_ignores=[])
+              exec(compile(mod,"<original migrated functions>","exec",flags=__import__("__future__").annotations.compiler_flag),env)
+          tests=[]
+          def check(name,ok):
+              assert ok,name
+              tests.append(name)
+          def raises(exc,fn):
+              try: fn()
+              except exc: return True
+              return False
+          class HAError(Exception): pass
+          util={"HomeAssistantError":HAError,"logging":logging,"__name__":"audit.util","_LOGGER":logging.getLogger("audit"),"_SENTINEL":object()}
+          select(trees["util"],{"JSON_DECODE_EXCEPTIONS","json_loads","json_loads_array","json_loads_object","load_json"},util)
+          for val in ('{"x":1}',b'{"x":1}',bytearray(b'{"x":1}'),memoryview(b'{"x":1}'),type("S",(str,),{})('{"x":1}')):
+              check("util input "+type(val).__name__,util["json_loads"](val)=={"x":1})
+          check("util invalid",raises(mj.JSONDecodeError,lambda:util["json_loads"]("{")))
+          check("util array",util["json_loads_array"]("[1]")==[1])
+          check("util object",util["json_loads_object"]('{"x":1}')=={"x":1})
+          check("util array rejects object",raises(ValueError,lambda:util["json_loads_array"]("{}")))
+          with tempfile.TemporaryDirectory() as d:
+              p=pathlib.Path(d)/"test.json"; p.write_text('{"a":2}')
+              check("util file",util["load_json"](p)=={"a":2})
+              p.write_text("{")
+              check("util file malformed",raises(HAError,lambda:util["load_json"](p)))
+          h={"partial":functools.partial,"datetime":datetime,"Path":pathlib.Path,"TYPE_CHECKING":False}
+          select(trees["helpers"],{"json_encoder_default","json_bytes","json_bytes_strip_null","_strip_null","json_fragment","json_dumps","json_bytes_sorted","json_dumps_sorted","_orjson_bytes_default_encoder"},h)
+          check("non-string keys",h["json_bytes"]({2:"x"})==b'{"2":"x"}')
+          check("sorted bytes",h["json_dumps_sorted"]({"b":2,"a":1})=='{"a":1,"b":2}')
+          check("indent",h["_orjson_bytes_default_encoder"]({"a":1})==b'{\n  "a": 1\n}')
+          check("fragment",h["json_bytes"]({"x":h["json_fragment"](b'[1,2]')})==b'{"x":[1,2]}')
+          check("default path",h["json_bytes"](pathlib.Path("abc"))==b'"abc"')
+          check("NUL strip",h["json_bytes_strip_null"]({"x":"a\0b"})==b'{"x":"a"}')
+          check("unicode",h["json_dumps"]("Türkçe")=='"Türkçe"')
+          t={"json":json}
+          select(trees["template"],{"ORJSON_PASSTHROUGH_OPTIONS","_to_json_default","to_json"},t)
+          check("template sort",t["to_json"]({"z":0,"a":1},sort_keys=True)=='{"a":1,"z":0}')
+          check("template indent",t["to_json"]({"a":1},pretty_print=True)=='{\n  "a": 1\n}')
+          check("template ascii",t["to_json"]("ü",ensure_ascii=True)=='"\\u00fc"')
+          check("template datetime rejected",raises(TypeError,lambda:t["to_json"](datetime.datetime(2025,1,1))))
+          from dataclasses import dataclass
+          @dataclass
+          class Record: x:int
+          check("template dataclass rejected",raises(TypeError,lambda:t["to_json"](Record(1))))
+          class RequestError(Exception): pass
+          class UpdateFailed(Exception): pass
+          f={"asyncio":asyncio,"RequestError":RequestError,"UpdateFailed":UpdateFailed}
+          select(trees["flo"],set(),f)
+          cls=next(n for n in trees["flo"].body if isinstance(n,ast.ClassDef) and n.name=="FloDeviceDataUpdateCoordinator")
+          method=next(n for n in cls.body if isinstance(n,ast.AsyncFunctionDef) and n.name=="_async_update_data")
+          exec(compile(ast.Module(body=[method],type_ignores=[]),"<original migrated Flo method>","exec"),f)
+          async def broken(): mj.loads("{")
+          async def ok(): pass
+          async def flo():
+              obj=types.SimpleNamespace(_failure_count=0,send_presence_ping=broken,_update_device=ok,_update_consumption_data=ok)
+              for i in range(3):
+                  await f["_async_update_data"](obj); check("Flo retry "+str(i+1),obj._failure_count==i+1)
+              try: await f["_async_update_data"](obj)
+              except UpdateFailed as e: check("Flo fourth failure",isinstance(e.__cause__,mj.JSONDecodeError))
+              else: raise AssertionError("Flo did not raise")
+              obj.send_presence_ping=ok
+              await f["_async_update_data"](obj); check("Flo resets after recovery",obj._failure_count==0)
+          asyncio.run(flo())
+          assert "orjson" not in sys.modules
+          print(json.dumps({"event":"METEORJSON_BACKPORT_SOURCE_GATE","parsed":count,"migrated_files":list(files.values()),"checks":tests,"passed":len(tests),"status":"PASS","scope":"original functions extracted from four migrated files; Flo external API mocked; not entire HA runtime or 97-package merged environment"},ensure_ascii=False))
+          PY
