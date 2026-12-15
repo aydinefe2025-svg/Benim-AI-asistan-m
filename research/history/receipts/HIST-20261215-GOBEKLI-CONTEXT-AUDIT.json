@@ -1,0 +1,104 @@
+{
+  "topic_key": "research.history/gobekli-tepe",
+  "goal_key": "contextual_crosscheck_and_material_fraction_diagnostics",
+  "source": {
+    "ppnd": "https://www.exoriente.org/associated_projects/ppnd_site.php?s=25",
+    "table_rows": 39,
+    "xronos_records": 120,
+    "primary_artifact": 16856117083,
+    "primary_pdf_sha256": "0f12c3f2418aedd09edf9cf1086573b4abcec81515f26013a0d1435a8065f009"
+  },
+  "findings": {
+    "exact_code_age_sigma": 35,
+    "same_root_numeric": 37,
+    "unresolved": [
+      {
+        "lab": "KIA-42218",
+        "ppnd": [
+          8950,
+          65
+        ],
+        "xronos": [
+          8959,
+          65
+        ]
+      },
+      {
+        "lab": "Ua-21415",
+        "ppnd": [
+          7450,
+          85
+        ],
+        "xronos": [
+          7459,
+          85
+        ]
+      }
+    ],
+    "suffix_conflict": "PPND KIA-28407A charcoal and B humic; XRONOS A humic and B charcoal. Original lab report absent.",
+    "fraction_deltas": [
+      {
+        "lab": "KIA-28407",
+        "delta_BP": 2735,
+        "z_nominal": 38.48678569674697
+      },
+      {
+        "lab": "KIA-38007",
+        "delta_BP": 2590,
+        "z_nominal": 50.85278918683011
+      }
+    ],
+    "layer_diagnostics": {
+      "carbonate": {
+        "pairs": 25,
+        "inverted": 3,
+        "over_2sigma": 2
+      },
+      "apatite": {
+        "pairs": 63,
+        "inverted": 7,
+        "over_2sigma": 5
+      }
+    },
+    "sample_order_independent_marginals": {
+      "plaster_older_than_fill": 0.9999999999997756,
+      "plaster_older_than_tooth": 0.8504178152022133,
+      "tooth_older_than_fill": 0.8891546957739983,
+      "C_outer_wall_charcoal_older_than_D_fill": 0.9378139049219728
+    },
+    "scope": "Cross-layer sample age diagnostic only, not proof of inverted deposition. Independent marginal calibration omits shared curve covariance and archaeological lag."
+  },
+  "verification": {
+    "first_attempt_failed": "IntCal20 descending input was sorted ascending before interpolation; first normalization assertion failed; corrected two processes byte-identical",
+    "grid_years": [
+      1,
+      2
+    ],
+    "repeat_exact": true,
+    "result_sha256": "10596e402fc30b6a1c217b7c40ac5ff098c7044cf9b43949311584bc4fa058ae",
+    "code_sha256": "44f9f058abd0bfe719251a147bab8d6bf8ca269b4ddffe14036a6692f95986f5"
+  },
+  "archives": [
+    {
+      "name": "HIST-20261215-GOBEKLI-CONTEXT-AUDIT.zip",
+      "id": "id:B3_EnCW1Sx8AAAAAAAAAiw",
+      "bytes": 96984,
+      "sha256": "115aa64321bc75f63b8bc3af6a36bb5db2a20733e554f71d44e1a23389d7b179",
+      "crc": 9,
+      "manifest": 8
+    },
+    {
+      "name": "HIST-20261215-GOBEKLI-PRIMARY-2013.zip",
+      "id": "id:B3_EnCW1Sx8AAAAAAAAAjA",
+      "bytes": 32482031,
+      "sha256": "2a43b7b741e57294e6357ca83d585646cf8ef9db523db459eebade8b63c055c8",
+      "crc": 4
+    }
+  ],
+  "readback": {
+    "binary_identical": 2,
+    "total_bytes": 32579015,
+    "crc": 13
+  },
+  "remaining": "2011 original full text not accessible via examined routes; original laboratory fraction labels, two age discrepancies and stratigraphic event relationships unresolved. No Windows writes, email, deletion or automation changes."
+}
