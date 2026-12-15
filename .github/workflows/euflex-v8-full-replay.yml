@@ -1,5 +1,10 @@
 name: EU-Flex V10 full product and CSV replay
 on:
+  push:
+    branches: ['research/euflex-neso-frozen-python-replay-20261130']
+    paths:
+      - '.github/workflows/euflex-v8-full-replay.yml'
+      - 'research/euflex/v10/**'
   pull_request:
     paths:
       - 'research/euflex/v8/**'
