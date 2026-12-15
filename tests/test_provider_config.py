@@ -83,8 +83,35 @@ class OpenAIProviderTests(unittest.TestCase):
             self.assertEqual(request.full_url, "https://api.openai.com/v1/responses")
             self.assertEqual(request.get_method(), "POST")
             self.assertFalse(body["store"])
-            self.assertEqual(body["max_output_tokens"], 1500)
+            self.assertEqual(body["max_output_tokens"], 8192)
+            self.assertEqual(body["reasoning"], {"effort": "low"})
             self.assertEqual(body["model"], "gpt-6.1-terra")
+    def test_incomplete_reason_is_safe_and_distinct(self):
+        import io
+        import json
+        from core.provider_failure import failure_diagnostics, safe_failure_message
+        class Response(io.BytesIO):
+            status = 200
+        payload = {"status": "incomplete",
+                   "incomplete_details": {"reason": "max_output_tokens"},
+                   "output": [{"type": "reasoning", "summary": []}]}
+        router = build_provider_router(LABEL, {"OPENAI_API_KEY": "fixture"}, ())
+        with patch("core.openai_chat_client._open", return_value=Response(json.dumps(payload).encode())):
+            with self.assertRaises(RuntimeError) as cm:
+                router.chat("gpt-6.1-terra", "Answer briefly", "hello")
+        self.assertEqual(failure_diagnostics(cm.exception), (None, "max_output_tokens"))
+        self.assertIn("token", safe_failure_message(cm.exception))
+    def test_completed_refusal_is_visible(self):
+        import io
+        import json
+        from core.openai_chat_client import OpenAIChatClient
+        class Response(io.BytesIO):
+            status = 200
+        payload = {"status": "completed", "output": [{"type": "message",
+                   "content": [{"type": "refusal", "refusal": "Bu konuda yardımcı olamam."}]}]}
+        with patch("core.openai_chat_client._open", return_value=Response(json.dumps(payload).encode())):
+            self.assertEqual(OpenAIChatClient("fixture").chat("gpt-6.1-terra", "system", "hello"),
+                             "Bu konuda yardımcı olamam.")
     def test_redirect_is_rejected(self):
         from core.openai_chat_client import _RejectRedirect
         self.assertIsNone(_RejectRedirect().redirect_request(None, None, 302, "", {}, "https://example.com"))
