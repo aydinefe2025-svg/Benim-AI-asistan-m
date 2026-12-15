@@ -38,6 +38,7 @@ class StreamlitSecretsFallbackTests(unittest.TestCase):
             "GROQ_API_KEY": False,
             "GOOGLE_API_KEY": True,
             "OPENROUTER_API_KEY": False,
+            "OPENAI_API_KEY": False,
         })
 
     def test_diagnostics_contain_only_presence_flags(self):
@@ -48,6 +49,7 @@ class StreamlitSecretsFallbackTests(unittest.TestCase):
             "GROQ_API_KEY": True,
             "GOOGLE_API_KEY": False,
             "OPENROUTER_API_KEY": False,
+            "OPENAI_API_KEY": False,
         })
         self.assertNotIn("present", repr(diagnostic))
 

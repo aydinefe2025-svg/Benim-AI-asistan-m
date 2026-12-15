@@ -46,6 +46,57 @@ class ProviderConfigTests(unittest.TestCase):
         self.assertEqual(available_providers(NoFile()), ())
 
 
+
+import unittest
+from unittest.mock import patch
+from core.provider_config import available_providers, configured_credentials
+from core.provider_router import build_provider_router, fallback_options
+
+LABEL = "OpenAI (ücretli API)"
+
+class OpenAIProviderTests(unittest.TestCase):
+    def test_explicit_selection(self):
+        creds = configured_credentials({}, {"OPENAI_API_KEY": "fixture"})
+        self.assertEqual(creds, {"OPENAI_API_KEY": "fixture"})
+        self.assertEqual(available_providers(creds), (LABEL,))
+        self.assertNotIn(LABEL, fallback_options("Groq", creds, ()))
+        router = build_provider_router(LABEL, creds, ("qwen3:8b",), allow_fallback=True)
+        self.assertEqual(router.primary_provider, "OpenAI")
+        self.assertFalse(router.allow_fallback)
+        self.assertEqual(router.fallback_chain, [])
+    def test_missing_key(self):
+        with self.assertRaises(ValueError):
+            build_provider_router(LABEL, {}, ())
+    def test_real_adapter_payload(self):
+        import io
+        import json
+        from core.openai_chat_client import OpenAIChatClient
+        class Response(io.BytesIO):
+            status = 200
+        payload = {"status": "completed", "model": "gpt-6.1-terra",
+                   "output": [{"type":"message", "content":[{"type":"output_text","text":"42"}]}]}
+        with patch("core.openai_chat_client._open", return_value=Response(json.dumps(payload).encode())) as transport:
+            client = OpenAIChatClient("fixture")
+            self.assertEqual(client.chat("gpt-6.1-terra", "Answer briefly", "6 times 7"), "42")
+            request = transport.call_args.args[0]
+            body = json.loads(request.data)
+            self.assertEqual(request.full_url, "https://api.openai.com/v1/responses")
+            self.assertEqual(request.get_method(), "POST")
+            self.assertFalse(body["store"])
+            self.assertEqual(body["max_output_tokens"], 1500)
+            self.assertEqual(body["model"], "gpt-6.1-terra")
+    def test_redirect_is_rejected(self):
+        from core.openai_chat_client import _RejectRedirect
+        self.assertIsNone(_RejectRedirect().redirect_request(None, None, 302, "", {}, "https://example.com"))
+    def test_failure_sanitized(self):
+        from urllib.error import HTTPError
+        from core.openai_chat_client import OpenAIChatClient
+        error = HTTPError("https://api.openai.com/v1/responses", 401, "fixture", None, None)
+        with patch("core.openai_chat_client._open", side_effect=error):
+            with self.assertRaises(RuntimeError) as cm:
+                OpenAIChatClient("fixture").chat("gpt-6.1-terra", "system", "hello")
+            self.assertEqual(cm.exception.status_code, 401)
+            self.assertNotIn("fixture", str(cm.exception))
+
 if __name__ == "__main__":
     unittest.main()
-
