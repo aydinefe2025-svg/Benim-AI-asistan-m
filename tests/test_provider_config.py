@@ -68,25 +68,31 @@ class OpenAIProviderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_provider_router(LABEL, {}, ())
     def test_real_adapter_payload(self):
+        import io
+        import json
         from core.openai_chat_client import OpenAIChatClient
-        class Response:
-            status_code = 200
-            def json(self):
-                return {"status": "completed", "model": "gpt-6.1-terra",
-                        "output": [{"type":"message", "content":[{"type":"output_text","text":"42"}]}]}
-        with patch("core.openai_chat_client.requests.post", return_value=Response()) as post:
+        class Response(io.BytesIO):
+            status = 200
+        payload = {"status": "completed", "model": "gpt-6.1-terra",
+                   "output": [{"type":"message", "content":[{"type":"output_text","text":"42"}]}]}
+        with patch("core.openai_chat_client._open", return_value=Response(json.dumps(payload).encode())) as transport:
             client = OpenAIChatClient("fixture")
             self.assertEqual(client.chat("gpt-6.1-terra", "Answer briefly", "6 times 7"), "42")
-            kw = post.call_args.kwargs
-            self.assertFalse(kw["json"]["store"])
-            self.assertFalse(kw["allow_redirects"])
-            self.assertEqual(kw["json"]["max_output_tokens"], 1500)
-            self.assertEqual(kw["json"]["model"], "gpt-6.1-terra")
+            request = transport.call_args.args[0]
+            body = json.loads(request.data)
+            self.assertEqual(request.full_url, "https://api.openai.com/v1/responses")
+            self.assertEqual(request.get_method(), "POST")
+            self.assertFalse(body["store"])
+            self.assertEqual(body["max_output_tokens"], 1500)
+            self.assertEqual(body["model"], "gpt-6.1-terra")
+    def test_redirect_is_rejected(self):
+        from core.openai_chat_client import _RejectRedirect
+        self.assertIsNone(_RejectRedirect().redirect_request(None, None, 302, "", {}, "https://example.com"))
     def test_failure_sanitized(self):
+        from urllib.error import HTTPError
         from core.openai_chat_client import OpenAIChatClient
-        class Response:
-            status_code = 401
-        with patch("core.openai_chat_client.requests.post", return_value=Response()):
+        error = HTTPError("https://api.openai.com/v1/responses", 401, "fixture", None, None)
+        with patch("core.openai_chat_client._open", side_effect=error):
             with self.assertRaises(RuntimeError) as cm:
                 OpenAIChatClient("fixture").chat("gpt-6.1-terra", "system", "hello")
             self.assertEqual(cm.exception.status_code, 401)
