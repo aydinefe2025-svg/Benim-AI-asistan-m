@@ -41,7 +41,9 @@ class OpenAIChatClient:
             raise ValueError("System and prompt must be strings")
         payload = {"model": model, "instructions": system[:24000],
                    "input": prompt[-64000:], "store": False,
-                   "max_output_tokens": 1500}
+                   "max_output_tokens": 8192}
+        if model.startswith("gpt-6"):
+            payload["reasoning"] = {"effort": "low"}
         request = urllib.request.Request(
             self.endpoint, data=json.dumps(payload).encode("utf-8"),
             headers={"Authorization": "Bearer " + self._api_key,
@@ -64,11 +66,24 @@ class OpenAIChatClient:
                 raise ValueError("Response exceeds limit")
             result = json.loads(raw.decode("utf-8"))
             if result.get("status") != "completed":
-                raise ValueError("Incomplete response")
-            parts = [part["text"] for item in result["output"]
-                     if item.get("type") == "message"
-                     for part in item.get("content", [])
-                     if part.get("type") == "output_text" and isinstance(part.get("text"), str)]
+                details = result.get("incomplete_details")
+                reason = details.get("reason") if isinstance(details, dict) else None
+                error = RuntimeError("OpenAI returned an incomplete response")
+                error.failure_kind = "response"
+                if reason == "max_output_tokens":
+                    error.failure_kind = "output_limit"
+                    error.failure_code = "max_output_tokens"
+                elif reason == "content_filter":
+                    error.failure_code = "content_policy_violation"
+                raise error
+            parts = []
+            for item in result["output"]:
+                if item.get("type") != "message":
+                    continue
+                for part in item.get("content", []):
+                    field = {"output_text": "text", "refusal": "refusal"}.get(part.get("type"))
+                    if field and isinstance(part.get(field), str):
+                        parts.append(part[field])
             answer = "\n".join(parts).strip()
             if not answer:
                 raise ValueError("No answer")
