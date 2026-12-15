@@ -1,0 +1,71 @@
+name: EU-Flex frozen NESO Python replay
+on:
+  pull_request:
+    paths:
+      - 'research/euflex/neso_20261129_public_snapshot.json'
+      - '.github/workflows/euflex-neso-frozen-replay.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate frozen original source bytes and independently reconcile every row
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import sys,json,gzip,base64,hashlib,csv,io,sqlite3
+          from datetime import datetime
+          from decimal import Decimal
+          from pathlib import Path
+          expected={'csv':(170846,'45df2129d2389011ec2b4821f022bef04055b194ac66d626e8411659c3fbf47e'),'json':(778540,'432222d090c6d7c5a953028b4b3a973ea68b259195fae21431c880bde96926ea')}
+          p=json.loads(Path('research/euflex/neso_20261129_public_snapshot.json').read_text())
+          assert set(p['sources'])==set(expected)
+          data={}
+          for k,(n,h) in expected.items():
+              v=p['sources'][k]
+              b=gzip.decompress(base64.b64decode(v['base64'],validate=True))
+              assert len(b)==v['bytes']==n and hashlib.sha256(b).hexdigest()==v['sha256']==h
+              data[k]=b
+          api=json.loads(data['json'],parse_float=Decimal)
+          a=api['result']['records']
+          assert api['success'] and len(a)==api['result']['total']==2144
+          assert len({r['_id'] for r in a})==2144
+          reader=csv.DictReader(io.StringIO(data['csv'].decode('utf-8-sig'),newline=''))
+          h=reader.fieldnames
+          assert h==['Event ID','Event Type','Event Tag','Delivery Date','From_Local','To_Local','From_UTC','To_UTC','Service Requirement Type','Service Requirement MW','DFS Procured MW','DFS Provider Bids Accepted Total Cost GBP','Settled Volume MW','Settled Cost GBP']
+          b=list(reader)
+          assert len(b)==2144 and all(None not in r and all(v is not None for v in r.values()) for r in b)
+          numeric={0,9,10,11,12,13}
+          def norm(v,i):
+              if v is None or v=='':
+                  assert i in (12,13)
+                  return None
+              if i==3:return (datetime.strptime(v,'%d/%m/%Y') if '/' in v else datetime.fromisoformat(v)).date().isoformat()
+              if i in numeric:
+                  d=Decimal(str(v));assert d.is_finite();return d
+              return str(v)
+          def index(rows):
+              d={}
+              for row in rows:
+                  x=tuple(norm(row[k],i) for i,k in enumerate(h))
+                  assert (x[12] is None)==(x[13] is None)
+                  key=tuple(x[i] for i in (0,3,6,7,1,2,8))
+                  assert key not in d
+                  d[key]=x
+              return d
+          A=index(a);B=index(b)
+          assert A==B and len(A)==2144
+          vals=[x[13] for x in A.values()]
+          counts=[sum(v is None for v in vals),sum(v==0 for v in vals if v is not None),sum(v<0 for v in vals if v is not None),sum(v>0 for v in vals if v is not None)]
+          assert counts==[968,488,47,641]
+          assert all(v*100==(v*100).to_integral_value() for v in vals if v is not None)
+          db=sqlite3.connect(':memory:')
+          db.execute('create table t (pence integer)')
+          db.executemany('insert into t values (?)',[(None if v is None else int(v*100),) for v in vals])
+          sql=db.execute('select count(*),count(pence),sum(pence),sum(case when pence<0 then pence else 0 end) from t').fetchone()
+          assert sql==(2144,1176,111176519,-1401261)
+          print(json.dumps({'result':'PASS','verified_sha256':2,'records':len(A),'matched_cells':len(A)*len(h),'null_zero_negative_positive':counts,'sqlite_rows_nonnull_total_pence_negative_pence':sql,'scope':'Published market data, not participant invoice or customer payment','attribution':'Supported by National Energy SO Open Data'},indent=2))
+          PY
