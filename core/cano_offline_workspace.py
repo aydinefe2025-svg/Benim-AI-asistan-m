@@ -204,6 +204,51 @@ def run_bounded_workflow(raw):
     return receipt
 
 
+
+def parse_model_workflow_request(message):
+    """Only an explicit CANO calistir command enters the tool planner."""
+    import re
+    if not isinstance(message, str):
+        return None
+    match = re.fullmatch(r"\s*CANO\s+(?:çalıştır|calistir)\s*:\s*(.*)", message,
+                         flags=re.IGNORECASE | re.DOTALL)
+    return match.group(1).strip() if match else None
+
+
+def run_model_workflow(goal, planner):
+    """One model-generated plan followed by actual bounded computation."""
+    if not isinstance(goal, str) or not 1 <= len(goal.strip()) <= 1200:
+        raise ValueError("Workflow goal must contain 1 to 1200 characters")
+    if not callable(planner):
+        raise TypeError("Planner must be callable")
+    catalog = {
+        name: {"example_args": _ADVANCED_TOOLS[name][1],
+               "description": _ADVANCED_TOOLS[name][2]}
+        for name in sorted(_WORKFLOW_TOOLS)
+    }
+    system = (
+        "You are CANO's bounded calculation tool planner. Return ONLY a JSON "
+        "array of one to eight steps, each with exactly id, tool, args. "
+        "Use only the named tools and the user's explicitly provided inputs. "
+        "Do not invent missing measurements or claim results. "
+        "Return [] if no tool fits or information is missing. "
+        "For a previous output use a backward reference object with ref and "
+        "optionally field. Tool catalog (example_args are examples, not defaults):\n"
+        + json.dumps(catalog, ensure_ascii=False)
+    )
+    raw = planner(system, goal.strip())
+    if not isinstance(raw, str) or len(raw) > 16000:
+        raise ValueError("Invalid model workflow")
+    raw = raw.strip()
+    if raw.startswith("```json\n") and raw.endswith("\n```"):
+        raw = raw[8:-4].strip()
+    receipt = run_bounded_workflow(raw)
+    receipt["plan"] = json.loads(raw, object_pairs_hook=_unique_keys,
+                                 parse_constant=_reject_constant)
+    receipt["provider_calls"] = 1
+    return receipt
+
+
 def render_bounded_workflow(st,colony,selected,*,owner_key=None):
     if not isinstance(owner_key,str) or not owner_key.strip():
         return
