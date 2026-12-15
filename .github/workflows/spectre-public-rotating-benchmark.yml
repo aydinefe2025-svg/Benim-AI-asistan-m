@@ -32,7 +32,10 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/spectre-public"
-          docker run --rm -v "$PWD:/job" sxscollaboration/spectre@sha256:382e70f5278e94a8abd77be4f854458a3b462559fcc0b779889faeacea6f847d /bin/bash -lc '
+          mkdir -p diagnostics
+          df -h . | tee diagnostics/disk.txt
+          free -h | tee diagnostics/memory.txt
+          timeout --signal=TERM --kill-after=60s 240m docker run --name spectre-build -v "$PWD:/job" sxscollaboration/spectre@sha256:382e70f5278e94a8abd77be4f854458a3b462559fcc0b779889faeacea6f847d /bin/bash -lc '
             set -euo pipefail
             charm="${CHARM_ROOT:-/sxscollaboration/charm/multicore-linux-x86_64-gcc}"
             test -x "$charm/bin/charmc"
@@ -40,11 +43,35 @@ jobs:
             git config --global --add safe.directory /job/source
             test "$(git -C /job/source rev-parse HEAD)" = 62aa0e300a73aca1495a6efdc352b4d378fe65a0
             git -C /job/source ls-tree --full-tree --name-only HEAD
-            cmake -S /job/source -B /job/build -D CMAKE_C_COMPILER=gcc -D CMAKE_CXX_COMPILER=g++ -D CMAKE_Fortran_COMPILER=gfortran -D CMAKE_BUILD_TYPE=Release -D CHARM_ROOT="$charm" -D SPECTRE_FETCH_MISSING_DEPS=ON -D MEMORY_ALLOCATOR=SYSTEM -D BUILD_DOCS=OFF -D BUILD_TESTING=OFF -D USE_FORMALINE=OFF -D ENABLE_PYTHON=ON
-            cmake --build /job/build --target EvolveGhValenciaDivClean -j2
+            cmake -S /job/source -B /job/build -D CMAKE_C_COMPILER=gcc -D CMAKE_CXX_COMPILER=g++ -D CMAKE_Fortran_COMPILER=gfortran -D CMAKE_BUILD_TYPE=Release -D CHARM_ROOT="$charm" -D SPECTRE_FETCH_MISSING_DEPS=ON -D MEMORY_ALLOCATOR=SYSTEM -D BUILD_DOCS=OFF -D BUILD_TESTING=OFF -D USE_FORMALINE=OFF -D ENABLE_PYTHON=ON 2>&1 | tee /job/diagnostics/configure.log
+            cmake --build /job/build --target EvolveGhValenciaDivClean -j2 2>&1 | tee /job/diagnostics/compile.log
             test -x /job/build/bin/EvolveGhValenciaDivClean
             sha256sum /job/build/bin/EvolveGhValenciaDivClean
-          '
+          ' 2>&1 | tee diagnostics/build.log
+      - name: Preserve bounded build diagnostics on success or failure
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/spectre-public"
+          mkdir -p diagnostics/receipt
+          docker inspect spectre-build --format '{{json .State}}' > diagnostics/receipt/container-state.json 2>&1 || true
+          df -h . > diagnostics/receipt/final-disk.txt
+          free -h > diagnostics/receipt/final-memory.txt
+          for file in diagnostics/*.log diagnostics/*.txt build/CMakeCache.txt build/CMakeFiles/CMakeConfigureLog.yaml; do
+            if [ -f "$file" ]; then
+              tail -c 8388608 "$file" > "diagnostics/receipt/$(basename "$file")"
+            fi
+          done
+          if [ -f diagnostics/compile.log ]; then tail -n 60 diagnostics/compile.log; fi
+      - name: Upload small failure receipt
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: spectre-build-receipt
+          path: ${{ runner.temp }}/spectre-public/diagnostics/receipt
+          retention-days: 1
+          if-no-files-found: warn
       - name: Run upstream unmodified executable smoke test
         shell: bash
         run: |
