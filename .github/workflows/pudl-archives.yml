@@ -1,0 +1,23 @@
+name: PUDL archive and receipt closure
+on:
+  push:
+    branches: ['audit/pudl-archives-20261215']
+permissions:
+  contents: read
+jobs:
+  archives:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        mode: [duckdb, sqlite, parquet, replay]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check duckdb==2.0.1
+      - run: python -m py_compile audit_pudl.py audit_archives.py
+      - run: python -u audit_archives.py ${{ matrix.mode }}
