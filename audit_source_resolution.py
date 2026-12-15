@@ -1,0 +1,38 @@
+import hashlib,json,pathlib,sys,urllib.request,subprocess,os,venv
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
+from packaging.version import Version
+BASE="https://raw.githubusercontent.com/home-assistant/core/2025.11.0/"
+PINS={"aiohttp":"3.14.5","anyio":"4.16.0","apprise":"2.4.0","async-upnp-client":"0.49.2","asyncssh":"2.24.2","cryptography":"51.0.1","geopy":"2.5.0","h2":"4.4.1","httplib2":"0.32.1","lxml":"6.2.1","mcp":"2.3.0","pillow":"13.0.0","protobuf":"7.37.0","pyjwt":"2.15.1","pynacl":"1.6.2","pyopenssl":"26.5.1","requests":"2.34.2","restrictedpython":"9.0","sqlparse":"0.6.1","uv":"0.13.15","yt-dlp":"2026.12.12","zeroconf":"0.154.1"}
+def emit(x):print(json.dumps(x,sort_keys=True),flush=True)
+def fetch(path,sha):
+    b=urllib.request.urlopen(BASE+path,timeout=60).read()
+    assert hashlib.sha256(b).hexdigest()==sha
+    return b.decode()
+def sources():
+    core=fetch("requirements.txt","bf44a5921cea7717458607e2d3f00f847a4b082439b120bacd45124e2aad057f")
+    cons=fetch("homeassistant/package_constraints.txt","c6c8a8400ef469c8d973afedf4d30b70772c9bfb17befab7e9e2f68c6b51c09b")
+    return core,cons
+def requirements(text):
+    return [Requirement(l.strip()) for l in text.splitlines() if l.strip() and not l.lstrip().startswith(("#","-"))]
+def revise(req):
+    n=canonicalize_name(req.name)
+    if n not in PINS:return str(req)
+    return req.name+("["+",".join(sorted(req.extras))+"]" if req.extras else "")+"=="+PINS[n]+("; "+str(req.marker) if req.marker else "")
+def run(cmd):
+    p=subprocess.run(cmd,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=600)
+    return p.returncode,p.stdout[-16000:]
+def audit():
+    core,cons=sources()
+    root=pathlib.Path("work");root.mkdir(exist_ok=True)
+    for label,patch in [("original",False),("modified",True)]:
+        rr=root/(label+"-requirements.txt");cc=root/(label+"-constraints.txt")
+        rr.write_text("\n".join(revise(r) if patch else str(r) for r in requirements(core))+"\n")
+        cc.write_text("\n".join(revise(r) if patch else str(r) for r in requirements(cons))+"\n")
+        report=root/(label+".json")
+        rc,out=run([sys.executable,"-m","pip","install","--dry-run","--ignore-installed","--report",str(report),"-r",str(rr),"-c",str(cc)])
+        emit({"event":"SOURCE_ALLOWED_RESOLUTION","scope":label,"returncode":rc,"status":"PASS" if rc==0 else "BLOCKED","output":out})
+        if rc==0:
+            j=json.loads(report.read_text());xs=[{"name":canonicalize_name(x["metadata"]["name"]),"version":x["metadata"]["version"],"sha256":x.get("download_info",{}).get("archive_info",{}).get("hashes",{}).get("sha256")} for x in j["install"]]
+            emit({"event":"RESOLVED","scope":label,"count":len(xs),"packages":xs})
+if __name__=="__main__":audit()
