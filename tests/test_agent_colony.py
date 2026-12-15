@@ -252,7 +252,122 @@ class ColonyStrictConsentTests(unittest.TestCase):
                                      ["Candidate lesson"])
 
 
+class ColonyOutputFormatRelevanceTests(unittest.TestCase):
+    def test_only_output_format_does_not_retrieve_unrelated_lesson(self):
+        with tempfile.TemporaryDirectory() as folder:
+            colony = AgentColony(Path(folder) / "fixture.sqlite3")
+            founder = colony.create_founder("evaluation", "Use relevant lessons")
+            lesson = "For synthetic laboratory protocol ZETA only: VETA means independent agreement."
+            colony.feedback(founder, "Synthetic laboratory protocol ZETA", lesson,
+                            "fixture:relevance", accepted=True)
+            colony.feedback(founder, "*", "Check evidence", "fixture:global", accepted=True)
+            client = FakeClient()
+            result = colony.run(founder,
+                "Which planet is commonly called the Red Planet? Return its English name only.",
+                client=client, model="mock")
+            self.assertEqual(result["lessons_used"], 1)
+            self.assertNotIn(lesson, client.prompts[-1])
+            self.assertIn("Check evidence", client.prompts[-1])
+            result = colony.run(founder, "Synthetic laboratory protocol ZETA status?",
+                                client=client, model="mock")
+            self.assertEqual(result["lessons_used"], 2)
+            self.assertIn(lesson, client.prompts[-1])
+
+
 if __name__ == "__main__":
     unittest.main()
 
 
+class ColonyCellIsolationTests(unittest.TestCase):
+    def test_inactive_ancestor_does_not_supply_lessons(self):
+        with tempfile.TemporaryDirectory() as folder:
+            colony = AgentColony(Path(folder) / "colony.sqlite3")
+            parent = colony.create_founder("research", "Research carefully")
+            child = colony.spawn(parent, "review", "Review carefully", approved=True)
+            colony.feedback(parent, "*", "Unsafe lesson", "audit-1", accepted=True)
+            colony.feedback(child, "*", "Healthy lesson", "audit-2", accepted=True)
+            # Existing inactive state is also supported by restored snapshots.
+            with colony._db() as db:
+                db.execute("UPDATE colony_agents SET state='inactive' WHERE id=?", (parent,))
+            self.assertEqual([x["lesson"] for x in colony.lessons(child)], ["Healthy lesson"])
+            self.assertEqual(len(colony.list_accepted_feedback(parent)), 1)
+
+    def test_isolation_is_authorized_idempotent_and_preserves_evidence(self):
+        with tempfile.TemporaryDirectory() as folder:
+            colony = AgentColony(Path(folder) / "colony.sqlite3")
+            parent = colony.create_founder("research", "Research carefully")
+            child = colony.spawn(parent, "review", "Review carefully", approved=True)
+            colony.feedback(child, "*", "Review lesson", "audit-1", accepted=True)
+            for invalid in (False, 1, "yes"):
+                with self.assertRaises(PermissionError):
+                    colony.isolate_agent(child, approved=invalid)
+            self.assertEqual(colony.get(child)["state"], "active")
+            self.assertTrue(colony.isolate_agent(child, approved=True))
+            self.assertFalse(colony.isolate_agent(child, approved=True))
+            self.assertEqual(colony.get(child)["state"], "inactive")
+            self.assertEqual(len(colony.list_accepted_feedback(child)), 1)
+            self.assertEqual(colony.lessons(child), [])
+            with self.assertRaises(RuntimeError):
+                colony.spawn(child, "extra", "Extra", approved=True)
+            client = FakeClient()
+            with self.assertRaises(RuntimeError):
+                colony.run(child, "Review evidence", client=client, model="mock")
+            self.assertEqual(client.prompts, [])
+            self.assertEqual(colony.get(parent)["state"], "active")
+
+    def test_inflight_output_is_rejected_after_ancestor_isolation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            colony = AgentColony(Path(folder) / "colony.sqlite3")
+            parent = colony.create_founder("research", "Research carefully")
+            child = colony.spawn(parent, "review", "Review carefully", approved=True)
+            class IsolatingClient:
+                def chat(self, model, system, prompt):
+                    colony.isolate_agent(parent, approved=True)
+                    return "Untrusted stale draft"
+            with self.assertRaisesRegex(RuntimeError, "isolation"):
+                colony.run(child, "Review evidence", client=IsolatingClient(), model="mock")
+            self.assertEqual(colony.get(child)["state"], "active")
+            result = colony.run(child, "Review evidence", client=FakeClient(), model="mock")
+            self.assertEqual(result["output"], "Evidence-labelled draft")
+
+    def test_arithmetic_result_rejected_if_cell_isolated_during_calculation(self):
+        from unittest.mock import patch
+        for target in ("child", "parent"):
+            with self.subTest(target=target), tempfile.TemporaryDirectory() as folder:
+                colony = AgentColony(Path(folder) / "colony.sqlite3")
+                parent = colony.create_founder("research", "Research carefully")
+                child = colony.spawn(parent, "review", "Review carefully", approved=True)
+                client = FakeClient()
+                with patch("core.agent_colony.solve_integer_task", return_value=2):
+                    self.assertEqual(colony.run(child, "1+1", client=client, model="mock")["output"], "2")
+                def calculate(task):
+                    colony.isolate_agent(child if target == "child" else parent, approved=True)
+                    return 2
+                with patch("core.agent_colony.solve_integer_task", side_effect=calculate):
+                    with self.assertRaisesRegex(RuntimeError, "isolation"):
+                        colony.run(child, "1+1", client=client, model="mock")
+                self.assertEqual(client.prompts, [])
+
+    def test_readiness_excludes_isolated_sources_and_targets(self):
+        with tempfile.TemporaryDirectory() as folder:
+            colony = AgentColony(Path(folder) / "colony.sqlite3")
+            parent = colony.create_founder("research", "Research carefully")
+            child = colony.spawn(parent, "review", "Review carefully", approved=True)
+            colony.feedback(parent, "*", "First lesson", "source-1", accepted=True)
+            colony.feedback(parent, "*", "Second lesson", "source-2", accepted=True)
+            self.assertTrue(colony.evaluate_learning(child)["retrieval_ready"])
+            colony.isolate_agent(parent, approved=True)
+            self.assertEqual(colony.lessons(child), [])
+            for target in (parent, child):
+                report = colony.evaluate_learning(target)
+                for key in ("accepted_lessons", "inherited_lessons", "distinct_evidence"):
+                    self.assertEqual(report[key], 0)
+                self.assertFalse(report["retrieval_ready"])
+                self.assertFalse(report["model_weights_updated"])
+            self.assertEqual(len(colony.list_accepted_feedback(parent)), 2)
+            colony.feedback(child, "*", "Local lesson", "source-3", accepted=True)
+            self.assertTrue(colony.evaluate_learning(child, min_evidence=1)["retrieval_ready"])
+            colony.isolate_agent(child, approved=True)
+            self.assertEqual(colony.lessons(child), [])
+            self.assertFalse(colony.evaluate_learning(child, min_evidence=1)["retrieval_ready"])
+            self.assertEqual(len(colony.list_accepted_feedback(child)), 1)

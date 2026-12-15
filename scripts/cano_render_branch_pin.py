@@ -10,7 +10,16 @@ from __future__ import annotations
 import json
 import os
 import re
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def urlopen(request, *, timeout):
+    return build_opener(_NoRedirect()).open(request, timeout=timeout)
 
 REPO = "https://github.com/aydinefe2025-svg/Benim-AI-asistan-m"
 SERVICE_ID = "srv-dbiulm8473hc73amkjtg"

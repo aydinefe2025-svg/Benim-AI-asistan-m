@@ -102,6 +102,189 @@ class ColonyMemoryBenchmarkTests(unittest.TestCase):
                     self.assertTrue(all("Prefer primary evidence" in prompt
                                         for prompt in provider_prompts[1::2]))
 
+    def test_panel_exposes_repeat_results_and_warns_on_unstable_gain(self):
+        class RecordingUI(BenchmarkPanelUI):
+            def write(self, *args, **kwargs):
+                self.calls.append(("write", " ".join(map(str, args))))
+
+            def download_button(self, *args, **kwargs):
+                self.calls.append(("download", kwargs["data"]))
+
+        for stable in (True, False):
+            with self.subTest(stable=stable), tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "colony.sqlite3"
+                colony = AgentColony(path)
+                agent = colony.create_founder("researcher", "Verify evidence")
+                colony.feedback(agent, "*", "Prefer primary evidence",
+                                "review:fixture", accepted=True)
+                ui = RecordingUI(run_benchmark=True)
+                ui.case_json = json.dumps([{"case_id": "one", "prompt": "private question",
+                                           "expected": "private reference answer"}])
+                calls = []
+                outputs = iter(["miss", "private reference answer", "miss",
+                                "private reference answer" if stable else "other"])
+                def answer(prompt):
+                    calls.append(prompt)
+                    return next(outputs)
+                with patch("core.colony_panel._session_database_path", return_value=path):
+                    render_colony_panel(ui, answer=answer)
+                self.assertEqual(len(calls), 4)
+                self.assertTrue(any("İki denemede de" in message
+                                    for kind, message in ui.calls if kind == "write"))
+                self.assertEqual(any("Güvenilir iyileşme kanıtı değil" in message
+                                     for kind, message in ui.calls if kind == "warning"),
+                                 not stable)
+                report = json.loads(next(message for kind, message in ui.calls
+                                         if kind == "download"))
+                self.assertEqual(report["repeat_delta"], 1.0 if stable else 0.0)
+                self.assertIs(report["comparison_reliable"], stable)
+                self.assertEqual(report["repeat_metrics"]["candidate"]["both_passes_passed"],
+                                 int(stable))
+                self.assertNotIn("private question", repr(report))
+                self.assertNotIn("private reference answer", repr(report))
+
+    def test_explicit_local_profile_is_used_only_for_submitted_measurement(self):
+        class LocalUI(BenchmarkPanelUI):
+            def checkbox(self, label, **kwargs):
+                return kwargs.get("key") == "cano_memory_cold_profile"
+        class LocalClient:
+            def __init__(self): self.calls = []
+            def chat(self, model, system, prompt):
+                self.calls.append(model)
+                return "answer"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "colony.sqlite3"
+            colony = AgentColony(path)
+            agent = colony.create_founder("researcher", "Be precise.")
+            colony.feedback(agent, "Question about evidence", "Prefer primary evidence",
+                            "review:case-1", accepted=True)
+            for submit, expected in ((False, 0), (True, 4)):
+                ui = LocalUI(run_benchmark=submit)
+                client = LocalClient()
+                normal = []
+                with patch("core.colony_panel._session_database_path", return_value=path):
+                    render_colony_panel(ui, answer=lambda p: normal.append(p) or "answer",
+                                        local_benchmark_route=(client, "qwen3:8b"))
+                self.assertEqual(client.calls, ["qwen3:8b"] * expected)
+                self.assertEqual(normal, [])
+                if submit:
+                    self.assertEqual(ui.session_state["cano_memory_benchmark"]["measurement_profile"],
+                                     "local-cold-load")
+
+    def test_explicit_feedback_withdrawal_preserves_original_record(self):
+        class WithdrawUI(BenchmarkPanelUI):
+            def __init__(self, confirmed):
+                super().__init__()
+                self.confirmed = confirmed
+            def checkbox(self, label, **kwargs):
+                return self.confirmed if kwargs.get("key", "").startswith("cano_feedback_withdraw_confirm_") else False
+            def form_submit_button(self, label, **kwargs):
+                return label == "Dersi yeniden incelemeye al"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "colony.sqlite3"
+            colony = AgentColony(path)
+            agent = colony.create_founder("researcher", "Be precise.")
+            feedback_id = colony.feedback(agent, "*", "Check primary evidence", "fixture:review", accepted=True)
+            provider_calls = []
+            for confirmed in (False, True):
+                ui = WithdrawUI(confirmed)
+                with patch("core.colony_panel._session_database_path", return_value=path):
+                    render_colony_panel(ui, answer=lambda p: provider_calls.append(p) or "answer")
+                self.assertEqual(len(colony.list_accepted_feedback(agent)), int(not confirmed))
+            self.assertEqual(provider_calls, [])
+            with colony._db() as db:
+                saved = dict(db.execute("SELECT * FROM colony_feedback WHERE id=?", (feedback_id,)).fetchone())
+            self.assertEqual(saved["evidence"], "fixture:review")
+            self.assertEqual(saved["accepted"], 0)
+
+    def test_withdrawal_selection_shows_evidence_before_record_bound_confirmation(self):
+        from contextlib import contextmanager
+
+        class WithdrawSelectionUI(BenchmarkPanelUI):
+            def __init__(self, record):
+                super().__init__()
+                self.record = record
+                self.events = []
+                self.in_form = False
+
+            @contextmanager
+            def form(self, key, **kwargs):
+                self.events.append(("form", key))
+                self.in_form = True
+                try:
+                    yield
+                finally:
+                    self.in_form = False
+
+            def selectbox(self, label, options, **kwargs):
+                if label == "Geri çekilecek ders":
+                    self.events.append(("select", self.in_form))
+                    return self.record
+                return super().selectbox(label, options, **kwargs)
+
+            def write(self, *args, **kwargs):
+                self.events.append(("write", args))
+
+            def checkbox(self, label, **kwargs):
+                if label == "Bu dersi etkin hafızadan çıkarmayı onaylıyorum":
+                    self.events.append(("confirm", kwargs["key"]))
+                return False
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "colony.sqlite3"
+            colony = AgentColony(path)
+            agent = colony.create_founder("researcher", "Verify evidence.")
+            first = colony.feedback(agent, "weather", "Check weather instruments",
+                                    "fixture:one", accepted=True)
+            second = colony.feedback(agent, "calibration", "Verify calibration logs",
+                                     "fixture:two", accepted=True)
+            keys = []
+            provider_calls = []
+            for record, evidence in ((first, "fixture:one"), (second, "fixture:two")):
+                ui = WithdrawSelectionUI(record)
+                with patch("core.colony_panel._session_database_path", return_value=path):
+                    render_colony_panel(ui, answer=lambda p: provider_calls.append(p) or "answer")
+                event = ("write", ("Kanıt:", evidence))
+                self.assertIn(event, ui.events)
+                self.assertIn(("select", False), ui.events)
+                keys.append(next(value for kind, value in ui.events if kind == "confirm"))
+                form_index = next(i for i, (kind, value) in enumerate(ui.events)
+                                  if kind == "form" and value.startswith("cano_feedback_withdraw_"))
+                self.assertLess(ui.events.index(event), form_index)
+            self.assertNotEqual(keys[0], keys[1])
+            self.assertEqual({r["id"] for r in colony.list_accepted_feedback(agent)},
+                             {first, second})
+            self.assertEqual(provider_calls, [])
+
+    def test_durable_review_panel_requires_confirmation_and_preserves_evidence(self):
+        class ReviewUI(BenchmarkPanelUI):
+            def __init__(self, confirmed):
+                super().__init__()
+                self.confirmed = confirmed
+                self.displayed = []
+            def checkbox(self, label, **kwargs):
+                return self.confirmed if kwargs.get("key", "").startswith("cano_pending_approve_confirm_") else False
+            def form_submit_button(self, label, **kwargs):
+                return label == "İncelenen dersi etkinleştir"
+            def write(self, *args, **kwargs):
+                self.displayed.append(args)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "colony.sqlite3"
+            colony = AgentColony(path)
+            agent = colony.create_founder("researcher", "Be precise.")
+            item = colony.feedback(agent, "*", "Check primary evidence", "fixture:review", accepted=True)
+            colony.withdraw_feedback(agent, item, approved=True)
+            provider_calls = []
+            for confirmed in (False, True):
+                ui = ReviewUI(confirmed)
+                with patch("core.colony_panel._session_database_path", return_value=path):
+                    render_colony_panel(ui, answer=lambda p: provider_calls.append(p) or "answer")
+                self.assertIn(("Kanıt:", "fixture:review"), ui.displayed)
+                self.assertEqual(len(colony.list_accepted_feedback(agent)), int(confirmed))
+            self.assertEqual(provider_calls, [])
+            self.assertEqual(colony.list_pending_feedback(agent), [])
+            self.assertEqual(colony.list_accepted_feedback(agent)[0]["id"], item)
+
     def test_ui_case_parser_bounds_and_normalizes_human_labeled_cases(self):
         cases = parse_memory_benchmark_cases(
             '[{"case_id":" case-1 ","prompt":" Question? ","expected":" Answer "}]')

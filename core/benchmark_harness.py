@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 import re
+import unicodedata
 from typing import Callable, Sequence
 
 from core.agent_evolution import CandidateResult
@@ -27,6 +28,14 @@ class BenchmarkCase:
             raise ValueError("Benchmark case fields must be nonempty strings")
 
 
+def benchmark_prompt_identity(prompt: str) -> str:
+    """Conservative duplicate key only; never modify the actual prompt or hash."""
+    normalized = unicodedata.normalize("NFKC", prompt).casefold()
+    # Ignore invisible formatting characters that can disguise copied cases.
+    visible = "".join(ch for ch in normalized if unicodedata.category(ch) != "Cf")
+    return " ".join(visible.split())
+
+
 def _canonical_cases(cases: Sequence[BenchmarkCase]) -> list[dict[str, str]]:
     if not cases or len(cases) > 50:
         raise ValueError("Benchmark must include 1 to 50 cases")
@@ -34,7 +43,7 @@ def _canonical_cases(cases: Sequence[BenchmarkCase]) -> list[dict[str, str]]:
         raise ValueError("Benchmark contains an invalid case")
     if len({case.case_id for case in cases}) != len(cases):
         raise ValueError("Duplicate benchmark case identifiers")
-    if len({" ".join(case.prompt.split()) for case in cases}) != len(cases):
+    if len({benchmark_prompt_identity(case.prompt) for case in cases}) != len(cases):
         raise ValueError("Duplicate benchmark prompts; use distinct questions")
     return [
         {"id": case.case_id, "prompt": case.prompt, "expected": case.expected}
@@ -53,10 +62,19 @@ def benchmark_sha256(cases: Sequence[BenchmarkCase]) -> str:
 
 def reject_deterministic_memory_cases(cases: Sequence[BenchmarkCase]) -> None:
     """Memory scores must be measured on cases that actually reach the model."""
-    from core.cano_remaining_count import remaining_count
+    from core.cano_remaining_count import solve_integer_task
 
-    if any(remaining_count(case.prompt) is not None for case in cases):
+    if any(solve_integer_task(case.prompt) is not None for case in cases):
         raise ValueError("Memory benchmark contains a deterministic arithmetic case; use model-dependent questions")
+
+
+def _unique_benchmark_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate benchmark JSON field")
+        result[key] = value
+    return result
 
 
 def parse_memory_benchmark_cases(raw: str, *, max_cases: int = 5) -> tuple[BenchmarkCase, ...]:
@@ -71,7 +89,7 @@ def parse_memory_benchmark_cases(raw: str, *, max_cases: int = 5) -> tuple[Bench
     if type(max_cases) is not int or not 1 <= max_cases <= 10:
         raise ValueError("max_cases 1 ile 10 arasında olmalı")
     try:
-        payload = json.loads(raw)
+        payload = json.loads(raw, object_pairs_hook=_unique_benchmark_json_object)
     except (TypeError, ValueError) as exc:
         raise ValueError("Test takımı geçerli JSON değil") from exc
     if not isinstance(payload, list) or not 1 <= len(payload) <= max_cases:
@@ -116,7 +134,7 @@ def run_benchmark(
         for case in canonical:
             try:
                 answer = responder(case["prompt"])
-                single_pass.append(answer if isinstance(answer, str) else None)
+                single_pass.append(answer if isinstance(answer, str) and answer.strip() else None)
             except Exception:
                 single_pass.append(None)
         outputs.append(single_pass)
@@ -184,7 +202,7 @@ def run_paired_benchmark(
                 try:
                     output = responder(case["prompt"])
                     observed[label][pass_index].append(
-                        output if isinstance(output, str) else None
+                        output if isinstance(output, str) and output.strip() else None
                     )
                 except Exception:
                     # No error content is returned; provider exceptions may contain secrets.
@@ -219,6 +237,26 @@ def run_paired_benchmark(
         )
         for label in responders
     }
+    # Keep the original first-pass receipt fields for compatibility. Report
+    # reliability separately using both already-observed passes, with no
+    # additional responder calls or raw prompt/output/error data.
+    repeat_metrics = {}
+    for label, passes in observed.items():
+        correctness = [
+            [answer == case["expected"] for answer, case in zip(one_pass, canonical)]
+            for one_pass in passes
+        ]
+        repeat_metrics[label] = {
+            "first_pass_passed": sum(correctness[0]),
+            "second_pass_passed": sum(correctness[1]),
+            "both_passes_passed": sum(a and b for a, b in zip(*correctness)),
+            "failed_calls": sum(answer is None for one_pass in passes for answer in one_pass),
+            "total_calls": 2 * total,
+        }
+    repeat_delta = round(
+        (repeat_metrics["candidate"]["both_passes_passed"]
+         - repeat_metrics["baseline"]["both_passes_passed"]) / total, 10
+    )
     baseline = CandidateResult(
         name=baseline_name, passed=scores["baseline"], total=total,
         source_refs=source_refs, reproducible=reproducibility["baseline"],
@@ -236,6 +274,9 @@ def run_paired_benchmark(
         "benchmark_sha256": digest,
         "reproducible": reproducibility,
         "case_results": case_outcomes,
+        "repeat_metrics": repeat_metrics,
+        "repeat_delta": repeat_delta,
+        "comparison_reliable": all(reproducibility.values()),
         "improved_case_ids": [item["case_id"] for item in case_outcomes
                               if item["outcome"] == "improved"],
         "regressed_case_ids": [item["case_id"] for item in case_outcomes

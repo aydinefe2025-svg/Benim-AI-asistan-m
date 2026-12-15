@@ -110,5 +110,42 @@ class ResearchOrchestratorTests(unittest.TestCase):
         self.assertEqual(self.store.list(), [])
 
 
+    def test_same_second_research_runs_preserve_both_reports(self):
+        import datetime
+        from unittest.mock import patch
+        fixed = datetime.datetime(2026, 12, 3, 9, 0, 0, tzinfo=datetime.timezone.utc)
+        with patch("core.research_orchestrator.dt.datetime") as clock:
+            clock.now.return_value = fixed
+            first = self.orchestrator.run("Same research question")
+            second = self.orchestrator.run("Same research question")
+        self.assertNotEqual(first["report_path"], second["report_path"])
+        self.assertEqual(Path(first["report_path"]).read_text(encoding="utf-8"),
+                         first["report"])
+        self.assertEqual(Path(second["report_path"]).read_text(encoding="utf-8"),
+                         second["report"])
+        self.assertEqual(len(list(self.out_dir.glob("*.md"))), 2)
+
+    def test_blank_or_invalid_stage_stops_before_next_stage_and_report(self):
+        from unittest.mock import Mock
+        for stage in range(3):
+            with self.subTest(stage=stage):
+                self.client.chat = Mock(side_effect=["usable text"] * stage + [" "])
+                with self.assertRaises(ValueError):
+                    self.orchestrator.run("Check incomplete research output")
+                self.assertEqual(self.client.chat.call_count, stage + 1)
+                self.assertEqual(len(self.store.list("running")), 0)
+                self.assertEqual(len(self.store.list("done")), 0)
+                self.assertEqual(list(self.out_dir.glob("*.md")), [])
+
+    def test_provider_error_details_are_not_written_to_task_history(self):
+        from unittest.mock import Mock
+        self.client.chat = Mock(side_effect=RuntimeError("private provider diagnostic"))
+        with self.assertRaises(RuntimeError):
+            self.orchestrator.run("Check failed research")
+        tasks = self.store.list("blocked")
+        self.assertEqual(len(tasks), 1)
+        self.assertNotIn("private provider diagnostic", repr(tasks))
+        self.assertNotIn("private provider diagnostic", repr(self.store.history(tasks[0]["id"])))
+
 if __name__ == "__main__":
     unittest.main()

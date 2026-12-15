@@ -148,6 +148,8 @@ from core.provider_config import (
     available_providers,
     configured_credentials,
     credential_presence,
+    OFFLINE_WORKSPACE, is_local_provider, workspace_provider_options,
+    workspace_model_enabled, workspace_router_credentials,
 )
 from core.provider_router import (
     OPENROUTER_FREE_MODEL, build_provider_router, fallback_options,
@@ -199,9 +201,7 @@ available_models = available_providers(
     _credentials, _local_ollama_models,
     trained_lora_available=_lora_metadata is not None,
 )
-if not available_models:
-    st.error("Streamlit Secrets veya GROQ_API_KEY, GOOGLE_API_KEY, OPENROUTER_API_KEY ya da erişilebilir yerel Ollama modeli gerekli.")
-    st.stop()
+_workspace_options = workspace_provider_options(available_models)
 
 GOOGLE_KEY = _credentials.get("GOOGLE_API_KEY")
 GROQ_KEY = _credentials.get("GROQ_API_KEY")
@@ -294,13 +294,18 @@ def internette_ara(sorgu: str) -> str:
         return "İnternet veri kaynağına erişilemedi; güncel bilgi doğrulanamadı."
 
 # 🎛️ SIDEBAR (YAN MENÜ) AYARLARI
-st.sidebar.title("🤖 Asistan Kontrol Paneli")
+st.sidebar.title("CANO · Çalışma alanı")
+st.sidebar.caption("Yerel motor öncelikli · Harici modeller isteğe bağlı")
 secilen_model = st.sidebar.selectbox(
-    "Kullanılacak Yapay Zeka Beyni:",
-    available_models
+    "Çalışma motoru",
+    _workspace_options
 )
+_model_enabled = workspace_model_enabled(secilen_model)
 
-if secilen_model.startswith("Ollama (Yerel): "):
+if secilen_model == OFFLINE_WORKSPACE:
+    aktif_llm_adi = "modelsiz"
+    st.sidebar.info("Modelsiz araçlar açık. Dil modeli gerektiren görevler bekler.")
+elif secilen_model.startswith("Ollama (Yerel): "):
     aktif_llm_adi = secilen_model.removeprefix("Ollama (Yerel): ")
     st.sidebar.success(f"Aktif Beyin: Yerel Ollama · {aktif_llm_adi}")
 elif secilen_model == TRAINED_LORA_LABEL:
@@ -316,22 +321,26 @@ else:
     aktif_llm_adi = OPENROUTER_FREE_MODEL
     st.sidebar.success("Aktif Beyin: OpenRouter ücretsiz model havuzu")
 
-_fallback_choices = fallback_options(secilen_model, _credentials, _local_ollama_models)
+_workspace_credentials = workspace_router_credentials(secilen_model, _credentials)
+_fallback_choices = (fallback_options(secilen_model, _workspace_credentials, _local_ollama_models)
+                     if _model_enabled else ())
 _fallback_checkbox = getattr(st.sidebar, "checkbox", None)
 _ALLOW_PROVIDER_FALLBACK = bool(
     _fallback_checkbox(
         "Sağlayıcı hata verirse güvenli yedeği dene",
         value=False,
         disabled=not _fallback_choices,
-        help=("Yalnızca yerel Ollama ve sabit ücretsiz OpenRouter havuzu denenir. "
-              "İstek başka sağlayıcıya gönderilebilir; Groq/Gemini otomatik yedek değildir."),
+        help=("Yerel modda sadece diğer yerel modeller denenir. "
+              "Harici model açıkça seçildiyse ücretsiz OpenRouter seçeneği kullanılabilir."),
         key="provider_fallback_consent",
     ) if callable(_fallback_checkbox) else False
 )
 
 def _new_provider_router(*, google_timeout=25.0):
+    if not _model_enabled:
+        raise RuntimeError("Modelsiz çalışma alanında dil modeli çağrılmaz")
     return build_provider_router(
-        secilen_model, _credentials, _local_ollama_models,
+        secilen_model, _workspace_credentials, _local_ollama_models,
         ollama_url=OLLAMA_URL, allow_fallback=_ALLOW_PROVIDER_FALLBACK,
         google_model=os.environ.get("GOOGLE_MODEL", "gemini-3.6-flash"),
         google_timeout=google_timeout,
@@ -370,8 +379,36 @@ if "OpenRouter" in secilen_model and OPENROUTER_KEY and st.sidebar.button("OpenR
         st.sidebar.error("OpenRouter bağlantısı doğrulanamadı; anahtar, ağ veya sağlayıcı durumu kontrol edilmeli.")
 
 # Web Sayfası Başlığı ve Sade Tasarım
-st.title("🧠 CANO — Yapay Zekâ Komuta Merkezi")
-st.caption("Gerçek görevler · Uzman ekip · Denetim aşamaları · Bilimsel kaynak adayları · Açık kayıt durumu")
+st.markdown("""
+<style>
+[data-testid="stAppViewContainer"] .block-container {max-width: 1120px; padding-top: 2rem;}
+[data-testid="stSidebar"] {border-right: 1px solid rgba(120,140,175,.22);}
+.cano-studio {display:flex;align-items:center;gap:20px;padding:24px;border:1px solid #2d445e;
+border-radius:20px;background:linear-gradient(125deg,#101a30,#122d39);color:#e8f5ff;
+margin:0 0 18px 0;box-shadow:0 12px 32px rgba(5,12,24,.16);}
+.cano-studio-orb {flex:none;width:76px;height:76px;border-radius:50%;border:2px solid #75dfcc;
+background:radial-gradient(circle,#b2fff0 0%,#287c8f 22%,#142e48 45%,#101a30 72%);
+box-shadow:0 0 26px rgba(117,223,204,.35),inset 0 0 16px #396782;}
+.cano-studio h1 {color:#e8f5ff;margin:0;padding:0;font-size:2rem;letter-spacing:.08em;}
+.cano-studio p {color:#b8d0de;margin:4px 0 0;line-height:1.5;}
+[data-testid="stChatMessage"] {border:1px solid rgba(120,140,175,.2);border-radius:16px;padding:12px;}
+[data-testid="stExpander"] {border-radius:12px;}
+@media(max-width:560px){.cano-studio{padding:16px;gap:12px}.cano-studio-orb{width:48px;height:48px}
+.cano-studio h1{font-size:1.5rem}}
+</style>
+<div class="cano-studio"><div class="cano-studio-orb" aria-hidden="true"></div><div>
+<h1>CANO</h1><p>Kişisel araştırma ve geliştirme merkezi<br>
+Sohbet · Yerel motorlar · Hafıza · Uzman ekip · Görevler</p></div></div>
+""", unsafe_allow_html=True)
+st.caption("Çalışma modu: " + ("Yerel dil modeli" if is_local_provider(secilen_model)
+    else "Harici destek modeli (isteğe bağlı)" if _model_enabled else "Modelsiz araçlar")
+    + " · Yerel model listesi: " + str(len(_local_ollama_models))
+    + " · Model listesi, başarılı çıkarım kanıtı değildir.")
+
+# Chat is rendered into this slot after the services are initialized.
+_cano_chat_slot = st.container()
+_cano_voice_slot = st.container()
+_cano_cells_slot = st.container()
 
 # Phone-visible evidence, only for the signed-in owner; sidebar alone is hidden on mobile.
 from core.cano_development_status import render_owner_code_status
@@ -632,6 +669,10 @@ def _team_answer(prompt: str) -> str:
 
 
 _CANO_OWNER_KEY = _OWNER_KEY if _AUTH_REQUIRED and _OWNER_KEY else None
+if _CANO_OWNER_KEY:
+    from core.cano_offline_workspace import render_studio_voice
+    with _cano_voice_slot:
+        render_studio_voice(st, owner_key=_CANO_OWNER_KEY)
 _CANO_RESEARCH_BACKUP = None
 if _TASK_STORE is not None:
     try:
@@ -647,7 +688,7 @@ if _OWNER_KEY and os.environ.get("AGENT_TASK_DATABASE_URL"):
     except Exception:
         logging.getLogger(__name__).warning("CANO authorized queue backup export unavailable")
 render_cano_command_center(
-    st, answer=_team_answer if available_models else None,
+    st, answer=_team_answer if _model_enabled else None,
     owner_key=_CANO_OWNER_KEY,
     database_url=cano_database_url(os.environ) if _CANO_OWNER_KEY else None,
     memories=st.session_state.get("saved_memories"),
@@ -655,9 +696,9 @@ render_cano_command_center(
     authorized_queue_store=_CANO_QUEUE_BACKUP,
 )
 _LOCAL_MODEL_SELECTED = secilen_model.startswith("Ollama (Yerel): ")
-render_task_panel(st, answer=_research_answer if available_models else None, store_override=_TASK_STORE)
+render_task_panel(st, answer=_research_answer if _model_enabled else None, store_override=_TASK_STORE)
 render_authorized_queue_panel(
-    st, answer=_research_answer if available_models else None,
+    st, answer=_research_answer if _model_enabled else None,
     owner_key=_OWNER_KEY if _TASK_STORE is not None else None,
     database_url=os.environ.get("AGENT_TASK_DATABASE_URL") if _TASK_STORE is not None else None,
 )
@@ -667,9 +708,13 @@ if _CANO_OWNER_KEY and _CANO_QUEUE_BACKUP is not None:
     from core.local_grant_owner_panel import render_local_grant_owner
     render_local_grant_owner(st, _CANO_QUEUE_BACKUP, owner_key=_CANO_OWNER_KEY,
                              environment=os.environ)
-render_colony_panel(st, answer=_team_answer if available_models else None,
+from core.ollama_client import local_benchmark_route
+render_colony_panel(st, answer=_team_answer if _model_enabled else None,
                     owner_key=_CANO_OWNER_KEY,
-                    database_url=cano_database_url(os.environ) if _CANO_OWNER_KEY else None)
+                    database_url=cano_database_url(os.environ) if _CANO_OWNER_KEY else None,
+                    local_benchmark_route=local_benchmark_route(
+                        secilen_model, _local_ollama_models, OLLAMA_URL),
+                    overview=_cano_cells_slot)
 # Explicit bounded simulation; existing login and production tasks stay unchanged.
 render_organism_lab_panel(
     st,
@@ -743,6 +788,9 @@ def asistani_calistir(kullanici_mesaji, *, approved=False):
     # Explicit arithmetic is calculated from the user's operands, not a model guess.
     from core.cano_explicit_calculation import explicit_calculation_reply
     calculation = explicit_calculation_reply(kullanici_mesaji)
+    if calculation is None and globals().get("secilen_model") == "CANO (Modelsiz çalışma alanı)":
+        from core.cano_explicit_calculation import offline_calculation_reply
+        calculation = offline_calculation_reply(kullanici_mesaji)
     if calculation is not None:
         st.session_state.pop("last_provider_used", None)
         st.session_state.pop("last_model_used", None)
@@ -858,7 +906,9 @@ def asistani_calistir(kullanici_mesaji, *, approved=False):
                     "Henüz model çağrısı veya görev kaydı yapılmadı. Aşağıdaki onay "
                     "kutusunu bu görev için işaretleyip başlat düğmesine basarsanız "
                     "dört model aşaması çalışır; sonuç inceleme bekleyen taslak olur.")
-        if not (GROQ_KEY or globals().get("GOOGLE_KEY") or globals().get("OPENROUTER_KEY") or local_ollama_selected):
+        if (globals().get("secilen_model") == "CANO (Modelsiz çalışma alanı)"
+                or not (GROQ_KEY or globals().get("GOOGLE_KEY") or globals().get("OPENROUTER_KEY")
+                        or local_ollama_selected or globals().get("_lora_metadata"))):
             return ("CANO görevini sohbetten dört aşamalı ekibe yönlendiremedim: "
                     "çalışan bir sağlayıcı yapılandırılmamış. Bu istek sıradan sohbet "
                     "yanıtı gibi gösterilmedi.")
@@ -1005,6 +1055,13 @@ def asistani_calistir(kullanici_mesaji, *, approved=False):
     if _weather_answer is not None:
         return _weather_answer
 
+    if globals().get("secilen_model") == "CANO (Modelsiz çalışma alanı)":
+        st.session_state.pop("last_provider_used", None)
+        st.session_state.pop("last_model_used", None)
+        return ("Modelsiz çalışma alanı açık. Hesaplama, kayıt, hafıza ve uygun yerel araçlar "
+                "kullanılabilir. Serbest sohbet için çalışan bir yerel dil modeli seç; "
+                "harici bir model kendiliğinden çağrılmadı.")
+
     _research_excerpts = []
     _scholarly_sources = []
     # Run the two public providers only for an explicit research request.
@@ -1112,131 +1169,137 @@ def asistani_calistir(kullanici_mesaji, *, approved=False):
             return _weather_direct_answer
         return safe_failure_message(e)
 
-# 🔄 SOHBET AKIŞINI EKRANA BASMA (Temiz Hafıza Akışı)
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
+with _cano_chat_slot:
+    # 🔄 SOHBET AKIŞINI EKRANA BASMA (Temiz Hafıza Akışı)
+    for message in st.session_state.messages:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
 
-# ✍️ KULLANICI GİRİŞ ALANI
-st.caption("CANO ekibine gerçekten görev vermek için ‘CANO görev:’ yazıp hedefi ekleyin. "
-           "Görev dört kayıtlı model aşamasından geçer; sonuç taslak olarak işaretlenir.")
-if prompt := st.chat_input("Asistanınıza dilediğiniz her şeyi sorun..."):
-    with st.chat_message("user"):
-        st.markdown(prompt)
-    st.session_state.messages.append({"role": "user", "content": prompt})
+    # ✍️ KULLANICI GİRİŞ ALANI
+    st.caption("CANO ekibine gerçekten görev vermek için ‘CANO görev:’ yazıp hedefi ekleyin. "
+               "Görev dört kayıtlı model aşamasından geçer; sonuç taslak olarak işaretlenir.")
+    if prompt := st.chat_input("Asistanınıza dilediğiniz her şeyi sorun..."):
+        with st.chat_message("user"):
+            st.markdown(prompt)
+        st.session_state.messages.append({"role": "user", "content": prompt})
 
-    # Explicit memory requests are saved instead of merely promised by an LLM.
-    if explicit_memory_request(prompt):
-        if len(st.session_state.saved_memories) >= 200:
-            result = "Hafıza dolu (en fazla 200 not). Önce eski notlardan birini silin."
-        else:
-            try:
-                _chat_note = new_memory(prompt, ["sohbet"])
-                if _MEMORY_STORE is not None:
-                    _MEMORY_STORE.save(_OWNER_KEY, _chat_note)
-                st.session_state.saved_memories.append(_chat_note)
-                if _MEMORY_STORE is None:
-                    _stage_browser_memory_write()
-                    st.session_state.messages.append({
-                        "role": "assistant", "content": "Tarayıcıya yazılıyor; kayıt henüz doğrulanmadı.",
-                    })
-                    st.session_state["_browser_pending_chat_index"] = len(st.session_state.messages) - 1
-                    st.rerun()
-                result = "Notu PostgreSQL hafızasına kaydettim."
-            except Exception:
-                result = "Kayıt başarısız oldu; hafızaya kaydedildiğini söylemiyorum."
-        st.session_state.messages.append({"role": "assistant", "content": result})
-        with st.chat_message("assistant"):
-            st.markdown(result)
-        st.stop()
-
-    with st.chat_message("assistant"):
-        with st.spinner("Asistanınız yanıt hazırlıyor..."):
-            ajan_cevabi = asistani_calistir(prompt)
-            _used_provider = st.session_state.get("last_provider_used")
-            _used_model = st.session_state.get("last_model_used")
-            if _used_provider:
-                st.caption("İşleyen sağlayıcı: " + str(_used_provider) +
-                           (" · " + str(_used_model) if _used_model else ""))
-            st.markdown(ajan_cevabi)
-            
-            st.session_state.messages.append({"role": "assistant", "content": ajan_cevabi})
-
-# CANO may propose a code change in normal chat. Its answer remains
-# untrusted content until the OIDC owner explicitly invokes this action.
-_last_solution = next(
-    (m.get("content", "") for m in reversed(st.session_state.messages)
-     if isinstance(m, dict) and m.get("role") == "assistant"
-     and isinstance(m.get("content"), str)),
-    "",
-)
-if (_AUTH_REQUIRED and _OWNER_KEY and os.environ.get("AGENT_TASK_DATABASE_URL")):
-    from core.cano_solution_dispatch import actionable_solution, infer_code_goal
-    if actionable_solution(_last_solution):
-        if st.button("🛠️ Bu çözümü gerçekten uygula",
-                     key="cano_code_apply_previous_solution"):
-            _implementation_goal = infer_code_goal(
-                "CANO bunu uygula", st.session_state.messages)
-            if _implementation_goal is None:
-                st.warning("Öneri kod işine dönüştürülemedi; kayıt yapılmadı.")
+        # Explicit memory requests are saved instead of merely promised by an LLM.
+        if explicit_memory_request(prompt):
+            if len(st.session_state.saved_memories) >= 200:
+                result = "Hafıza dolu (en fazla 200 not). Önce eski notlardan birini silin."
             else:
-                from core.cano_code_jobs import CodeJobStore
                 try:
-                    _code_receipt = CodeJobStore(
-                        os.environ["AGENT_TASK_DATABASE_URL"], _OWNER_KEY,
-                    ).enqueue(_implementation_goal)
-                    _result = (
-                        "🛠️ CANO kod işi kalıcı kuyruğa alındı: "
-                        + _code_receipt["id"][:8]
-                        + " · Durum: " + _code_receipt["status"]
-                        + (" · Tekrar kayıt yok." if _code_receipt["duplicate"] else "")
-                    )
-                    st.session_state.messages.append({
-                        "role": "user",
-                        "content": "CANO önceki yazılım çözümünü uygula",
-                    })
-                    st.session_state.messages.append({
-                        "role": "assistant", "content": _result,
-                    })
-                    st.rerun()
-                except Exception as exc:
-                    logging.getLogger(__name__).warning(
-                        "CANO solution enqueue rejected: category=%s",
-                        type(exc).__name__,
-                    )
-                    st.error("Kod işi kaydedilemedi; önceki kayıtlar değiştirilmedi.")
+                    _chat_note = new_memory(prompt, ["sohbet"])
+                    if _MEMORY_STORE is not None:
+                        _MEMORY_STORE.save(_OWNER_KEY, _chat_note)
+                    st.session_state.saved_memories.append(_chat_note)
+                    if _MEMORY_STORE is None:
+                        _stage_browser_memory_write()
+                        st.session_state.messages.append({
+                            "role": "assistant", "content": "Tarayıcıya yazılıyor; kayıt henüz doğrulanmadı.",
+                        })
+                        st.session_state["_browser_pending_chat_index"] = len(st.session_state.messages) - 1
+                        st.rerun()
+                    result = "Notu PostgreSQL hafızasına kaydettim."
+                except Exception:
+                    result = "Kayıt başarısız oldu; hafızaya kaydedildiğini söylemiyorum."
+            st.session_state.messages.append({"role": "assistant", "content": result})
+            with st.chat_message("assistant"):
+                st.markdown(result)
+            st.stop()
 
-# A team task preview never runs a provider call. Each execution needs a fresh,
-# task-specific approval form; clearing submission resets the checkbox.
-_chat_pending_task = st.session_state.get("_cano_chat_task_pending")
-if isinstance(_chat_pending_task, dict):
-    with st.chat_message("assistant"):
-        with st.form("cano_chat_task_approval", clear_on_submit=True):
-            st.info("Görev: " + str(_chat_pending_task.get("task", "")))
-            st.caption("Onay verilmeden CANO modeli çağırmaz veya görev kaydı oluşturmaz.")
-            _chat_task_approved = st.checkbox(
-                "Bu görev için dört model aşamasını başlatmayı onaylıyorum.",
-                value=False, key="cano_chat_task_approval_checkbox")
-            _chat_task_submit = st.form_submit_button(
-                "Dört aşamalı CANO görevini başlat")
-            _chat_task_cancel = st.form_submit_button("Bekleyen görevi iptal et")
-        if _chat_task_cancel:
-            from core.cano_chat_tasks import cancel_pending_task
-            if cancel_pending_task(st.session_state):
-                st.info("Bekleyen CANO görevi iptal edildi; model çağrısı yapılmadı.")
-            else:
-                st.warning("Bu onay formu güncel değil; hiçbir görev başlatılmadı.")
-            st.rerun()
-        elif _chat_task_submit:
-            if not _chat_task_approved:
-                st.warning("Başlatmak için bu görev özelindeki onay kutusunu işaretleyin.")
-            else:
-                with st.spinner("Onaylanan CANO görevi yürütülüyor..."):
-                    _chat_task_result = asistani_calistir(
-                        "CANO görev: " + str(_chat_pending_task.get("task", "")),
-                        approved=True)
-                st.markdown(_chat_task_result)
-                st.session_state.messages.append({
-                    "role": "assistant", "content": _chat_task_result,
-                })
+        with st.chat_message("assistant"):
+            with st.spinner("Asistanınız yanıt hazırlıyor..."):
+                ajan_cevabi = asistani_calistir(prompt)
+                _used_provider = st.session_state.get("last_provider_used")
+                _used_model = st.session_state.get("last_model_used")
+                if _used_provider:
+                    st.caption("İşleyen sağlayıcı: " + str(_used_provider) +
+                               (" · " + str(_used_model) if _used_model else ""))
+                st.markdown(ajan_cevabi)
+                
+                st.session_state.messages.append({"role": "assistant", "content": ajan_cevabi})
 
+    # CANO may propose a code change in normal chat. Its answer remains
+    # untrusted content until the OIDC owner explicitly invokes this action.
+    _last_solution = next(
+        (m.get("content", "") for m in reversed(st.session_state.messages)
+         if isinstance(m, dict) and m.get("role") == "assistant"
+         and isinstance(m.get("content"), str)),
+        "",
+    )
+    if (_AUTH_REQUIRED and _OWNER_KEY and os.environ.get("AGENT_TASK_DATABASE_URL")):
+        from core.cano_solution_dispatch import actionable_solution, infer_code_goal
+        if actionable_solution(_last_solution):
+            if st.button("🛠️ Bu çözümü gerçekten uygula",
+                         key="cano_code_apply_previous_solution"):
+                _implementation_goal = infer_code_goal(
+                    "CANO bunu uygula", st.session_state.messages)
+                if _implementation_goal is None:
+                    st.warning("Öneri kod işine dönüştürülemedi; kayıt yapılmadı.")
+                else:
+                    from core.cano_code_jobs import CodeJobStore
+                    try:
+                        _code_receipt = CodeJobStore(
+                            os.environ["AGENT_TASK_DATABASE_URL"], _OWNER_KEY,
+                        ).enqueue(_implementation_goal)
+                        _result = (
+                            "🛠️ CANO kod işi kalıcı kuyruğa alındı: "
+                            + _code_receipt["id"][:8]
+                            + " · Durum: " + _code_receipt["status"]
+                            + (" · Tekrar kayıt yok." if _code_receipt["duplicate"] else "")
+                        )
+                        st.session_state.messages.append({
+                            "role": "user",
+                            "content": "CANO önceki yazılım çözümünü uygula",
+                        })
+                        st.session_state.messages.append({
+                            "role": "assistant", "content": _result,
+                        })
+                        st.rerun()
+                    except Exception as exc:
+                        logging.getLogger(__name__).warning(
+                            "CANO solution enqueue rejected: category=%s",
+                            type(exc).__name__,
+                        )
+                        st.error("Kod işi kaydedilemedi; önceki kayıtlar değiştirilmedi.")
+
+    # A team task preview never runs a provider call. Each execution needs a fresh,
+    # task-specific approval form; clearing submission resets the checkbox.
+    _chat_pending_task = st.session_state.get("_cano_chat_task_pending")
+    if isinstance(_chat_pending_task, dict):
+        with st.chat_message("assistant"):
+            with st.form("cano_chat_task_approval", clear_on_submit=True):
+                st.info("Görev: " + str(_chat_pending_task.get("task", "")))
+                st.caption("Onay verilmeden CANO modeli çağırmaz veya görev kaydı oluşturmaz.")
+                _chat_task_approved = st.checkbox(
+                    "Bu görev için dört model aşamasını başlatmayı onaylıyorum.",
+                    value=False, key="cano_chat_task_approval_checkbox")
+                _chat_task_submit = st.form_submit_button(
+                    "Dört aşamalı CANO görevini başlat")
+                _chat_task_cancel = st.form_submit_button("Bekleyen görevi iptal et")
+            if _chat_task_cancel:
+                from core.cano_chat_tasks import cancel_pending_task
+                if cancel_pending_task(st.session_state):
+                    st.info("Bekleyen CANO görevi iptal edildi; model çağrısı yapılmadı.")
+                else:
+                    st.warning("Bu onay formu güncel değil; hiçbir görev başlatılmadı.")
+                st.rerun()
+            elif _chat_task_submit:
+                if not _chat_task_approved:
+                    st.warning("Başlatmak için bu görev özelindeki onay kutusunu işaretleyin.")
+                else:
+                    with st.spinner("Onaylanan CANO görevi yürütülüyor..."):
+                        _chat_task_result = asistani_calistir(
+                            "CANO görev: " + str(_chat_pending_task.get("task", "")),
+                            approved=True)
+                    st.markdown(_chat_task_result)
+                    st.session_state.messages.append({
+                        "role": "assistant", "content": _chat_task_result,
+                    })
+
+if _CANO_OWNER_KEY:
+    from core.cano_offline_workspace import render_chat_reply_voice
+    with _cano_voice_slot:
+        render_chat_reply_voice(st, owner_key=_CANO_OWNER_KEY,
+                                messages=st.session_state.messages)

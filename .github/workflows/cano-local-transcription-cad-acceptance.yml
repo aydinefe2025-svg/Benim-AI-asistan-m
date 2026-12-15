@@ -1,0 +1,136 @@
+name: CANO actual local speech recognition and CAD acceptance
+on:
+  pull_request:
+    paths:
+      - 'core/cano_local_transcription.py'
+      - 'core/cano_local_cad.py'
+      - 'core/cano_offline_workspace.py'
+      - '.github/workflows/cano-local-transcription-cad-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_XET: '1'
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Provision optional local engines
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends espeak-ng
+          python -m pip install --disable-pip-version-check torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --disable-pip-version-check transformers==4.57.3 safetensors==0.6.2 trimesh==4.6.8
+          python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Download immutable public Whisper files only
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from huggingface_hub import snapshot_download
+          from core.cano_local_transcription import MODEL_ID,REVISION,MODEL_FILES
+          path=snapshot_download(MODEL_ID,revision=REVISION,allow_patterns=list(MODEL_FILES))
+          (Path(os.environ["RUNNER_TEMP"])/"cano-asr-path").write_text(path)
+          PY
+      - name: Real offline inference on synthetic speech and independent STL parser
+        env:
+          HF_HUB_OFFLINE: '1'
+          TRANSFORMERS_OFFLINE: '1'
+        run: |
+          python - <<'PY'
+          import hashlib, io, json, os, re, shutil, wave, unicodedata
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from unittest.mock import patch
+          import numpy as np
+          import torch
+          import trimesh
+          from streamlit.testing.v1 import AppTest
+          from core.agent_colony import AgentColony
+          from core.cano_local_voice import synthesize
+          from core.cano_local_transcription import transcribe
+          from core.cano_local_cad import export_box_stl
+          torch.set_num_threads(2)
+          root=Path((Path(os.environ["RUNNER_TEMP"])/"cano-asr-path").read_text())
+          exe=Path(shutil.which("espeak-ng"))
+          def pcm16k(raw):
+              with wave.open(io.BytesIO(raw),"rb") as w:
+                  rate=w.getframerate()
+                  samples=np.frombuffer(w.readframes(w.getnframes()),dtype="<i2")
+              n=round(len(samples)*16000/rate)
+              samples=np.interp(np.arange(n)*rate/16000,np.arange(len(samples)),samples).round().astype("<i2")
+              out=io.BytesIO()
+              with wave.open(out,"wb") as w:
+                  w.setnchannels(1);w.setsampwidth(2);w.setframerate(16000);w.writeframes(samples.tobytes())
+              return out.getvalue()
+          def words(text):
+              return re.findall(r"\w+",unicodedata.normalize("NFC",text).casefold())
+          def edit(a,b):
+              row=list(range(len(b)+1))
+              for i,x in enumerate(a,1):
+                  new=[i]
+                  for j,y in enumerate(b,1):
+                      new.append(min(row[j]+1,new[-1]+1,row[j-1]+(x!=y)))
+                  row=new
+              return row[-1]
+          fixtures={"tr":"Bugün hava çok güzel.","en":"The weather is very nice today."}
+          results={}
+          for language,expected in fixtures.items():
+              raw=pcm16k(synthesize(expected,language,150,executable=exe))
+              a=transcribe(raw,language,model_dir=root)
+              b=transcribe(raw,language,model_dir=root)
+              assert a==b and a["provider_calls"]==0 and not a["audio_transmitted"]
+              assert not a["transcription_verified"]
+              errors=edit(words(expected),words(a["text"]))
+              results[language]={"reference":expected,"word_errors":errors,"reference_words":len(words(expected)),
+                 "input_sha256":hashlib.sha256(raw).hexdigest(),"result":a}
+              print("CANO_ASR_CASE="+json.dumps({"language":language,**results[language]},ensure_ascii=False,sort_keys=True),flush=True)
+          stl=export_box_stl(10,20,30)
+          mesh=trimesh.load(io.BytesIO(stl),file_type="stl",force="mesh")
+          assert len(mesh.faces)==12 and mesh.is_watertight and mesh.is_winding_consistent
+          assert np.allclose(mesh.extents,[10,20,30]) and np.isclose(mesh.volume,6000)
+          print("CANO_CAD_IMPORT_PASS: independent trimesh import; 12 faces; watertight; volume 6000 mm3",flush=True)
+          os.environ["CANO_OWNER_PROOF_MODE"]="required"
+          os.environ["CANO_LOCAL_ASR_ENABLED"]="1"
+          os.environ["CANO_LOCAL_ASR_MODEL_DIR"]=str(root)
+          os.environ["CANO_LOCAL_CAD_ENABLED"]="1"
+          owner="oidc_"+"a"*64
+          with TemporaryDirectory() as tmp:
+              db=Path(tmp)/"fixture.sqlite"
+              c=AgentColony(db); agent=c.create_founder("Fixture","isolated")
+              before=db.read_bytes()
+              source=("import streamlit as st\n"
+                      "from core.agent_colony import AgentColony\n"
+                      "from core.cano_offline_workspace import render_offline_workspace\n"
+                      f"c=AgentColony({str(db)!r})\n"
+                      f"render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get('owner',{owner!r}))\n")
+              with patch.object(AgentColony,"run",side_effect=AssertionError("remote provider called")) as provider:
+                  app=AppTest.from_string(source,default_timeout=90).run()
+                  app.selectbox[0].select("Yerel STL üretimi").run()
+                  app.button[0].click().run()
+                  assert not app.exception and not app.error
+                  assert json.loads(app.json[0].value)["sha256"]==hashlib.sha256(stl).hexdigest()
+                  assert len(app.get("download_button"))==1
+                  app.selectbox[0].select("Yerel konuşma tanıma").run()
+                  app.selectbox[1].select("en")
+                  app.file_uploader[0].set_value(("synthetic.wav",raw,"audio/wav"))
+                  app.button[0].click().run()
+                  assert not app.exception and not app.error
+                  assert json.loads(app.json[0].value)==results["en"]["result"]
+                  app.session_state["owner"]="oidc_"+"b"*64
+                  app.run()
+                  assert not app.json
+                  provider.assert_not_called()
+              assert db.read_bytes()==before
+          print("CANO_LOCAL_ASR_CAD_PASS: 5 real model inferences on synthetic audio; measured word errors; real owner UI and independent STL import; no general accuracy certification",flush=True)
+          PY

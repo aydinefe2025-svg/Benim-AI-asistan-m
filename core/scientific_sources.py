@@ -8,7 +8,7 @@ import json
 import math
 import re
 from urllib.parse import urlencode, quote
-from urllib.request import Request, urlopen
+from core.research_http import read_json, urlopen
 
 from core.retry_policy import retry_transient
 
@@ -17,12 +17,8 @@ DOI = re.compile(r'10\.\d{4,9}/[^\s<>"#?]+', re.IGNORECASE)
 
 
 def _fetch(url):
-    with urlopen(Request(url, headers={'User-Agent': 'ResearchAssistant/1.0',
-                                      'Accept': 'application/json'}), timeout=8) as response:
-        raw = response.read(MAX_RESPONSE_BYTES + 1)
-        if len(raw) > MAX_RESPONSE_BYTES:
-            raise ValueError('Metadata response exceeds limit')
-        return json.loads(raw)
+    return read_json(url,max_bytes=MAX_RESPONSE_BYTES,timeout=8,
+                     user_agent="ResearchAssistant/1.0",open_request=urlopen)
 
 
 def scientific_sources(query, limit=3, fetch=None):
@@ -56,7 +52,7 @@ def scientific_sources(query, limit=3, fetch=None):
         published = ''
         dates = work.get('published', {})
         parts = dates.get('date-parts', []) if isinstance(dates, dict) else []
-        if parts and isinstance(parts[0], list):
+        if isinstance(parts,list) and parts and isinstance(parts[0], list):
             date = parts[0]
             if 1 <= len(date) <= 3 and all(type(x) is int for x in date):
                 try:

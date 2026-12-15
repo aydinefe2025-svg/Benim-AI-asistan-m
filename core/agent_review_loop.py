@@ -30,6 +30,11 @@ class AgentReviewLoop:
             raise ValueError("Task required")
         if len(task) > 3000:
             raise ValueError("Task too long")
+        # Validate both roles before any potentially billable provider call.
+        # An invalid reviewer must not leave a partially executed review.
+        for agent_id in (author_id, reviewer_id):
+            if self.colony.get(agent_id)["state"] != "active":
+                raise RuntimeError("Agent is inactive")
         draft = self.colony.run(author_id, task, client=client, model=model)
         # The owner task is authoritative; generated drafts and critiques are not.
         original = task.strip()

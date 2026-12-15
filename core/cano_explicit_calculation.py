@@ -39,3 +39,31 @@ def explicit_calculation_reply(message):
     if b == 0 or a % b:
         return _ERROR
     return str(a // b)
+
+_NATURAL_INTEGER = re.compile(
+    r"(?P<a>[+-]?[0-9]{1,9}) (?P<op>artı|eksi|çarpı|bölü|[+−*×/÷-]) "
+    r"(?P<b>[+-]?[0-9]{1,9}) kaçtır\?"
+)
+_NATURAL_OPERATORS = {"artı": "+", "eksi": "-", "çarpı": "×", "bölü": "÷"}
+
+
+def offline_calculation_reply(message):
+    """Use the existing exact integer engine for complete offline chat tasks."""
+    if not isinstance(message, str) or not 1 <= len(message) <= 300:
+        return None
+    if any(ch in message for ch in "\r\n"):
+        return None
+    from core.cano_remaining_count import solve_integer_task
+    result = solve_integer_task(message)
+    if result is not None:
+        return str(result)
+    normalized = " ".join(message.strip().translate(
+        str.maketrans({"İ": "i", "I": "ı"})).lower().split())
+    match = _NATURAL_INTEGER.fullmatch(normalized)
+    if match is None:
+        return None
+    op = _NATURAL_OPERATORS.get(match["op"], match["op"])
+    task = f'{match["a"]} {op} {match["b"]} işleminin sonucunu yalnızca tam sayı olarak yaz.'
+    result = solve_integer_task(task)
+    return str(result) if result is not None else None
+

@@ -204,6 +204,36 @@ def run():
     assert server_queue.recover_expired() == 1
     assert server_queue.get(expired_renewal["id"])["state"] == "blocked"
 
+    # A lease can expire after the locked read but before the final UPDATE.
+    # Delay only on the disposable DB server, not on the owner's machine.
+    from core.postgres_authorized_queue import LeaseLostError
+    write_queue = PostgresAuthorizedQueue(database_url, owner_key=owner+"-write-fence")
+    for operation in ("complete", "fail"):
+        job = write_queue.enqueue("write-fence-"+operation, "Synthetic write boundary", approved=True, max_calls=2)
+        lease = write_queue.claim("synthetic-worker", approved=True, lease_seconds=2)
+        assert lease["id"] == job["id"]
+        original = write_queue._require_lease
+        def after_read(cur, task_id, token, when):
+            row, checked = original(cur, task_id, token, when)
+            cur.execute("SELECT pg_sleep(GREATEST(0.0,%s-EXTRACT(EPOCH FROM clock_timestamp()))+0.05)", (row["lease_until"],))
+            return row, checked
+        with patch.object(write_queue, "_require_lease", side_effect=after_read):
+            try:
+                if operation=="complete":
+                    write_queue.complete(job["id"],lease["lease_token"],"Synthetic late draft")
+                else:
+                    write_queue.fail(job["id"],lease["lease_token"])
+            except LeaseLostError:
+                pass
+            else:
+                raise AssertionError("Expired lease accepted at write boundary: "+operation)
+        row = write_queue.get(job["id"])
+        assert row["state"]=="running" and row["draft"] is None and row["attempts"]==1
+        assert [e["state"] for e in write_queue.events(job["id"])]==["queued","running"]
+        assert write_queue.recover_expired()==1
+        assert write_queue.get(job["id"])["state"]=="blocked"
+        print("CANO_WRITE_EXPIRY_PASS "+operation,flush=True)
+
     # Two independent queue clients race the same authorized task.
     # The winning worker commits one draft; a losing or cross-owner worker
     # cannot write a second result. Real row locks and separate connections.
@@ -332,6 +362,69 @@ def run():
     assert durable_owner.recover_expired() == 1
     assert durable_owner.get(expired["id"])["state"] == "blocked"
     print("PostgreSQL durable local grant: restart/race/hash/revocation/expiry/one attempt/readback OK")
+    # Independent interpreter test: no model, network action, worker service,
+    # production identity or execution grant is created. Only the already
+    # provisioned disposable PostgreSQL test queue is used.
+    import json
+    import subprocess
+    import sys
+    import time
+    process_owner = owner + "-process-race"
+    process_queue = PostgresAuthorizedQueue(database_url, owner_key=process_owner)
+    task = process_queue.enqueue("process-race", "Synthetic acceptance fixture", approved=True)
+    child = r"""
+import json, os, sys
+from core.postgres_authorized_queue import PostgresAuthorizedQueue
+q = PostgresAuthorizedQueue(os.environ["TEST_TASK_DATABASE_URL"], owner_key=sys.argv[1])
+lease = q.claim(sys.argv[2], approved=True, lease_seconds=20)
+if lease is None:
+    print(json.dumps({"claimed":False}))
+else:
+    q.complete(lease["id"], lease["lease_token"], "Synthetic process draft")
+    print(json.dumps({"claimed":True,"id":lease["id"]}))
+"""
+    children = [subprocess.Popen([sys.executable, "-c", child, process_owner,
+                                  "fixture-process-"+str(i)],
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                for i in range(4)]
+    results = []
+    try:
+        for p in children:
+            out, _ = p.communicate(timeout=30)
+            assert p.returncode == 0, "Synthetic subprocess failed"
+            results.append(json.loads(out))
+    finally:
+        for p in children:
+            if p.poll() is None:
+                p.kill()
+                p.communicate(timeout=5)
+    assert [r["id"] for r in results if r["claimed"]] == [task["id"]]
+    row = process_queue.get(task["id"])
+    assert row["attempts"] == 1 and row["state"] == "review_pending"
+    assert [e["state"] for e in process_queue.events(task["id"])] == [
+        "queued", "running", "review_pending"]
+
+    abandoned = process_queue.enqueue("interrupted", "Synthetic interruption fixture", approved=True)
+    interrupted = r"""
+import os, sys
+from core.postgres_authorized_queue import PostgresAuthorizedQueue
+q = PostgresAuthorizedQueue(os.environ["TEST_TASK_DATABASE_URL"], owner_key=sys.argv[1])
+lease = q.claim("interrupted-fixture", approved=True, lease_seconds=2)
+assert lease and lease["id"] == sys.argv[2]
+os._exit(0)
+"""
+    subprocess.run([sys.executable, "-c", interrupted, process_owner, abandoned["id"]],
+                   capture_output=True, timeout=30, check=True)
+    assert process_queue.get(abandoned["id"])["state"] == "running"
+    time.sleep(2.2)
+    restarted = PostgresAuthorizedQueue(database_url, owner_key=process_owner)
+    assert restarted.recover_expired() == 1
+    assert restarted.claim("fixture-restarted", approved=True) is None
+    row = restarted.get(abandoned["id"])
+    assert row["state"] == "blocked" and row["attempts"] == 1 and row["draft"] is None
+    assert [e["state"] for e in restarted.events(abandoned["id"])] == [
+        "queued", "running", "blocked"]
+    print("CANO_PROCESS_RACE_PASS: four isolated interpreters, one accepted draft; interrupted lease blocked without replay", flush=True)
     print("PostgreSQL CANO queue integration: authorization/idempotency/owners/"
           "claims/single-writer/retry/expiry/readback OK")
 if __name__ == "__main__":

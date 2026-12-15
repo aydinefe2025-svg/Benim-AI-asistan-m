@@ -45,3 +45,33 @@ def credential_presence(credentials):
         for name in ("GROQ_API_KEY", "GOOGLE_API_KEY", "OPENROUTER_API_KEY")
     }
 
+
+OFFLINE_WORKSPACE = "CANO (Modelsiz çalışma alanı)"
+
+
+def is_local_provider(label):
+    return isinstance(label, str) and (
+        label.startswith("Ollama (Yerel): ")
+        or label == "LoRA (Yerel · Qwen3-8B deneysel)"
+    )
+
+
+def workspace_provider_options(providers):
+    """Prefer installed local inference; never default to a remote model."""
+    local = tuple(label for label in providers if is_local_provider(label))
+    # Prefer the locally tested Qwen3 model only when it is installed.
+    # All other local choices remain available in their original order.
+    preferred = "Ollama (Yerel): qwen3:8b"
+    if preferred in local:
+        local = (preferred, *(label for label in local if label != preferred))
+    remote = tuple(label for label in providers if not is_local_provider(label))
+    return (*local, OFFLINE_WORKSPACE, *remote)
+
+
+def workspace_model_enabled(selected):
+    return isinstance(selected, str) and bool(selected) and selected != OFFLINE_WORKSPACE
+
+
+def workspace_router_credentials(selected, credentials):
+    """Local inference can fail over only to other local models."""
+    return {} if is_local_provider(selected) or not workspace_model_enabled(selected) else credentials

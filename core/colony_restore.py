@@ -7,14 +7,16 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-import tempfile
-from pathlib import Path
-from core.agent_colony import AgentColony
+from core.agent_colony import AgentColony, validate_repeat_metrics
 from core.agent_review_loop import AgentReviewLoop
 from core.collaborative_mission import CollaborativeMission
 
 
 def restore_empty_colony(colony, snapshot):
+    return _restore_empty_colony(colony, snapshot)
+
+
+def _restore_empty_colony(colony, snapshot, *, before_commit=None):
     if not isinstance(snapshot, dict):
         raise ValueError("Invalid snapshot")
     agents, feedback, reviews = (snapshot.get(k) for k in ("agents", "feedback", "reviews"))
@@ -68,7 +70,9 @@ def restore_empty_colony(colony, snapshot):
     )
     seen_benchmark_ids = set()
     for row in benchmarks:
-        if not isinstance(row, dict) or set(row) != set(benchmark_columns):
+        if (not isinstance(row, dict)
+                or set(row) not in (set(benchmark_columns),
+                                    set(benchmark_columns) | {"repeat_metrics_json"})):
             raise ValueError("Invalid benchmark receipt fields")
         if (not isinstance(row["id"], str) or not 1 <= len(row["id"]) <= 80
                 or row["id"] in seen_benchmark_ids
@@ -92,10 +96,17 @@ def restore_empty_colony(colony, snapshot):
                 or not 0 <= row["candidate_passed"] <= total
                 or row["baseline_reproducible"] not in (0, 1)
                 or row["candidate_reproducible"] not in (0, 1)
+                or not 0 <= row["improved_cases"] <= min(total - row["baseline_passed"], row["candidate_passed"])
+                or not 0 <= row["regressed_cases"] <= min(row["baseline_passed"], total - row["candidate_passed"])
                 or not 0 <= row["improved_cases"] + row["regressed_cases"] <= total
                 or (row["candidate_passed"] - row["baseline_passed"]
                     != row["improved_cases"] - row["regressed_cases"])):
             raise ValueError("Inconsistent benchmark receipt")
+        if "repeat_metrics_json" in row:
+            encoded = row["repeat_metrics_json"]
+            if (not isinstance(encoded, str) or len(encoded) > 1024
+                    or validate_repeat_metrics(json.loads(encoded), row) != encoded):
+                raise ValueError("Invalid repeat receipt")
 
     seen_mission_ids = set()
     for row in missions:
@@ -129,7 +140,7 @@ def restore_empty_colony(colony, snapshot):
     with colony._db() as db:
         db.execute("BEGIN IMMEDIATE")
         for table in ("colony_agents", "colony_feedback", "colony_reviews",
-                      "colony_missions", "colony_benchmarks"):
+                      "colony_missions", "colony_benchmarks", "colony_benchmark_repeats"):
             if db.execute("SELECT COUNT(*) FROM " + table).fetchone()[0]:
                 raise RuntimeError("Restore requires empty colony")
         for a in sorted(agents, key=lambda item: item['generation']):
@@ -145,6 +156,9 @@ def restore_empty_colony(colony, snapshot):
             db.execute("INSERT INTO colony_benchmarks VALUES (" +
                        ",".join("?" for _ in benchmark_columns) + ")",
                        tuple(row[k] for k in benchmark_columns))
+            if "repeat_metrics_json" in row:
+                db.execute("INSERT INTO colony_benchmark_repeats VALUES (?,?)",
+                           (row["id"], row["repeat_metrics_json"]))
         for row in missions:
             # An imported in-flight process is no longer running in this process;
             # require explicit operator resume rather than making duplicate calls.
@@ -165,10 +179,16 @@ def restore_empty_colony(colony, snapshot):
             ]),
         )
         for table, expected in collections:
-            saved = [dict(row) for row in db.execute("SELECT * FROM " + table)]
+            saved = (colony._benchmark_rows(db) if table == "colony_benchmarks"
+                     else [dict(row) for row in db.execute("SELECT * FROM " + table)])
             canonical = lambda rows: sorted(rows, key=lambda row: str(row["id"]))
             if canonical(saved) != canonical(expected):
                 raise RuntimeError("Colony snapshot readback mismatch")
+        # Keep the SQLite write lock through remote promotion. If that call
+        # fails, the local transaction rolls back. A remote commit followed by
+        # a local commit failure is still not distributed atomicity.
+        if before_commit is not None:
+            before_commit()
     return len(agents)
 
 
@@ -185,6 +205,15 @@ def restore_owner_backup(colony, snapshot_store, owner_key, *, approved=False, r
     if (not isinstance(owner_key, str) or not owner_key.strip()
             or len(owner_key) > 128):
         raise ValueError("Authenticated owner key required")
+    # Reject an already occupied local target before any remote promotion or
+    # legacy archive write. The transactional restore also checks emptiness.
+    CollaborativeMission(colony)
+    AgentReviewLoop(colony)
+    with colony._db() as db:
+        for table in ("colony_agents", "colony_feedback", "colony_reviews",
+                      "colony_missions", "colony_benchmarks", "colony_benchmark_repeats"):
+            if db.execute("SELECT COUNT(*) FROM " + table).fetchone()[0]:
+                raise RuntimeError("Restore requires empty colony")
     latest = snapshot_store.load(owner_key)
     if revision is None:
         snapshot = latest
@@ -196,22 +225,19 @@ def restore_owner_backup(colony, snapshot_store, owner_key, *, approved=False, r
         raise LookupError("No backup for authenticated owner")
     if type(archive_incomplete_missions) is not bool:
         raise ValueError("archive_incomplete_missions must be a boolean")
+    if revision is not None and latest is None:
+        raise RuntimeError("Current owner snapshot is missing")
     if not archive_incomplete_missions:
         # An archived revision is a deliberate rollback. Promote the selected
         # snapshot to the owner's current version while archiving the previous
         # current version, so later checkpoints compare against the restored
-        # state instead of rejecting it as stale. Validate on an isolated DB
-        # before moving the durable pointer.
+        # state instead of rejecting it as stale. Verify the actual target
+        # under its write lock before moving the durable pointer.
         if revision is not None:
-            if latest is None:
-                raise RuntimeError("Current owner snapshot is missing")
-            with tempfile.TemporaryDirectory() as directory:
-                probe = AgentColony(
-                    Path(directory) / "restore-validation.sqlite3",
-                    max_agents=colony.max_agents)
-                restore_empty_colony(probe, snapshot)
-            snapshot_store.save_versioned_verified(
-                owner_key, snapshot, expected_prior=latest, archive_prior=True)
+            def promote_revision():
+                snapshot_store.save_versioned_verified(
+                    owner_key, snapshot, expected_prior=latest, archive_prior=True)
+            return _restore_empty_colony(colony, snapshot, before_commit=promote_revision)
         return restore_empty_colony(colony, snapshot)
 
     # Older releases wrote mission rows containing only id/status. They cannot
@@ -226,17 +252,11 @@ def restore_owner_backup(colony, snapshot_store, owner_key, *, approved=False, r
                   if isinstance(row, dict) and all(key in row for key in required)]
     incomplete = len(missions) - len(restorable)
     active_snapshot = {**snapshot, "missions": restorable}
-    if incomplete:
-        # Validate every remaining record before changing the durable backup.
-        # This catches legacy agent rows that are also incomplete.
-        with tempfile.TemporaryDirectory() as directory:
-            probe = AgentColony(
-                Path(directory) / "restore-validation.sqlite3",
-                max_agents=colony.max_agents)
-            restore_empty_colony(probe, active_snapshot)
+    def archive_legacy():
         snapshot_store.save_versioned_verified(
-            owner_key, active_snapshot, expected_prior=snapshot, archive_prior=True)
-    count = restore_empty_colony(colony, active_snapshot)
+            owner_key, active_snapshot, expected_prior=latest, archive_prior=True)
+    count = _restore_empty_colony(colony, active_snapshot,
+                                  before_commit=archive_legacy if incomplete or revision is not None else None)
     return {"agent_count": count, "archived_incomplete_missions": incomplete}
 
 

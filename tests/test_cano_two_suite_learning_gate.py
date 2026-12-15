@@ -22,7 +22,7 @@ class Client:
         return "correct" if LESSON in prompt else "wrong"
 
 def suite(prefix):
-    return json.dumps([{"case_id":str(i),"prompt":f"{prefix} question {i}","expected":"correct"} for i in range(5)])
+    return json.dumps([{"case_id":str(i),"prompt":f"{prefix} question {i}: experimental evidence","expected":"correct"} for i in range(5)])
 
 class TwoSuiteTests(unittest.TestCase):
     def setUp(self):

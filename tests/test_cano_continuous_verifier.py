@@ -259,6 +259,28 @@ class ContinuousVerificationTests(unittest.TestCase):
         ))
 
 
+class VerifierNetworkBoundaryTests(unittest.TestCase):
+    def test_every_real_request_explicitly_disables_redirects(self):
+        network=FakeNetwork()
+        report=run_checks(network,app_path=APP)
+        self.assertEqual("ok",report["verdict"])
+        self.assertEqual(6,len(network.calls))
+        self.assertTrue(all(kwargs.get("allow_redirects") is False for _,kwargs in network.calls))
+
+    def test_rejects_noncanonical_weather_endpoints_before_network(self):
+        from core.cano_continuous_verifier import _WeatherBoundary
+        network=FakeNetwork()
+        boundary=_WeatherBoundary(network)
+        for url in ("https://api.open-meteo.com:444/v1/forecast",
+                    "https://api.open-meteo.com/v1/forecast?secret=fixture",
+                    "https://geocoding-api.open-meteo.com/other",
+                    "https://geocoding-api.open-meteo.com/v1/search#fragment",
+                    "https://user@geocoding-api.open-meteo.com/v1/search"):
+            with self.subTest(url=url),self.assertRaises(ValueError):
+                boundary.get(url,params={"latitude":38.2,"longitude":27.9},timeout=5)
+        self.assertEqual([],network.calls)
+
+
 if __name__ == "__main__":
     unittest.main()
 

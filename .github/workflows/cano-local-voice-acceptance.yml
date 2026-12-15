@@ -1,0 +1,86 @@
+name: CANO actual local voice acceptance
+on:
+  pull_request:
+    paths:
+      - 'core/cano_local_voice.py'
+      - 'core/cano_offline_workspace.py'
+      - 'tests/test_cano_offline_local_voice.py'
+      - '.github/workflows/cano-local-voice-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-voice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Provision operating-system speech synthesizer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends espeak-ng
+          dpkg-query -W espeak-ng
+          python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Real local Turkish and English WAV generation and owner panel
+        run: |
+          python - <<'PY'
+          import json, os, shutil
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from unittest.mock import patch
+          from streamlit.testing.v1 import AppTest
+          from core.agent_colony import AgentColony
+          from core.cano_local_voice import synthesize,inspect_wav
+          exe=Path(shutil.which("espeak-ng"))
+          fixtures={"tr":"Merhaba CANO. Bu yerel ses üretimi testidir.",
+                    "en":"Hello CANO. This is a local speech synthesis test."}
+          results={}
+          for language,text in fixtures.items():
+              first=synthesize(text,language,160,executable=exe)
+              second=synthesize(text,language,160,executable=exe)
+              assert first==second, "Nonrepeatable speech generation"
+              result=inspect_wav(first)
+              assert 0.5 < result["duration_seconds"] < 20 and result["provider_calls"]==0
+              results[language]=result
+              print("CANO_LOCAL_VOICE_CASE="+json.dumps({"language":language,**result},sort_keys=True),flush=True)
+          assert results["tr"]["audio_sha256"]!=results["en"]["audio_sha256"]
+          os.environ["CANO_OWNER_PROOF_MODE"]="required"
+          os.environ["CANO_LOCAL_VOICE_ENABLED"]="1"
+          os.environ["CANO_LOCAL_VOICE_EXECUTABLE"]=str(exe)
+          owner="oidc_"+"a"*64
+          with TemporaryDirectory() as tmp:
+              db=Path(tmp)/"fixture.sqlite"
+              colony=AgentColony(db)
+              agent=colony.create_founder("Fixture","isolated")
+              before=db.read_bytes()
+              source=(
+                  "import streamlit as st\n"
+                  "from core.agent_colony import AgentColony\n"
+                  "from core.cano_offline_workspace import render_offline_workspace\n"
+                  f"c=AgentColony({str(db)!r})\n"
+                  f"render_offline_workspace(st,c,{agent!r},owner_key=st.session_state.get('owner',{owner!r}))\n"
+              )
+              with patch.object(AgentColony,"run",side_effect=AssertionError("remote provider called")) as provider:
+                  app=AppTest.from_string(source,default_timeout=60).run()
+                  app.selectbox[0].select("Yerel ses üretimi").run()
+                  assert not app.get("audio")
+                  app.text_area[0].set_value(fixtures["tr"])
+                  app.button[0].click().run()
+                  assert not app.exception and not app.error
+                  assert len(app.get("audio"))==1 and len(app.json)==1
+                  assert json.loads(app.json[0].value)==results["tr"]
+                  app.session_state["owner"]="oidc_"+"b"*64
+                  app.run()
+                  assert not app.get("audio")
+                  app.selectbox[0].select("Yerel ses üretimi").run()
+                  app.button[0].click().run()
+                  assert app.error and not app.get("audio")
+                  provider.assert_not_called()
+              assert before==db.read_bytes()
+          print("CANO_LOCAL_VOICE_PASS: four direct real WAV generations and one real owner panel synthesis; owner isolation; zero external provider calls",flush=True)
+          PY

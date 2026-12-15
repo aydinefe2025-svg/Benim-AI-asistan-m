@@ -8,10 +8,15 @@ on:
     paths:
       - 'scripts/cano_pg_backup.py'
       - 'scripts/cano_pg_backup_manifest.py'
+      - 'scripts/cano_encrypted_backup.py'
+      - 'scripts/cano_p0_offsite_acceptance.py'
+      - 'tests/test_cano_encrypted_backup.py'
+      - 'tests/test_cano_p0_offsite_acceptance.py'
       - 'tests/test_cano_pg_backup_manifest.py'
       - 'tests/test_postgres_backup_manifest_empty_target_e2e.py'
       - 'tests/test_cano_pg_backup.py'
       - 'tests/test_postgres_restore_rehearsal.py'
+      - 'tests/test_postgres_client_install_workflow.py'
       - '.github/workflows/postgres-restore-rehearsal.yml'
   workflow_dispatch:
 
@@ -52,21 +57,31 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
+      - name: Check PostgreSQL client source regression guards
+        run: python -m unittest discover -s tests -p 'test_postgres_client_install_workflow.py' -v
       - name: Install a matching PostgreSQL client for each tested server
         run: |
-          sudo apt-get update -qq -o Acquire::Retries=3
+          # Use only official Ubuntu and (when needed) signed PGDG sources.
+          # An unrelated preinstalled runner repository must not block the rehearsal.
+          apt_sources=$(mktemp -d)
+          trap 'rm -f -- "$apt_sources/ubuntu.sources" "$apt_sources/pgdg.list"; rmdir -- "$apt_sources"' EXIT
+          chmod 755 "$apt_sources"
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          install -m 0644 /etc/apt/sources.list.d/ubuntu.sources "$apt_sources/ubuntu.sources"
+          apt_opts=(-o Dir::Etc::sourcelist=/dev/null -o "Dir::Etc::sourceparts=$apt_sources" -o Acquire::Retries=3)
+          sudo apt-get "${apt_opts[@]}" update -qq
           if [[ "${PG_MAJOR}" == "16" ]]; then
             # Ubuntu 24.04 ships PG16; do not depend on a separate signing-key host.
-            sudo apt-get install -y -qq postgresql-client-16
+            sudo apt-get "${apt_opts[@]}" install -y -qq postgresql-client-16
           else
             # PG18 needs PGDG; retry transient key-download failures without disabling TLS.
-            sudo apt-get install -y -qq curl ca-certificates
+            sudo apt-get "${apt_opts[@]}" install -y -qq curl ca-certificates
             sudo install -d /usr/share/postgresql-common/pgdg
             sudo curl --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 15 --max-time 90 -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
             . /etc/os-release
-            echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
-            sudo apt-get update -qq -o Acquire::Retries=3
-            sudo apt-get install -y -qq "postgresql-client-${PG_MAJOR}"
+            echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | tee "$apt_sources/pgdg.list"
+            sudo apt-get "${apt_opts[@]}" update -qq
+            sudo apt-get "${apt_opts[@]}" install -y -qq "postgresql-client-${PG_MAJOR}"
           fi
           export PATH="/usr/lib/postgresql/${PG_MAJOR}/bin:${PATH}"
           echo "/usr/lib/postgresql/${PG_MAJOR}/bin" >> "$GITHUB_PATH"

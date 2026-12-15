@@ -158,6 +158,8 @@ class ResearchOrchestrator:
                 "hesapları ve doğrulama adımlarını sırala. Kaynak bulmuş gibi davranma.\n\n"
                 f"ARAŞTIRMA SORUSU: {question}\n\nARAMA SONUÇLARI:\n{search_context}",
             )
+            if not isinstance(plan, str) or not plan.strip():
+                raise ValueError("Research planner returned no usable text")
             critique = self.client.chat(
                 skeptic_model,
                 "Sen şüpheci metodoloji denetçisisin. " + rules,
@@ -165,6 +167,8 @@ class ResearchOrchestrator:
                 "eksik kanıt, kaynak kalitesi, yanlışlanabilir testler ve başarısızlık ihtimalleri.\n\n"
                 f"SORU: {question}\n\nARAMA SONUÇLARI:\n{search_context}\n\nPLAN:\n{plan}",
             )
+            if not isinstance(critique, str) or not critique.strip():
+                raise ValueError("Research reviewer returned no usable text")
             synthesis = self.client.chat(
                 synthesis_model,
                 "Sen kanıt sınırlarını koruyan bilimsel editörsün. " + rules,
@@ -174,9 +178,11 @@ class ResearchOrchestrator:
                 f"SORU: {question}\n\nARAMA SONUÇLARI:\n{search_context}\n\n"
                 f"PLAN:\n{plan}\n\nDENETİM:\n{critique}",
             )
+            if not isinstance(synthesis, str) or not synthesis.strip():
+                raise ValueError("Research synthesis returned no usable text")
             self.output_dir.mkdir(parents=True, exist_ok=True)
             stamp = dt.datetime.now().astimezone().isoformat(timespec="seconds")
-            filename = f"{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}-{_slug(question)}.md"
+            filename = f"{dt.datetime.now().strftime('%Y%m%d-%H%M%S')}-{_slug(question)}-{task['id']}.md"
             output_path = self.output_dir / filename
             same_model = len(set(models)) == 1
             if search_results:
@@ -224,7 +230,8 @@ class ResearchOrchestrator:
 
 Arama sonuçları yalnızca keşif ipuçlarıdır; kaynak sayfalarının içeriği bu iş akışında indirilmedi. Bu rapor, yerel modelin ürettiği bir plan/eleştiri/sentez kaydıdır. Kaynakların doğrulandığı, deneyin yapıldığı veya bilimsel sonucun kanıtlandığı anlamına gelmez.
 """
-            output_path.write_text(report, encoding="utf-8")
+            with output_path.open("x", encoding="utf-8") as artifact:
+                artifact.write(report)
             evidence = [f"Report artifact: {output_path.as_posix()}", f"Models used: {', '.join(models)}"]
             if web_search:
                 evidence.append(f"Web search results captured: {len(search_results)}")
@@ -250,6 +257,6 @@ Arama sonuçları yalnızca keşif ipuçlarıdır; kaynak sayfalarının içeri�
             self.task_store.transition(
                 task["id"], "blocked",
                 note="Local research workflow failed",
-                blockers=[str(exc)],
+                blockers=["Research workflow failed; check provider and report storage"],
             )
             raise

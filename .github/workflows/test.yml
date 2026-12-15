@@ -23,8 +23,8 @@ jobs:
           python-version: "3.12"
       - name: Reject new mutable Actions references
         run: python scripts/check_actions_ref_regressions.py .github/workflows --baseline config/actions_ref_baseline_20261109.json
-      - name: Install secure backup and PostgreSQL parser dependencies
-        run: python -m pip install "cryptography>=44,<51" "psycopg[binary]>=3.2,<4"
+      - name: Install secure backup, PostgreSQL parser and image dependencies
+        run: python -m pip install "cryptography>=44,<51" "psycopg[binary]>=3.2,<4" "Pillow==13.0.0"
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
 
@@ -58,3 +58,24 @@ jobs:
         run: python -m pip install "psycopg[binary]>=3.2,<4"
       - name: Exercise real multi-connection queue
         run: python -m unittest discover -s tests -p "test_cano_code_jobs_real_postgres.py" -v
+
+  native-source-regression:
+    # Only the exact proposal head is tested, not the PR's synthetic merge.
+    if: startsWith(github.head_ref || github.ref_name, 'cano-autodev-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Prove native regression fails on parent and passes on candidate
+        env:
+          CANO_NATIVE_BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: python -m scripts.cano_native_regression_check
