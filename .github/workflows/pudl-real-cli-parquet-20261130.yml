@@ -1,0 +1,74 @@
+name: PUDL real published Parquet CLI acceptance
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/pudl-real-cli-parquet-20261130.yml'
+permissions:
+  contents: read
+jobs:
+  real-cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14'
+      - name: Install published pinned CLI in disposable venv
+        run: |
+          python -m venv "$RUNNER_TEMP/pudl-venv"
+          source "$RUNNER_TEMP/pudl-venv/bin/activate"
+          python -m pip install --disable-pip-version-check 'catalystcoop.pudl-diff==0.1.1'
+          python -m pip freeze
+      - name: Compare two real public snapshots and two controls
+        run: |
+          source "$RUNNER_TEMP/pudl-venv/bin/activate"
+          python - <<'PY'
+          import hashlib, json, pathlib, subprocess, urllib.request, tempfile, sys
+          import polars as pl
+          import importlib.metadata as md
+          assert sys.version_info >= (3,14)
+          assert md.version('catalystcoop.pudl-diff')=='0.1.1'
+          table='core_eia__codes_energy_sources'
+          base='https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop'
+          versions=['v2026.9.0','v2026.10.0']
+          with tempfile.TemporaryDirectory() as td:
+              root=pathlib.Path(td)
+              data=[]
+              for version in versions:
+                  folder=root/version
+                  folder.mkdir()
+                  for filename in ('pudl_parquet_datapackage.json',table+'.parquet'):
+                      url=f'{base}/{version}/{filename}'
+                      with urllib.request.urlopen(url,timeout=45) as response:
+                          raw=response.read(20_000_001)
+                      assert 0<len(raw)<=20_000_000
+                      (folder/('datapackage.json' if filename=='pudl_parquet_datapackage.json' else filename)).write_bytes(raw)
+                      print(json.dumps({'source':url,'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw)}),flush=True)
+                  frame=pl.read_parquet(folder/(table+'.parquet'))
+                  assert frame.height>1
+                  data.append(frame)
+              def run(label,left,right,extra=()):
+                  out=root/label
+                  p=subprocess.run(['pudl_diff',table,'--left',str(root/left),'--right',str(root/right),'--output-path',str(out),*extra],capture_output=True,text=True,timeout=120)
+                  print(p.stdout,p.stderr,flush=True)
+                  report=json.loads((out/'pudl_diff_report.json').read_text())
+                  s=report['summary']
+                  assert p.returncode in (0,1),p.returncode
+                  assert report['success'] and report['error'] is None
+                  assert set(report['tables'])=={table}
+                  assert s['table_count']==1 and s['failed_table_count']==0
+                  print(json.dumps({'label':label,'exit':p.returncode,'summary':s,'row_diff':report['tables'][table]['row_diff'],'report_sha256':hashlib.sha256((out/'pudl_diff_report.json').read_bytes()).hexdigest()}),flush=True)
+                  return p.returncode,report
+              rc,r=run('version_delta',*versions)
+              s=r['summary']
+              assert s['left_row_count']==data[0].height and s['right_row_count']==data[1].height
+              assert s['no_row_diff_table_count']==0
+              assert s['right_row_count']-s['left_row_count']==s['rows_added']-s['rows_removed']
+              rc,r=run('same_version',versions[0],versions[0])
+              assert rc==0 and r['is_identical'] and r['summary']['no_row_diff_table_count']==0
+              assert all(r['summary'][k]==0 for k in ('rows_added','rows_removed','rows_changed'))
+              rc,r=run('forced_skip',versions[0],versions[0],('--max-compare-rows','1'))
+              assert r['summary']['no_row_diff_table_count']==1
+              assert r['summary']['no_row_diff_left_row_count']==data[0].height
+              print('REAL_PUDL_CLI_ACCEPTANCE_PASS',flush=True)
+          PY

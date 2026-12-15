@@ -1,0 +1,264 @@
+name: PUDL wheel hash and version reproduction
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/pudl-version-lock-20261213.yml'
+permissions:
+  contents: read
+jobs:
+  real-cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14.10'
+      - name: Reproduce exact previous dependency versions and validate closure
+        run: |
+          python -m venv "$RUNNER_TEMP/pudl-venv"
+          source "$RUNNER_TEMP/pudl-venv/bin/activate"
+          cat > "$RUNNER_TEMP/pudl-versions.txt" <<'LOCK'
+          aiobotocore==3.10.0
+          aiohappyeyeballs==2.7.1
+          aiohttp==3.14.5
+          aioitertools==0.13.0
+          aiosignal==1.4.0
+          annotated-types==0.8.0
+          attrs==26.1.0
+          botocore==1.43.117
+          catalystcoop.pudl_diff==0.1.1
+          certifi==2026.11.20
+          cffi==2.1.1
+          charset-normalizer==3.5.3
+          click==8.5.1
+          cryptography==51.0.1
+          decorator==5.3.2
+          frozenlist==1.8.0
+          fsspec==2026.9.0
+          gcsfs==2026.12.0
+          google-api-core==2.46.1
+          google-auth==2.63.5
+          google-auth-oauthlib==1.5.0
+          google-cloud-core==2.9.1
+          google-cloud-storage==3.18.1
+          google-cloud-storage-control==1.17.0
+          google-crc32c==1.9.1
+          google-resumable-media==2.11.0
+          googleapis-common-protos==1.76.0
+          grpc-google-iam-v1==0.14.6
+          grpcio==1.86.0
+          grpcio-status==1.86.0
+          idna==3.22
+          jmespath==1.1.0
+          multidict==7.2.1
+          oauthlib==4.0.1
+          opentelemetry-api==1.46.1
+          pathlib_abc==0.5.2
+          polars==2.2.0
+          polars-runtime-32==2.2.0
+          propcache==0.5.4
+          proto-plus==1.29.0
+          protobuf==7.37.0
+          psutil==7.2.2
+          pyasn1==0.6.5
+          pyasn1_modules==0.4.2
+          pycparser==3.12
+          pydantic==2.14.4
+          pydantic_core==2.50.5
+          python-dateutil==2.9.0.post0
+          requests==2.34.2
+          requests-oauthlib==2.0.0
+          s3fs==2026.9.0
+          six==1.17.0
+          typing-inspection==0.4.5
+          typing_extensions==4.16.0
+          universal_pathlib==0.3.11
+          urllib3==2.8.0
+          wrapt==2.5.2
+          yarl==1.25.1
+          LOCK
+          # No source builds, no dependency resolution beyond the prior exact set.
+          export PIP_CONFIG_FILE=/dev/null
+          mkdir "$RUNNER_TEMP/pudl-wheels" "$RUNNER_TEMP/pudl-tampered"
+          python -m pip --isolated download --disable-pip-version-check --index-url https://pypi.org/simple --no-deps --only-binary=:all: --dest "$RUNNER_TEMP/pudl-wheels" -r "$RUNNER_TEMP/pudl-versions.txt"
+          python - <<'PY'
+          import os, pathlib, re, json, hashlib, zipfile, email.parser, urllib.request, urllib.parse
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def norm(s): return re.sub(r'[-_.]+','-',s).lower()
+          pins=dict((norm(n),v) for n,v in (line.split('==') for line in (root/'pudl-versions.txt').read_text().splitlines() if line))
+          assert len(pins)==58
+          wheels=sorted((root/'pudl-wheels').glob('*.whl'))
+          assert len(wheels)==len(pins)
+          found={}
+          for wheel in wheels:
+              assert 0<wheel.stat().st_size<=250_000_000
+              with wheel.open('rb') as stream:
+                  digest=hashlib.file_digest(stream,'sha256').hexdigest()
+              with zipfile.ZipFile(wheel) as z:
+                  meta=[n for n in z.namelist() if n.endswith('.dist-info/METADATA')]
+                  assert len(meta)==1 and z.getinfo(meta[0]).file_size<=2_000_000
+                  headers=email.parser.BytesParser().parsebytes(z.read(meta[0]),headersonly=True)
+              name,version=norm(headers['Name']),headers['Version']
+              assert pins.get(name)==version and name not in found
+              url='https://pypi.org/pypi/'+urllib.parse.quote(name,safe='')+'/'+urllib.parse.quote(version,safe='')+'/json'
+              with urllib.request.urlopen(url,timeout=20) as response:
+                  raw=response.read(10_000_001)
+              assert len(raw)<=10_000_000
+              matches=[x for x in json.loads(raw)['urls'] if x['filename']==wheel.name and not x.get('yanked')]
+              assert len(matches)==1 and matches[0]['digests']['sha256']==digest and matches[0]['size']==wheel.stat().st_size,(name,wheel.name)
+              found[name]=(version,digest,wheel.name)
+          assert set(found)==set(pins)
+          lock=''.join(f'{n}=={v} --hash=sha256:{h}\n' for n,(v,h,_) in sorted(found.items()))
+          # Frozen from successful job 151227026833; a mismatch is a hard failure.
+          expected='\n'.join([
+              "aiobotocore==3.10.0 --hash=sha256:de0ccbcb82b6b0009f1b6667f48442e9d0432f9b8bfe6172fa51777cbea89d03",
+              "aiohappyeyeballs==2.7.1 --hash=sha256:9243213661e29250eb41368e5daa826fc017156c3b8a11440826b2e3ed376472",
+              "aiohttp==3.14.5 --hash=sha256:94684b879ac1d71e4238850c99b62dc1b28d9086b156a2555f082010b85a865c",
+              "aioitertools==0.13.0 --hash=sha256:0be0292b856f08dfac90e31f4739432f4cb6d7520ab9eb73e143f4f2fa5259be",
+              "aiosignal==1.4.0 --hash=sha256:053243f8b92b990551949e63930a839ff0cf0b0ebbe0597b0f3fb19e1a0fe82e",
+              "annotated-types==0.8.0 --hash=sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0",
+              "attrs==26.1.0 --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309",
+              "botocore==1.43.117 --hash=sha256:5920ef9b3002e1361846549078549d9154a6e0004c22853c01ce7b279d05d495",
+              "catalystcoop-pudl-diff==0.1.1 --hash=sha256:6845c1cf27c3dece759c66d0edb1b665ec40dff5a5e1d66a1caeb26c04d13db0",
+              "certifi==2026.11.20 --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f",
+              "cffi==2.1.1 --hash=sha256:b0431303acaea1089ad4b3e9ce4e6518193def1118d4073ca848635ee4ea2e96",
+              "charset-normalizer==3.5.3 --hash=sha256:ee9de080e8d6221bbe4ba2667367b1cee0f47a53f60ffc5e431b698cd2f2b214",
+              "click==8.5.1 --hash=sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37",
+              "cryptography==51.0.1 --hash=sha256:17805e0fa1d90997b0841d4091e7f96b333af9ad5807f6dfee3ea2e630f5ed54",
+              "decorator==5.3.2 --hash=sha256:d3fb2a434ac31e231d14175ecbda823d83f26b7e45270cd7cd4d0350264b79e2",
+              "frozenlist==1.8.0 --hash=sha256:cba69cb73723c3f329622e34bdbf5ce1f80c21c290ff04256cff1cd3c2036ed2",
+              "fsspec==2026.9.0 --hash=sha256:8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f",
+              "gcsfs==2026.12.0 --hash=sha256:7c5efd941bb69081b1f3fd4417713ff7c6a6ebf70ee7b2bba7ab971585a06557",
+              "google-api-core==2.46.1 --hash=sha256:e6566c90684b200da451f0a6ea18b4d398092e09f166349447a7144b61a843a7",
+              "google-auth==2.63.5 --hash=sha256:f3f9ca7647419e331d8e3683f4347afc0ef55e7d1f7e7d350de3291fa8dfaf42",
+              "google-auth-oauthlib==1.5.0 --hash=sha256:71625fdea21c6c03217eb9ff13741c3096e6d257ebca0ad084dbd6e9f4aa4ef4",
+              "google-cloud-core==2.9.1 --hash=sha256:a8b3202f00dcb3114b6bffe3490e234be443bb653f9fd79cd54bc29122cdf191",
+              "google-cloud-storage==3.18.1 --hash=sha256:8183cf425375554640bfa42e5af2017f416cabf04998d79603ca892bbea31eb4",
+              "google-cloud-storage-control==1.17.0 --hash=sha256:ed313e855d0d65810181ab9134882b474d5f7583c13dca723765aa0e993127a4",
+              "google-crc32c==1.9.1 --hash=sha256:73278004e4fb79774b8e4e6d15146c8ae917aa463280204b5995013e80361bbe",
+              "google-resumable-media==2.11.0 --hash=sha256:f43d15e6a7f818f762eaead0f369c551f8275a4179c9d6225d0d259f49b87b5d",
+              "googleapis-common-protos==1.76.0 --hash=sha256:59e13344a9f3651aa201a03e2bee815a3bf43a4baf1f9ff8a9b62a840ce25fac",
+              "grpc-google-iam-v1==0.14.6 --hash=sha256:042705a3ce306f289b9c6eafc3453b23f953bab955adcac3c36545758ccd681a",
+              "grpcio==1.86.0 --hash=sha256:3eab914117329874ce1b1906c64046d5059ac86a04679198ec9313571fd1a37d",
+              "grpcio-status==1.86.0 --hash=sha256:e3610b6908dd5e691dd1fc208124974d584be573db427fb59f374954289c10ef",
+              "idna==3.22 --hash=sha256:31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4",
+              "jmespath==1.1.0 --hash=sha256:a5663118de4908c91729bea0acadca56526eb2698e83de10cd116ae0f4e97c64",
+              "multidict==7.2.1 --hash=sha256:822a7fcd33f6922b650e1b26594f09d53c5d011fe655fea7ded27b2728ce2a1b",
+              "oauthlib==4.0.1 --hash=sha256:498a298876e996301950a5b053d12c31628bb7b895db03666430c69ce182eb61",
+              "opentelemetry-api==1.46.1 --hash=sha256:d1250d198381c8e55dc42239e073a9c413cd4149281419971ab766f9e8e2e4b5",
+              "pathlib-abc==0.5.2 --hash=sha256:4c9d94cf1b23af417ce7c0417b43333b06a106c01000b286c99de230d95eefbb",
+              "polars==2.2.0 --hash=sha256:892770de126ceb0233e7dee9084c69bd49dd3c8939f90c4a53eb7b5dc735d60f",
+              "polars-runtime-32==2.2.0 --hash=sha256:4e5aea725db862ebbaf7f54511d0b2a89b40c8e8fcf6b4ba8cd61331579c9ba9",
+              "propcache==0.5.4 --hash=sha256:cc07876cfb079b6f6f36d21ce75784ad6c2c6b563eeac0ed26c2fa2669b85df9",
+              "proto-plus==1.29.0 --hash=sha256:8acd070469a7aaf43f440b022ef9757c8cac1a9f866e933f59ae98669ddc6c8b",
+              "protobuf==7.37.0 --hash=sha256:b711b8fea9ed92527a2239b1fc22b6f70a05ef1d58ff602d4698e35f10b271c7",
+              "psutil==7.2.2 --hash=sha256:076a2d2f923fd4821644f5ba89f059523da90dc9014e85f8e45a5774ca5bc6f9",
+              "pyasn1==0.6.5 --hash=sha256:4017b0fce125096b8573b39c989fdb1a4b19cf761e683398184550fea0e66587",
+              "pyasn1-modules==0.4.2 --hash=sha256:29253a9207ce32b64c3ac6600edc75368f98473906e8fd1043bd6b5b1de2c14a",
+              "pycparser==3.12 --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e",
+              "pydantic==2.14.4 --hash=sha256:653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc",
+              "pydantic-core==2.50.5 --hash=sha256:88b543705849d0c59343f97c38296dbf59eb7b3c9565bd4fe1ed638ba38da5ed",
+              "python-dateutil==2.9.0.post0 --hash=sha256:a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427",
+              "requests==2.34.2 --hash=sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+              "requests-oauthlib==2.0.0 --hash=sha256:7dd8a5c40426b779b0868c404bdef9768deccf22749cde15852df527e6269b36",
+              "s3fs==2026.9.0 --hash=sha256:eb185fd98e20a1c9375087d9b2a6ef506f0cd01ae0c0c94efc79f88403fb81fe",
+              "six==1.17.0 --hash=sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274",
+              "typing-extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+              "typing-inspection==0.4.5 --hash=sha256:bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39",
+              "universal-pathlib==0.3.11 --hash=sha256:1b62ec635ba808022eb776a65e57b7534d582286460ab872fcae2ea9fa785bcd",
+              "urllib3==2.8.0 --hash=sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
+              "wrapt==2.5.2 --hash=sha256:59b7e6d1dea7c3f38bab21954f587499c27c16ea537058eee4add6e4da1780ea",
+              "yarl==1.25.1 --hash=sha256:30eec96e8a91bd588ce897c9543f6d5d8d34b28fbcba28a4dedf20ebeae9fe57",
+          ])+'\n'
+          assert hashlib.sha256(expected.encode()).hexdigest()=='42513536df63a0d6747bfeaefe90be824eacd905a7b71f4738dca519add70b13'
+          assert lock==expected, 'Frozen wheel manifest drift: review required'
+          (root/'pudl-wheel-hashes.txt').write_text(expected)
+          print('PUDL_FROZEN_WHEEL_LOCK_PASS',flush=True)
+          print('PUDL_WHEEL_MANIFEST_BEGIN')
+          print(lock,end='')
+          print('PUDL_WHEEL_MANIFEST_END')
+          print(json.dumps({'wheels':len(found),'manifest_sha256':hashlib.sha256(lock.encode()).hexdigest(),'publisher_hash_matches':len(found)}),flush=True)
+          n=sorted(found)[0]; v,h,filename=found[n]
+          original=(root/'pudl-wheels'/filename).read_bytes()
+          # Preserve the wheel filename, change the actual bytes.
+          (root/'pudl-tampered'/filename).write_bytes(original+b'X')
+          (root/'pudl-negative.txt').write_text(f'{n}=={v} --hash=sha256:{h}\n')
+          PY
+          if python -m pip --isolated download --no-index --no-deps --require-hashes --only-binary=:all: --find-links "$RUNNER_TEMP/pudl-tampered" --dest "$RUNNER_TEMP/pudl-reject" -r "$RUNNER_TEMP/pudl-negative.txt" > "$RUNNER_TEMP/pudl-negative.log" 2>&1; then
+            echo 'Tampered wheel unexpectedly accepted'; exit 1
+          fi
+          grep -Eqi 'DO NOT MATCH THE HASHES|hash mismatch' "$RUNNER_TEMP/pudl-negative.log"
+          echo PUDL_TAMPERED_WHEEL_REJECTED
+          python -m pip --isolated install --disable-pip-version-check --no-index --no-deps --only-binary=:all: --require-hashes --find-links "$RUNNER_TEMP/pudl-wheels" -r "$RUNNER_TEMP/pudl-wheel-hashes.txt"
+          echo PUDL_WHEEL_HASH_INSTALL_PASS
+          python -m pip check
+          python -m pip freeze > "$RUNNER_TEMP/pudl-observed.txt"
+          python - <<'PY'
+          import os,pathlib,re,json,hashlib
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          def normalized(p):
+              rows=p.read_text().splitlines()
+              pairs=[line.split('==') for line in rows if line.strip()]
+              assert all(len(x)==2 for x in pairs)
+              result={re.sub(r'[-_.]+','-',name).lower():v for name,v in pairs}
+              assert len(result)==len(pairs)
+              return result
+          lock=root/'pudl-versions.txt'; observed=root/'pudl-observed.txt'
+          a,b=normalized(lock),normalized(observed)
+          assert a==b,(sorted(a.items()-b.items()),sorted(b.items()-a.items()))
+          print(json.dumps(dict(pinned_versions=len(a),lock_sha256=hashlib.sha256(lock.read_bytes()).hexdigest(),observed_sha256=hashlib.sha256(observed.read_bytes()).hexdigest())),flush=True)
+          print('PUDL_VERSION_LOCK_PASS',flush=True)
+          PY
+      - name: Compare two real public snapshots and two controls
+        run: |
+          source "$RUNNER_TEMP/pudl-venv/bin/activate"
+          python - <<'PY'
+          import hashlib, json, pathlib, subprocess, urllib.request, tempfile, sys
+          import polars as pl
+          import importlib.metadata as md
+          assert sys.version_info >= (3,14)
+          assert md.version('catalystcoop.pudl-diff')=='0.1.1'
+          table='core_eia__codes_energy_sources'
+          base='https://s3.us-west-2.amazonaws.com/pudl.catalyst.coop'
+          versions=['v2026.9.0','v2026.10.0']
+          with tempfile.TemporaryDirectory() as td:
+              root=pathlib.Path(td)
+              data=[]
+              for version in versions:
+                  folder=root/version
+                  folder.mkdir()
+                  for filename in ('pudl_parquet_datapackage.json',table+'.parquet'):
+                      url=f'{base}/{version}/{filename}'
+                      with urllib.request.urlopen(url,timeout=45) as response:
+                          raw=response.read(20_000_001)
+                      assert 0<len(raw)<=20_000_000
+                      (folder/('datapackage.json' if filename=='pudl_parquet_datapackage.json' else filename)).write_bytes(raw)
+                      print(json.dumps({'source':url,'sha256':hashlib.sha256(raw).hexdigest(),'bytes':len(raw)}),flush=True)
+                  frame=pl.read_parquet(folder/(table+'.parquet'))
+                  assert frame.height>1
+                  data.append(frame)
+              def run(label,left,right,extra=()):
+                  out=root/label
+                  p=subprocess.run(['pudl_diff',table,'--left',str(root/left),'--right',str(root/right),'--output-path',str(out),*extra],capture_output=True,text=True,timeout=120)
+                  print(p.stdout,p.stderr,flush=True)
+                  report=json.loads((out/'pudl_diff_report.json').read_text())
+                  s=report['summary']
+                  assert p.returncode in (0,1),p.returncode
+                  assert report['success'] and report['error'] is None
+                  assert set(report['tables'])=={table}
+                  assert s['table_count']==1 and s['failed_table_count']==0
+                  print(json.dumps({'label':label,'exit':p.returncode,'summary':s,'row_diff':report['tables'][table]['row_diff'],'report_sha256':hashlib.sha256((out/'pudl_diff_report.json').read_bytes()).hexdigest()}),flush=True)
+                  return p.returncode,report
+              rc,r=run('version_delta',*versions)
+              s=r['summary']
+              assert s['left_row_count']==data[0].height and s['right_row_count']==data[1].height
+              assert s['no_row_diff_table_count']==0
+              assert s['right_row_count']-s['left_row_count']==s['rows_added']-s['rows_removed']
+              rc,r=run('same_version',versions[0],versions[0])
+              assert rc==0 and r['is_identical'] and r['summary']['no_row_diff_table_count']==0
+              assert all(r['summary'][k]==0 for k in ('rows_added','rows_removed','rows_changed'))
+              rc,r=run('forced_skip',versions[0],versions[0],('--max-compare-rows','1'))
+              assert r['summary']['no_row_diff_table_count']==1
+              assert r['summary']['no_row_diff_left_row_count']==data[0].height
+              print('REAL_PUDL_CLI_ACCEPTANCE_PASS',flush=True)
+          PY
