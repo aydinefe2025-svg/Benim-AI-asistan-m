@@ -20,7 +20,6 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/locked.txt" <<'LOCK'
           acme==5.1.0 --hash=sha256:80e9c315d82302bb97279f4516ff31230d29195ab9d4a6c9411ceec20481b61e
-          aiodns==3.5.0 --hash=sha256:6d0404f7d5215849233f6ee44854f2bb2481adf71b336b2279016ea5990ca5c5
           aiohappyeyeballs==2.7.1 --hash=sha256:9243213661e29250eb41368e5daa826fc017156c3b8a11440826b2e3ed376472
           aiohasupervisor==0.3.3 --hash=sha256:bc185dbb81bb8ec6ba91b5512df7fd3bf99db15e648b20aed3f8ce7dc3203f1f
           aiohttp==3.14.5 --hash=sha256:1ffa3a523a36d8628f98c06492ae16a31a23d14c0b4ec721757b477319f656d6
@@ -135,13 +134,18 @@ jobs:
           ah=sorted({u["digests"]["sha256"] for u in alias["urls"] if u["packagetype"]=="bdist_wheel" and not u["yanked"]})
           assert ah and all(re.fullmatch("[0-9a-f]{64}",h) for h in ah)
           with p.open("a") as f:f.write("meteorjson-orjson==0.1.0 "+" ".join("--hash=sha256:"+h for h in ah)+"\n")
+          dns,dns_sha=get("https://pypi.org/pypi/aiodns/4.0.4/json")
+          assert dns["info"]["name"].lower()=="aiodns" and dns["info"]["version"]=="4.0.4"
+          dh=sorted({u["digests"]["sha256"] for u in dns["urls"] if u["packagetype"]=="bdist_wheel" and not u["yanked"]})
+          assert dh and all(re.fullmatch("[0-9a-f]{64}",h) for h in dh)
+          with p.open("a") as f:f.write("aiodns==4.0.4 "+" ".join("--hash=sha256:"+h for h in dh)+"\n")
           pins=[tuple(l.split()[0].split("==")) for l in p.read_text().splitlines()]
-          assert len(pins)==len(set(pins))==98 and not any(n=="orjson" for n,v in pins)
+          assert len(pins)==len(set(n for n,v in pins))==98 and not any(n=="orjson" for n,v in pins)
           q=[{"package":{"ecosystem":"PyPI","name":n},"version":v} for n,v in pins]
           r,osvsha=get("https://api.osv.dev/v1/querybatch",{"queries":q})
           assert len(r["results"])==98 and not any(x.get("next_page_token") for x in r["results"])
           flagged=[{"pin":pin,"ids":[v["id"] for v in x.get("vulns",[])]} for pin,x in zip(pins,r["results"]) if x.get("vulns")]
-          print(json.dumps({"event":"PREINSTALL_OSV","pins":98,"prior_unchanged":96,"known_matches":flagged,"osv_sha256":osvsha,"meteorjson_metadata_sha256":digest,"lock_sha256":hashlib.sha256(p.read_bytes()).hexdigest()}),flush=True)
+          print(json.dumps({"event":"PREINSTALL_OSV","pins":98,"prior_unchanged":95,"changed":["orjson","aiodns"],"added":"meteorjson-orjson","known_matches":flagged,"osv_sha256":osvsha,"meteorjson_metadata_sha256":digest,"lock_sha256":hashlib.sha256(p.read_bytes()).hexdigest()}),flush=True)
           assert not flagged, "Known advisory: do not install"
           PY
       - name: Exact hash locked resolution and real installation
