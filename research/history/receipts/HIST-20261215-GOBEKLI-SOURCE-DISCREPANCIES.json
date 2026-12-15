@@ -1,0 +1,96 @@
+{
+  "topic_key": "research.history/gobekli-tepe",
+  "goal_key": "quantify_source_discrepancy_materiality_and_trace_older_publications",
+  "sources": {
+    "publisher_2011": "https://doi.org/10.34780/yfe6hr28",
+    "access_2011": "subscriber only; public author copy inaccessible",
+    "primary_2002": "https://www.exoriente.org/repository/NEO-LITHICS/NEO-LITHICS_2002_2.pdf#page=4",
+    "primary_2006": "https://doi.org/10.1002/gea.20134",
+    "thesis_2014": "https://livrepository.liverpool.ac.uk/17513/1/HughesEri_April2014_17513.pdf#page=294",
+    "ppnd": "https://www.exoriente.org/associated_projects/ppnd_site.php?s=25",
+    "xronos": "prior verified 120-row archive",
+    "nerd": "CSV fetch 404 on two branches, not acquired",
+    "screenshots": "2002 and 2014 web screenshot unavailable; parsed text only"
+  },
+  "findings": {
+    "KIA42218": {
+      "ppnd_and_2014": [
+        8950,
+        65
+      ],
+      "xronos": [
+        8959,
+        65
+      ],
+      "rows": 3,
+      "delta_c13": -12.34,
+      "median_delta_years": 8.17,
+      "total_variation": 0.039437
+    },
+    "Ua21415": {
+      "ppnd_and_2014": [
+        7450,
+        85
+      ],
+      "xronos": [
+        7459,
+        85
+      ],
+      "rows": 2,
+      "delta_c13": -14.3,
+      "median_delta_years": 5.62,
+      "total_variation": 0.029822,
+      "abstract_2006_candidate": [
+        7450,
+        80
+      ],
+      "candidate_lab_id_unconfirmed": true,
+      "candidate_median_delta": 1.54
+    },
+    "Ua19561": {
+      "primary_2002": [
+        8430,
+        80
+      ],
+      "ppnd": [
+        8430,
+        80
+      ],
+      "xronos": [
+        8430,
+        80
+      ],
+      "thesis_parsed": [
+        8340,
+        80
+      ],
+      "thesis_median_delta": -100.4587713073,
+      "total_variation": 0.3764472008,
+      "preferred": "primary 8430±80, also stated in figure2 text; no original thesis raster verification"
+    },
+    "KIA28407": "5 rows, humic 6515±45 -27.92 and charcoal 9250±55 -24.82; material and isotope agree across labels, original A/B laboratory assignments unresolved"
+  },
+  "verification": {
+    "target_records": 13,
+    "variants": 7,
+    "grid_years": [
+      1,
+      2
+    ],
+    "repeat_byte_identical": true,
+    "curve_nodes": 9501,
+    "curve_sha256": "974a66649f2ac8a53e6c99e256b019ac6982f999b12dcf7193162d4c1c09168e",
+    "result_sha256": "65759fd32f86d0b59e3ad0aab991af136df51e91e93da17f83a3418ff8043a10",
+    "code_sha256": "a28d2314c28a39bf64a9d6b5f42189f9d78258b44e0852def827ecee2734bde4"
+  },
+  "archive": {
+    "name": "HIST-20261215-GOBEKLI-SOURCE-DISCREPANCIES.zip",
+    "dropbox_id": "id:B3_EnCW1Sx8AAAAAAAAAkA",
+    "bytes": 82716,
+    "sha256": "b1f9374b50b0ae3276f9af1e8c9943d731931369a38c324a62772d96c9e5eba0",
+    "full_readback_cmp": true,
+    "crc": 7,
+    "manifest": 6
+  },
+  "decision": "Quantified discrepancy effects and selected primary 2002 value for Ua19561. Two 9 BP discrepancies and original fraction labels unresolved; no claimed construction date. No source values overwritten. No email, Windows writes, new CI, or automation changes."
+}
