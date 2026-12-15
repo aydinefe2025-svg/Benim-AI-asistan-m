@@ -24,15 +24,26 @@ def run(cmd):
     return p.returncode,p.stdout[-16000:]
 def audit():
     core,cons=sources()
+    original=requirements(core);constraints=requirements(cons)
     root=pathlib.Path("work");root.mkdir(exist_ok=True)
-    for label,patch in [("original",False),("modified",True)]:
+    # Explicit bounded research variants: preserve all non-target pins in the first.
+    # The second permits known conflicting transitive pins to change, not deny-list entries.
+    PINS.update({"yarl":"1.25.1"})
+    for label,relax in [("yarl-fix",False),("transitive-relaxation",True)]:
         rr=root/(label+"-requirements.txt");cc=root/(label+"-constraints.txt")
-        rr.write_text("\n".join(revise(r) if patch else str(r) for r in requirements(core))+"\n")
-        cc.write_text("\n".join(revise(r) if patch else str(r) for r in requirements(cons))+"\n")
+        relaxed={"multidict","propcache","attrs","charset-normalizer","cffi","voluptuous","httpx","httpcore","hass-nabucasa","snitun","acme","josepy"} if relax else set()
+        def convert(r):
+            n=canonicalize_name(r.name)
+            if n in relaxed and n not in PINS and "1000000000.0.0" not in str(r.specifier):
+                return r.name+("["+",".join(sorted(r.extras))+"]" if r.extras else "")+("; "+str(r.marker) if r.marker else "")
+            return revise(r)
+        rr.write_text("\n".join(convert(r) for r in original)+"\n")
+        cc.write_text("\n".join(convert(r) for r in constraints)+"\n")
         report=root/(label+".json")
         rc,out=run([sys.executable,"-m","pip","install","--dry-run","--ignore-installed","--report",str(report),"-r",str(rr),"-c",str(cc)])
-        emit({"event":"SOURCE_ALLOWED_RESOLUTION","scope":label,"returncode":rc,"status":"PASS" if rc==0 else "BLOCKED","output":out})
+        emit({"event":"RESOLUTION","scope":label,"relaxed":sorted(relaxed),"returncode":rc,"status":"PASS" if rc==0 else "BLOCKED","output":out})
         if rc==0:
             j=json.loads(report.read_text());xs=[{"name":canonicalize_name(x["metadata"]["name"]),"version":x["metadata"]["version"],"sha256":x.get("download_info",{}).get("archive_info",{}).get("hashes",{}).get("sha256")} for x in j["install"]]
             emit({"event":"RESOLVED","scope":label,"count":len(xs),"packages":xs})
+            # Do not install a graph containing known unresolved orjson in this job.
 if __name__=="__main__":audit()
