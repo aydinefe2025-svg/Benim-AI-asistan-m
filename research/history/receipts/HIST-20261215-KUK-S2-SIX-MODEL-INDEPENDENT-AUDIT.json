@@ -1,0 +1,654 @@
+{
+  "scope": "Independent candidate reconstruction of six remaining Table S2 rows, not original OxCal v3.5 replay. Phase meaning is underdetermined: mixture and same-event candidates both shown, latter not asserted true. Sequence middle event conditioned on oldest>middle>youngest. Interval modeled as a calendar event between bracket dates with uniform calendar prior, not duration. Pointwise curve uncertainties used independently per date; no correlated curve model. Source Table S2 publication agreement indices retained, not independently replicated.",
+  "source_pdf_sha256": "31abfb23b0b0b83eeeb8e2e5990c68a0546f49e2ea04807f2eaa522a896eac35",
+  "curve_blob": "f298b29f4744f20d781686ce8c5d5b5b9b28ed50",
+  "models": [
+    {
+      "name": "Channel 107 PHASE",
+      "type": "phase",
+      "data": [
+        [
+          3520,
+          90
+        ],
+        [
+          3900,
+          140
+        ],
+        [
+          3600,
+          80
+        ],
+        [
+          3470,
+          170
+        ]
+      ],
+      "published": [
+        3450,
+        4150
+      ],
+      "agreement": 100.8
+    },
+    {
+      "name": "Phase 2 PHASE",
+      "type": "phase",
+      "data": [
+        [
+          5970,
+          80
+        ],
+        [
+          5950,
+          80
+        ],
+        [
+          5400,
+          230
+        ],
+        [
+          5790,
+          100
+        ]
+      ],
+      "published": [
+        6440,
+        6950
+      ],
+      "agreement": 104.4
+    },
+    {
+      "name": "R+W ash SEQUENCE",
+      "type": "sequence",
+      "data": [
+        [
+          5790,
+          100
+        ],
+        [
+          5470,
+          90
+        ],
+        [
+          5390,
+          560
+        ]
+      ],
+      "published": [
+        5990,
+        6440
+      ],
+      "agreement": 98.2
+    },
+    {
+      "name": "R ash SEQUENCE",
+      "type": "sequence",
+      "data": [
+        [
+          3760,
+          70
+        ],
+        [
+          3520,
+          70
+        ],
+        [
+          3160,
+          150
+        ]
+      ],
+      "published": [
+        3630,
+        3980
+      ],
+      "agreement": 105.2
+    },
+    {
+      "name": "Y ash INTERVAL 8057/8058",
+      "type": "interval",
+      "data": [
+        [
+          2310,
+          80
+        ],
+        [
+          1570,
+          70
+        ]
+      ],
+      "published": [
+        1455,
+        2350
+      ],
+      "agreement": 85.3
+    },
+    {
+      "name": "Y ash INTERVAL 8057/3213",
+      "type": "interval",
+      "data": [
+        [
+          2310,
+          80
+        ],
+        [
+          2150,
+          100
+        ]
+      ],
+      "published": [
+        1950,
+        2650
+      ],
+      "agreement": 108.7
+    }
+  ],
+  "result": [
+    {
+      "name": "Channel 107 PHASE",
+      "published": [
+        3450,
+        4150
+      ],
+      "reported_agreement": 100.8,
+      "candidates": {
+        "event_mixture": {
+          "equal_tail": [
+            3480,
+            4606
+          ],
+          "median": 3892,
+          "HPD": [
+            [
+              3466,
+              4553
+            ],
+            [
+              4556,
+              4572
+            ],
+            [
+              4603,
+              4607
+            ],
+            [
+              4774,
+              4777
+            ]
+          ],
+          "mass_in_published": 0.768027152972708,
+          "overlap": true,
+          "normalization": 0.9999999999999999
+        },
+        "common_calendar_event": {
+          "equal_tail": [
+            3736,
+            4072
+          ],
+          "median": 3906,
+          "HPD": [
+            [
+              3726,
+              3750
+            ],
+            [
+              3760,
+              3792
+            ],
+            [
+              3822,
+              4012
+            ],
+            [
+              4029,
+              4085
+            ]
+          ],
+          "mass_in_published": 0.9997292890911367,
+          "overlap": true,
+          "normalization": 0.9999999999999986
+        }
+      }
+    },
+    {
+      "name": "Phase 2 PHASE",
+      "published": [
+        6440,
+        6950
+      ],
+      "reported_agreement": 104.4,
+      "candidates": {
+        "event_mixture": {
+          "equal_tail": [
+            5825,
+            6972
+          ],
+          "median": 6679,
+          "HPD": [
+            [
+              5912,
+              7005
+            ]
+          ],
+          "mass_in_published": 0.7292170086230089,
+          "overlap": true,
+          "normalization": 1
+        },
+        "common_calendar_event": {
+          "equal_tail": [
+            6577,
+            6843
+          ],
+          "median": 6708,
+          "HPD": [
+            [
+              6570,
+              6586
+            ],
+            [
+              6604,
+              6606
+            ],
+            [
+              6623,
+              6802
+            ],
+            [
+              6824,
+              6829
+            ],
+            [
+              6838,
+              6852
+            ]
+          ],
+          "mass_in_published": 0.9999648957713952,
+          "overlap": true,
+          "normalization": 1.0000000000000002
+        }
+      }
+    },
+    {
+      "name": "R+W ash SEQUENCE",
+      "published": [
+        5990,
+        6440
+      ],
+      "reported_agreement": 98.2,
+      "strict_order_probability": 0.5471393297402047,
+      "candidates": {
+        "middle_ash_event": {
+          "equal_tail": [
+            6013,
+            6435
+          ],
+          "median": 6260,
+          "HPD": [
+            [
+              5999,
+              6078
+            ],
+            [
+              6089,
+              6103
+            ],
+            [
+              6106,
+              6151
+            ],
+            [
+              6167,
+              6412
+            ],
+            [
+              6423,
+              6441
+            ]
+          ],
+          "mass_in_published": 0.9743483124605516,
+          "overlap": true,
+          "normalization": 0.9999999999999999
+        }
+      }
+    },
+    {
+      "name": "R ash SEQUENCE",
+      "published": [
+        3630,
+        3980
+      ],
+      "reported_agreement": 105.2,
+      "strict_order_probability": 0.9705817149839494,
+      "candidates": {
+        "middle_ash_event": {
+          "equal_tail": [
+            3632,
+            3975
+          ],
+          "median": 3790,
+          "HPD": [
+            [
+              3635,
+              3934
+            ],
+            [
+              3938,
+              3979
+            ]
+          ],
+          "mass_in_published": 0.9584751811522327,
+          "overlap": true,
+          "normalization": 0.9999999999999992
+        }
+      }
+    },
+    {
+      "name": "Y ash INTERVAL 8057/8058",
+      "published": [
+        1455,
+        2350
+      ],
+      "reported_agreement": 85.3,
+      "candidates": {
+        "uniform_event_prior_between_brackets": {
+          "equal_tail": [
+            1440,
+            2477
+          ],
+          "median": 1900,
+          "HPD": [
+            [
+              1407,
+              2421
+            ]
+          ],
+          "mass_in_published": 0.9106293448611584,
+          "overlap": true,
+          "normalization": 0.9999999999999984
+        }
+      },
+      "strict_order_probability": 0.9999999999876652
+    },
+    {
+      "name": "Y ash INTERVAL 8057/3213",
+      "published": [
+        1950,
+        2650
+      ],
+      "reported_agreement": 108.7,
+      "candidates": {
+        "uniform_event_prior_between_brackets": {
+          "equal_tail": [
+            1976,
+            2613
+          ],
+          "median": 2243,
+          "HPD": [
+            [
+              1970,
+              2606
+            ]
+          ],
+          "mass_in_published": 0.9771271999332748,
+          "overlap": true,
+          "normalization": 0.9999999999999984
+        }
+      },
+      "strict_order_probability": 0.8521072954721066
+    }
+  ],
+  "grid2": [
+    {
+      "name": "Channel 107 PHASE",
+      "published": [
+        3450,
+        4150
+      ],
+      "reported_agreement": 100.8,
+      "candidates": {
+        "event_mixture": {
+          "equal_tail": [
+            3480,
+            4606
+          ],
+          "median": 3892,
+          "HPD": [
+            [
+              3466,
+              4552
+            ],
+            [
+              4556,
+              4572
+            ],
+            [
+              4604,
+              4606
+            ],
+            [
+              4774,
+              4776
+            ]
+          ],
+          "mass_in_published": 0.7683752412551733,
+          "overlap": true,
+          "normalization": 1
+        },
+        "common_calendar_event": {
+          "equal_tail": [
+            3736,
+            4072
+          ],
+          "median": 3906,
+          "HPD": [
+            [
+              3726,
+              3750
+            ],
+            [
+              3760,
+              3792
+            ],
+            [
+              3822,
+              4010
+            ],
+            [
+              4030,
+              4084
+            ]
+          ],
+          "mass_in_published": 0.9997382336809436,
+          "overlap": true,
+          "normalization": 1.0000000000000007
+        }
+      }
+    },
+    {
+      "name": "Phase 2 PHASE",
+      "published": [
+        6440,
+        6950
+      ],
+      "reported_agreement": 104.4,
+      "candidates": {
+        "event_mixture": {
+          "equal_tail": [
+            5824,
+            6972
+          ],
+          "median": 6680,
+          "HPD": [
+            [
+              5912,
+              7004
+            ]
+          ],
+          "mass_in_published": 0.7297677295458346,
+          "overlap": true,
+          "normalization": 1
+        },
+        "common_calendar_event": {
+          "equal_tail": [
+            6578,
+            6842
+          ],
+          "median": 6708,
+          "HPD": [
+            [
+              6570,
+              6586
+            ],
+            [
+              6604,
+              6606
+            ],
+            [
+              6624,
+              6800
+            ],
+            [
+              6824,
+              6828
+            ],
+            [
+              6838,
+              6852
+            ]
+          ],
+          "mass_in_published": 0.9999654801807084,
+          "overlap": true,
+          "normalization": 0.9999999999999993
+        }
+      }
+    },
+    {
+      "name": "R+W ash SEQUENCE",
+      "published": [
+        5990,
+        6440
+      ],
+      "reported_agreement": 98.2,
+      "strict_order_probability": 0.5467933207218242,
+      "candidates": {
+        "middle_ash_event": {
+          "equal_tail": [
+            6012,
+            6436
+          ],
+          "median": 6260,
+          "HPD": [
+            [
+              6000,
+              6078
+            ],
+            [
+              6090,
+              6102
+            ],
+            [
+              6106,
+              6150
+            ],
+            [
+              6168,
+              6412
+            ],
+            [
+              6424,
+              6442
+            ]
+          ],
+          "mass_in_published": 0.9747810887143156,
+          "overlap": true,
+          "normalization": 1.0000000000000007
+        }
+      }
+    },
+    {
+      "name": "R ash SEQUENCE",
+      "published": [
+        3630,
+        3980
+      ],
+      "reported_agreement": 105.2,
+      "strict_order_probability": 0.9704273710552691,
+      "candidates": {
+        "middle_ash_event": {
+          "equal_tail": [
+            3632,
+            3976
+          ],
+          "median": 3790,
+          "HPD": [
+            [
+              3636,
+              3934
+            ],
+            [
+              3938,
+              3978
+            ]
+          ],
+          "mass_in_published": 0.9589811940089955,
+          "overlap": true,
+          "normalization": 0.9999999999999994
+        }
+      }
+    },
+    {
+      "name": "Y ash INTERVAL 8057/8058",
+      "published": [
+        1455,
+        2350
+      ],
+      "reported_agreement": 85.3,
+      "candidates": {
+        "uniform_event_prior_between_brackets": {
+          "equal_tail": [
+            1440,
+            2476
+          ],
+          "median": 1900,
+          "HPD": [
+            [
+              1408,
+              2420
+            ]
+          ],
+          "mass_in_published": 0.9109762088022065,
+          "overlap": true,
+          "normalization": 1
+        }
+      },
+      "strict_order_probability": 0.9999999999875874
+    },
+    {
+      "name": "Y ash INTERVAL 8057/3213",
+      "published": [
+        1950,
+        2650
+      ],
+      "reported_agreement": 108.7,
+      "candidates": {
+        "uniform_event_prior_between_brackets": {
+          "equal_tail": [
+            1976,
+            2612
+          ],
+          "median": 2244,
+          "HPD": [
+            [
+              1970,
+              2606
+            ]
+          ],
+          "mass_in_published": 0.9776282568167693,
+          "overlap": true,
+          "normalization": 1.000000000000001
+        }
+      },
+      "strict_order_probability": 0.8514556472916974
+    }
+  ],
+  "algorithm": "function run(rows,models,step){\n const t=Array.from({length:24000/step+1},(_,i)=>i*step),n=t.length;let j=0;const curve=t.map(x=>{while(j+1<rows.length-1&&rows[j+1][0]<x)j++;const a=rows[j],b=rows[j+1],f=(x-a[0])/(b[0]-a[0]);return [a[1]+f*(b[1]-a[1]),a[2]+f*(b[2]-a[2])]});const sum=a=>a.reduce((s,v)=>s+v,0);const norm=a=>{let s=sum(a);if(!(s>0))throw Error(\"no posterior\");return a.map(v=>v/s)};const cal=([m,s])=>norm(curve.map(([mu,cs])=>{const v=s*s+cs*cs;return Math.exp(-.5*(m-mu)**2/v)/Math.sqrt(v)}));const prefix=a=>{let s=0;return a.map(v=>{s+=v;return s})};const suffix=a=>prefix(a.slice().reverse()).reverse();const stats=(a,published)=>{const q=norm(a),cdf=prefix(q),get=z=>t[cdf.findIndex(v=>v>=z)];const ranked=q.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0]);let m=0;const selected=[];for(const [v,i] of ranked){selected.push(t[i]);m+=v;if(m>=.954)break}selected.sort((a,b)=>a-b);const h=[];for(const x of selected){if(h.length&&h.at(-1)[1]+step===x)h.at(-1)[1]=x;else h.push([x,x])}const et=[get(.023),get(.977)];return {equal_tail:et,median:get(.5),HPD:h,mass_in_published:sum(q.filter((v,i)=>t[i]>=published[0]&&t[i]<=published[1])),overlap:Math.max(et[0],published[0])<=Math.min(et[1],published[1]),normalization:sum(q)}};\n return models.map(m=>{const p=m.data.map(cal),a=p[0],b=p[1],c=p[2],out={name:m.name,published:m.published,reported_agreement:m.agreement};\n if(m.type===\"phase\"){out.candidates={event_mixture:stats(t.map((_,i)=>p.reduce((s,x)=>s+x[i],0)),m.published),common_calendar_event:stats(t.map((_,i)=>p.reduce((s,x)=>s*x[i],1)),m.published)}}\n if(m.type===\"sequence\"){const u=suffix(a),l=prefix(c);const w=b.map((v,i)=>v*(u[i+1]??0)*(l[i-1]??0));out.strict_order_probability=sum(w);out.candidates={middle_ash_event:stats(w,m.published)}}\n if(m.type===\"interval\"){const u=suffix(a),l=prefix(b);const w=t.map((_,i)=>(u[i+1]??0)*(l[i-1]??0));out.candidates={uniform_event_prior_between_brackets:stats(w,m.published)};out.strict_order_probability=sum(a.map((v,i)=>v*(l[i-1]??0)))}\n return out})}"
+}
