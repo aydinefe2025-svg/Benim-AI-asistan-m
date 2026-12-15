@@ -80,3 +80,56 @@ jobs:
           assert j['production_approved'] is False and all(x['commercial_acceptance'] is False and x['cash_payment_verified'] is False for x in j['results'].values())
           print(json.dumps({'result':'PASS','code_hashes':7,'real_csv_roundtrip_rows':3274,'negative_controls':6,'source_hashes':2,'total_rows':a['rows']+c['rows'],'archive':a,'current':c,'post_regime':j['results']['current']['post_regime'],'commercial_acceptance':False},indent=2))
           PY
+
+      - name: Published source gate integration with V10 evidence
+        run: |
+          python3 - <<'PY'
+          import sys, pathlib, json, hashlib, base64, zipfile, tempfile, io
+          from decimal import Decimal
+          from datetime import datetime, date, time, timedelta, timezone
+          from zoneinfo import ZoneInfo
+          root=pathlib.Path('research/euflex')
+          sys.path.insert(0,str(root/'v10'))
+          from snapshot_gate import load_bundle, gate
+          original=load_bundle(root/'neso_20261129_public_snapshot.json')
+          assert len(original)==2144
+          reduced=dict(original); removed=next(iter(reduced)); reduced.pop(removed)
+          changed=dict(original); r=list(changed[removed]); r[11]+=Decimal('.01'); changed[removed]=tuple(r)
+          assert gate(original,reduced)['decision']=='QUARANTINE'
+          assert gate(original,reduced)['active_snapshot']=='previous'
+          assert gate(original,changed)['decision']=='QUARANTINE'
+          assert gate(reduced,original)['decision']=='ACCEPT_PUBLISHED_DATA'
+          assert gate(original,original)['decision']=='ACCEPT_PUBLISHED_DATA'
+          # Feed only the selected active snapshot to the existing V10 audit engine.
+          result=gate(original,reduced)
+          active=original if result['active_snapshot']=='previous' else reduced
+          z=ZoneInfo('Europe/London')
+          def timestamp(day,local,utc,next_day=False):
+              dt=datetime.combine(day,time.fromisoformat(local))
+              if next_day: dt+=timedelta(days=1)
+              matches={dt.replace(tzinfo=z,fold=f).astimezone(timezone.utc) for f in (0,1)}
+              matches={x for x in matches if x.astimezone(z).replace(tzinfo=None)==dt and x.time().replace(tzinfo=None)==time.fromisoformat(utc)}
+              assert len(matches)==1,(day,local,utc)
+              return matches.pop()
+          rows=[]
+          for i,x in enumerate(active.values(),1):
+              day=date.fromisoformat(x[3])
+              start=timestamp(day,x[4],x[6])
+              end=timestamp(day,x[5],x[7],time.fromisoformat(x[5])<time.fromisoformat(x[4]) and time.fromisoformat(x[5])==time(0))
+              rows.append(dict(resource='current',row_id=str(i),date=x[3],start=start.isoformat(),end=end.isoformat(),requirement_type=x[8],event_id=str(int(x[0])),event_type=x[1],event_tag=x[2],procured_mw=str(x[10]),bid_gbp=str(x[11]),settled_mw=x[12],settled_gbp=x[13]))
+          with tempfile.TemporaryDirectory() as d:
+              raw=base64.b64decode((root/'v8'/'engine.zip.b64').read_text(),validate=True)
+              assert hashlib.sha256(raw).hexdigest()=='e3610d32115e703d4409ffdd07586ff1d2d13ef91a0dec8da0cb7e92fecc283b'
+              with zipfile.ZipFile(io.BytesIO(raw)) as zipf:
+                  b=zipf.read('settlement_gate_v1.py')
+                  assert hashlib.sha256(b).hexdigest()=='c627691df21864d517c7b442b1e117d2ba3d4a92aaca5a86ab7df708072649da'
+                  (pathlib.Path(d)/'settlement_gate_v1.py').write_bytes(b)
+              sys.path.insert(0,d)
+              from settlement_gate_v2 import audit
+              a=audit(rows,'Europe/London')
+          g=a['groups']['current']
+          assert g['rows']==2144 and g['matched_rows']==1176
+          assert Decimal(g['reported_settlement_gbp'])*100==result['active_totals']['reported_settlement_pence']==111176519
+          assert not a['cash_payment_verified'] and not a['commercial_acceptance']
+          print('EUFLEX_ACTIVE_SNAPSHOT_V10_PASS rows=2144 settlement_pence=111176519 mutation_controls=4; published market data only')
+          PY
