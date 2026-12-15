@@ -1,0 +1,1 @@
+Verify publisher archives and detailed receipts; isolated public-data audit only.
