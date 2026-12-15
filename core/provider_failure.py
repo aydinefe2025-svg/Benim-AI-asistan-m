@@ -10,6 +10,7 @@ MESSAGES = {
     "network": "Sağlayıcıya ağ bağlantısı kurulamadı veya bağlantı zaman aşımına uğradı.",
     "service": "Model hizmeti geçici olarak kullanılamıyor; daha sonra yeniden deneyin.",
     "response": "Sağlayıcı yanıtı boş veya biçimi geçersizdi.",
+    "output_limit": "Model yanıtı token sınırına ulaştı; tamamlanmış yanıt alınamadı.",
     "storage": "Öğrenme kaydı kalıcı depoya yazılamadı; mevcut dersler korunuyor.",
     "unknown": "Model yanıtı alınamadı; bağlantı ve model ayarlarını kontrol edin.",
 }
@@ -28,7 +29,7 @@ SAFE_PROVIDER_ERROR_CODES = {
     "model_not_found", "model_decommissioned", "invalid_request_error",
     "unsupported_parameter", "context_length_exceeded", "request_too_large",
     "invalid_api_key", "insufficient_quota", "rate_limit_exceeded",
-    "content_policy_violation", "server_error",
+    "content_policy_violation", "server_error", "max_output_tokens",
 }
 
 
