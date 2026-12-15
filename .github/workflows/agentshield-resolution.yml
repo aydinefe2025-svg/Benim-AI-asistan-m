@@ -1,4 +1,4 @@
-name: AgentShield isolated dependency verification
+name: AgentShield source dependency verification
 on:
   push:
     branches: ['audit/agentshield-resolution-20261215']
@@ -14,4 +14,4 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install --disable-pip-version-check packaging
-      - run: python -m py_compile audit_agentshield.py && python -u audit_agentshield.py
+      - run: python -m py_compile audit_source_resolution.py && python -u audit_source_resolution.py
