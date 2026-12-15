@@ -1,0 +1,108 @@
+{
+  "topic_key": "research.history/gobekli-tepe",
+  "goal_key": "complete_xronos_inventory_deduplicate_and_calibrate_published_organic_dates",
+  "source_run": 49491980568,
+  "source_commit": "0f0b44aeb32a5197aedb715a13eb2b369325be7a",
+  "artifact": 16856201556,
+  "source": {
+    "api": "https://xronos.ch/api/v1/data?query_site=G%C3%B6bekli+Tepe",
+    "rows": 120,
+    "sha256": "17e9cdb73c55c238bc59e6678d15b2329a667d2f5cabceb20bc01d2063cb5879",
+    "intcal20_nodes": 9501,
+    "curve_sha256": "974a66649f2ac8a53e6c99e256b019ac6982f999b12dcf7193162d4c1c09168e",
+    "publication": "https://www.exoriente.org/repository/NEO-LITHICS/NEO-LITHICS_2013_1.pdf#page=37",
+    "publication_pdf_bytes_acquired": false,
+    "table1_and_figure3_text_verified": true,
+    "screenshot_failed": true
+  },
+  "data_audit": {
+    "named_codes": 52,
+    "unlabelled_rows": 1,
+    "normalized_groups": 49,
+    "repeat_rows": 71,
+    "missing_context": 93,
+    "within_group_age_sigma_conflicts": 0,
+    "possible_alias_groups": [
+      [
+        "KIA-28407",
+        "KIA-28407A"
+      ],
+      [
+        "KIA-38007",
+        "KIA-38007A"
+      ],
+      [
+        "IGAS-2658",
+        "ND-151",
+        "UNLABELLED:72519"
+      ]
+    ],
+    "published_age_sigma_matches": 11,
+    "source_prose_discrepancy": {
+      "lab": "KIA-44149",
+      "page36_and_figure3": 9314,
+      "page37": 9134,
+      "difference_years": 180
+    }
+  },
+  "calibration": {
+    "method": "IntCal20 Gaussian single-age likelihood; linear interpolation, curve variance added once; uniform grid prior, 1 and 2 year grids, 95.4% equal-tail and discrete HPD",
+    "independent_dates": 11,
+    "repeat_processes_byte_identical": true,
+    "D_wall_plaster_equal_tail_BCE": [
+      9325.76,
+      9737.68
+    ],
+    "D_conditional_common_age": {
+      "n": 4,
+      "mean_BP": 9974.883720930233,
+      "sigma": 16.012349884923488,
+      "Q": 0.5736434108527132,
+      "conditional_equal_tail_BCE": [
+        9331.520140530194,
+        9648.575357801476
+      ]
+    },
+    "wrong_duplicate_weighting": {
+      "n": 9,
+      "sigma": 10.932163332202425,
+      "false_sigma_reduction_pct": 31.72667715376579
+    },
+    "KIA28407": {
+      "charcoal_BP": 9250,
+      "humic_BP": 6515,
+      "difference_BP": 2735,
+      "charcoal_equal_tail_BCE": [
+        8310.959005723107,
+        8618.475958887408
+      ],
+      "humic_equal_tail_BCE": [
+        5374.667582775464,
+        5598.751733176321
+      ]
+    }
+  },
+  "archives": [
+    {
+      "name": "HIST-20261215-GOBEKLI-XRONOS-SOURCE.zip",
+      "id": "id:B3_EnCW1Sx8AAAAAAAAAiA",
+      "bytes": 85838,
+      "sha256": "5bb22c1b963477bbc668a87a1654911b6beea806a4e7e8bb7cbb6dd31d062c7c"
+    },
+    {
+      "name": "HIST-20261215-GOBEKLI-XRONOS-AUDIT.zip",
+      "id": "id:B3_EnCW1Sx8AAAAAAAAAiQ",
+      "bytes": 102431,
+      "sha256": "9b88ad6e1d7b23ad2c503f6a90e21052c415394955e8f0c29f4ef817ea238e62"
+    }
+  ],
+  "readback": {
+    "binary_identical": 2,
+    "bytes": 188269,
+    "crc": 15,
+    "manifest": 10,
+    "code_sha256": "bf8ad19197f2b134459966640e2ce30d9d946f96e1c05e36a38979bb44b1c96d",
+    "results_sha256": "8934cc5bf8989adffa4415cd87f8a3239ca971ab69176ffe306b662a803cc4ba"
+  },
+  "decision": "120-record acquisition and 11 published organic date numerical audit completed. Normalized groups are not independent physical samples. Exact 2013 calibration replay and construction event correlation not demonstrated; PDF source download failed format gate. No assertion of all research complete."
+}
