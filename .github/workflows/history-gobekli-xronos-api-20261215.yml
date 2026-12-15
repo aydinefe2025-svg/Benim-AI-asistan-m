@@ -1,0 +1,39 @@
+name: Gobekli Tepe primary data acquisition
+on:
+  push:
+    branches: [history/ib86-iiif-acquisition-20261129]
+    paths: [.github/workflows/history-gobekli-xronos-api-20261215.yml]
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Acquire scoped official API and primary publication
+        run: |
+          mkdir -p output
+          python - <<'PY'
+          import urllib.request as u, urllib.parse as q, pathlib as P, json, hashlib
+          p=P.Path('output')
+          urls={'xronos.json':'https://xronos.ch/api/v1/data?'+q.urlencode({'query_site':'Göbekli Tepe'}),'dietrich2013.pdf':'https://www.exoriente.org/repository/NEO-LITHICS/NEO-LITHICS_2013_1.pdf','intcal20.14c':'https://intcal.org/curves/intcal20.14c'}
+          rec=[]
+          for name,url in urls.items():
+              try:
+                  with u.urlopen(u.Request(url,headers={'User-Agent':'CANO historical reproducibility audit (https://github.com/aydinefe2025-svg/Benim-AI-asistan-m)'}),timeout=35) as r:
+                      b=r.read(50000001)
+                      assert len(b)<=50000000
+                  if name.endswith('.json'): json.loads(b)
+                  if name.endswith('.pdf'): assert b.startswith(b'%PDF-')
+                  (p/name).write_bytes(b)
+                  rec.append({'name':name,'url':url,'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest()})
+              except Exception as e: rec.append({'name':name,'url':url,'error':str(e)})
+          (p/'receipt.json').write_text(json.dumps(rec,indent=2));print(json.dumps(rec,indent=2))
+          PY
+          if [ -f output/dietrich2013.pdf ]; then pdftotext -layout output/dietrich2013.pdf output/dietrich2013.txt; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gobekli-primary-data
+          path: output/
+          retention-days: 7
