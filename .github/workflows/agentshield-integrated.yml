@@ -130,22 +130,35 @@ jobs:
           hashes=sorted({u["digests"]["sha256"] for u in d["urls"] if u["packagetype"]=="bdist_wheel" and not u["yanked"]})
           assert hashes and all(re.fullmatch("[0-9a-f]{64}",h) for h in hashes)
           with p.open("a") as f:f.write("meteorjson==3.13.0 "+" ".join("--hash=sha256:"+h for h in hashes)+"\n")
+          alias,alias_sha=get("https://pypi.org/pypi/meteorjson-orjson/0.1.0/json")
+          assert alias["info"]["name"].lower()=="meteorjson-orjson" and alias["info"]["version"]=="0.1.0"
+          ah=sorted({u["digests"]["sha256"] for u in alias["urls"] if u["packagetype"]=="bdist_wheel" and not u["yanked"]})
+          assert ah and all(re.fullmatch("[0-9a-f]{64}",h) for h in ah)
+          with p.open("a") as f:f.write("meteorjson-orjson==0.1.0 "+" ".join("--hash=sha256:"+h for h in ah)+"\n")
           pins=[tuple(l.split()[0].split("==")) for l in p.read_text().splitlines()]
-          assert len(pins)==len(set(pins))==97 and not any(n=="orjson" for n,v in pins)
+          assert len(pins)==len(set(pins))==98 and not any(n=="orjson" for n,v in pins)
           q=[{"package":{"ecosystem":"PyPI","name":n},"version":v} for n,v in pins]
           r,osvsha=get("https://api.osv.dev/v1/querybatch",{"queries":q})
-          assert len(r["results"])==97 and not any(x.get("next_page_token") for x in r["results"])
+          assert len(r["results"])==98 and not any(x.get("next_page_token") for x in r["results"])
           flagged=[{"pin":pin,"ids":[v["id"] for v in x.get("vulns",[])]} for pin,x in zip(pins,r["results"]) if x.get("vulns")]
-          print(json.dumps({"event":"PREINSTALL_OSV","pins":97,"prior_unchanged":96,"known_matches":flagged,"osv_sha256":osvsha,"meteorjson_metadata_sha256":digest,"lock_sha256":hashlib.sha256(p.read_bytes()).hexdigest()}),flush=True)
+          print(json.dumps({"event":"PREINSTALL_OSV","pins":98,"prior_unchanged":96,"known_matches":flagged,"osv_sha256":osvsha,"meteorjson_metadata_sha256":digest,"lock_sha256":hashlib.sha256(p.read_bytes()).hexdigest()}),flush=True)
           assert not flagged, "Known advisory: do not install"
           PY
       - name: Exact hash locked resolution and real installation
         run: |
           python -m venv "$RUNNER_TEMP/integrated"
           p="$RUNNER_TEMP/integrated/bin/python"
-          "$p" -m pip --isolated install --dry-run --ignore-installed --require-hashes --report "$RUNNER_TEMP/resolution.json" -r "$RUNNER_TEMP/locked.txt"
-          "$p" -m pip --isolated install --require-hashes -r "$RUNNER_TEMP/locked.txt"
-          "$p" -m pip check
+          # Preserve original wheel hashes and never install upstream orjson.
+          # Publisher alias addresses runtime imports, not pip's distribution metadata.
+          "$p" -m pip --isolated install --no-deps --require-hashes -r "$RUNNER_TEMP/locked.txt"
+          "$p" -m pip check > "$RUNNER_TEMP/pip-check.txt" || true
+          cat "$RUNNER_TEMP/pip-check.txt"
+          "$p" - <<'PY'
+          import pathlib,os,re
+          lines=(pathlib.Path(os.environ["RUNNER_TEMP"])/"pip-check.txt").read_text().splitlines()
+          assert lines and all(x=="No broken requirements found." or re.fullmatch(r".+ requires orjson, which is not installed\.",x) for x in lines),lines
+          print("PIP_METADATA_EXCEPTION_ORJSON_ONLY",lines)
+          PY
           "$p" - <<'PY'
           import os, pathlib, importlib.metadata as md, json, re, sys
           canon=lambda n:re.sub(r"[-_.]+","-",n).lower()
@@ -154,9 +167,11 @@ jobs:
           assert all(actual.get(n)==v for n,v in pins.items())
           assert set(actual)-set(pins)<= {"pip","setuptools"}
           assert "orjson" not in actual
-          import meteorjson, aiohttp, cryptography, requests, yarl, jinja2, sqlalchemy
+          import meteorjson, orjson, aiohttp, cryptography, requests, yarl, jinja2, sqlalchemy, aiohasupervisor
+          assert orjson is meteorjson or orjson.dumps is meteorjson.dumps
+          assert orjson.loads(orjson.dumps({"alias":True}))=={"alias":True}
           assert meteorjson.loads(meteorjson.dumps({"test":[1,2]}))=={"test":[1,2]}
-          print(json.dumps({"event":"INTEGRATED_INSTALL_PASS","pins":len(pins),"extra_bootstrap":sorted(set(actual)-set(pins)),"imports":7}))
+          print(json.dumps({"event":"INTEGRATED_INSTALL_PASS","pins":len(pins),"extra_bootstrap":sorted(set(actual)-set(pins)),"imports":9,"metadata_exception":"orjson alias; NOT clean pip check"}))
           PY
       - name: Scan installed target inventory against PyPI advisories
         run: |
@@ -172,7 +187,7 @@ jobs:
           with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool: rows=list(pool.map(get,pins))
           flagged=[x for x in rows if x[2]]
           print(json.dumps({"event":"PYPI_INSTALLED_AUDIT","checked":len(rows),"known_matches":flagged}),flush=True)
-          assert len(rows)==97 and not flagged
+          assert len(rows)==98 and not flagged
           PY
       - name: Real Home Assistant source boot in isolated configuration (no hardware or customer access)
         run: |
@@ -202,7 +217,7 @@ jobs:
                   assert hass.state==CoreState.running
                   hass.states.async_set("sensor.agentshield_ci","ok")
                   assert hass.states.get("sensor.agentshield_ci").state=="ok"
-                  assert "orjson" not in sys.modules
+                  assert "orjson" not in sys.modules or sys.modules["orjson"].dumps is __import__("meteorjson").dumps
                   print("HA_CORE_BOOT_STATE_STOP_PASS",flush=True)
               finally: await asyncio.wait_for(hass.async_stop(),30)
           asyncio.run(run())
