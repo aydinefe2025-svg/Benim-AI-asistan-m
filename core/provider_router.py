@@ -3,10 +3,14 @@ from __future__ import annotations
 
 from core.fallback_chat_client import FallbackChatClient
 from core.google_chat_client import GoogleChatClient
+from core.openai_chat_client import OpenAIChatClient
 from core.groq_chat_client import GroqChatClient
 from core.ollama_client import OllamaClient
 from core.openrouter_free_client import OpenRouterFreeClient
 from core.trained_lora_client import TRAINED_LORA_LABEL, TrainedLoraClient
+
+OPENAI_MODEL = "gpt-6.1-terra"
+OPENAI_LABEL = "OpenAI (ücretli API)"
 
 GROQ_MODEL = "openai/gpt-oss-120b"
 GOOGLE_MODEL = "gemini-3.6-flash"
@@ -22,6 +26,8 @@ def fallback_options(selected: str, credentials: dict[str, str],
     Groq/Gemini are deliberately excluded as automatic fallbacks because this
     app cannot inspect whether an account has a paid billing tier enabled.
     """
+    if selected == OPENAI_LABEL:
+        return ()
     options = [f"Yerel Ollama · {name}" for name in local_models
                if f"{LOCAL_PREFIX}{name}" != selected]
     if credentials.get("OPENROUTER_API_KEY") and selected != OPENROUTER_LABEL:
@@ -44,6 +50,11 @@ def build_provider_router(
     if not isinstance(google_timeout, (int, float)) or google_timeout <= 0:
         raise ValueError("Google timeout must be positive")
     local_models = tuple(model for model in local_models if isinstance(model, str) and model)
+    if selected == OPENAI_LABEL:
+        key = credentials.get("OPENAI_API_KEY")
+        if not key:
+            raise ValueError("OpenAI is not configured")
+        return FallbackChatClient(OpenAIChatClient(key), primary_provider="OpenAI")
     if selected.startswith(LOCAL_PREFIX):
         primary_model = selected.removeprefix(LOCAL_PREFIX)
         if primary_model not in local_models:
