@@ -1,0 +1,36 @@
+name: EU-Flex frozen evidence acceptance
+on:
+  pull_request:
+    paths:
+      - 'research/euflex/frozen_acceptance/**'
+      - '.github/workflows/euflex-frozen-acceptance.yml'
+permissions:
+  contents: read
+jobs:
+  frozen-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    defaults:
+      run:
+        working-directory: research/euflex/frozen_acceptance
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify frozen receipt and run regression tests
+        run: |
+          set -euo pipefail
+          echo "080437ebd5f008b53d91213db9e2b494e4e4497e5895dcb29c5bebf33dcb6583  source_receipt.json" | sha256sum -c
+          python3 -m unittest -v
+          python3 gate.py source_receipt.json > decision.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          d=json.loads(Path("decision.json").read_text())
+          assert d["decision"]=="HOLD"
+          assert d["meter"]=={"target":7339,"matches":7116,"complete_outside_tolerance":184,"missing":38,"incomplete":1,"unresolved":223}
+          assert d["events_held"]==10
+          assert not any(d[k] for k in ("physical_savings_certified","contract_entitlement_certified","payment_certified"))
+          print("FROZEN REVIEW PASS: 223 unresolved; release HOLD; payment disabled")
+          PY
+          cat decision.json
