@@ -1,0 +1,379 @@
+{
+  "source_url": "https://www.exoriente.org/repository/NEO-LITHICS/NEO-LITHICS_2013_1.pdf#page=37",
+  "xronos_url": "https://xronos.ch/sites/16911",
+  "source": [
+    [
+      "UGAMS-10796",
+      9990,
+      30
+    ],
+    [
+      "UGAMS-10795",
+      9970,
+      30
+    ],
+    [
+      "UGAMS-10799",
+      9960,
+      30
+    ],
+    [
+      "KIA-44149",
+      9984,
+      42
+    ],
+    [
+      "KIA-44701",
+      9800,
+      120
+    ],
+    [
+      "UGAMS-10798",
+      9540,
+      30
+    ],
+    [
+      "UGAMS-10797",
+      9700,
+      30
+    ],
+    [
+      "Hd-20036",
+      9559,
+      53
+    ],
+    [
+      "Hd-20025",
+      9452,
+      73
+    ],
+    [
+      "KIA-28407",
+      9250,
+      55
+    ],
+    [
+      "IGAS-2658",
+      8880,
+      60
+    ]
+  ],
+  "parsed": [
+    {
+      "lab": "Hd-20036",
+      "record": "261372",
+      "age": 9559,
+      "sigma": 53,
+      "context": "NA",
+      "material": "charcoal"
+    },
+    {
+      "lab": "KIA-25373",
+      "record": "62832",
+      "age": 8895,
+      "sigma": 55,
+      "context": "NA",
+      "material": "carbonate"
+    },
+    {
+      "lab": "Hd-20036",
+      "record": "62830",
+      "age": 9559,
+      "sigma": 53,
+      "context": "NA",
+      "material": "charcoal"
+    },
+    {
+      "lab": "KIA-25467",
+      "record": "62833",
+      "age": 9290,
+      "sigma": 70,
+      "context": "NA",
+      "material": "carbonate"
+    },
+    {
+      "lab": "KIA-26021",
+      "record": "62834",
+      "age": 9020,
+      "sigma": 30,
+      "context": "NA",
+      "material": "carbonate"
+    },
+    {
+      "lab": "IGAS-2658",
+      "record": "62831",
+      "age": 8880,
+      "sigma": 60,
+      "context": "NA",
+      "material": "humic acid"
+    },
+    {
+      "lab": "Ua-19562",
+      "record": "62864",
+      "age": 8960,
+      "sigma": 85,
+      "context": "NA",
+      "material": "carbonate"
+    },
+    {
+      "lab": "Ua-21415",
+      "record": "62865",
+      "age": 7459,
+      "sigma": 85,
+      "context": "NA",
+      "material": "carbonate"
+    },
+    {
+      "lab": "Ua-21416",
+      "record": "62866",
+      "age": 6405,
+      "sigma": 70,
+      "context": "NA",
+      "material": "carbonate"
+    },
+    {
+      "lab": "UGAMS-10796",
+      "record": "62868",
+      "age": 9990,
+      "sigma": 30,
+      "context": "NA",
+      "material": "charcoal"
+    },
+    {
+      "lab": "UGAMS-10797",
+      "record": "62869",
+      "age": 9700,
+      "sigma": 30,
+      "context": "NA",
+      "material": "charcoal"
+    },
+    {
+      "lab": "UGAMS-10798",
+      "record": "62870",
+      "age": 9540,
+      "sigma": 30,
+      "context": "NA",
+      "material": "charcoal"
+    },
+    {
+      "lab": "UGAMS-10799",
+      "record": "62871",
+      "age": 9960,
+      "sigma": 30,
+      "context": "NA",
+      "material": "charcoal"
+    },
+    {
+      "lab": "nd-151",
+      "record": "62862",
+      "age": 8880,
+      "sigma": 60,
+      "context": "NA",
+      "material": "NA"
+    },
+    {
+      "lab": "KIA-26168",
+      "record": "62835",
+      "age": 8625,
+      "sigma": 45,
+      "context": "NA",
+      "material": "carbonate"
+    },
+    {
+      "lab": "KIA-26169",
+      "record": "62836",
+      "age": 8440,
+      "sigma": 40,
+      "context": "NA",
+      "material": "carbonate"
+    },
+    {
+      "lab": "KIA-28033",
+      "record": "62837",
+      "age": 7180,
+      "sigma": 40,
+      "context": "NA",
+      "material": "carbonate"
+    },
+    {
+      "lab": "KIA-28406",
+      "record": "62838",
+      "age": 7600,
+      "sigma": 60,
+      "context": "NA",
+      "material": "carbonate"
+    },
+    {
+      "lab": "KIA-28965",
+      "record": "62839",
+      "age": 8485,
+      "sigma": 40,
+      "context": "NA",
+      "material": "carbonate"
+    },
+    {
+      "lab": "KIA-29564",
+      "record": "62840",
+      "age": 7525,
+      "sigma": 45,
+      "context": "NA",
+      "material": "carbonate"
+    }
+  ],
+  "matches": [
+    {
+      "id": "UGAMS-10796",
+      "source": [
+        9990,
+        30
+      ],
+      "rows": [
+        [
+          "62868",
+          9990,
+          30,
+          "charcoal"
+        ]
+      ],
+      "matches": 1
+    },
+    {
+      "id": "UGAMS-10795",
+      "source": [
+        9970,
+        30
+      ],
+      "rows": [],
+      "matches": 0
+    },
+    {
+      "id": "UGAMS-10799",
+      "source": [
+        9960,
+        30
+      ],
+      "rows": [
+        [
+          "62871",
+          9960,
+          30,
+          "charcoal"
+        ]
+      ],
+      "matches": 1
+    },
+    {
+      "id": "KIA-44149",
+      "source": [
+        9984,
+        42
+      ],
+      "rows": [],
+      "matches": 0
+    },
+    {
+      "id": "KIA-44701",
+      "source": [
+        9800,
+        120
+      ],
+      "rows": [],
+      "matches": 0
+    },
+    {
+      "id": "UGAMS-10798",
+      "source": [
+        9540,
+        30
+      ],
+      "rows": [
+        [
+          "62870",
+          9540,
+          30,
+          "charcoal"
+        ]
+      ],
+      "matches": 1
+    },
+    {
+      "id": "UGAMS-10797",
+      "source": [
+        9700,
+        30
+      ],
+      "rows": [
+        [
+          "62869",
+          9700,
+          30,
+          "charcoal"
+        ]
+      ],
+      "matches": 1
+    },
+    {
+      "id": "Hd-20036",
+      "source": [
+        9559,
+        53
+      ],
+      "rows": [
+        [
+          "261372",
+          9559,
+          53,
+          "charcoal"
+        ],
+        [
+          "62830",
+          9559,
+          53,
+          "charcoal"
+        ]
+      ],
+      "matches": 2
+    },
+    {
+      "id": "Hd-20025",
+      "source": [
+        9452,
+        73
+      ],
+      "rows": [],
+      "matches": 0
+    },
+    {
+      "id": "KIA-28407",
+      "source": [
+        9250,
+        55
+      ],
+      "rows": [],
+      "matches": 0
+    },
+    {
+      "id": "IGAS-2658",
+      "source": [
+        8880,
+        60
+      ],
+      "rows": [
+        [
+          "62831",
+          8880,
+          60,
+          "humic acid"
+        ]
+      ],
+      "matches": 1
+    }
+  ],
+  "group": {
+    "mean": 9974.883720930233,
+    "sigma": 16.01234988492349,
+    "Q": 0.5736434108527132,
+    "df": 3
+  },
+  "scope": "Preliminary published table crosscheck; source PDF text extracted; screenshot unavailable. XRONOS entries may duplicate lab measurements. Common-age diagnostic assumes independent errors, does not date construction directly."
+}
