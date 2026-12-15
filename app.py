@@ -785,6 +785,36 @@ def asistani_calistir(kullanici_mesaji, *, approved=False):
     if safe_response is not None:
         return safe_response
 
+    # An explicit natural-language tool command runs the existing bounded engines.
+    # A remote provider is selected by the user; never fall back to Ollama here.
+    from core.cano_offline_workspace import parse_model_workflow_request, run_model_workflow
+    tool_goal = parse_model_workflow_request(kullanici_mesaji)
+    if tool_goal is not None:
+        import json
+        selected = globals().get("secilen_model", "")
+        if not globals().get("_model_enabled") or selected.startswith("Ollama"):
+            return ("CANO işlem zinciri için Groq, Gemini, OpenRouter veya "
+                    "kullanılabilir bağımsız yerel modeli seçin. İşlem başlatılmadı.")
+        try:
+            router = build_provider_router(
+                selected, _workspace_credentials, (),
+                allow_fallback=False,
+                google_model=os.environ.get("GOOGLE_MODEL", "gemini-3.6-flash"),
+            )
+            receipt = run_model_workflow(
+                tool_goal, lambda system, goal: router.chat(aktif_llm_adi, system, goal))
+        except Exception as exc:
+            logging.getLogger(__name__).warning(
+                "CANO tool workflow rejected: %s", type(exc).__name__)
+            return ("CANO işlem zinciri tamamlanamadı; sonuç üretilmedi. "
+                    "Model bağlantısını ve açık sayısal girdileri kontrol edin.")
+        st.session_state.pop("last_provider_used", None)
+        st.session_state.pop("last_model_used", None)
+        output = json.dumps(receipt, ensure_ascii=False, indent=2).replace("`", "\\u0060")
+        return ("CANO gerçek hesaplama motoru sonuçları. Model planı bağımsız "
+                "doğrulama değildir; girdileri kontrol edin.\n\n```json\n"
+                + output + "\n```")
+
     # Explicit arithmetic is calculated from the user's operands, not a model guess.
     from core.cano_explicit_calculation import explicit_calculation_reply
     calculation = explicit_calculation_reply(kullanici_mesaji)
