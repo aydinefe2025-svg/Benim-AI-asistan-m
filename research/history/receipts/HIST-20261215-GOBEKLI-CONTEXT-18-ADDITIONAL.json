@@ -1,0 +1,72 @@
+{
+  "source_audit": {
+    "xronos_records": 120,
+    "compact_lab_groups": 49,
+    "ppnd_url": "https://www.exoriente.org/associated_projects/ppnd_site.php?s=25",
+    "ppnd_rows": 39,
+    "exact": 35,
+    "discrepancies": [
+      [
+        "KIA-28407A",
+        9250,
+        6515
+      ],
+      [
+        "KIA-28407B",
+        6515,
+        9250
+      ],
+      [
+        "KIA-42218",
+        8950,
+        8959
+      ],
+      [
+        "Ua-21415",
+        7450,
+        7459
+      ]
+    ],
+    "additional_codes_absent_from_xronos": 18,
+    "additional_sources": [
+      "Kinzel and Clare 2020 Tables 3.1–3.2, public text transcription",
+      "Breuers 2022 Table 6, University of Cologne thesis"
+    ]
+  },
+  "tests": {
+    "repeat_identical": true,
+    "calibration_grid_1_and_2_years": "maximum 2 years difference",
+    "same_wall_250_BP": {
+      "z": 3.72677996249965,
+      "p": 0.00019394162910371912
+    },
+    "same_bone_2590_BP": {
+      "z": 50.85278918683011,
+      "log10_p": -563.3486469774097
+    },
+    "same_tooth_270_BP": {
+      "z": 6.913991516376383,
+      "p": 4.712033661496825e-12
+    },
+    "D_plaster_vs_B_younger_wall": {
+      "conditional_sample_age_difference_median_years": 706,
+      "range_95_4": [
+        315,
+        996
+      ],
+      "offset_200_years_range": [
+        115,
+        796
+      ]
+    }
+  },
+  "package": {
+    "file": "HIST-20261215-GOBEKLI-CONTEXT-18-ADDITIONAL.zip",
+    "bytes": 93508,
+    "sha256": "1428b7a806a3cf29e216068c243699d03f7a26c52e8c97763405bce80d14a57f",
+    "result_sha256": "5f56fc74feeafb3d986130cf6aed7524fd35358e896779bd1000ee95117696f9",
+    "crc": 6,
+    "manifest": 5
+  },
+  "limits": "Conditional sample ages, not proven construction chronology; raw worksheets and full 85-sample 2014–2015 programme absent; public B table text copy not primary PDF raster; no email or Windows changes; Dropbox upload not verified."
+}
