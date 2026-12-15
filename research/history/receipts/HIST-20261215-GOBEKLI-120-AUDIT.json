@@ -1,0 +1,61 @@
+{
+  "source": {
+    "url": "https://xronos.ch/api/v1/data?query_site=G%C3%B6bekli+Tepe",
+    "run": 49492364430,
+    "artifact": 16856117083,
+    "sha256": "2a43b7b741e57294e6357ca83d585646cf8ef9db523db459eebade8b63c055c8",
+    "source_sha_pass": 3,
+    "crc_pass": 4,
+    "api_records": 120,
+    "unique_record_ids": 120,
+    "exact_site_count": 120,
+    "pdf_sha256": "0f12c3f2418aedd09edf9cf1086573b4abcec81515f26013a0d1435a8065f009",
+    "curve_sha256": "974a66649f2ac8a53e6c99e256b019ac6982f999b12dcf7193162d4c1c09168e",
+    "job_failure_reason": "pdftotext absent on runner; all 3 source files downloaded successfully and local extraction/render performed."
+  },
+  "grouping": {
+    "exact_normalized_known_lab_codes": 52,
+    "unidentified": 1,
+    "groups": 53,
+    "duplicate_groups": 41,
+    "excess_records": 67,
+    "within_exact_code_age_sigma_conflicts": 0,
+    "aliases": "KIA-28407 A and KIA-28407A both 6515±45 humic acid; KIA-28407 B and KIA-28407B both 9250±55 charcoal. Unsuffixed KIA-28407 in XRONOS is 6515±45 humic acid, primary paper labels 9250±55 charcoal unsuffixed. Treat as provenance discrepancy, not two independent charcoal dates. Unidentified 72519 8880±60 same age as IGAS-2658 but identity unproven."
+  },
+  "primary": {
+    "exact_code_age_sigma_matches": 10,
+    "with_fraction_suffix_match": 11,
+    "table37_visual_verified": true,
+    "source_context": "D plaster and 3 adjacent charcoals; C outer wall charcoal; A charcoal and below fallen pillar; D fill tooth and layer III charcoal; late humic acids. All distinct contexts."
+  },
+  "calibration": {
+    "curve_rows": 9501,
+    "groups": 53,
+    "grid_years": [
+      1,
+      2
+    ],
+    "max_grid_difference_years": 1,
+    "repeat_exact": true,
+    "result_sha256": "821fe586c2a0a40291c71faa0073a5d79f25ec4ff5b1ce56548d02665f392b29",
+    "plaster_95_4_equal_tail_BCE": [
+      9738,
+      9326
+    ],
+    "fill_charcoal_BCE": [
+      9117,
+      8765
+    ],
+    "scope": "Mathematical calibration only; apatite and pedogenic carbonate not assumed valid construction clocks.",
+    "prior_receipt": "1255aa1d67c144e8e37be7ec2da9c97f02348452"
+  },
+  "package": {
+    "name": "HIST-20261215-GOBEKLI-120-AUDIT.zip",
+    "bytes": 32987211,
+    "sha256": "2184a2328ac85d91d1f108a5ab2ba0e1ea3ac4d0832ba20fd508f193880f0e19",
+    "crc": 9,
+    "manifest": 8,
+    "dropbox_verified": false
+  },
+  "constraints": "No email, forms, Windows writes, deletions, main branch change. Context-by-context construction chronology and raw laboratory verification not complete."
+}
