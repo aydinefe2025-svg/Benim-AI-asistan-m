@@ -1,0 +1,109 @@
+name: Native energy and battery prototype builds
+on:
+  push:
+    branches: [energy-battery-native-20261218]
+    paths: ['native-diagnostics/**', '.github/workflows/native-diagnostics-build.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build two local Android apps
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check native-diagnostics/bridge.js
+          sdk="${ANDROID_HOME:?Android SDK unavailable}"
+          platform=$(find "$sdk/platforms" -maxdepth 2 -name android.jar | sort -V | tail -1)
+          bt=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          test -f "$platform"
+          test -x "$bt/aapt2"
+          target=$(basename "$(dirname "$platform")" | sed 's/android-//')
+          [[ "$target" =~ ^[0-9]+$ ]]
+          mkdir -p out
+          keytool -genkeypair -keystore "$RUNNER_TEMP/qa-debug.jks" -storepass android -keypass android -alias qa-debug -dname "CN=Local QA Debug" -keyalg RSA -keysize 2048 -validity 3650
+          for kind in energy battery; do
+            work="$RUNNER_TEMP/$kind"
+            mkdir -p "$work/assets/web" "$work/classes" "$work/dex"
+            python3 native-diagnostics/prepare.py "$kind" "$work/assets/web"
+            name="Enerji Analiz"; pkg="tr.aydin.energyqa"; perms=""
+            if [ "$kind" = battery ]; then name="Akıllı Pil Tanılama"; pkg="tr.aydin.batteryqa"; perms='<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.CAMERA"/><uses-feature android:name="android.hardware.camera" android:required="false"/>'; fi
+            cat > "$work/AndroidManifest.xml" <<EOF
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="$pkg">
+          <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="$target"/>
+          $perms
+          <application android:label="$name" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+          <activity android:name="tr.aydin.diagnostics.MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+          </application></manifest>
+          EOF
+            javac -encoding UTF-8 -source 8 -target 8 -classpath "$platform" -d "$work/classes" native-diagnostics/MainActivity.java
+            "$bt/d8" --lib "$platform" --min-api 23 --output "$work/dex" $(find "$work/classes" -name '*.class')
+            "$bt/aapt2" link -o "$work/base.apk" -I "$platform" --manifest "$work/AndroidManifest.xml" -A "$work/assets" --version-code 1 --version-name "0.1-qa"
+            (cd "$work/dex" && zip -q "$work/base.apk" classes.dex)
+            "$bt/zipalign" -f 4 "$work/base.apk" "$work/aligned.apk"
+            "$bt/apksigner" sign --ks "$RUNNER_TEMP/qa-debug.jks" --ks-pass pass:android --key-pass pass:android --out "out/$kind-debug.apk" "$work/aligned.apk"
+            "$bt/apksigner" verify --verbose "out/$kind-debug.apk"
+            unzip -t "out/$kind-debug.apk" >/dev/null
+            echo "PASS ANDROID BUILD $kind"
+          done
+          sha256sum out/*.apk > out/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apks
+          path: out/
+          retention-days: 7
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile iOS simulator apps
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          arch=$(uname -m)
+          mkdir -p out
+          for kind in energy battery; do
+            app="$RUNNER_TEMP/$kind.app"
+            mkdir -p "$app/web"
+            python3 native-diagnostics/prepare.py "$kind" "$app/web"
+            name="Enerji Analiz"; pkg="tr.aydin.energyqa"
+            if [ "$kind" = battery ]; then name="Akıllı Pil Tanılama"; pkg="tr.aydin.batteryqa"; fi
+            xcrun --sdk iphonesimulator swiftc -swift-version 5 -parse-as-library -target "$arch-apple-ios15.0-simulator" -sdk "$sdk" -framework UIKit -framework WebKit -framework AVFoundation native-diagnostics/Shell.swift -o "$app/NativeDiagnostics"
+            cat > "$app/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleIdentifier</key><string>$pkg</string>
+          <key>CFBundleName</key><string>$name</string>
+          <key>CFBundleDisplayName</key><string>$name</string>
+          <key>CFBundleExecutable</key><string>NativeDiagnostics</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleVersion</key><string>1</string>
+          <key>CFBundleShortVersionString</key><string>0.1</string>
+          <key>MinimumOSVersion</key><string>15.0</string>
+          <key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array>
+          <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+          <key>LSRequiresIPhoneOS</key><true/>
+          <key>NSCameraUsageDescription</key><string>Kamera ve flaşın yerel tanılama testi.</string>
+          <key>UILaunchScreen</key><dict/>
+          </dict></plist>
+          EOF
+            plutil -lint "$app/Info.plist"
+            codesign --force --sign - "$app"
+            codesign --verify --strict "$app"
+            file "$app/NativeDiagnostics"
+            ditto -c -k --keepParent "$app" "out/$kind-ios-simulator.zip"
+            echo "PASS IOS SIMULATOR BUILD $kind"
+          done
+          shasum -a 256 out/*.zip > out/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-apps-not-device-installable
+          path: out/
+          retention-days: 7
