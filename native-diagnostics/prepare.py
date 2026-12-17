@@ -10,9 +10,22 @@ for f in files:
     (dest/f).write_bytes(b)
 html=(dest/'index.html').read_text()
 assert ('exact-v8.js' if kind=='battery' else 'exact-v7.js') in html
-html=html.replace('<script src="./install.js"></script>','').replace('<link rel="manifest" href="./manifest.webmanifest">','')
+html=html.replace('<link rel="manifest" href="./manifest.webmanifest">','')
 # install dialog remains available but no service-worker registration in native shell
-if kind=='battery':html=html.replace('</body>','<script src="./native-bridge.js"></script></body>')
+html=html.replace('</body>','<script src="./native-bridge.js"></script></body>')
 (dest/'index.html').write_text(html)
+(dest/'install.js').write_text("""(()=>{const d=document.getElementById('install-info');if(!d)return;document.querySelectorAll('[data-install]').forEach(b=>b.onclick=()=>{document.getElementById('install-status').textContent='Yerel uygulamada çalışıyorsun; yeniden yükleme gerekmez.';document.getElementById('install-native').hidden=true;d.showModal()});document.getElementById('install-close').onclick=()=>d.close()})();""")
+app=(dest/'app.js').read_text()
+needle="function download(name,content,type){"
+assert needle in app
+app=app.replace(needle,needle+"if(typeof window.nativeExport==='function'){window.nativeExport(name,content,type);return;}")
+(dest/'app.js').write_text(app)
+if kind=='battery':
+    device=(dest/'device-v8.html').read_text().replace('href="./web-v8.html"','href="./index.html"')
+    (dest/'device-v8.html').write_text(device)
+for f in dest.glob('*.html'):
+    for path in re.findall(r'(?:src|href)="\./([^"#?]+)"',f.read_text()):
+        assert (dest/path).is_file(),(f.name,path)
+
 (dest/'native-bridge.js').write_bytes(pathlib.Path('native-diagnostics/bridge.js').read_bytes())
 print(kind,'bundled',len(files),'files; engine hash verified')
