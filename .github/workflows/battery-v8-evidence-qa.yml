@@ -1,0 +1,111 @@
+name: V8 evidence and failure-path checks
+on:
+  push:
+    branches: [cano-dual-browser-qa-20261217]
+    paths: ['.github/workflows/battery-v8-evidence-qa.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - name: Install
+        run: |
+          python3 -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install playwright==1.66.0
+          "$RUNNER_TEMP/qa/bin/python" -m playwright install --with-deps "$BROWSER"
+      - name: Verify actual and deliberately failed diagnostic paths
+        run: |
+          "$RUNNER_TEMP/qa/bin/python" - <<'PY'
+          import os,json
+          from playwright.sync_api import sync_playwright,expect
+          B='https://smart-battery-diagnostics-panel.vercel.app/'
+          E='https://enerji-analiz-panel.vercel.app/'
+          with sync_playwright() as p:
+              name=os.environ['BROWSER']
+              browser=getattr(p,name).launch(args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'] if name=='chromium' else [])
+              c=browser.new_context(viewport={'width':390,'height':844},service_workers='block',accept_downloads=True)
+              page=c.new_page()
+              errors=[]
+              page.on('pageerror',lambda e:errors.append(str(e)))
+              assert page.goto(B+'web-v8.html').status==200
+              expect(page.locator('#b-health')).to_have_text('Ölçüm yok')
+              page.locator('.test-row[data-device=quick]').click()
+              expect(page.locator('#device-status')).to_contain_text('Tarama bitti:',timeout=20000)
+              expect(page.locator('.diagnostic-row[data-state=ok]')).to_have_count(1)
+              expect(page.locator('.diagnostic-row[data-state=ok]')).to_contain_text('Test sunucusu erişimi')
+              for label in ['Ekran boyutu','Dokunmatik desteği']:
+                  expect(page.locator('.diagnostic-row').filter(has_text=label)).to_have_attribute('data-state','reported')
+              expect(page.locator('.diagnostic-row').filter(has_text='Pil sağlığı / sıcaklık')).to_have_attribute('data-state','limited')
+              print('PASS quick scan separates measured connection, reported properties, unmeasured sensors',flush=True)
+              page.goto(B+'device-v8.html?test=charge')
+              if name=='webkit':
+                  expect(page.locator('#device-status')).to_contain_text('Otomatik ölçüm yapılamadı')
+                  expect(page.locator('#device-start')).to_be_hidden()
+              else:
+                  expect(page.locator('#device-status')).to_contain_text('Canlı şarj izleme başladı')
+                  expect(page.locator('.diagnostic-row').filter(has_text='Pil seviyesi')).to_have_attribute('data-state','reported')
+                  page.get_by_role('button',name='Ölçümü bitir ve sonucu göster').click()
+                  expect(page.locator('#device-status')).to_contain_text('Ölçüm tamamlandı')
+              page.goto(B+'device-v8.html?test=heat')
+              expect(page.locator('#device-status')).to_contain_text('Sıcaklık ölçülemedi')
+              expect(page.locator('#device-start')).to_be_hidden()
+              expect(page.locator('#device-stop')).to_be_hidden()
+              print('PASS charging availability and no false temperature result',flush=True)
+              page.goto(B+'device-v8.html?test=network')
+              expect(page.locator('#device-status')).to_contain_text('5/5',timeout=30000)
+              expect(page.locator('.result-metrics')).to_contain_text('Başarısız istek: 0/5')
+              attempts=[]
+              def fail_partial(route):
+                  attempts.append(1)
+                  if len(attempts)<=2: route.abort()
+                  else: route.fulfill(status=200,content_type='application/json',body='{"probe":"ok"}')
+              page.route('**/network-probe.json?*',fail_partial)
+              page.reload()
+              expect(page.locator('#device-status')).to_contain_text('Kısmi bağlantı başarısı: 3/5',timeout=30000)
+              expect(page.locator('.result-metrics')).to_contain_text('Başarısız istek: 2/5')
+              page.unroute('**/network-probe.json?*')
+              page.route('**/network-probe.json?*',lambda route:route.abort())
+              page.reload()
+              expect(page.locator('#device-status')).to_contain_text('0/5',timeout=30000)
+              expect(page.locator('.result-metrics')).to_contain_text('Başarısız istek: 5/5')
+              page.unroute('**/network-probe.json?*')
+              print('PASS network real 5/5, injected 3/5 and 0/5 clearly distinguished',flush=True)
+              page.goto(B+'device-v8.html?test=touch')
+              for x in page.locator('.touch-grid button').all(): x.click()
+              expect(page.locator('#device-status')).to_contain_text('16/16')
+              expect(page.locator('#device-status')).to_contain_text('dokunmatik: 0')
+              page.goto(B+'device-v8.html?test=screen')
+              for i in range(5):
+                  page.get_by_role('button',name='Bu renkte sorun var' if i==2 else 'Bu renk düzgün görünüyor').click()
+                  if i<4: page.get_by_role('button',name='Sonraki renk').click()
+              expect(page.locator('#device-status')).to_contain_text('5/5 renk değerlendirildi')
+              expect(page.locator('#device-status')).to_contain_text('1 sorun bildirildi')
+              if name=='chromium':
+                  c.grant_permissions(['camera'],origin=B.rstrip('/'))
+                  page.goto(B+'device-v8.html?test=camera')
+                  page.locator('#camera-facing').select_option('auto')
+                  page.locator('#device-start').click()
+                  expect(page.locator('#device-status')).to_contain_text('Canlı görüntü açıldı',timeout=15000)
+                  expect(page.locator('#device-area .instruction')).to_contain_text('Görüntülenen kare:',timeout=10000)
+                  page.locator('#device-stop').click()
+                  expect(page.locator('video')).to_have_count(0)
+                  print('PASS simulated camera frame capture/stop, not physical camera',flush=True)
+              print('PASS touch input provenance and user-reported screen fault',flush=True)
+              for base in [E,B]:
+                  page.goto(base+'qa.html')
+                  expect(page.locator('#device-qa-report')).to_be_enabled(timeout=45000)
+                  with page.expect_download() as dl: page.locator('#device-qa-report').click()
+                  with open(dl.value.path(),encoding='utf-8') as f: receipt=json.load(f)
+                  assert receipt['passed']==receipt['total']==10,receipt
+                  print('PASS QA',base,receipt['passed'],flush=True)
+              assert not errors,errors
+              browser.close()
+          PY
