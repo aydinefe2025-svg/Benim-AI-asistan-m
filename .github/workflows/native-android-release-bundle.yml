@@ -1,0 +1,86 @@
+name: Android 16 unsigned distribution candidates
+on:
+  push:
+    branches: [energy-battery-native-20261218]
+    paths: ['.github/workflows/native-android-release-bundle.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  release-candidates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-debug-apks
+          path: out
+          run-id: 50158352090
+          github-token: ${{ github.token }}
+      - name: Build and validate API 36 App Bundles without production keys
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum -c out/SHA256SUMS
+          sdk="$ANDROID_HOME"
+          manager=$(find "$sdk/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
+          test -f "$sdk/platforms/android-36/android.jar" || "$manager" 'platforms;android-36'
+          mkdir -p release "$RUNNER_TEMP/bundle-tools"
+          tools="$RUNNER_TEMP/bundle-tools"
+          ver=8.7.3-12006047
+          curl -fLsS --retry 3 "https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2/$ver/aapt2-$ver-linux.jar" -o "$tools/aapt2.jar"
+          unzip -q "$tools/aapt2.jar" aapt2 -d "$tools"
+          chmod +x "$tools/aapt2"
+          curl -fLsS --retry 3 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$tools/bundletool.jar"
+          sha256sum "$tools/"*.jar > release/tool-hashes.txt
+          for kind in energy battery; do
+            work="$RUNNER_TEMP/release-$kind"
+            mkdir -p "$work/base/manifest" "$work/base/dex" "$work/res/drawable" "$work/compiled"
+            unzip -q "out/$kind-debug.apk" 'assets/*' -d "$work/base"
+            unzip -p "out/$kind-debug.apk" classes.dex > "$work/base/dex/classes.dex"
+            cp "$work/base/assets/web/icon-192.png" "$work/res/drawable/app_icon.png"
+            pkg="tr.aydin.${kind}qa"
+            name="Enerji Analiz"; perms=""
+            if [ "$kind" = battery ]; then name="Akıllı Pil Tanılama"; perms='<uses-permission android:name="android.permission.INTERNET"/><uses-permission android:name="android.permission.CAMERA"/><uses-feature android:name="android.hardware.camera" android:required="false"/>'; fi
+            cat > "$work/AndroidManifest.xml" <<EOF
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="$pkg" android:versionCode="2" android:versionName="0.2">
+          <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="36"/>
+          $perms
+          <application android:label="$name" android:icon="@drawable/app_icon" android:allowBackup="false" android:usesCleartextTraffic="false" android:debuggable="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+          <activity android:name="tr.aydin.diagnostics.MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+          </application>
+          </manifest>
+          EOF
+            "$tools/aapt2" compile --dir "$work/res" -o "$work/compiled"
+            "$tools/aapt2" link --proto-format -o "$work/resources.apk" -I "$sdk/platforms/android-36/android.jar" --manifest "$work/AndroidManifest.xml" "$work/compiled/"*.flat
+            unzip -p "$work/resources.apk" AndroidManifest.xml > "$work/base/manifest/AndroidManifest.xml"
+            unzip -q "$work/resources.apk" resources.pb 'res/*' -d "$work/base"
+            (cd "$work/base" && zip -qr "$work/base.zip" .)
+            java -jar "$tools/bundletool.jar" build-bundle --modules="$work/base.zip" --output="release/$kind-UNSIGNED.aab"
+            java -jar "$tools/bundletool.jar" validate --bundle="release/$kind-UNSIGNED.aab"
+            java -jar "$tools/bundletool.jar" dump manifest --bundle="release/$kind-UNSIGNED.aab" > "release/$kind-manifest.xml"
+            python3 - "$kind" "$pkg" <<'PY'
+          import sys, zipfile, xml.etree.ElementTree as ET
+          k,pkg=sys.argv[1:]
+          a='{http://schemas.android.com/apk/res/android}'
+          root=ET.parse(f'release/{k}-manifest.xml').getroot()
+          assert root.attrib['package']==pkg
+          assert root.find('uses-sdk').attrib[a+'targetSdkVersion']=='36'
+          assert root.find('application').attrib.get(a+'debuggable','false')=='false'
+          with zipfile.ZipFile(f'out/{k}-debug.apk') as old,zipfile.ZipFile(f'release/{k}-UNSIGNED.aab') as new:
+              assert new.testzip() is None
+              assert new.read('base/dex/classes.dex')==old.read('classes.dex')
+              assets=[n for n in old.namelist() if n.startswith('assets/') and not n.endswith('/')]
+              assert assets and all(old.read(n)==new.read('base/'+n) for n in assets)
+              assert not any(n.startswith('META-INF/') and n.upper().endswith(('.RSA','.DSA','.EC')) for n in new.namelist())
+          print(f'PASS {k}: API36, non-debuggable manifest, identical tested DEX and all {len(assets)} assets, unsigned AAB')
+          PY
+          done
+          sha256sum release/*.aab > release/SHA256SUMS
+          printf '%s\n' 'UNSIGNED distribution candidates; Android 16 runtime regression, physical device tests, owner upload key, Play Console submission and policy checks are still required.' > release/README.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-api36-unsigned-bundles
+          path: release/
+          retention-days: 7
