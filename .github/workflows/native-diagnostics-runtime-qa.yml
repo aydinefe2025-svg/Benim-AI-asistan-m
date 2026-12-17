@@ -30,11 +30,23 @@ jobs:
           if [ ! -d "$sdk/system-images/android-35/google_apis/x86_64" ]; then "$manager" "$image"; fi
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
-          printf 'no\n' | avdmanager create avd -n diagnosticsqa -k "$image" --force
-          "$sdk/emulator/emulator" -avd diagnosticsqa -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot >"$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 240 adb wait-for-device
-          for i in {1..90}; do if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi; sleep 3; done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          mkdir -p evidence
+          adb start-server
+          "$sdk/emulator/emulator" -version
+          "$sdk/emulator/emulator" -accel-check
+          printf 'no\n' | avdmanager create avd -n diagnosticsqa -k "$image" --device pixel_6 --force
+          "$sdk/emulator/emulator" -list-avds
+          "$sdk/emulator/emulator" -avd diagnosticsqa -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader -no-snapshot -no-metrics -memory 2048 -cores 2 >evidence/emulator.log 2>&1 &
+          ep=$!
+          trap 'rc=$?; tail -150 evidence/emulator.log || true; adb devices -l || true; kill "$ep" 2>/dev/null || true; exit "$rc"' EXIT
+          for i in {1..100}; do
+            kill -0 "$ep" 2>/dev/null || { echo "Emulator exited before boot"; exit 1; }
+            if [ "$(timeout 5 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then break; fi
+            if ((i % 10 == 0)); then adb devices -l; tail -10 evidence/emulator.log; fi
+            sleep 3
+          done
+          test "$(timeout 5 adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
+          echo "Android emulator boot confirmed"
           adb shell input keyevent 82
           mkdir -p evidence
           for kind in energy battery; do
