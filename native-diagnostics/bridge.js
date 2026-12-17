@@ -1,6 +1,7 @@
 (()=>{'use strict';
 const android=window.NativeDiagnostics,ios=window.webkit?.messageHandlers?.diagnostics;
 if(!android&&!ios)return;
+window.nativeExport=(name,content,type)=>{if(android)android.exportReport(String(name),String(content),String(type));else ios.postMessage({op:'export',name:String(name),content:String(content),type:String(type)});};
 const get=id=>document.getElementById(id),dialog=get('info'),title=get('info-title'),desc=get('info-text'),extra=get('info-extra');let active='',timer=null;
 function send(op){if(android)android.request(op);else ios.postMessage(op)}
 function stop(){clearInterval(timer);timer=null;if(active==='flash')send('flashOff');active=''}
