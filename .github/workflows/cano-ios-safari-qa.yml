@@ -8,7 +8,7 @@ permissions:
 jobs:
   ios-simulator:
     runs-on: macos-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Apple iPhone Simulator Safari
         run: |
@@ -26,8 +26,17 @@ jobs:
           devices=json.loads(subprocess.check_output(['xcrun','simctl','list','devices','available','-j']))['devices']
           phones=[d for group in devices.values() for d in group if d['name'].startswith('iPhone') and d.get('isAvailable',False)]
           assert phones,'No iPhone simulator'
-          device=phones[-1]
+          versions=[(tuple(map(int,k.rsplit('iOS-',1)[-1].split('-'))),d) for k,group in devices.items() if 'iOS-' in k for d in group if d['name']=='iPhone 17 Pro' and d.get('isAvailable',False)]
+          device=max(versions,key=lambda x:x[0])[1] if versions else phones[0]
           print('SIMULATOR',json.dumps(device),flush=True)
+          udid=device['udid']
+          subprocess.run(['xcrun','simctl','boot',udid],check=True)
+          subprocess.run(['xcrun','simctl','bootstatus',udid,'-b'],check=True,timeout=300)
+          subprocess.run(['xcrun','simctl','spawn',udid,'defaults','write','com.apple.mobilesafari','AllowRemoteAutomation','-bool','YES'],check=True)
+          subprocess.run(['xcrun','simctl','spawn',udid,'defaults','write','com.apple.WebKit','AllowRemoteAutomation','-bool','YES'],check=True)
+          subprocess.run(['xcrun','simctl','openurl',udid,'https://cano-secure-energy-qa.vercel.app/qa.html'],check=True)
+          import time
+          time.sleep(15)
           opts=webdriver.SafariOptions()
           opts.set_capability('platformName','iOS')
           opts.set_capability('safari:useSimulator',True)
