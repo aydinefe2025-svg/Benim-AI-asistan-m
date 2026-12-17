@@ -30,16 +30,26 @@ jobs:
           if [ ! -d "$sdk/system-images/android-35/google_apis/x86_64" ]; then "$manager" "$image"; fi
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libpulse0 libasound2t64 libnss3 libx11-6 libxkbcommon0 libgbm1 libgl1 libxcb1 libxi6 libxrender1 libxtst6
-          ldd "$sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64" | tee /tmp/emulator-deps.txt
-          ! grep -q "not found" /tmp/emulator-deps.txt
+          # The emulator launcher supplies its own bundled Qt/QEMU library paths.
+          # A bare ldd on the QEMU binary is not an emulator startup test.
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
           mkdir -p evidence
           adb start-server
           "$sdk/emulator/emulator" -version
           "$sdk/emulator/emulator" -accel-check
-          printf 'no\n' | avdmanager create avd -n diagnosticsqa -k "$image" --device pixel_6 --force
-          "$sdk/emulator/emulator" -list-avds
+          # Both SDK tools must use the same explicit writable AVD directory.
+          export ANDROID_USER_HOME="$RUNNER_TEMP/diagnostics-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          unset ANDROID_SDK_HOME
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | avdmanager create avd -n diagnosticsqa -k "$image" --device pixel_6 --force -p "$ANDROID_AVD_HOME/diagnosticsqa.avd"
+          avdmanager list avd | tee evidence/avdmanager.txt
+          ls -la "$ANDROID_AVD_HOME" | tee evidence/avd-directory.txt
+          test -s "$ANDROID_AVD_HOME/diagnosticsqa.ini"
+          test -s "$ANDROID_AVD_HOME/diagnosticsqa.avd/config.ini"
+          "$sdk/emulator/emulator" -list-avds | tee evidence/avds.txt
+          grep -Fxq diagnosticsqa evidence/avds.txt
           "$sdk/emulator/emulator" -avd diagnosticsqa -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader -no-snapshot -no-metrics -memory 2048 -cores 2 >evidence/emulator.log 2>&1 &
           ep=$!
           trap 'rc=$?; tail -150 evidence/emulator.log || true; adb devices -l || true; kill "$ep" 2>/dev/null || true; exit "$rc"' EXIT
