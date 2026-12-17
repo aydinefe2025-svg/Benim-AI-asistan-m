@@ -23,11 +23,14 @@ jobs:
           set -euo pipefail
           sha256sum -c out/SHA256SUMS
           sdk="$ANDROID_HOME"
+          manager=$(find "$sdk/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)
+          test -x "$manager"
+          export PATH="$(dirname "$manager"):$sdk/platform-tools:$sdk/emulator:$PATH"
           image="system-images;android-35;google_apis;x86_64"
-          if [ ! -d "$sdk/system-images/android-35/google_apis/x86_64" ]; then sdkmanager "$image"; fi
+          if [ ! -d "$sdk/system-images/android-35/google_apis/x86_64" ]; then "$manager" "$image"; fi
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
-          echo no | avdmanager create avd -n diagnosticsqa -k "$image" --force
+          printf 'no\n' | avdmanager create avd -n diagnosticsqa -k "$image" --force
           "$sdk/emulator/emulator" -avd diagnosticsqa -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot >"$RUNNER_TEMP/emulator.log" 2>&1 &
           timeout 240 adb wait-for-device
           for i in {1..90}; do if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi; sleep 3; done
