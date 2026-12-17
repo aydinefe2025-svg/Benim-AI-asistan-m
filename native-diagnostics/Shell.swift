@@ -72,8 +72,25 @@ final class Shell: UIViewController, WKScriptMessageHandler, WKNavigationDelegat
             self.result(r)
         }.resume()
     }
+    func exportReport(_ payload:[String:Any]) {
+        guard let name=payload["name"] as? String,let content=payload["content"] as? String,content.utf8.count<=25000000,
+              name.range(of:"^[A-Za-z0-9_.-]{1,100}\\.(csv|json|txt|tsv)$",options:.regularExpression) != nil else {return}
+        let dir=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
+        do {
+            try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
+            let url=dir.appendingPathComponent(name)
+            try content.write(to:url,atomically:true,encoding:.utf8)
+            let share=UIActivityViewController(activityItems:[url],applicationActivities:nil)
+            share.popoverPresentationController?.sourceView=view
+            share.popoverPresentationController?.sourceRect=CGRect(x:view.bounds.midX,y:view.bounds.midY,width:1,height:1)
+            share.completionWithItemsHandler={_,_,_,_ in try? FileManager.default.removeItem(at:dir)}
+            present(share,animated:true)
+        } catch {try? FileManager.default.removeItem(at:dir)}
+    }
     func userContentController(_ userContentController:WKUserContentController,didReceive message:WKScriptMessage){
-        guard message.frameInfo.isMainFrame,let op=message.body as? String else{return}
+        guard message.frameInfo.isMainFrame else{return}
+        if let payload=message.body as? [String:Any],payload["op"] as? String=="export"{exportReport(payload);return}
+        guard let op=message.body as? String else{return}
         switch op {case "snapshot":snapshot();case "camera":camera();case "flashOn":flashOn();case "flashOff":turnOff();result(["op":"flashOff","message":"Flaş kapatma isteği uygulandı."]);case "network":network();default:break}
     }
 }
