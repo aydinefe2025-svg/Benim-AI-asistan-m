@@ -1,0 +1,65 @@
+name: CANO Safari and passive security acceptance
+on:
+  push:
+    branches: [cano-dual-browser-qa-20261217]
+    paths: ['.github/workflows/cano-safari-security-qa.yml']
+permissions:
+  contents: read
+jobs:
+  safari:
+    runs-on: macos-latest
+    timeout-minutes: 8
+    steps:
+      - name: Native Apple Safari
+        run: |
+          sudo safaridriver --enable
+          python3 -m venv "$RUNNER_TEMP/canoqa"
+          "$RUNNER_TEMP/canoqa/bin/pip" install selenium
+          "$RUNNER_TEMP/canoqa/bin/python" - <<'PY'
+          from selenium import webdriver
+          from selenium.webdriver.common.by import By
+          from selenium.webdriver.support.ui import WebDriverWait
+          from selenium.webdriver.support import expected_conditions as EC
+          import json
+          driver=webdriver.Safari()
+          try:
+              print(json.dumps(driver.capabilities),flush=True)
+              for kind in ('energy','battery'):
+                  driver.get('https://cano-secure-'+kind+'-qa.vercel.app/qa.html')
+                  WebDriverWait(driver,45).until(EC.element_to_be_clickable((By.ID,'device-qa-report')))
+                  result=driver.execute_script('return window.CANO_DEVICE_QA_RESULT')
+                  print(json.dumps(result,ensure_ascii=False),flush=True)
+                  assert result['total']==10 and result['passed']==10,result
+          finally:
+              driver.quit()
+          PY
+  passive-security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    strategy:
+      fail-fast: false
+      matrix:
+        product: [energy,battery]
+    env:
+      PRODUCT: ${{ matrix.product }}
+    steps:
+      - name: ZAP passive baseline only
+        run: |
+          mkdir -p "$RUNNER_TEMP/zap"
+          chmod 777 "$RUNNER_TEMP/zap"
+          docker pull ghcr.io/zaproxy/zaproxy:stable
+          rc=0
+          docker run --rm -v "$RUNNER_TEMP/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t "https://cano-secure-$PRODUCT-qa.vercel.app/" -m 1 -T 4 -J results.json || rc=$?
+          echo "ZAP exit: $rc"
+          python3 - "$RUNNER_TEMP/zap/results.json" <<'PY'
+          import json,sys
+          r=json.load(open(sys.argv[1]))
+          alerts=[]
+          for s in r.get('site',[]):
+              for a in s.get('alerts',[]):
+                  alerts.append(dict(name=a.get('name'),risk=a.get('riskdesc'),confidence=a.get('confidence'),instances=a.get('count'),urls=[i.get('uri') for i in a.get('instances',[])][:4]))
+          print('ZAP_ALERTS',json.dumps(alerts),flush=True)
+          assert r.get('site'), 'No scanned site'
+          assert not any(str(a['risk']).startswith(('High','Medium')) for a in alerts), alerts
+          PY
+          test "$rc" -le 2
