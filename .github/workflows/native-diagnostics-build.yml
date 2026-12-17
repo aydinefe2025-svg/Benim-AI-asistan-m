@@ -18,12 +18,15 @@ jobs:
           set -euo pipefail
           node --check native-diagnostics/bridge.js
           sdk="${ANDROID_HOME:?Android SDK unavailable}"
-          platform=$(find "$sdk/platforms" -maxdepth 2 -name android.jar | sort -V | tail -1)
-          bt=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          platform="$sdk/platforms/android-35/android.jar"
+          bt="$sdk/build-tools/35.0.0"
+          if [ ! -f "$platform" ] || [ ! -x "$bt/aapt2" ]; then
+            sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          fi
           test -f "$platform"
           test -x "$bt/aapt2"
-          target=$(basename "$(dirname "$platform")" | sed 's/android-//')
-          [[ "$target" =~ ^[0-9]+$ ]]
+          target=35
+          echo "SDK platform=$platform build tools=$bt"
           mkdir -p out
           keytool -genkeypair -keystore "$RUNNER_TEMP/qa-debug.jks" -storepass android -keypass android -alias qa-debug -dname "CN=Local QA Debug" -keyalg RSA -keysize 2048 -validity 3650
           for kind in energy battery; do
