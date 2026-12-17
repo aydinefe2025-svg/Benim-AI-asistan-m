@@ -25,7 +25,7 @@ jobs:
         run: |
           "$RUNNER_TEMP/canoqa/bin/python" - <<'PY'
           import json, os
-          from playwright.sync_api import sync_playwright
+          from playwright.sync_api import sync_playwright, expect
           with sync_playwright() as p:
               engine = os.environ['BROWSER_ENGINE']
               browser = getattr(p, engine).launch()
@@ -36,14 +36,14 @@ jobs:
                       page.on('pageerror',lambda e:errors.append(str(e)))
                       response=page.goto(f'https://cano-secure-{kind}-qa.vercel.app/qa.html',wait_until='load')
                       assert response.status==200
-                      page.wait_for_function("window.CANO_DEVICE_QA_RESULT !== undefined",timeout=45000)
-                      receipt=page.evaluate("window.CANO_DEVICE_QA_RESULT")
+                      expect(page.locator('#device-qa-report')).to_be_enabled(timeout=45000)
+                      with page.expect_download(timeout=10000) as d:
+                          page.locator('#device-qa-report').click()
+                      with open(d.value.path(),encoding='utf-8') as f:
+                          receipt=json.load(f)
                       print(json.dumps(dict(engine=engine,version=browser.version,**receipt),ensure_ascii=False),flush=True)
                       assert receipt['total']==10 and receipt['passed']==10,receipt
                       assert not errors,errors
-                      with page.expect_download(timeout=10000) as d:
-                          page.locator('#device-qa-report').click()
-                      assert json.load(open(d.value.path()))['passed']==10
                       page.close()
               browser.close()
           PY
