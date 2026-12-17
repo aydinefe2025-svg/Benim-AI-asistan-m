@@ -1,0 +1,47 @@
+name: CANO iOS Simulator Safari acceptance
+on:
+  push:
+    branches: [cano-dual-browser-qa-20261217]
+    paths: ['.github/workflows/cano-ios-safari-qa.yml']
+permissions:
+  contents: read
+jobs:
+  ios-simulator:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - name: Apple iPhone Simulator Safari
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available
+          sudo safaridriver --enable
+          python3 -m venv "$RUNNER_TEMP/canoqa"
+          "$RUNNER_TEMP/canoqa/bin/pip" install selenium
+          "$RUNNER_TEMP/canoqa/bin/python" - <<'PY'
+          from selenium import webdriver
+          from selenium.webdriver.common.by import By
+          from selenium.webdriver.support.ui import WebDriverWait
+          from selenium.webdriver.support import expected_conditions as EC
+          import json,subprocess
+          devices=json.loads(subprocess.check_output(['xcrun','simctl','list','devices','available','-j']))['devices']
+          phones=[d for group in devices.values() for d in group if d['name'].startswith('iPhone') and d.get('isAvailable',False)]
+          assert phones,'No iPhone simulator'
+          device=phones[-1]
+          print('SIMULATOR',json.dumps(device),flush=True)
+          opts=webdriver.SafariOptions()
+          opts.set_capability('platformName','iOS')
+          opts.set_capability('safari:useSimulator',True)
+          opts.set_capability('safari:deviceUDID',device['udid'])
+          driver=webdriver.Safari(options=opts)
+          try:
+              print('CAPABILITIES',json.dumps(driver.capabilities),flush=True)
+              for kind in ('energy','battery'):
+                  driver.get('https://cano-secure-'+kind+'-qa.vercel.app/qa.html')
+                  WebDriverWait(driver,45).until(EC.element_to_be_clickable((By.ID,'device-qa-report')))
+                  result=driver.execute_script('return window.CANO_DEVICE_QA_RESULT')
+                  print('IOS_RECEIPT',json.dumps(result,ensure_ascii=False),flush=True)
+                  assert 'iPhone' in result['userAgent'],result
+                  assert result['total']==10 and result['passed']==10,result
+          finally:
+              driver.quit()
+          PY
