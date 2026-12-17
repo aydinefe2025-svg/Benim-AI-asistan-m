@@ -1,0 +1,106 @@
+name: Separate energy functions and automatic battery verification
+on:
+  push:
+    branches: [cano-dual-browser-qa-20261217]
+    paths: ['.github/workflows/energy-battery-function-fix.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - name: Install
+        run: |
+          python3 -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install playwright==1.66.0
+          "$RUNNER_TEMP/qa/bin/python" -m playwright install --with-deps "$BROWSER"
+      - name: Live tests
+        run: |
+          "$RUNNER_TEMP/qa/bin/python" - <<'PY'
+          import os,json
+          from playwright.sync_api import sync_playwright,expect
+          with sync_playwright() as p:
+              name=os.environ['BROWSER']
+              browser=getattr(p,name).launch()
+              c=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
+              page=c.new_page()
+              errors=[]
+              page.on('pageerror',lambda e:errors.append(str(e)))
+              e='https://enerji-analiz-panel.vercel.app/'
+              b='https://smart-battery-diagnostics-panel.vercel.app/'
+              assert page.goto(e).status==200
+              page.locator('[data-tab=production]').click()
+              expect(page.locator('#in-today')).to_be_visible()
+              expect(page.locator('#in-stored')).to_be_hidden()
+              expect(page.locator('#in-save')).to_be_hidden()
+              page.locator('#in-today').fill('12.5')
+              page.locator('#production-file').set_input_files({'name':'week.csv','mimeType':'text/csv','buffer':b'day,kwh\n1,1\n2,2\n3,3\n4,4\n5,5\n6,6\n7,7'})
+              expect(page.locator('#in-d6')).to_have_value('7')
+              page.locator('#reading-form button[type=submit]').click()
+              expect(page.locator('#e-week')).to_have_text('28 kWh')
+              page.locator('[data-tab=storage]').click()
+              expect(page.locator('#in-today')).to_be_hidden()
+              expect(page.locator('#in-stored')).to_be_visible()
+              page.locator('#in-stored').fill('7.5')
+              page.locator('#in-capacity').fill('10')
+              expect(page.locator('#storage-preview')).to_contain_text('75%')
+              page.locator('#reading-form button[type=submit]').click()
+              expect(page.locator('#e-storage')).to_have_text('75%')
+              expect(page.locator('#e-today')).to_have_text('12,5 kWh')
+              page.locator('#insight-more').click()
+              expect(page.locator('#info')).to_be_visible()
+              page.get_by_role('button',name='İçgörü verilerini düzenle').click()
+              expect(page.locator('#in-save')).to_be_visible()
+              expect(page.locator('#in-stored')).to_be_hidden()
+              page.locator('#in-month').fill('500')
+              page.locator('#reading-form button[type=submit]').click()
+              expect(page.locator('#e-month')).to_have_text('500 ₺')
+              page.reload()
+              expect(page.locator('#e-storage')).to_have_text('75%')
+              expect(page.locator('#e-week')).to_have_text('28 kWh')
+              page.locator('[data-tab=storage]').click()
+              page.locator('#entry-clear').click()
+              expect(page.locator('#e-storage')).to_have_text('—%')
+              expect(page.locator('#e-week')).to_have_text('28 kWh')
+              print('PASS ENERGY distinct forms, CSV import, storage calculation, insights, persistent scoped deletion',flush=True)
+              assert page.goto(b).status==200
+              expect(page.locator('#battery-source')).to_contain_text('Otomatik tarayıcı ölçümü' if name=='chromium' else 'otomatik pil ölçümü sunmuyor',timeout=15000)
+              print('BATTERY SOURCE',page.locator('#battery-source').inner_text(),page.locator('#b-charge').inner_text(),flush=True)
+              page.locator('[data-device=charge]').click()
+              if name=='chromium':
+                  expect(page.locator('#charge-monitor')).to_contain_text('İzleme:')
+              else:
+                  expect(page.locator('#info-text')).to_contain_text('sensörünü paylaşmıyor')
+              page.locator('#info [data-close=info]').click()
+              page.locator('[data-device=network]').click()
+              page.locator('#device-start').click()
+              expect(page.locator('#device-status')).to_contain_text('Test sunucusuna erişildi',timeout=15000)
+              page.goto(b+'device.html?test=camera')
+              expect(page.locator('#camera-facing')).to_be_visible()
+              expect(page.locator('#camera-facing option')).to_have_count(2)
+              page.goto(b+'device.html?test=touch')
+              page.locator('#device-start').click()
+              for x in page.locator('.touch-grid button').all(): x.click()
+              expect(page.locator('#device-status')).to_contain_text('16/16')
+              page.goto(b+'device.html?test=screen')
+              page.locator('#device-start').click()
+              page.get_by_role('button',name='Sonraki renk').click()
+              expect(page.locator('#device-status')).to_contain_text('2/5')
+              print('PASS BATTERY automatic or unavailable detection, charging view, HTTP connectivity, camera selector, touch, screen',flush=True)
+              for base in [e,b]:
+                  page.goto(base+'qa.html')
+                  expect(page.locator('#device-qa-report')).to_be_enabled(timeout=45000)
+                  with page.expect_download() as dl: page.locator('#device-qa-report').click()
+                  with open(dl.value.path(),encoding='utf-8') as f: r=json.load(f)
+                  assert r['passed']==r['total']==10,r
+                  print('QA',base,r['passed'],r['total'],flush=True)
+              assert not errors,errors
+              browser.close()
+          PY
