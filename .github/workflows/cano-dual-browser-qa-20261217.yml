@@ -1,0 +1,49 @@
+name: CANO isolated live cross-browser acceptance
+on:
+  push:
+    branches: [cano-dual-browser-qa-20261217]
+    paths: ['.github/workflows/cano-dual-browser-qa-20261217.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [firefox, webkit]
+    env:
+      BROWSER_ENGINE: ${{ matrix.engine }}
+    steps:
+      - name: Install browser
+        run: |
+          python3 -m venv "$RUNNER_TEMP/canoqa"
+          "$RUNNER_TEMP/canoqa/bin/pip" install playwright==1.66.0
+          "$RUNNER_TEMP/canoqa/bin/python" -m playwright install --with-deps "$BROWSER_ENGINE"
+      - name: Real browser live acceptance
+        run: |
+          "$RUNNER_TEMP/canoqa/bin/python" - <<'PY'
+          import json, os
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              engine = os.environ['BROWSER_ENGINE']
+              browser = getattr(p, engine).launch()
+              for kind in ['energy','battery']:
+                  for width,height in [(1280,900),(390,844)]:
+                      page=browser.new_page(viewport={'width':width,'height':height},accept_downloads=True)
+                      errors=[]
+                      page.on('pageerror',lambda e:errors.append(str(e)))
+                      response=page.goto(f'https://cano-secure-{kind}-qa.vercel.app/qa.html',wait_until='load')
+                      assert response.status==200
+                      page.wait_for_function("window.CANO_DEVICE_QA_RESULT !== undefined",timeout=45000)
+                      receipt=page.evaluate("window.CANO_DEVICE_QA_RESULT")
+                      print(json.dumps(dict(engine=engine,version=browser.version,**receipt),ensure_ascii=False),flush=True)
+                      assert receipt['total']==10 and receipt['passed']==10,receipt
+                      assert not errors,errors
+                      with page.expect_download(timeout=10000) as d:
+                          page.locator('#device-qa-report').click()
+                      assert json.load(open(d.value.path()))['passed']==10
+                      page.close()
+              browser.close()
+          PY
