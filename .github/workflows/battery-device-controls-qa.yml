@@ -1,0 +1,80 @@
+name: Battery device controls and supported measurements
+on:
+  push:
+    branches: [cano-dual-browser-qa-20261217]
+    paths: ['.github/workflows/battery-device-controls-qa.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Install
+        run: |
+          python3 -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install playwright==1.66.0
+          "$RUNNER_TEMP/qa/bin/python" -m playwright install --with-deps chromium webkit
+      - name: Device controls
+        run: |
+          "$RUNNER_TEMP/qa/bin/python" - <<'PY'
+          import json
+          from playwright.sync_api import sync_playwright,expect
+          base='https://smart-battery-diagnostics-panel.vercel.app/'
+          with sync_playwright() as p:
+              browser=p.chromium.launch(args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'])
+              c=browser.new_context(viewport={'width':390,'height':844},permissions=['camera'],accept_downloads=True)
+              page=c.new_page()
+              errs=[]
+              page.on('pageerror',lambda e:errs.append(str(e)))
+              page.goto(base)
+              expect(page.locator('#battery-source')).to_contain_text('Otomatik tarayıcı ölçümü')
+              level=page.locator('#b-charge').inner_text()
+              page.locator('[data-device=health]').click()
+              page.locator('#entry-clear').click()
+              expect(page.locator('#b-charge')).to_have_text(level)
+              page.goto(base+'device.html?test=camera')
+              expect(page.locator('#camera-facing option')).to_have_count(3)
+              page.locator('#camera-facing').select_option('auto')
+              page.locator('#device-start').click()
+              expect(page.locator('#device-status')).to_contain_text('Canlı görüntü açıldı',timeout=15000)
+              video=page.locator('video')
+              assert video.evaluate('(e)=>e.videoWidth')>0
+              video.evaluate('(e)=>{window.qaTrack=e.srcObject.getVideoTracks()[0]}')
+              page.locator('#device-stop').click()
+              expect(video).to_have_count(0)
+              assert page.evaluate('window.qaTrack.readyState')=='ended'
+              print('PASS camera with simulated media, decoded frame and track stopped',flush=True)
+              page.goto(base+'device.html?test=flash')
+              page.locator('#device-start').click()
+              expect(page.locator('#device-status')).to_contain_text('Test tamamlanamadı',timeout=15000)
+              print('PASS unsupported torch explicitly rejected',flush=True)
+              page.goto(base+'device.html?test=heat')
+              page.locator('#device-start').click()
+              expect(page.locator('#device-status')).to_contain_text('desteklenmiyor')
+              page.goto(base+'device.html?test=network')
+              page.locator('#device-start').click()
+              expect(page.locator('#device-status')).to_contain_text('Test sunucusuna erişildi',timeout=15000)
+              page.goto(base+'device.html?test=touch')
+              page.locator('#device-start').click()
+              for b in page.locator('.touch-grid button').all(): b.click()
+              expect(page.locator('#device-status')).to_contain_text('16/16')
+              page.goto(base+'device.html?test=screen')
+              page.locator('#device-start').click()
+              for i in range(4): page.get_by_role('button',name='Sonraki renk').click()
+              expect(page.locator('#device-status')).to_contain_text('5/5')
+              page.goto(base+'qa.html')
+              expect(page.locator('#device-qa-summary')).to_contain_text('10/10')
+              assert not errs,errs
+              browser.close()
+              w=p.webkit.launch()
+              page=w.new_page(viewport={'width':390,'height':844})
+              page.goto(base)
+              page.locator('.test-row[data-device=quick]').click()
+              expect(page.locator('#info-text')).to_contain_text('Dokunmatik noktaları')
+              page.locator('#info [data-close=info]').click()
+              page.locator('[data-device=charge]').click()
+              expect(page.locator('#info-text')).to_contain_text('Şarj gücü, akım ve sıcaklık ölçülmedi')
+              print('PASS WebKit quick test and charging test distinct unsupported battery paths',flush=True)
+              w.close()
+          PY
