@@ -1,0 +1,98 @@
+name: Native package runtime acceptance
+on:
+  push:
+    branches: [energy-battery-native-20261218]
+    paths: ['.github/workflows/native-diagnostics-runtime-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-debug-apks
+          path: out
+          run-id: 50158352090
+          github-token: ${{ github.token }}
+      - name: Verify and launch installed packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd out && sha256sum -c SHA256SUMS)
+          sdk="$ANDROID_HOME"
+          image="system-images;android-35;google_apis;x86_64"
+          if [ ! -d "$sdk/system-images/android-35/google_apis/x86_64" ]; then sdkmanager "$image"; fi
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          echo no | avdmanager create avd -n diagnosticsqa -k "$image" --force
+          "$sdk/emulator/emulator" -avd diagnosticsqa -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot >"$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 240 adb wait-for-device
+          for i in {1..90}; do if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi; sleep 3; done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+          mkdir -p evidence
+          for kind in energy battery; do
+            adb install "out/$kind-debug.apk"
+            pkg=tr.aydin.${kind}qa
+            adb shell am start -W -n "$pkg/tr.aydin.diagnostics.MainActivity"
+            sleep 4
+            adb shell pidof "$pkg"
+            adb shell uiautomator dump /sdcard/diagnostics.xml
+            adb pull /sdcard/diagnostics.xml "evidence/$kind.xml"
+            adb exec-out screencap -p > "evidence/$kind.png"
+            if [ "$kind" = energy ]; then grep -qi 'Enerji Analiz' "evidence/$kind.xml"; else grep -qi 'Akıllı Pil Tanılama' "evidence/$kind.xml"; fi
+            echo "PASS ANDROID installed and launched $kind"
+          done
+          adb shell dumpsys battery set level 73
+          adb shell dumpsys battery set ac 1
+          adb shell dumpsys battery set status 2
+          adb shell dumpsys battery set temp 320
+          sleep 5
+          adb shell uiautomator dump /sdcard/diagnostics.xml
+          adb pull /sdcard/diagnostics.xml evidence/battery-controlled.xml
+          adb exec-out screencap -p > evidence/battery-controlled.png
+          grep -q '73%' evidence/battery-controlled.xml
+          echo "PASS Android native bridge shows injected emulator battery level 73%; not physical measurement"
+          adb shell dumpsys battery reset
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-android-runtime-evidence
+          path: evidence/
+          retention-days: 7
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-simulator-apps-not-device-installable
+          path: out
+          run-id: 50158352090
+          github-token: ${{ github.token }}
+      - name: Install and launch simulator packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd out && shasum -a 256 -c SHA256SUMS)
+          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(v["udid"] for k in sorted(d,reverse=True) for v in d[k] if v["name"].startswith("iPhone")))')
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          mkdir -p evidence apps
+          for kind in energy battery; do
+            ditto -x -k "out/$kind-ios-simulator.zip" apps
+            xcrun simctl install "$udid" "apps/$kind.app"
+            xcrun simctl launch "$udid" "tr.aydin.${kind}qa"
+            sleep 4
+            xcrun simctl io "$udid" screenshot "evidence/$kind.png"
+            echo "PASS IOS simulator installation and launch $kind; sensor hardware not tested"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-ios-runtime-evidence
+          path: evidence/
+          retention-days: 7
