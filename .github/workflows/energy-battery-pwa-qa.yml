@@ -1,0 +1,91 @@
+name: Energy and Battery PWA release verification
+on:
+  push:
+    branches: [cano-dual-browser-qa-20261217]
+    paths: ['.github/workflows/energy-battery-pwa-qa.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - name: Browser setup
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pwaqa"
+          "$RUNNER_TEMP/pwaqa/bin/pip" install playwright==1.66.0
+          "$RUNNER_TEMP/pwaqa/bin/python" -m playwright install --with-deps "$BROWSER"
+      - name: Live PWA acceptance
+        run: |
+          "$RUNNER_TEMP/pwaqa/bin/python" - <<'PY'
+          import os,json
+          from playwright.sync_api import sync_playwright,expect
+          with sync_playwright() as p:
+              name=os.environ['BROWSER']
+              browser=getattr(p,name).launch()
+              for energy,base in [(True,'https://enerji-analiz-panel.vercel.app/'),(False,'https://smart-battery-diagnostics-panel.vercel.app/')]:
+                  for width,height in [(390,844),(768,1024),(1280,900)]:
+                      c=browser.new_context(viewport={'width':width,'height':height},accept_downloads=True)
+                      page=c.new_page()
+                      errs=[]
+                      page.on('pageerror',lambda e:errs.append(str(e)))
+                      assert page.goto(base).status==200
+                      expect(page.locator('#dashboard')).to_be_visible()
+                      assert page.locator('body').evaluate('(e)=>e.scrollWidth')<=width
+                      page.locator('#notifications').click()
+                      page.get_by_role('button',name='Uygulamayı yükle').click()
+                      expect(page.locator('#install-info')).to_be_visible()
+                      page.locator('#install-close').click()
+                      if energy:
+                          page.locator('[data-tab=production]').click()
+                          page.locator('#in-today').fill('12.5')
+                          page.locator('#reading-form button[type=submit]').click()
+                          expect(page.locator('#e-today')).to_have_text('12,5 kWh')
+                          page.reload()
+                          expect(page.locator('#e-today')).to_have_text('12,5 kWh')
+                          page.locator('[data-tab=production]').click()
+                          page.locator('#entry-clear').click()
+                          expect(page.locator('#e-today')).to_have_text('— kWh')
+                      else:
+                          page.locator('[data-device=health]').click()
+                          page.locator('#in-health').fill('91')
+                          page.locator('#reading-form button[type=submit]').click()
+                          expect(page.locator('#b-health')).to_have_text('91%')
+                          page.reload()
+                          expect(page.locator('#b-health')).to_have_text('91%')
+                          page.locator('[data-device=health]').click()
+                          page.locator('#entry-clear').click()
+                          expect(page.locator('#b-health')).to_have_text('Ölçüm yok')
+                          page.locator('[data-device=touch]').click()
+                          page.locator('#device-start').click()
+                          for b in page.locator('.touch-grid button').all(): b.click()
+                          expect(page.locator('#device-status')).to_contain_text('16/16')
+                          page.goto(base+'device.html?test=screen')
+                          page.locator('#device-start').click()
+                          page.get_by_role('button',name='Sonraki renk').click()
+                          expect(page.locator('#device-status')).to_contain_text('2/5')
+                      page.goto(base+'qa.html')
+                      expect(page.locator('#device-qa-report')).to_be_enabled(timeout=45000)
+                      with page.expect_download() as dl: page.locator('#device-qa-report').click()
+                      with open(dl.value.path(),encoding='utf-8') as f: receipt=json.load(f)
+                      assert receipt['passed']==receipt['total']==10,receipt
+                      page.goto(base)
+                      if name=='chromium':
+                          page.wait_for_function('navigator.serviceWorker.controller !== null',timeout=30000)
+                          c.set_offline(True)
+                          page.reload(wait_until='load')
+                          expect(page.locator('#dashboard')).to_be_visible()
+                          page.goto(base+'qa.html')
+                          expect(page.locator('#device-qa-summary')).to_contain_text('10/10',timeout=45000)
+                          c.set_offline(False)
+                      assert not errs,errs
+                      print('PASS',name,base,width,height,'10/10, manual save/reload/clear, install dialog'+(', offline' if name=='chromium' else ''),flush=True)
+                      c.close()
+              browser.close()
+          PY
