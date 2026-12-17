@@ -1,0 +1,118 @@
+name: Web v6 actual interaction acceptance
+on:
+  push:
+    branches: [cano-dual-browser-qa-20261217]
+    paths: ['.github/workflows/energy-battery-v6-interaction.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - name: Install
+        run: |
+          python3 -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install playwright==1.66.0
+          "$RUNNER_TEMP/qa/bin/python" -m playwright install --with-deps "$BROWSER"
+      - name: Verify independent screens and automatic controls
+        run: |
+          "$RUNNER_TEMP/qa/bin/python" - <<'PY'
+          import os,json
+          from playwright.sync_api import sync_playwright,expect
+          E='https://enerji-analiz-panel.vercel.app/'
+          B='https://smart-battery-diagnostics-panel.vercel.app/'
+          with sync_playwright() as p:
+              name=os.environ['BROWSER']
+              browser=getattr(p,name).launch()
+              c=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
+              page=c.new_page()
+              errors=[]
+              page.on('pageerror',lambda e:errors.append(str(e)))
+              page.goto(E+'web-v6.html')
+              page.locator('[data-tab=production]').click()
+              expect(page.locator('#production-dialog')).to_be_visible()
+              expect(page.locator('#storage-dialog')).to_be_hidden()
+              page.locator('#in-today').fill('12.5')
+              page.locator('#production-file').set_input_files({'name':'week.csv','mimeType':'text/csv','buffer':b'day,kwh\n1,1\n2,2\n3,3\n4,4\n5,5\n6,6\n7,7'})
+              expect(page.locator('#in-d6')).to_have_value('7')
+              page.locator('#production-form button[type=submit]').click()
+              expect(page.locator('#e-week')).to_have_text('28 kWh')
+              page.locator('[data-tab=storage]').click()
+              expect(page.locator('#storage-dialog')).to_be_visible()
+              expect(page.locator('#production-dialog')).to_be_hidden()
+              page.locator('#in-stored').fill('12')
+              page.locator('#in-capacity').fill('10')
+              page.locator('#storage-form button[type=submit]').click()
+              expect(page.locator('#storage-error')).to_contain_text('kapasiteyi aşamaz')
+              page.locator('#in-stored').fill('7.5')
+              expect(page.locator('#storage-preview')).to_contain_text('75%')
+              page.locator('#storage-form button[type=submit]').click()
+              expect(page.locator('#e-storage')).to_have_text('75%')
+              expect(page.locator('#e-today')).to_have_text('12,5 kWh')
+              page.locator('#menu-or-profile').click()
+              expect(page.locator('#profile-dialog')).to_be_visible()
+              expect(page.locator('#storage-dialog')).to_be_hidden()
+              expect(page.locator('#production-dialog')).to_be_hidden()
+              page.locator('#profile-dialog [data-close=profile-dialog]').click()
+              page.locator('#insight-more').click()
+              page.get_by_role('button',name='İçgörü verilerini düzenle').click()
+              expect(page.locator('#insights-dialog')).to_be_visible()
+              page.locator('#in-month').fill('500')
+              page.locator('#insights-form button[type=submit]').click()
+              expect(page.locator('#e-month')).to_have_text('500 ₺')
+              page.reload()
+              expect(page.locator('#e-storage')).to_have_text('75%')
+              expect(page.locator('#e-month')).to_have_text('500 ₺')
+              page.locator('[data-tab=storage]').click()
+              page.locator('[data-clear=storage]').click()
+              expect(page.locator('#e-storage')).to_have_text('—%')
+              expect(page.locator('#e-week')).to_have_text('28 kWh')
+              print('PASS ENERGY four independent dialogs and scoped data',flush=True)
+              page.goto(B+'web-v6.html')
+              page.locator('.test-row[data-device=quick]').click()
+              expect(page).to_have_url(B+'device-v6.html?test=quick')
+              expect(page.locator('#device-status')).to_contain_text('Otomatik kontrol tamamlandı',timeout=20000)
+              expect(page.locator('.diagnostic-row')).to_have_count(6)
+              expect(page.locator('.diagnostic-row').filter(has_text='İnternet erişimi')).to_contain_text('Test sunucusu yanıt verdi')
+              page.goto(B+'web-v6.html')
+              page.locator('[data-device=charge]').click()
+              expect(page).to_have_url(B+'device-v6.html?test=charge')
+              if name=='chromium':
+                  expect(page.locator('#device-status')).to_contain_text('Canlı şarj izleme başladı')
+                  expect(page.locator('.diagnostic-row').filter(has_text='İzleme süresi')).to_contain_text('saniye')
+                  page.locator('#device-stop').click()
+                  expect(page.locator('#device-status')).to_have_text('Test durduruldu.')
+              else:
+                  expect(page.locator('#device-status')).to_contain_text('Otomatik ölçüm kullanılamıyor')
+                  expect(page.locator('#device-status')).to_contain_text('Manuel test açılmadı')
+              for test,word in [('network','Test sunucusuna erişildi'),('touch','Her bölgeye bir kez dokun.'),('screen','Renk 1/5')]:
+                  page.goto(B+'device-v6.html?test='+test)
+                  expect(page.locator('#device-status')).to_contain_text(word,timeout=20000)
+              for i in range(4): page.get_by_role('button',name='Sonraki renk').click()
+              expect(page.locator('#device-status')).to_contain_text('5/5')
+              page.goto(B+'device-v6.html?test=touch')
+              for x in page.locator('.touch-grid button').all(): x.click()
+              expect(page.locator('#device-status')).to_contain_text('16/16')
+              page.goto(B+'device-v6.html?test=camera')
+              expect(page.locator('#camera-facing')).to_be_visible()
+              expect(page.locator('#camera-facing option')).to_have_count(3)
+              page.goto(B+'device-v6.html?test=heat')
+              expect(page.locator('#device-status')).to_contain_text('Otomatik sıcaklık ölçümü kullanılamıyor')
+              print('PASS BATTERY automatic quick/charge and distinct module interactions',flush=True)
+              for base in [E,B]:
+                  page.goto(base+'qa.html')
+                  expect(page.locator('#device-qa-report')).to_be_enabled(timeout=45000)
+                  with page.expect_download() as dl: page.locator('#device-qa-report').click()
+                  with open(dl.value.path(),encoding='utf-8') as f: receipt=json.load(f)
+                  assert receipt['passed']==receipt['total']==10,receipt
+                  print('PASS QA',base,receipt['passed'],flush=True)
+              assert not errors,errors
+              browser.close()
+          PY
