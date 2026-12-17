@@ -50,7 +50,7 @@ jobs:
           test -s "$ANDROID_AVD_HOME/diagnosticsqa.avd/config.ini"
           "$sdk/emulator/emulator" -list-avds | tee evidence/avds.txt
           grep -Fxq diagnosticsqa evidence/avds.txt
-          "$sdk/emulator/emulator" -avd diagnosticsqa -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader -no-snapshot -no-metrics -memory 2048 -cores 2 >evidence/emulator.log 2>&1 &
+          "$sdk/emulator/emulator" -avd diagnosticsqa -port 5554 -no-window -no-audio -no-boot-anim -gpu swiftshader -no-snapshot -no-metrics -memory 4096 -cores 4 >evidence/emulator.log 2>&1 &
           ep=$!
           trap 'rc=$?; tail -150 evidence/emulator.log || true; adb devices -l || true; kill "$ep" 2>/dev/null || true; exit "$rc"' EXIT
           for i in {1..100}; do
@@ -67,6 +67,10 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
+          # Wait for Android services and remove only the unrelated Pixel Launcher ANR.
+          adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tee evidence/home-activity.txt
+          adb shell dumpsys webviewupdate > evidence/webview-provider.txt
+          adb shell am force-stop com.google.android.apps.nexuslauncher
           capture_ui() {
             local name="$1" expected="$2" pkg="$3"
             for attempt in {1..12}; do
@@ -74,10 +78,18 @@ jobs:
               adb shell dumpsys activity activities > "evidence/$name-activity.txt"
               adb shell dumpsys window > "evidence/$name-window.txt"
               adb logcat -d -t 500 > "evidence/$name-logcat.txt"
+              rm -f "evidence/$name.xml"
               adb shell rm -f /sdcard/diagnostics.xml
               timeout 20 adb shell uiautomator dump /sdcard/diagnostics.xml >> "evidence/$name-uiautomator.txt" 2>&1 || true
               if adb shell test -s /sdcard/diagnostics.xml && adb pull /sdcard/diagnostics.xml "evidence/$name.xml" && grep -Fq "$pkg" "evidence/$name.xml" && grep -Fiq "$expected" "evidence/$name.xml"; then
                 return 0
+              fi
+              if [ -s "evidence/$name.xml" ] && grep -Fq "Pixel Launcher isn&apos;t responding" "evidence/$name.xml"; then
+                adb shell am force-stop com.google.android.apps.nexuslauncher
+                adb shell am start -W -n "$pkg/tr.aydin.diagnostics.MainActivity"
+              elif [ -s "evidence/$name.xml" ] && grep -Fq "Pixel Launcher isn't responding" "evidence/$name.xml"; then
+                adb shell am force-stop com.google.android.apps.nexuslauncher
+                adb shell am start -W -n "$pkg/tr.aydin.diagnostics.MainActivity"
               fi
               sleep 3
             done
