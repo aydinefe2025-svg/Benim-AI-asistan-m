@@ -61,18 +61,37 @@ jobs:
           done
           test "$(timeout 5 adb -s emulator-5554 shell getprop sys.boot_completed | tr -d '\r')" = 1
           echo "Android emulator boot confirmed"
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
           adb shell input keyevent 82
-          mkdir -p evidence
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          capture_ui() {
+            local name="$1" expected="$2" pkg="$3"
+            for attempt in {1..12}; do
+              adb exec-out screencap -p > "evidence/$name.png"
+              adb shell dumpsys activity activities > "evidence/$name-activity.txt"
+              adb shell dumpsys window > "evidence/$name-window.txt"
+              adb logcat -d -t 500 > "evidence/$name-logcat.txt"
+              adb shell rm -f /sdcard/diagnostics.xml
+              timeout 20 adb shell uiautomator dump /sdcard/diagnostics.xml >> "evidence/$name-uiautomator.txt" 2>&1 || true
+              if adb shell test -s /sdcard/diagnostics.xml && adb pull /sdcard/diagnostics.xml "evidence/$name.xml" && grep -Fq "$pkg" "evidence/$name.xml" && grep -Fiq "$expected" "evidence/$name.xml"; then
+                return 0
+              fi
+              sleep 3
+            done
+            echo "UI verification failed for $name (expected: $expected)" >&2
+            return 1
+          }
           for kind in energy battery; do
-            adb install "out/$kind-debug.apk"
+            adb install --no-incremental "out/$kind-debug.apk"
             pkg=tr.aydin.${kind}qa
-            adb shell am start -W -n "$pkg/tr.aydin.diagnostics.MainActivity"
-            sleep 4
+            adb shell am start -W -n "$pkg/tr.aydin.diagnostics.MainActivity" | tee "evidence/$kind-launch.txt"
+            grep -q "Status: ok" "evidence/$kind-launch.txt"
             adb shell pidof "$pkg"
-            adb shell uiautomator dump /sdcard/diagnostics.xml
-            adb pull /sdcard/diagnostics.xml "evidence/$kind.xml"
-            adb exec-out screencap -p > "evidence/$kind.png"
-            if [ "$kind" = energy ]; then grep -qi 'Enerji Analiz' "evidence/$kind.xml"; else grep -qi 'Akıllı Pil Tanılama' "evidence/$kind.xml"; fi
+            if [ "$kind" = energy ]; then title="Enerji Analiz"; else title="Akıllı Pil Tanılama"; fi
+            capture_ui "$kind" "$title" "$pkg"
             echo "PASS ANDROID installed and launched $kind"
           done
           adb shell dumpsys battery set level 73
@@ -80,10 +99,7 @@ jobs:
           adb shell dumpsys battery set status 2
           adb shell dumpsys battery set temp 320
           sleep 5
-          adb shell uiautomator dump /sdcard/diagnostics.xml
-          adb pull /sdcard/diagnostics.xml evidence/battery-controlled.xml
-          adb exec-out screencap -p > evidence/battery-controlled.png
-          grep -q '73%' evidence/battery-controlled.xml
+          capture_ui battery-controlled "73%" tr.aydin.batteryqa
           echo "PASS Android native bridge shows injected emulator battery level 73%; not physical measurement"
           adb shell dumpsys battery reset
       - uses: actions/upload-artifact@v4
