@@ -23,9 +23,9 @@ app=app.replace(needle,needle+"if(typeof window.nativeExport==='function'){windo
 if kind=='battery':
     device=(dest/'device-v8.html').read_text().replace('href="./web-v8.html"','href="./index.html"')
     (dest/'device-v8.html').write_text(device)
+(dest/'native-bridge.js').write_bytes(pathlib.Path('native-diagnostics/bridge.js').read_bytes())
 for f in dest.glob('*.html'):
     for path in re.findall(r'(?:src|href)="\./([^"#?]+)"',f.read_text()):
         assert (dest/path).is_file(),(f.name,path)
 
-(dest/'native-bridge.js').write_bytes(pathlib.Path('native-diagnostics/bridge.js').read_bytes())
 print(kind,'bundled',len(files),'files; engine hash verified')
