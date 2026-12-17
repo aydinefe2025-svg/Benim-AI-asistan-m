@@ -63,3 +63,5 @@ jobs:
           assert not any(str(a['risk']).startswith(('High','Medium')) for a in alerts), alerts
           PY
           test "$rc" -le 2
+
+# Re-run unchanged acceptance after live CORS and COEP header corrections.
