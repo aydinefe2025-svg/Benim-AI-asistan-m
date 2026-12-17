@@ -1,0 +1,130 @@
+name: V7 measured result acceptance
+on:
+  push:
+    branches: [cano-dual-browser-qa-20261217]
+    paths: ['.github/workflows/energy-battery-v7-functional-qa.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - name: Install
+        run: |
+          python3 -m venv "$RUNNER_TEMP/qa"
+          "$RUNNER_TEMP/qa/bin/pip" install playwright==1.66.0
+          "$RUNNER_TEMP/qa/bin/python" -m playwright install --with-deps "$BROWSER"
+      - name: Functional acceptance
+        run: |
+          "$RUNNER_TEMP/qa/bin/python" - <<'PY'
+          import os,json,re
+          from playwright.sync_api import sync_playwright,expect
+          E='https://enerji-analiz-panel.vercel.app/'
+          B='https://smart-battery-diagnostics-panel.vercel.app/'
+          with sync_playwright() as p:
+              name=os.environ['BROWSER']
+              browser=getattr(p,name).launch(args=['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'] if name=='chromium' else [])
+              c=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
+              page=c.new_page()
+              errs=[]
+              page.on('pageerror',lambda e:errs.append(str(e)))
+              page.goto(E+'web-v7.html')
+              page.locator('[data-tab=production]').click()
+              page.locator('#in-today').fill('20')
+              page.locator('#production-file').set_input_files({'name':'week.csv','mimeType':'text/csv','buffer':b'day,kwh\n1,10\n2,20\n3,30\n4,40\n5,50\n6,60\n7,70'})
+              expect(page.locator('#in-d6')).to_have_value('70')
+              page.locator('#production-form button[type=submit]').click()
+              expect(page.locator('#e-week')).to_have_text('280 kWh')
+              page.locator('[data-tab=storage]').click()
+              page.locator('#in-stored').fill('3.75')
+              page.locator('#in-capacity').fill('5')
+              expect(page.locator('#storage-preview')).to_contain_text('75%')
+              expect(page.locator('#storage-preview')).to_contain_text('1,3 kWh')
+              page.locator('#storage-form button[type=submit]').click()
+              expect(page.locator('#e-storage')).to_have_text('75%')
+              page.locator('#insight-more').click()
+              page.get_by_role('button',name='İçgörü verilerini düzenle').click()
+              for k,v in {'dg':'20','ds':'12','mg':'600','ms':'360','tariff':'2.5','factor':'0.4'}.items():
+                  page.locator('#calc-'+k).fill(v)
+              page.locator('#calc-insights').click()
+              for k,v in {'save':'30','co2':'4.8','self':'60','month':'900','monthco2':'144'}.items():
+                  expect(page.locator('#in-'+k)).to_have_value(v)
+              page.locator('#calc-ds').fill('21')
+              page.locator('#calc-insights').click()
+              expect(page.locator('#calc-result')).to_contain_text('Öz tüketim üretimi aşamaz')
+              page.locator('#calc-ds').fill('12')
+              page.locator('#calc-insights').click()
+              page.locator('#insights-form button[type=submit]').click()
+              expect(page.locator('#e-month')).to_have_text('900 ₺')
+              expect(page.locator('#e-monthco2')).to_have_text('144 kg')
+              expect(page.locator('#e-self')).to_have_text('60%')
+              page.reload()
+              expect(page.locator('#e-month')).to_have_text('900 ₺')
+              expect(page.locator('#e-week')).to_have_text('280 kWh')
+              print('PASS ENERGY 280 kWh, 75% storage, 30/900 TRY, 4.8/144 kg CO2, 60% self-use, invalid input rejected',flush=True)
+              page.goto(B+'web-v7.html')
+              page.locator('[data-device=health]').click()
+              page.locator('#nominal-mah').fill('4000')
+              page.locator('#measured-mah').fill('3200')
+              page.locator('#calc-health').click()
+              expect(page.locator('#in-health')).to_have_value('80')
+              expect(page.locator('#in-capacity')).to_have_value('3200')
+              page.locator('#measured-mah').fill('4100')
+              page.locator('#calc-health').click()
+              expect(page.locator('#health-result')).to_contain_text('100% üzerinde')
+              page.locator('#measured-mah').fill('3200')
+              page.locator('#calc-health').click()
+              page.locator('#reading-form button[type=submit]').click()
+              expect(page.locator('#b-health')).to_have_text('80%')
+              page.reload()
+              expect(page.locator('#b-health')).to_have_text('80%')
+              page.locator('.test-row[data-device=quick]').click()
+              expect(page.locator('#device-status')).to_contain_text('Otomatik kontrol tamamlandı',timeout=20000)
+              expect(page.locator('.diagnostic-row')).to_have_count(6)
+              page.goto(B+'device-v7.html?test=charge')
+              if name=='chromium':
+                  expect(page.locator('#device-status')).to_contain_text('Canlı şarj izleme başladı')
+                  page.get_by_role('button',name='Ölçümü bitir ve sonucu göster').click()
+                  expect(page.locator('#device-status')).to_contain_text('Ölçüm tamamlandı')
+              else:
+                  expect(page.locator('#device-status')).to_contain_text('Otomatik ölçüm kullanılamıyor')
+              page.goto(B+'device-v7.html?test=network')
+              expect(page.locator('#device-status')).to_contain_text('Bağlantı ölçümü tamamlandı',timeout=30000)
+              expect(page.locator('.result-metrics')).to_contain_text('Başarılı HTTP isteği: 5/5')
+              expect(page.locator('.result-metrics')).to_contain_text('Başarısız istek: 0/5')
+              page.goto(B+'device-v7.html?test=touch')
+              for x in page.locator('.touch-grid button').all(): x.click()
+              expect(page.locator('#device-status')).to_contain_text('16/16 bölge yanıt verdi')
+              expect(page.locator('#device-status')).to_contain_text('dokunmatik: 0')
+              page.goto(B+'device-v7.html?test=screen')
+              for i in range(5):
+                  page.get_by_role('button',name='Bu renk düzgün görünüyor').click()
+                  if i<4: page.get_by_role('button',name='Sonraki renk').click()
+              expect(page.locator('#device-status')).to_contain_text('5/5 renk değerlendirildi')
+              if name=='chromium':
+                  c.grant_permissions(['camera'],origin=B.rstrip('/'))
+                  page.goto(B+'device-v7.html?test=camera')
+                  page.locator('#camera-facing').select_option('auto')
+                  page.locator('#device-start').click()
+                  expect(page.locator('#device-status')).to_contain_text('Canlı görüntü açıldı',timeout=15000)
+                  expect(page.locator('#device-area .instruction')).to_contain_text('Görüntülenen kare:',timeout=10000)
+                  page.locator('#device-stop').click()
+                  expect(page.locator('video')).to_have_count(0)
+              print('PASS BATTERY capacity ratio 80%, invalid ratio rejected, quick/charge, five real HTTP responses, touch distinction, five screen evaluations'+(', simulated camera frame count' if name=='chromium' else ''),flush=True)
+              for base in [E,B]:
+                  page.goto(base+'qa.html')
+                  expect(page.locator('#device-qa-report')).to_be_enabled(timeout=45000)
+                  with page.expect_download() as dl: page.locator('#device-qa-report').click()
+                  with open(dl.value.path(),encoding='utf-8') as f: receipt=json.load(f)
+                  assert receipt['passed']==receipt['total']==10,receipt
+                  print('PASS QA',base,receipt['passed'],flush=True)
+              assert not errs,errs
+              browser.close()
+          PY
