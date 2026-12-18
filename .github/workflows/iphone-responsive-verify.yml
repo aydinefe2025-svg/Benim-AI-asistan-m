@@ -6,12 +6,19 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   ios:
     runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-device-builds-unsigned-and-xcode-projects
+          path: /tmp/original
+          run-id: 50164607202
+          github-token: ${{ github.token }}
       - name: Build and capture iPhone simulator screens
         shell: bash
         run: |
@@ -66,6 +73,31 @@ jobs:
             xcrun simctl io "$device" screenshot "evidence/$kind.png"
             echo "PASS simulator launch and responsive CSS $kind"
           done
+      - name: Rebuild corrected Xcode projects for signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          for kind in energy battery; do
+            mkdir -p "/tmp/project-$kind"
+            ditto -x -k "/tmp/original/$kind-Xcode-signing-ready.zip" "/tmp/project-$kind"
+            project="/tmp/project-$kind/$kind"
+            test -d "$project/NativeDiagnostics.xcodeproj"
+            rm -rf "$project/web"
+            ditto "/tmp/$kind.app/web" "$project/web"
+            xcodebuild -project "$project/NativeDiagnostics.xcodeproj" -target NativeDiagnostics -configuration Release -sdk iphoneos ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR="/tmp/device-$kind" build > "/tmp/build-$kind.log"
+            test -f "/tmp/device-$kind/NativeDiagnostics.app/web/responsive-fix.css"
+            ditto -c -k --keepParent "$project" "release/$kind-Xcode-signing-ready.zip"
+            mkdir -p "/tmp/package-$kind/Payload"
+            ditto "/tmp/device-$kind/NativeDiagnostics.app" "/tmp/package-$kind/Payload/NativeDiagnostics.app"
+            ditto -c -k --keepParent "/tmp/package-$kind/Payload" "release/$kind-UNSIGNED-not-installable.ipa"
+          done
+          (cd release && shasum -a 256 *.zip *.ipa > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: corrected-ios-signing-projects
+          path: release/
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:
