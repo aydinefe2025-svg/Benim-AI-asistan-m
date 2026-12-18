@@ -29,3 +29,32 @@ for f in dest.glob('*.html'):
         assert (dest/path).is_file(),(f.name,path)
 
 print(kind,'bundled',len(files),'files; engine hash verified')
+
+# Keep dynamic values inside their own grid tracks on iPhone and narrow screens.
+responsive = """
+.blue-hero > *,.blue-stats > *,.blue-stats > * > div,.app-title,.energy-content { min-width:0; }
+.charge-value { white-space:normal; overflow-wrap:anywhere; max-width:100%; }
+.blue-stats small,.blue-stats strong,.app-title h1,.app-title p { overflow-wrap:anywhere; }
+@media (max-width:520px) {
+  .blue-hero { grid-template-columns:64px minmax(0,1fr); gap:10px; padding:14px 12px; }
+  .blue-main { align-self:center; }
+  .charge-value { font-size:clamp(23px,7vw,36px); letter-spacing:-0.8px; line-height:1.15; }
+  .blue-stats { grid-column:1 / -1; grid-template-columns:repeat(3,minmax(0,1fr)); border-left:0; border-top:1px solid #ffffff55; padding:10px 0 0; gap:6px; align-items:stretch; }
+  .blue-stats .health-status,.blue-stats .blue-stat { padding:6px; gap:4px; align-items:flex-start; }
+  .blue-stats .blue-stat-icon,.blue-stats .health-status > svg { display:none; }
+  .blue-stats strong { font-size:13px; }
+  .blue-stats small { font-size:11px; }
+  .app-top { gap:6px; }
+  .app-title h1 { line-height:1.15; }
+  .card-heading { flex-wrap:wrap; }
+  .module,.test-copy { overflow-wrap:anywhere; }
+}
+@media (max-width:340px) {
+  .blue-hero { grid-template-columns:48px minmax(0,1fr); }
+  .blue-stats { grid-template-columns:1fr; }
+}
+"""
+(dest/'responsive-fix.css').write_text(responsive, encoding='utf-8')
+html=(dest/'index.html').read_text()
+html=html.replace('</head>','<link rel="stylesheet" href="./responsive-fix.css"></head>')
+(dest/'index.html').write_text(html)
