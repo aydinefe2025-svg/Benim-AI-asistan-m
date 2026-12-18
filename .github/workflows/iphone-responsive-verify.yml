@@ -1,0 +1,74 @@
+name: iPhone responsive layout verification
+on:
+  push:
+    branches: [energy-battery-native-20261218]
+    paths: ['.github/workflows/iphone-responsive-verify.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and capture iPhone simulator screens
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          arch=$(uname -m)
+          xcrun simctl list devices available --json > /tmp/devices.json
+          device=$(python3 - <<'PY'
+          import json
+          ds=json.load(open('/tmp/devices.json'))['devices']
+          phones=[d for k,v in ds.items() if 'iOS' in k for d in v if d.get('isAvailable') and 'iPhone' in d['name']]
+          assert phones,'No iPhone simulator'
+          print(phones[0]['udid'])
+          PY
+          )
+          echo "Simulator: $device"
+          xcrun simctl boot "$device" || true
+          xcrun simctl bootstatus "$device" -b
+          for kind in energy battery; do
+            app="/tmp/$kind.app"
+            mkdir -p "$app/web"
+            python3 native-diagnostics/prepare.py "$kind" "$app/web"
+            grep -q responsive-fix.css "$app/web/index.html"
+            test -s "$app/web/responsive-fix.css"
+            xcrun --sdk iphonesimulator swiftc -swift-version 5 -parse-as-library -target "$arch-apple-ios15.0-simulator" -sdk "$sdk" -framework UIKit -framework WebKit -framework AVFoundation native-diagnostics/Shell.swift -o "$app/NativeDiagnostics"
+            pkg="tr.aydin.${kind}qa"
+            name="Enerji Analiz"; if [ "$kind" = battery ]; then name="Akıllı Pil Tanılama"; fi
+            cat > "$app/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>CFBundleIdentifier</key><string>$pkg</string>
+          <key>CFBundleExecutable</key><string>NativeDiagnostics</string>
+          <key>CFBundleName</key><string>$name</string>
+          <key>CFBundleDisplayName</key><string>$name</string>
+          <key>CFBundlePackageType</key><string>APPL</string>
+          <key>CFBundleVersion</key><string>1</string>
+          <key>CFBundleShortVersionString</key><string>0.2</string>
+          <key>CFBundleSupportedPlatforms</key><array><string>iPhoneSimulator</string></array>
+          <key>MinimumOSVersion</key><string>15.0</string>
+          <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+          <key>NSCameraUsageDescription</key><string>Kamera tanılama testi</string>
+          <key>UILaunchScreen</key><dict/>
+          </dict></plist>
+          EOF
+            plutil -lint "$app/Info.plist"
+            codesign --force --sign - "$app"
+            xcrun simctl install "$device" "$app"
+            xcrun simctl launch "$device" "$pkg"
+            sleep 12
+            xcrun simctl io "$device" screenshot "evidence/$kind.png"
+            echo "PASS simulator launch and responsive CSS $kind"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-responsive-evidence
+          path: evidence/
+          retention-days: 7
