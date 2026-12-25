@@ -1,36 +1,36 @@
 {
-  "github_run_id": "51705434374",
+  "github_run_id": "51758820068",
   "github_sha": "67d21ee4311a23d27fb28ba386e3462ec4d5432c",
   "db_integrity": "ok",
-  "stored_ticks": 179,
-  "verified_tick_id": 179,
+  "stored_ticks": 180,
+  "verified_tick_id": 180,
   "continuity": {
     "had_prior_state": true,
-    "previous_tick_id": 178,
-    "previous_tick_count": 178,
+    "previous_tick_id": 179,
+    "previous_tick_count": 179,
     "increment_verified": true
   },
-  "timestamp": "2026-12-25T01:56:55.803196+00:00",
+  "timestamp": "2026-12-25T08:56:05.522532+00:00",
   "cycle": {
-    "tick_id": 179,
+    "tick_id": 180,
     "state": "proposed",
     "active_count": 1,
     "candidates": [
       {
         "parent_id": "cano-research-founder",
+        "role": "software",
+        "generation": 1,
+        "status": "awaiting_validation"
+      },
+      {
+        "parent_id": "cano-research-founder",
+        "role": "archive",
+        "generation": 1,
+        "status": "awaiting_validation"
+      },
+      {
+        "parent_id": "cano-research-founder",
         "role": "simulation",
-        "generation": 1,
-        "status": "awaiting_validation"
-      },
-      {
-        "parent_id": "cano-research-founder",
-        "role": "research",
-        "generation": 1,
-        "status": "awaiting_validation"
-      },
-      {
-        "parent_id": "cano-research-founder",
-        "role": "verification",
         "generation": 1,
         "status": "awaiting_validation"
       }
@@ -38,18 +38,18 @@
     "activated": 0
   },
   "virtual_generation": {
-    "generation_id": 179,
-    "parent_generation_id": 178,
+    "generation_id": 180,
+    "parent_generation_id": 179,
     "parent_mutation_rate": 0.12,
-    "candidate_mutation_rate": 0.12,
+    "candidate_mutation_rate": 0.18,
     "training": {
-      "candidate_mean_births": 74.0,
-      "candidate_mean_final_population": 9.0,
+      "candidate_mean_births": 66.33333333333333,
+      "candidate_mean_final_population": 8.583333333333334,
       "candidate_mean_max_generation": 2.5,
-      "candidate_mean_score": 2.6666666666666665,
-      "ci95_high": 0.0,
-      "ci95_low": 0.0,
-      "mean_paired_difference": 0.0,
+      "candidate_mean_score": 3.1666666666666665,
+      "ci95_high": 1.2898734891030834,
+      "ci95_low": -0.2898734891030834,
+      "mean_paired_difference": 0.5,
       "paired_seeds": 12,
       "parent_mean_births": 74.0,
       "parent_mean_final_population": 9.0,
@@ -58,38 +58,38 @@
       "positive_evidence": false
     },
     "held_out_confirmation": {
-      "candidate_mean_births": 72.41666666666667,
-      "candidate_mean_final_population": 8.916666666666666,
-      "candidate_mean_max_generation": 2.8333333333333335,
-      "candidate_mean_score": 2.5,
-      "ci95_high": 0.0,
-      "ci95_low": 0.0,
-      "mean_paired_difference": 0.0,
+      "candidate_mean_births": 73.5,
+      "candidate_mean_final_population": 9.0,
+      "candidate_mean_max_generation": 2.5833333333333335,
+      "candidate_mean_score": 3.0,
+      "ci95_high": 1.006853088212258,
+      "ci95_low": -0.006853088212258052,
+      "mean_paired_difference": 0.5,
       "paired_seeds": 12,
-      "parent_mean_births": 72.41666666666667,
-      "parent_mean_final_population": 8.916666666666666,
+      "parent_mean_births": 79.58333333333333,
+      "parent_mean_final_population": 9.333333333333334,
       "parent_mean_max_generation": 2.8333333333333335,
       "parent_mean_score": 2.5,
       "positive_evidence": false,
       "seed_ids": [
-        17900,
-        17901,
-        17902,
-        17903,
-        17904,
-        17905,
-        17906,
-        17907,
-        17908,
-        17909,
-        17910,
-        17911
+        18000,
+        18001,
+        18002,
+        18003,
+        18004,
+        18005,
+        18006,
+        18007,
+        18008,
+        18009,
+        18010,
+        18011
       ]
     },
     "lesson_status": "rejected",
     "next_generation_mutation_rate": 0.12,
     "primary_metric": "final surviving unique genome count",
-    "created_at": "2026-12-25T01:56:55.796679+00:00",
+    "created_at": "2026-12-25T08:56:05.512451+00:00",
     "offspring_scope": "bounded toy digital VM only",
     "model_weights_updated": false
   },
@@ -147,7 +147,7 @@
         "model_calls": 0
       }
     ],
-    "started_at": "2026-12-25T01:56:55.950889+00:00",
+    "started_at": "2026-12-25T08:56:05.643970+00:00",
     "execution_scope": "four isolated read-only Python subprocesses; no model/network/API access"
   }
 }
