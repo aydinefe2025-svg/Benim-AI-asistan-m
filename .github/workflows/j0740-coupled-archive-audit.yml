@@ -1,0 +1,43 @@
+name: J0740 archived coupled native physical acceptance
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/j0740-coupled-archive-audit.yml'
+      - 'research/j0740/reanalyze_coupled_native.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify syntax and restore immutable evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile research/j0740/reanalyze_coupled_native.py research/j0740/native_coupled_candidate.py
+          for row in '15607687374 native' '15608225417 candidate' '15538568472 baseline'; do
+            read -r id name <<< "$row"
+            curl --fail --silent --show-error --location --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" -o "/tmp/$name.zip"
+          done
+      - name: Evaluate existing native output without repeating simulation
+        run: |
+          set -euo pipefail
+          python3 research/j0740/reanalyze_coupled_native.py /tmp/native.zip /tmp/candidate.zip /tmp/baseline.zip evidence | tee archive-audit.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-coupled-archive-physical-result
+          path: |
+            archive-audit.log
+            evidence/conformal-result.json
+            evidence/conformal/norms/*.tsv
+            evidence/reference/norms/*.tsv
+            evidence/archived-candidate.sha256
+          if-no-files-found: warn
+          retention-days: 30
