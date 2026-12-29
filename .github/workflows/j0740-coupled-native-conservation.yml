@@ -1,0 +1,245 @@
+name: J0740 coupled native conservation and extended evolution
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/j0740-coupled-native-conservation.yml'
+      - 'research/j0740/native_coupled_conservation.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native_cpu:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 100
+    container: lwji/carpetx@sha256:8ad8994a62e619ed7f7805958c59da1b3ae7c9cf331bbd9021295c0489e67028
+    env:
+      ARM: extended
+      ACCELERATOR: cpu
+      REAL_PRECISION: real64
+      MODE: optimize
+      OMPI_ALLOW_RUN_AS_ROOT: '1'
+      OMPI_ALLOW_RUN_AS_ROOT_CONFIRM: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Restore verified original EOS, parameters and native executable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          python3 - <<'PY'
+          import os,urllib.request,urllib.error,time,hashlib,pathlib,zipfile
+          e=pathlib.Path('evidence')
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kw): return None
+          opener=urllib.request.build_opener(NoRedirect)
+          for aid,sha,member in [(15177726961,'c34ef2530dad60bd22e0009b0aa7f298909371023ec94cdde88bfef892d63073','mpa1_eos_omni_fixed.dat'),(15538568472,'eafdb8a21d8f6701373aa95ce664cdea8631e74d6a9a4a6a64986a892a6f7b45','legacy.par'),(15538248359,'f6353f0259938a50a027d80610088d637fef4b3055c85c018b48bd22ae426e5c','evidence/native-executable.sha256')]:
+              p=e/f'{aid}.zip'
+              for attempt in range(5):
+                  try:
+                      req=urllib.request.Request(f'https://api.github.com/repos/{os.environ["GITHUB_REPOSITORY"]}/actions/artifacts/{aid}/zip',headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'})
+                      try: response=opener.open(req,timeout=60)
+                      except urllib.error.HTTPError as x:
+                          if x.code not in (301,302,303,307,308): raise
+                          response=urllib.request.urlopen(x.headers['Location'],timeout=120)
+                      h=hashlib.sha256()
+                      with response,p.open('wb') as out:
+                          while chunk:=response.read(1024*1024):
+                              h.update(chunk);out.write(chunk)
+                      if h.hexdigest()!=sha: raise ValueError('artifact SHA mismatch')
+                      break
+                  except Exception as ex:
+                      p.unlink(missing_ok=True)
+                      print('artifact',aid,'attempt',attempt+1,type(ex).__name__,flush=True)
+                      if attempt==4:raise
+                      time.sleep(2**(attempt+1))
+              with zipfile.ZipFile(p) as z:
+                  b=z.read(member)
+                  (e/pathlib.Path(member).name).write_bytes(b)
+                  if aid==15538568472:
+                      for name in ('legacy.par','consistent.par','actual-dependencies.json'):
+                          (e/('original-'+name)).write_bytes(z.read(name))
+                      for name in z.namelist():
+                          if name.startswith('legacy/norms/') and name.endswith('.tsv'):
+                              dst=e/'reference'/'norms'/pathlib.Path(name).name
+                              dst.parent.mkdir(parents=True,exist_ok=True)
+                              dst.write_bytes(z.read(name))
+                  if aid==15538248359:
+                      import shutil
+                      exe=pathlib.Path('workspace/Cactus/exe/cactus_sim')
+                      exe.parent.mkdir(parents=True,exist_ok=True)
+                      with z.open('workspace/Cactus/exe/cactus_sim') as inp,exe.open('wb') as out:
+                          shutil.copyfileobj(inp,out)
+                      exe.chmod(0o755)
+                      assert hashlib.file_digest(exe.open('rb'),'sha256').hexdigest()=='6e50ba40dd221dc0be28488ed7d5b76d7c9ab3aaae2f3620ca35922f973253f0'
+                  if aid==15177726961:
+                      d=e/'initial';d.mkdir()
+                      for src,dst in [('run/cactus-source/Cactus-source-Hydro_RNSID.tar.gz','rnsid-source.tar.gz'),('model_rnsid_crust.rns','model_rnsid_crust.rns'),('mpa1_eos_omni_fixed.dat','mpa1_eos_omni_fixed.dat')]:
+                          (d/dst).write_bytes(z.read(src))
+              p.unlink()
+          eos=e/'mpa1_eos_omni_fixed.dat'
+          assert hashlib.sha256(eos.read_bytes()).hexdigest()=='8eae30bda179579b8ca2f1a2a97ba034d1583de1485193d40f2eb83ca7503d91'
+          PY
+      - name: Verify pinned engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '6e50ba40dd221dc0be28488ed7d5b76d7c9ab3aaae2f3620ca35922f973253f0  workspace/Cactus/exe/cactus_sim' | sha256sum -c -
+      - name: Install SHA-pinned successful initial data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/15608225417/zip" -o /tmp/candidate.zip
+          echo 'e354b1cdb123e91d4a844b4b44daae6fe9f8841e29ca97709542cfe0d6caccf9  /tmp/candidate.zip' | sha256sum -c
+          python3 - <<'PY'
+          import pathlib,zipfile
+          with zipfile.ZipFile('/tmp/candidate.zip') as z:
+              names=[x for x in z.namelist() if x.endswith('candidate.bin')]
+              assert len(names)==1,names
+              pathlib.Path('evidence/initial/direct.bin').write_bytes(z.read(names[0]))
+          PY
+          echo 'ffe8829b93a5a716e881d76f22aed89526536819a989ac212535b6649e645f7e  evidence/initial/direct.bin' | sha256sum -c
+          sha256sum evidence/initial/direct.bin > evidence/candidate.sha256
+      - name: Prepare exact long-run parameters and record runner limits
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile research/j0740/native_coupled_conservation.py
+          python3 research/j0740/native_coupled_conservation.py prepare evidence
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path('evidence/extended.par')
+          s = p.read_text()
+          s, n = re.subn(r'(?m)^CarpetX::out_tsv_vars = "[^"\n]*"$', 'CarpetX::out_tsv_vars = "AsterX::cons_vector"', s)
+          assert n == 1, n
+          assert re.search(r'(?m)^Cactus::cctk_itlast = 16$', s)
+          assert re.search(r'(?m)^CarpetX::out_tsv_every = 4$', s)
+          p.write_text(s)
+          PY
+          {
+            printf 'host=%s\n' "$(uname -srvmo)"
+            df -h evidence
+            free -m
+            for f in memory.max memory.swap.max memory.events cpu.max; do
+              if [ -r "/sys/fs/cgroup/$f" ]; then
+                printf '%s\n' "$f"
+                cat "/sys/fs/cgroup/$f"
+              fi
+            done
+            sha256sum evidence/extended.par evidence/initial/direct.bin
+          } > evidence/preflight.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: j0740-extended-native-preflight
+          path: |
+            evidence/preflight.txt
+            evidence/extended.par
+            evidence/candidate.sha256
+          if-no-files-found: error
+          retention-days: 30
+      - name: Extend unchanged native evolution to sixteen RK4 steps
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LD_LIBRARY_PATH="/usr/local/lib:/usr/local/lib64:"
+          cd evidence
+          : > extended.log
+          : > runner-health.log
+          timeout --signal=TERM --kill-after=60s 45m mpiexec -n 1 "$GITHUB_WORKSPACE/workspace/Cactus/exe/cactus_sim" -L 3 extended.par >extended.log 2>&1 &
+          native=$!
+          trap 'kill "$native" 2>/dev/null || true' EXIT
+          while kill -0 "$native" 2>/dev/null; do
+            {
+              date -u
+              df -h .
+              head -n 6 /proc/meminfo
+              if [ -r /sys/fs/cgroup/memory.events ]; then cat /sys/fs/cgroup/memory.events; fi
+              tail -n 8 extended.log
+            } | tee -a runner-health.log
+            sleep 20
+          done
+          rc=0
+          wait "$native" || rc=$?
+          printf 'native_exit_code=%s\n' "$rc" | tee native-exit.txt
+          tail -n 80 extended.log
+          test "$rc" -eq 0
+          grep -E 'total iterations:[[:space:]]+16[[:space:]]*$' extended.log
+          grep -Fx 'Done.' extended.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-extended-native-diagnostics
+          path: |
+            evidence/extended.log
+            evidence/runner-health.log
+            evidence/native-exit.txt
+            evidence/extended.par
+            evidence/candidate.sha256
+            evidence/extended/norms/*.tsv
+          if-no-files-found: warn
+          retention-days: 30
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-extended-native-evidence
+          path: |
+            evidence/extended.log
+            evidence/extended.par
+            evidence/candidate.sha256
+            evidence/extended/norms/*.tsv
+            evidence/extended/**/asterx-cons_vector.it*.tsv
+          if-no-files-found: warn
+          retention-days: 30
+  native_physical_audit:
+    needs: native_cpu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: j0740-extended-native-evidence
+          path: evidence
+      - name: Reconstruct actual native conserved mass and angular momentum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin 9b7bd1ca1fa91ec945948a108ac6d74671fe2aa8
+          git show FETCH_HEAD:research/j0740/spatial_audit.py > research/j0740/spatial_audit.py
+          python3 -m venv /tmp/j0740-venv
+          /tmp/j0740-venv/bin/pip install --only-binary=:all: numpy==2.2.6
+          for row in '15608225417 candidate' '15608713811 accepted'; do
+            read -r id name <<< "$row"
+            curl --fail --silent --show-error --location --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" -o "/tmp/$name.zip"
+          done
+          echo 'e354b1cdb123e91d4a844b4b44daae6fe9f8841e29ca97709542cfe0d6caccf9  /tmp/candidate.zip' | sha256sum -c
+          echo '0812af4d59be7afc1f71f4243871956c8d93546dfe0d705bdafaa29450aa0cc9  /tmp/accepted.zip' | sha256sum -c
+          python3 - <<'PY'
+          import pathlib,zipfile
+          for archive,member,out in [('candidate','candidate.bin','evidence/initial/direct.bin'),('accepted','conformal-result.json','reference.json')]:
+              with zipfile.ZipFile('/tmp/'+archive+'.zip') as z:
+                  names=[n for n in z.namelist() if n.endswith(member)]
+                  assert len(names)==1,names
+                  p=pathlib.Path(out);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(z.read(names[0]))
+          PY
+          /tmp/j0740-venv/bin/python research/j0740/native_coupled_conservation.py analyze evidence reference.json | tee native-physical-audit.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-extended-native-physical-result
+          path: |
+            native-physical-audit.log
+            evidence/extended-result.json
+            evidence/extended/norms/*.tsv
+          if-no-files-found: warn
+          retention-days: 30
