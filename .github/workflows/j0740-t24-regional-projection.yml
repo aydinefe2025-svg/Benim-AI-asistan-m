@@ -1,0 +1,38 @@
+name: J0740 bounded t24 regional projection
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-t24-regional-projection.yml','research/j0740/t24_regional_projection.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate exact discrete Jacobians and compact symmetric basis
+        run: |
+          python3 -m pip install numpy scipy h5py
+          python3 research/j0740/t24_regional_projection.py --preflight
+      - name: Recover only immutable t24 checkpoint source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15269095820/zip > source.zip
+          echo 'db5ea32ff90259c2faf757d20e1f7fbfd088e9635a53c3708db7e79b7e81bcd0  source.zip' > evidence/source.sha256
+          sha256sum -c evidence/source.sha256
+      - name: Solve and verify candidate against every regional component
+        run: python3 research/j0740/t24_regional_projection.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: t24-regional-projection
+          path: evidence/
+          if-no-files-found: warn
