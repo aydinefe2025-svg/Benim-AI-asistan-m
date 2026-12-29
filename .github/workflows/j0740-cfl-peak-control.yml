@@ -1,0 +1,160 @@
+name: J0740 fixed spatial grid half timestep control
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-cfl-peak-control.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        dx: ['2']
+    env:
+      DX: ${{ matrix.dx }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify engine and source
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/run
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15222698787/zip > engine.zip
+          echo '659f80b0c12d13a322abe97d2724eda394dc0219e4f20f816b94c21e02f16f6a  engine.zip' | sha256sum -c -
+          unzip -q engine.zip -d evidence
+          (cd evidence && sha256sum -c SHA256SUMS)
+          chmod +x evidence/cactus_sim
+          rm engine.zip
+          python3 - <<'PY'
+          import pathlib,os,re,json,math
+          from fractions import Fraction
+          d=pathlib.Path('evidence')
+          s=(d/'control.par').read_text()
+          dx=Fraction(os.environ['DX'])
+          assert dx in (Fraction(3),Fraction(12,5),Fraction(2))
+          assert all((Fraction(r)/dx).denominator==1 for r in (12,24,120))
+          assert json.loads((d/'checkpoint_equivalence.json').read_text())['exploratory_replay_gate']
+          assert re.search(r'(?im)^\s*time::dtfac\s*=\s*0\.25\s*$',s)
+          p={'time::dtfac':'0.125','Cactus::cctk_final_time':'1.5','ML_BSSN::other_timelevels':'3','IO::out_dir':'"/evidence/run"','IO::recover':'"no"','IO::checkpoint_on_terminate':'no','CarpetIOHDF5::checkpoint':'no'}
+          for a in 'xyz':
+              p['CoordBase::d'+a]=str(float(dx))
+              p['CoordBase::'+a+'max']='120.0'
+          for a in 'xy':p['CoordBase::'+a+'min']='-120.0'
+          for k,v in p.items():
+              s,n=re.subn(r'^\s*'+re.escape(k)+r'\s*=.*$',lambda _:k+' = '+v,s,flags=re.M)
+              assert n<=1,(k,n)
+              if not n:s+='\n'+k+' = '+v+'\n'
+          assert 'CarpetRegrid2::radius_1[1] = 24.0' in s and 'CarpetRegrid2::radius_1[2] = 12.0' in s
+          (d/'grid.par').write_text(s)
+          PY
+      - name: Validate against pinned original parameter file before evolution
+        run: |
+          set -euo pipefail
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15272676731/zip > base.zip
+          echo '3ce134a4f81ee3f38e7a8821d10555dd3c10dd26a73f9c49357a63585601fb4b  base.zip' | sha256sum -c -
+          python3 - <<'PY'
+          import pathlib,zipfile,re
+          with zipfile.ZipFile('base.zip') as z:
+              n=[n for n in z.namelist() if n.endswith('grid.par')];assert len(n)==1
+              old=z.read(n[0]).decode()
+          new=pathlib.Path('evidence/grid.par').read_text()
+          pat=r'(?im)^\s*time::dtfac\s*=.*$'
+          assert re.search(r'(?im)^\s*time::dtfac\s*=\s*0\.25\s*$',old)
+          assert re.search(r'(?im)^\s*time::dtfac\s*=\s*0\.125\s*$',new)
+          assert re.sub(pat,'time::dtfac = X',old)==re.sub(pat,'time::dtfac = X',new)
+          print('PINNED_PARAMETER_PREFLIGHT_PASS',flush=True)
+          PY
+      - name: Execute fresh matched native equilibrium evolution
+        run: |
+          set -euo pipefail
+          docker pull "$(cat evidence/image-digest.txt)"
+          docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$(cat evidence/image-digest.txt)" -c 'set -euo pipefail; export OMP_NUM_THREADS=2 OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1; cd /evidence; ./cactus_sim /evidence/grid.par 2>&1 | tee native.log'
+          if grep -Eq 'NaN/Inf value\(s\) found|scheduling graceful termination of Cactus|count > GRHydro_countmax|Setting the point to atmosphere|Could not solve quadratic equation' evidence/native.log; then exit 8; fi
+      - name: Validate physical time and preserve absolute constraints
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,pathlib,math,os
+          d=pathlib.Path('evidence');out={}
+          for token,red in [('ham','norm2'),('mom','norm2'),('rho','maximum'),('dens','sum'),('vel','maximum')]:
+              files=[p for p in (d/'run').rglob('*.asc') if token in p.name.lower() and red in p.name.lower()]
+              assert len(files)==1,(token,files)
+              a=[list(map(float,l.split())) for l in files[0].read_text().splitlines() if l.strip() and not l.lstrip().startswith('#')]
+              assert len(a)>2 and all(all(map(math.isfinite,row)) for row in a)
+              assert a[0][:2]==[0,0] and abs(a[-1][1]-1.5)<1e-10,(token,a[-1])
+              assert all(x[1]<y[1] for x,y in zip(a,a[1:]))
+              out[token]={'first':a[0],'last':a[-1],'peak':[max(abs(row[i]) for row in a) for i in range(2,len(a[0]))],'rows':a}
+          result={'dx':float(os.environ['DX']),'finest_dx':float(os.environ['DX'])/4,'dtfac':0.125,'outer_halfwidth':120,'histories':out,'absolute_non_growth':all(abs(b)<=abs(a) for q in ('ham','mom') for a,b in zip(out[q]['first'][2:],out[q]['last'][2:])),'scope':'fixed dx2 domain120 half timestep control; not corrected trajectory or physical convergence certificate','physical_stability_certified':False}
+          (d/'grid_result.json').write_text(json.dumps(result,indent=2,allow_nan=False))
+          print('GRID_RESULT',json.dumps({k:v for k,v in result.items() if k!='histories'}),flush=True)
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-half-cfl-${{ matrix.dx }}
+          path: |
+            evidence/grid.par
+            evidence/grid_result.json
+            evidence/native.log
+            evidence/run/**/*.asc
+          if-no-files-found: warn
+  comparison:
+    needs: native
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: j0740-half-cfl-2
+          path: half
+      - name: Recover pinned original full timestep control
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15272676731/zip > base.zip
+          echo '3ce134a4f81ee3f38e7a8821d10555dd3c10dd26a73f9c49357a63585601fb4b  base.zip' | sha256sum -c -
+          unzip -q base.zip -d base
+      - name: Compare same physical times and iteration peak shifts
+        run: |
+          python3 - <<'PY'
+          import json,pathlib,math
+          def load(root):
+              f=list(pathlib.Path(root).rglob('grid_result.json'));assert len(f)==1
+              return json.loads(f[0].read_text())
+          b,c=load('base'),load('half')
+          assert b['dx']==c['dx']==2 and b['outer_halfwidth']==c['outer_halfwidth']==120 and c['dtfac']==.125
+          def par(root):
+              f=list(pathlib.Path(root).rglob('grid.par'));assert len(f)==1
+              return f[0].read_text()
+          import re
+          old,new=par('base'),par('half')
+          assert re.sub(r'(?im)^\s*time::dtfac\s*=.*$', 'time::dtfac = X',old)==re.sub(r'(?im)^\s*time::dtfac\s*=.*$', 'time::dtfac = X',new)
+          out={}
+          for q in ('ham','mom','rho','dens'):
+              a=b['histories'][q]['rows'];d=c['histories'][q]['rows']
+              assert a[0][1]==d[0][1]==0 and a[-1][1]==d[-1][1]==1.5
+              assert d[-1][0]==2*a[-1][0]
+              assert all(abs(x-y)<=1e-12*max(abs(x),abs(y),1e-30) for x,y in zip(a[0][2:],d[0][2:]))
+              pairs=[]
+              for x in a:
+                  y=[r for r in d if abs(r[1]-x[1])<1e-12]
+                  assert len(y)==1,(q,x[1])
+                  pairs.append({'time':x[1],'base':x[2:],'half':y[0][2:]})
+              peaks=[]
+              for j in range(2,len(a[0])):
+                  u=max(a,key=lambda r:abs(r[j]));v=max(d,key=lambda r:abs(r[j]))
+                  peaks.append({'base_iteration':u[0],'base_time':u[1],'base_peak':u[j],'half_iteration':v[0],'half_time':v[1],'half_peak':v[j],'peak_ratio':abs(v[j])/max(abs(u[j]),1e-30)})
+              out[q]={'matched_times':pairs,'peaks':peaks}
+          report={'scope':'fixed grid and physical time, only dtfac changed; distinguishes timestep sensitivity, not proof of unique cause','results':out,'physical_stability_certified':False}
+          pathlib.Path('cfl_comparison.json').write_text(json.dumps(report,indent=2,allow_nan=False))
+          print('CFL_COMPARISON',json.dumps({k:v['peaks'] for k,v in out.items()}),flush=True)
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: j0740-cfl-comparison
+          path: cfl_comparison.json
+          if-no-files-found: error
