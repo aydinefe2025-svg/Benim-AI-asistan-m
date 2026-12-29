@@ -1,0 +1,54 @@
+{
+  "cases": [
+    {
+      "all_orientations_certified": false,
+      "belt_teeth": 100,
+      "min_ground_z_gap_mm": 7.0,
+      "min_static_base_axis_gap_mm": 7.611530600463041,
+      "motor_center_xyz_mm": [
+        0,
+        -58.61153060046304,
+        26.0
+      ],
+      "passed_orientations": 0,
+      "unresolved_link_gates_by_case": {
+        "forearm": 0,
+        "upper": 0,
+        "wrist": 6,
+        "yaw": 0
+      }
+    },
+    {
+      "all_orientations_certified": false,
+      "belt_teeth": 104,
+      "min_ground_z_gap_mm": 9.0,
+      "min_static_base_axis_gap_mm": 11.702785272028258,
+      "motor_center_xyz_mm": [
+        0,
+        -62.70278527202826,
+        28.0
+      ],
+      "passed_orientations": 0,
+      "unresolved_link_gates_by_case": {
+        "forearm": 0,
+        "upper": 0,
+        "wrist": 6,
+        "yaw": 0
+      }
+    }
+  ],
+  "crosscheck_revision": "Yaw Belt 100T / 104T",
+  "design_result": "104T CANDIDATE: static base gap model improved; WRIST remaining UNKNOWN in all six orientations",
+  "further_constraints": [
+    "OEM mounting axis and shaft datum",
+    "GT2 tooth geometry & belt manufacturer approved tension",
+    "yaw ring positive torque connection and independent bearing support",
+    "real drive fasteners, belt 3D collision sweep, source link frame survey",
+    "absolute yaw homing after power cycle / independent end stops",
+    "dual-channel hardware emergency stop and physical proof tests"
+  ],
+  "method": "Rev S six axis-aligned OEM outer dimension permutations, +/-2mm reference uncertainty and Rev M/N assumed model kinematics",
+  "moving_wrist_whole_angle_clearance_certified": false,
+  "physical_release": "NO_GO",
+  "whole_drivetrain_cable_belt_swept_clearance_certified": false
+}

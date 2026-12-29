@@ -1,0 +1,34 @@
+{
+  "revision": "Rev AK",
+  "upstream_commit": "788fc1a1b75023a172f46ab40e65e36e66c04f98",
+  "scope": "isolated unpowered cassette, sample checks only",
+  "upstream_sha256": {
+    "AJ": "255a3307dbe412957d3df43aa2a2736b8411fc26c069c03b8fdbd4d5a9573b25",
+    "AG": "8a52fa368690519c3ce93bd0664a247e2b954c5e067bab64f44b38e0c9cbb898"
+  },
+  "old_axial_overlap_mm3": {
+    "10": 34.41928911273041,
+    "15": 379.4560120267895,
+    "20": 701.5917811332389,
+    "-20": 763.3744993383699,
+    "-15": 402.5343087396932,
+    "-10": 34.41928911273049
+  },
+  "new_parts": 4,
+  "pair_checks": 10,
+  "shaft_insertion_samples": 31,
+  "bridge_approach_samples": 31,
+  "sample_spacing_mm": 2,
+  "max_overlap_mm3": 0,
+  "archive": {
+    "sha256": "bfccb538e9606415bef439d6de6ef7ebd53d88c56a07337504ce8d03b920003d",
+    "library_file_id": "libfile_aa2ee25c9058819199a37bc3ebccfb03",
+    "manifest": 17,
+    "bytes": 1649287,
+    "name": "CANO_R1_V2_RevAK_Removable_Bridge.zip"
+  },
+  "physical_robot_release": "NO_GO",
+  "energization_authorized": false,
+  "manufacture_authorized": false,
+  "limitations": "No whole assembly sequence, bearings, tool access, real bolt strength or thread, motor or yaw coupling, GT2 teeth, power, brake, E-stop, physical tests. Render AJ from actual 50-solid STEP; AK from actual five-solid isolated assembly exploded by 25 mm."
+}

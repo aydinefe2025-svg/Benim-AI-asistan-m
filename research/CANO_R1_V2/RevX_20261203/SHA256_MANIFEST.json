@@ -1,0 +1,13 @@
+{
+  "files": {
+    "README_TR.md": "d43e9ef0a0222141e15efc7538fb362644424bfcbb18c7a8a988121d88b6b191",
+    "build.log": "5091f468063ee1c986cdf9363489e901fbe53d3e441e002480307ef7d79a5218",
+    "input/RevW_source_provenance.zip": "2674d92dbad8baa5550b1c6b8a05b539e2bfb3bea24d44704f1ff46357b7ed2e",
+    "make_manifest.py": "5bf457a968e76e6e68731c04e497de3d0437a057c4f6bc6de831bbd68a7420eb",
+    "output/REV_X_BELT_LOAD_POWER_GATE.json": "52d4366e432256874d9fece45962ec64d37b4f265c11737c5989bab2cfdfbfe3",
+    "output/REV_X_LOAD_CASES.csv": "b909751a41bd9edce5de5cf0d37c7e86382522a3d41d9cd5e5d350eb20060dab",
+    "revX_power_belt_gate.py": "b17d895cc266ccc51954e4de7e9fc4ab5a9db148043871fde7fb2cc9f6fce333",
+    "test_revX.py": "240c78ce848ef3394b7f31aecaa1c63cfaf3b888401491787960ef1d7cfd8a4d"
+  },
+  "schema": "CANO_REV_X_SHA256_V1"
+}

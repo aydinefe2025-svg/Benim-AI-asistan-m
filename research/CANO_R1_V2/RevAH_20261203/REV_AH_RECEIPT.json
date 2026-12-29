@@ -1,0 +1,47 @@
+{
+  "revision": "Rev AH",
+  "upstream_commit": "6ba451604d7bed0cb95c0931c033531468732977",
+  "upstream_zip_sha256": "8a52fa368690519c3ce93bd0664a247e2b954c5e067bab64f44b38e0c9cbb898",
+  "scope": "unpowered sampled adjustable split bench geometry",
+  "parts": 51,
+  "travel_mm": [
+    -1,
+    1
+  ],
+  "pitch_mm": [
+    206.0423498262781,
+    209.95899370357876
+  ],
+  "tested_offsets_mm": [
+    -1,
+    -0.5,
+    0,
+    0.5,
+    1
+  ],
+  "tests": {
+    "pairs": 6375,
+    "exact_boolean": 530,
+    "belt_fixed": 60,
+    "shank_clearance": 320,
+    "step_reimport": 8,
+    "upstream_manifest": 103,
+    "manifest": 17,
+    "negative_overlap_mm3": 2.1583579935804384
+  },
+  "archive": {
+    "name": "CANO_R1_V2_RevAH_Adjustable_Bench.zip",
+    "sha256": "194611e2dc8fe68de2a3885255da26e4e7f1e36c3a01d4829346787f00fc13d5",
+    "bytes": 96006,
+    "library_file_id": "libfile_865b8d2af2988191b2ff8a8595b794ec"
+  },
+  "unresolved": [
+    "actual clamp load, alignment, continuous travel, assembly sequence",
+    "actual GT2 and belt tension",
+    "motor/yaw coupling",
+    "fatigue, electrical safety, brake, E-stop, physical verification"
+  ],
+  "physical_robot_release": "NO_GO",
+  "energization_authorized": false,
+  "real_robot_manufacture_authorized": false
+}

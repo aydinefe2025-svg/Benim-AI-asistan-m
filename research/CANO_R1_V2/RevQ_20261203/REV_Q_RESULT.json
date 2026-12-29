@@ -1,0 +1,290 @@
+{
+  "assumptions": [
+    "Rev P continuous boundary separation remains valid",
+    "watertight meshes represent embedded, non-self-intersecting solids",
+    "model links/pivots are only provisional",
+    "IEEE floating-point numerical checks, not a formal proof",
+    "reference winding classification and no topology change within angle interval"
+  ],
+  "containment_reference_checks": [
+    {
+      "angle_deg": 0.0,
+      "checks": [
+        {
+          "component": 0,
+          "kind": "A_IN_B",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        },
+        {
+          "component": 0,
+          "kind": "B_IN_A",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        }
+      ],
+      "link_pair": "base--yaw",
+      "pair": "base__yaw",
+      "reason": null,
+      "result": "NO_NESTING_AT_REFERENCE_POSE"
+    },
+    {
+      "angle_deg": 3.5,
+      "checks": [
+        {
+          "component": 0,
+          "kind": "A_IN_B",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        },
+        {
+          "component": 0,
+          "kind": "B_IN_A",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        }
+      ],
+      "link_pair": "yaw--upper",
+      "pair": "pin_shoulder__upper",
+      "reason": null,
+      "result": "NO_NESTING_AT_REFERENCE_POSE"
+    },
+    {
+      "angle_deg": -72.5,
+      "checks": [
+        {
+          "component": 0,
+          "kind": "A_IN_B",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        },
+        {
+          "component": 0,
+          "kind": "B_IN_A",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        }
+      ],
+      "link_pair": "upper--forearm",
+      "pair": "pin_elbow__forearm",
+      "reason": null,
+      "result": "NO_NESTING_AT_REFERENCE_POSE"
+    },
+    {
+      "angle_deg": -72.5,
+      "checks": [
+        {
+          "component": 0,
+          "kind": "A_IN_B",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        },
+        {
+          "component": 0,
+          "kind": "B_IN_A",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        }
+      ],
+      "link_pair": "upper--forearm",
+      "pair": "upper_bottom_clamp_revB__forearm",
+      "reason": null,
+      "result": "NO_NESTING_AT_REFERENCE_POSE"
+    },
+    {
+      "angle_deg": -72.5,
+      "checks": [
+        {
+          "component": 0,
+          "kind": "A_IN_B",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        },
+        {
+          "component": 0,
+          "kind": "B_IN_A",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        }
+      ],
+      "link_pair": "upper--forearm",
+      "pair": "upper_top_clamp_revB__forearm",
+      "reason": null,
+      "result": "NO_NESTING_AT_REFERENCE_POSE"
+    },
+    {
+      "angle_deg": 0.0,
+      "checks": [
+        {
+          "component": 0,
+          "kind": "A_IN_B",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        },
+        {
+          "component": 0,
+          "kind": "B_IN_A",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        }
+      ],
+      "link_pair": "forearm--wrist",
+      "pair": "forearm__wrist_bottom_clamp_revB",
+      "reason": null,
+      "result": "NO_NESTING_AT_REFERENCE_POSE"
+    },
+    {
+      "angle_deg": 0.0,
+      "checks": [
+        {
+          "component": 0,
+          "kind": "A_IN_B",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        },
+        {
+          "component": 0,
+          "kind": "B_IN_A",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        }
+      ],
+      "link_pair": "forearm--wrist",
+      "pair": "forearm__wrist_top_clamp_revB",
+      "reason": null,
+      "result": "NO_NESTING_AT_REFERENCE_POSE"
+    },
+    {
+      "angle_deg": 0.0,
+      "checks": [
+        {
+          "component": 0,
+          "kind": "A_IN_B",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        },
+        {
+          "component": 0,
+          "kind": "B_IN_A",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        }
+      ],
+      "link_pair": "forearm--wrist",
+      "pair": "forearm_bottom_clamp_revB__wrist",
+      "reason": null,
+      "result": "NO_NESTING_AT_REFERENCE_POSE"
+    },
+    {
+      "angle_deg": 0.0,
+      "checks": [
+        {
+          "component": 0,
+          "kind": "A_IN_B",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        },
+        {
+          "component": 0,
+          "kind": "B_IN_A",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        }
+      ],
+      "link_pair": "forearm--wrist",
+      "pair": "forearm_top_clamp_revB__wrist",
+      "reason": null,
+      "result": "NO_NESTING_AT_REFERENCE_POSE"
+    },
+    {
+      "angle_deg": 0.0,
+      "checks": [
+        {
+          "component": 0,
+          "kind": "A_IN_B",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        },
+        {
+          "component": 0,
+          "kind": "B_IN_A",
+          "outcomes": [
+            "OUTSIDE",
+            "OUTSIDE",
+            "OUTSIDE"
+          ]
+        }
+      ],
+      "link_pair": "forearm--wrist",
+      "pair": "pin_wrist__wrist",
+      "reason": null,
+      "result": "NO_NESTING_AT_REFERENCE_POSE"
+    }
+  ],
+  "hardware_energization_authorized": false,
+  "interval_aabb_disjoint": 200,
+  "interval_triangle_surface_disjoint": 10,
+  "model_solid_status": "MODEL_SOLID_SEPARATION_CONDITIONALLY_SUPPORTED",
+  "old_surface_only_claim_reinterpreted": true,
+  "physical_release": "NO_GO",
+  "revP_surface_boundary_pairs": 210,
+  "revision": "Rev Q",
+  "source_sha256": "d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d"
+}

@@ -1,0 +1,34 @@
+{
+  "project": "CANO R1-V2",
+  "revision": "Rev U",
+  "decision": "DIGITAL_REFERENCE_GEOMETRY_ONLY",
+  "source_GLb_SHA256": "d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d",
+  "retracted_reference": {
+    "name": "Rev T yaw GT2 104T blank pulleys and solid belt sweep",
+    "invalid_as_belt_contact_assembly": true,
+    "error": "OCC boolean indicates intersecting CAD solids",
+    "interference_yaw_ring_vs_old_belt_mm3": 688.3965424117806,
+    "interference_motor_pulley_vs_old_belt_mm3": 214.68799467006306
+  },
+  "reference_repair": {
+    "motor_20T_GT2_nominal_tip_OD_mm": 12.224395447351629,
+    "yaw_60T_GT2_nominal_tip_OD_mm": 37.68918634205488,
+    "concept_belt_pitch_length_mm": 208,
+    "motor_to_yaw_center_distance_mm": 62.70278527202826,
+    "outer_side_pitch_guide_is_real_belt": false,
+    "GT2_engagement_and_load_proven": false
+  },
+  "passing_local_tests": {"Rev_T_regression":48,"Rev_U_new":21},
+  "unverified_release_gates": [
+    "Actual OEM STEP and motor shaft orientation",
+    "Real synchronous GT2 belt profile and tooth contact",
+    "Motor/yaw pulley torque carrying hub and bearings",
+    "Belt tensioner and full angle collision with cables and robot",
+    "Certified operating and continuous torque/thermal limits",
+    "Independent gravity braking and fall protection",
+    "Hardware dual-channel E-stop and physical endurance tests"
+  ],
+  "manufacturing_authorized": false,
+  "motor_power_authorized": false,
+  "physical_release": "NO_GO"
+}

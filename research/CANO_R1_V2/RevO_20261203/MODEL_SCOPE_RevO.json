@@ -1,0 +1,17 @@
+{
+  "version": "Rev O (2026-12-03)",
+  "source": "Rev C 45-body GLB",
+  "source_sha256": "d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d",
+  "joint_axes": "PROVISIONAL: inferred from CAD, physically unmeasured",
+  "parent_link_labels": "PROVISIONAL: Rev N groups",
+  "checked_adjacent_group_pairs": 4,
+  "candidate_AABB_unique_part_pairs": 8,
+  "broadphase_sampled_angles": 626,
+  "CGAL_part_angle_checked_cases": 141,
+  "CGAL_positive_volume_intersections": 0,
+  "continuous_collision_free_proven": false,
+  "bores_measured": false,
+  "physical_go": false,
+  "DO_NOT_ENERGIZE": true,
+  "one_degree_CGAL_attempt": "TIMED_OUT_UNFINISHED"
+}

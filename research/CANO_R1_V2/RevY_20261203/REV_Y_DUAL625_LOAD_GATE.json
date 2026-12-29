@@ -1,0 +1,550 @@
+{
+  "bearing_layout": {
+    "NOT_verified_bearing_load_life": true,
+    "axial_retention_or_preload_mechanism": false,
+    "bearing_fit_measured": false,
+    "bearing_rating_source": "https://www.skf.com/ba/products/rolling-bearings/ball-bearings/deep-groove-ball-bearings/productid-625-2RS1",
+    "family_reference": "SKF 625-2RS1",
+    "force_plane_at_midspan": true,
+    "independent_motor_and_yaw_shaft_dummy_supports": true,
+    "lower_bearing_center_z_mm": 11.5,
+    "material_and_housing_fatigue_test": false,
+    "model_seat_diameter_mm": 16.2,
+    "nominal_belt_force_plane_z_mm": 25.0,
+    "nominal_d_ID_OD_W_mm": [
+      5,
+      16,
+      5
+    ],
+    "nominal_skf_625_2rs1_dynamic_C_n": 936.0,
+    "nominal_skf_625_2rs1_static_C0_n": 290.0,
+    "support_spacing_mm": 27.0,
+    "unmeasured_model_radial_fit_each_side_mm": 0.1,
+    "upper_bearing_center_z_mm": 38.5
+  },
+  "bench_rig_power_allowed": false,
+  "cad": {
+    "mesh_nodes": 15,
+    "mockup_BRep_solids": 15,
+    "real_GT2_teeth": false,
+    "real_bearing_fit_or_fastener_clamping": false,
+    "real_motor_coupler": false,
+    "real_robot_mounting_interface": false,
+    "real_yaw_positive_torque_hub": false,
+    "wheel_vs_frame_boolean_comparisons": 12,
+    "wheel_vs_frame_boolean_tests": [
+      {
+        "fixed": "BENCH_DUAL625_LOWER_BASE",
+        "intersection_mm3": 0.0,
+        "moving": "YAW_60T_SMOOTH_OD_NO_TEETH"
+      },
+      {
+        "fixed": "BENCH_DUAL625_UPPER_BRIDGE",
+        "intersection_mm3": 0.0,
+        "moving": "YAW_60T_SMOOTH_OD_NO_TEETH"
+      },
+      {
+        "fixed": "POST_DUMMY_1",
+        "intersection_mm3": 0.0,
+        "moving": "YAW_60T_SMOOTH_OD_NO_TEETH"
+      },
+      {
+        "fixed": "POST_DUMMY_2",
+        "intersection_mm3": 0.0,
+        "moving": "YAW_60T_SMOOTH_OD_NO_TEETH"
+      },
+      {
+        "fixed": "POST_DUMMY_3",
+        "intersection_mm3": 0.0,
+        "moving": "YAW_60T_SMOOTH_OD_NO_TEETH"
+      },
+      {
+        "fixed": "POST_DUMMY_4",
+        "intersection_mm3": 0.0,
+        "moving": "YAW_60T_SMOOTH_OD_NO_TEETH"
+      },
+      {
+        "fixed": "BENCH_DUAL625_LOWER_BASE",
+        "intersection_mm3": 0.0,
+        "moving": "DRIVE_20T_SMOOTH_OD_NO_TEETH"
+      },
+      {
+        "fixed": "BENCH_DUAL625_UPPER_BRIDGE",
+        "intersection_mm3": 0.0,
+        "moving": "DRIVE_20T_SMOOTH_OD_NO_TEETH"
+      },
+      {
+        "fixed": "POST_DUMMY_1",
+        "intersection_mm3": 0.0,
+        "moving": "DRIVE_20T_SMOOTH_OD_NO_TEETH"
+      },
+      {
+        "fixed": "POST_DUMMY_2",
+        "intersection_mm3": 0.0,
+        "moving": "DRIVE_20T_SMOOTH_OD_NO_TEETH"
+      },
+      {
+        "fixed": "POST_DUMMY_3",
+        "intersection_mm3": 0.0,
+        "moving": "DRIVE_20T_SMOOTH_OD_NO_TEETH"
+      },
+      {
+        "fixed": "POST_DUMMY_4",
+        "intersection_mm3": 0.0,
+        "moving": "DRIVE_20T_SMOOTH_OD_NO_TEETH"
+      }
+    ]
+  },
+  "center_distance_mm": 62.70278527202824,
+  "focus_case_xc330_disclosed_0_184_nm_plus_10n_slack": {
+    "assumed_slack_n": 10.0,
+    "illustrative_shaft": {
+      "assumed_E_n_per_mm2": 200000.0,
+      "illustrative_max_bending_stress_n_mm2": 26.535094168529824,
+      "illustrative_midspan_deflection_mm": 0.0032240139414763734,
+      "model_second_moment_mm4": 30.679615757712824,
+      "nominal_shaft_d_mm": 5.0,
+      "qualified_fatigue_design": false,
+      "validated_material_property": false
+    },
+    "midspan_bearing_loads_n": [
+      24.12108127956211,
+      24.12108127956211
+    ],
+    "midspan_bending_nm": 0.3256345972740885,
+    "midspan_max_bearing_n": 24.12108127956211,
+    "most_loaded_bearing_reduction_pct": 63.51351351351351,
+    "motor": "XC330-T288-T",
+    "not_measured_or_qualified": true,
+    "overhang_bending_nm": 0.4824216255912422,
+    "overhang_far_signed_bearing_n": -17.86746761449045,
+    "overhang_near_bearing_n": 66.10963017361466,
+    "torque_kind": "estimated_disclosure"
+  },
+  "force_cases": [
+    {
+      "assumed_slack_n": 0.0,
+      "illustrative_shaft": {
+        "assumed_E_n_per_mm2": 200000.0,
+        "illustrative_max_bending_stress_n_mm2": 8.64,
+        "illustrative_midspan_deflection_mm": 0.00104976,
+        "model_second_moment_mm4": 30.679615757712824,
+        "nominal_shaft_d_mm": 5.0,
+        "qualified_fatigue_design": false,
+        "validated_material_property": false
+      },
+      "midspan_bearing_loads_n": [
+        7.853981633974483,
+        7.853981633974483
+      ],
+      "midspan_bending_nm": 0.10602875205865551,
+      "midspan_max_bearing_n": 7.853981633974483,
+      "most_loaded_bearing_reduction_pct": 63.51351351351351,
+      "motor": "XL330-M288-T",
+      "not_measured_or_qualified": true,
+      "overhang_bending_nm": 0.15707963267948966,
+      "overhang_far_signed_bearing_n": -5.817764173314432,
+      "overhang_near_bearing_n": 21.525727441263395,
+      "torque_kind": "estimated_disclosure"
+    },
+    {
+      "assumed_slack_n": 5.0,
+      "illustrative_shaft": {
+        "assumed_E_n_per_mm2": 200000.0,
+        "illustrative_max_bending_stress_n_mm2": 13.956511153473281,
+        "illustrative_midspan_deflection_mm": 0.0016957161051470036,
+        "model_second_moment_mm4": 30.679615757712824,
+        "nominal_shaft_d_mm": 5.0,
+        "qualified_fatigue_design": false,
+        "validated_material_property": false
+      },
+      "midspan_bearing_loads_n": [
+        12.686826652053144,
+        12.686826652053144
+      ],
+      "midspan_bending_nm": 0.17127215980271746,
+      "midspan_max_bearing_n": 12.686826652053144,
+      "most_loaded_bearing_reduction_pct": 63.51351351351351,
+      "motor": "XL330-M288-T",
+      "not_measured_or_qualified": true,
+      "overhang_bending_nm": 0.25373653304106286,
+      "overhang_far_signed_bearing_n": -9.397649371891218,
+      "overhang_near_bearing_n": 34.771302675997504,
+      "torque_kind": "estimated_disclosure"
+    },
+    {
+      "assumed_slack_n": 10.0,
+      "illustrative_shaft": {
+        "assumed_E_n_per_mm2": 200000.0,
+        "illustrative_max_bending_stress_n_mm2": 19.311461097290238,
+        "illustrative_midspan_deflection_mm": 0.0023463425233207634,
+        "model_second_moment_mm4": 30.679615757712824,
+        "nominal_shaft_d_mm": 5.0,
+        "qualified_fatigue_design": false,
+        "validated_material_property": false
+      },
+      "midspan_bearing_loads_n": [
+        17.554613516589146,
+        17.554613516589146
+      ],
+      "midspan_bending_nm": 0.23698728247395348,
+      "midspan_max_bearing_n": 17.554613516589146,
+      "most_loaded_bearing_reduction_pct": 63.51351351351351,
+      "motor": "XL330-M288-T",
+      "not_measured_or_qualified": true,
+      "overhang_bending_nm": 0.3510922703317829,
+      "overhang_far_signed_bearing_n": -13.003417419695664,
+      "overhang_near_bearing_n": 48.11264445287395,
+      "torque_kind": "estimated_disclosure"
+    },
+    {
+      "assumed_slack_n": 20.0,
+      "illustrative_shaft": {
+        "assumed_E_n_per_mm2": 200000.0,
+        "illustrative_max_bending_stress_n_mm2": 30.054456402615774,
+        "illustrative_midspan_deflection_mm": 0.0036516164529178164,
+        "model_second_moment_mm4": 30.679615757712824,
+        "nominal_shaft_d_mm": 5.0,
+        "qualified_fatigue_design": false,
+        "validated_material_property": false
+      },
+      "midspan_bearing_loads_n": [
+        27.320271829309153,
+        27.320271829309153
+      ],
+      "midspan_bending_nm": 0.3688236696956736,
+      "midspan_max_bearing_n": 27.320271829309153,
+      "most_loaded_bearing_reduction_pct": 63.51351351351351,
+      "motor": "XL330-M288-T",
+      "not_measured_or_qualified": true,
+      "overhang_bending_nm": 0.5464054365861831,
+      "overhang_far_signed_bearing_n": -20.237238392080855,
+      "overhang_near_bearing_n": 74.87778205069915,
+      "torque_kind": "estimated_disclosure"
+    },
+    {
+      "assumed_slack_n": 0.0,
+      "illustrative_shaft": {
+        "assumed_E_n_per_mm2": 200000.0,
+        "illustrative_max_bending_stress_n_mm2": 44.928000000000004,
+        "illustrative_midspan_deflection_mm": 0.005458752000000001,
+        "model_second_moment_mm4": 30.679615757712824,
+        "nominal_shaft_d_mm": 5.0,
+        "qualified_fatigue_design": false,
+        "validated_material_property": false
+      },
+      "midspan_bearing_loads_n": [
+        40.840704496667314,
+        40.840704496667314
+      ],
+      "midspan_bending_nm": 0.5513495107050087,
+      "midspan_max_bearing_n": 40.840704496667314,
+      "most_loaded_bearing_reduction_pct": 63.51351351351351,
+      "motor": "XL330-M288-T",
+      "not_measured_or_qualified": true,
+      "overhang_bending_nm": 0.8168140899333461,
+      "overhang_far_signed_bearing_n": -30.252373701235044,
+      "overhang_near_bearing_n": 111.93378269456964,
+      "torque_kind": "instantaneous_stall"
+    },
+    {
+      "assumed_slack_n": 5.0,
+      "illustrative_shaft": {
+        "assumed_E_n_per_mm2": 200000.0,
+        "illustrative_max_bending_stress_n_mm2": 50.213507199044585,
+        "illustrative_midspan_deflection_mm": 0.006100941124683917,
+        "model_second_moment_mm4": 30.679615757712824,
+        "nominal_shaft_d_mm": 5.0,
+        "qualified_fatigue_design": false,
+        "validated_material_property": false
+      },
+      "midspan_bearing_loads_n": [
+        45.645366124854355,
+        45.645366124854355
+      ],
+      "midspan_bending_nm": 0.6162124426855338,
+      "midspan_max_bearing_n": 45.645366124854355,
+      "most_loaded_bearing_reduction_pct": 63.51351351351351,
+      "motor": "XL330-M288-T",
+      "not_measured_or_qualified": true,
+      "overhang_bending_nm": 0.9129073224970871,
+      "overhang_far_signed_bearing_n": -33.811382314706925,
+      "overhang_near_bearing_n": 125.10211456441563,
+      "torque_kind": "instantaneous_stall"
+    },
+    {
+      "assumed_slack_n": 10.0,
+      "illustrative_shaft": {
+        "assumed_E_n_per_mm2": 200000.0,
+        "illustrative_max_bending_stress_n_mm2": 55.5182956241914,
+        "illustrative_midspan_deflection_mm": 0.006745472918339257,
+        "model_second_moment_mm4": 30.679615757712824,
+        "nominal_shaft_d_mm": 5.0,
+        "qualified_fatigue_design": false,
+        "validated_material_property": false
+      },
+      "midspan_bearing_loads_n": [
+        50.467554882171896,
+        50.467554882171896
+      ],
+      "midspan_bending_nm": 0.6813119909093206,
+      "midspan_max_bearing_n": 50.467554882171896,
+      "most_loaded_bearing_reduction_pct": 63.51351351351351,
+      "motor": "XL330-M288-T",
+      "not_measured_or_qualified": true,
+      "overhang_bending_nm": 1.0093510976434379,
+      "overhang_far_signed_bearing_n": -37.383373986794,
+      "overhang_near_bearing_n": 138.31848375113776,
+      "torque_kind": "instantaneous_stall"
+    },
+    {
+      "assumed_slack_n": 20.0,
+      "illustrative_shaft": {
+        "assumed_E_n_per_mm2": 200000.0,
+        "illustrative_max_bending_stress_n_mm2": 66.16715200356327,
+        "illustrative_midspan_deflection_mm": 0.008039308968432938,
+        "model_second_moment_mm4": 30.679615757712824,
+        "nominal_shaft_d_mm": 5.0,
+        "qualified_fatigue_design": false,
+        "validated_material_property": false
+      },
+      "midspan_bearing_loads_n": [
+        60.14763849634072,
+        60.14763849634072
+      ],
+      "midspan_bending_nm": 0.8119931197005996,
+      "midspan_max_bearing_n": 60.14763849634072,
+      "most_loaded_bearing_reduction_pct": 63.51351351351351,
+      "motor": "XL330-M288-T",
+      "not_measured_or_qualified": true,
+      "overhang_bending_nm": 1.2029527699268143,
+      "overhang_far_signed_bearing_n": -44.55380629358572,
+      "overhang_near_bearing_n": 164.84908328626713,
+      "torque_kind": "instantaneous_stall"
+    },
+    {
+      "assumed_slack_n": 0.0,
+      "illustrative_shaft": {
+        "assumed_E_n_per_mm2": 200000.0,
+        "illustrative_max_bending_stress_n_mm2": 15.897599999999999,
+        "illustrative_midspan_deflection_mm": 0.0019315583999999998,
+        "model_second_moment_mm4": 30.679615757712824,
+        "nominal_shaft_d_mm": 5.0,
+        "qualified_fatigue_design": false,
+        "validated_material_property": false
+      },
+      "midspan_bearing_loads_n": [
+        14.451326206513047,
+        14.451326206513047
+      ],
+      "midspan_bending_nm": 0.19509290378792613,
+      "midspan_max_bearing_n": 14.451326206513047,
+      "most_loaded_bearing_reduction_pct": 63.51351351351351,
+      "motor": "XC330-T288-T",
+      "not_measured_or_qualified": true,
+      "overhang_bending_nm": 0.289026524130261,
+      "overhang_far_signed_bearing_n": -10.704686078898554,
+      "overhang_near_bearing_n": 39.607338491924644,
+      "torque_kind": "estimated_disclosure"
+    },
+    {
+      "assumed_slack_n": 5.0,
+      "illustrative_shaft": {
+        "assumed_E_n_per_mm2": 200000.0,
+        "illustrative_max_bending_stress_n_mm2": 21.199424352262955,
+        "illustrative_midspan_deflection_mm": 0.0025757300587999493,
+        "model_second_moment_mm4": 30.679615757712824,
+        "nominal_shaft_d_mm": 5.0,
+        "qualified_fatigue_design": false,
+        "validated_material_property": false
+      },
+      "midspan_bearing_loads_n": [
+        19.27082054554452,
+        19.27082054554452
+      ],
+      "midspan_bending_nm": 0.260156077364851,
+      "midspan_max_bearing_n": 19.27082054554452,
+      "most_loaded_bearing_reduction_pct": 63.51351351351351,
+      "motor": "XC330-T288-T",
+      "not_measured_or_qualified": true,
+      "overhang_bending_nm": 0.3854164109108904,
+      "overhang_far_signed_bearing_n": -14.274681885588533,
+      "overhang_near_bearing_n": 52.81632297667757,
+      "torque_kind": "estimated_disclosure"
+    },
+    {
+      "assumed_slack_n": 10.0,
+      "illustrative_shaft": {
+        "assumed_E_n_per_mm2": 200000.0,
+        "illustrative_max_bending_stress_n_mm2": 26.535094168529824,
+        "illustrative_midspan_deflection_mm": 0.0032240139414763734,
+        "model_second_moment_mm4": 30.679615757712824,
+        "nominal_shaft_d_mm": 5.0,
+        "qualified_fatigue_design": false,
+        "validated_material_property": false
+      },
+      "midspan_bearing_loads_n": [
+        24.12108127956211,
+        24.12108127956211
+      ],
+      "midspan_bending_nm": 0.3256345972740885,
+      "midspan_max_bearing_n": 24.12108127956211,
+      "most_loaded_bearing_reduction_pct": 63.51351351351351,
+      "motor": "XC330-T288-T",
+      "not_measured_or_qualified": true,
+      "overhang_bending_nm": 0.4824216255912422,
+      "overhang_far_signed_bearing_n": -17.86746761449045,
+      "overhang_near_bearing_n": 66.10963017361466,
+      "torque_kind": "estimated_disclosure"
+    },
+    {
+      "assumed_slack_n": 20.0,
+      "illustrative_shaft": {
+        "assumed_E_n_per_mm2": 200000.0,
+        "illustrative_max_bending_stress_n_mm2": 37.249746972803926,
+        "illustrative_midspan_deflection_mm": 0.004525844257195677,
+        "model_second_moment_mm4": 30.679615757712824,
+        "nominal_shaft_d_mm": 5.0,
+        "qualified_fatigue_design": false,
+        "validated_material_property": false
+      },
+      "midspan_bearing_loads_n": [
+        33.860975531782245,
+        33.860975531782245
+      ],
+      "midspan_bending_nm": 0.4571231696790603,
+      "midspan_max_bearing_n": 33.860975531782245,
+      "most_loaded_bearing_reduction_pct": 63.51351351351351,
+      "motor": "XC330-T288-T",
+      "not_measured_or_qualified": true,
+      "overhang_bending_nm": 0.6772195106356448,
+      "overhang_far_signed_bearing_n": -25.082204097616476,
+      "overhang_near_bearing_n": 92.80415516118096,
+      "torque_kind": "estimated_disclosure"
+    },
+    {
+      "assumed_slack_n": 0.0,
+      "illustrative_shaft": {
+        "assumed_E_n_per_mm2": 200000.0,
+        "illustrative_max_bending_stress_n_mm2": 79.488,
+        "illustrative_midspan_deflection_mm": 0.009657792,
+        "model_second_moment_mm4": 30.679615757712824,
+        "nominal_shaft_d_mm": 5.0,
+        "qualified_fatigue_design": false,
+        "validated_material_property": false
+      },
+      "midspan_bearing_loads_n": [
+        72.25663103256524,
+        72.25663103256524
+      ],
+      "midspan_bending_nm": 0.9754645189396307,
+      "midspan_max_bearing_n": 72.25663103256524,
+      "most_loaded_bearing_reduction_pct": 63.51351351351351,
+      "motor": "XC330-T288-T",
+      "not_measured_or_qualified": true,
+      "overhang_bending_nm": 1.4451326206513047,
+      "overhang_far_signed_bearing_n": -53.52343039449277,
+      "overhang_near_bearing_n": 198.03669245962323,
+      "torque_kind": "instantaneous_stall"
+    },
+    {
+      "assumed_slack_n": 5.0,
+      "illustrative_shaft": {
+        "assumed_E_n_per_mm2": 200000.0,
+        "illustrative_max_bending_stress_n_mm2": 84.76865124809045,
+        "illustrative_midspan_deflection_mm": 0.01029939112664299,
+        "model_second_moment_mm4": 30.679615757712824,
+        "nominal_shaft_d_mm": 5.0,
+        "qualified_fatigue_design": false,
+        "validated_material_property": false
+      },
+      "midspan_bearing_loads_n": [
+        77.05687847676973,
+        77.05687847676973
+      ],
+      "midspan_bending_nm": 1.0402678594363912,
+      "midspan_max_bearing_n": 77.05687847676973,
+      "most_loaded_bearing_reduction_pct": 63.51351351351351,
+      "motor": "XC330-T288-T",
+      "not_measured_or_qualified": true,
+      "overhang_bending_nm": 1.5411375695353946,
+      "overhang_far_signed_bearing_n": -57.07916924205165,
+      "overhang_near_bearing_n": 211.19292619559107,
+      "torque_kind": "instantaneous_stall"
+    },
+    {
+      "assumed_slack_n": 10.0,
+      "illustrative_shaft": {
+        "assumed_E_n_per_mm2": 200000.0,
+        "illustrative_max_bending_stress_n_mm2": 90.06175685272234,
+        "illustrative_midspan_deflection_mm": 0.010942503457605763,
+        "model_second_moment_mm4": 30.679615757712824,
+        "nominal_shaft_d_mm": 5.0,
+        "qualified_fatigue_design": false,
+        "validated_material_property": false
+      },
+      "midspan_bearing_loads_n": [
+        81.86844725055055,
+        81.86844725055055
+      ],
+      "midspan_bending_nm": 1.1052240378824325,
+      "midspan_max_bearing_n": 81.86844725055055,
+      "most_loaded_bearing_reduction_pct": 63.51351351351351,
+      "motor": "XC330-T288-T",
+      "not_measured_or_qualified": true,
+      "overhang_bending_nm": 1.637368945011011,
+      "overhang_far_signed_bearing_n": -60.64329425966707,
+      "overhang_near_bearing_n": 224.38018876076814,
+      "torque_kind": "instantaneous_stall"
+    },
+    {
+      "assumed_slack_n": 20.0,
+      "illustrative_shaft": {
+        "assumed_E_n_per_mm2": 200000.0,
+        "illustrative_max_bending_stress_n_mm2": 100.67746938133766,
+        "illustrative_midspan_deflection_mm": 0.012232312529832525,
+        "model_second_moment_mm4": 30.679615757712824,
+        "nominal_shaft_d_mm": 5.0,
+        "qualified_fatigue_design": false,
+        "validated_material_property": false
+      },
+      "midspan_bearing_loads_n": [
+        91.51840225417294,
+        91.51840225417294
+      ],
+      "midspan_bending_nm": 1.2354984304313348,
+      "midspan_max_bearing_n": 91.51840225417294,
+      "most_loaded_bearing_reduction_pct": 63.51351351351351,
+      "motor": "XC330-T288-T",
+      "not_measured_or_qualified": true,
+      "overhang_bending_nm": 1.830368045083459,
+      "overhang_far_signed_bearing_n": -67.79140907716516,
+      "overhang_near_bearing_n": 250.82821358551104,
+      "torque_kind": "instantaneous_stall"
+    }
+  ],
+  "intent": "BENCH_ONLY / TWO_SUPPORT_FREE_BODY_SCREEN / NO_ROBOT_POWER",
+  "manufacture_as_load_bearing_robot_components": false,
+  "mechanical_release": "NO_GO",
+  "original_sources_sha256": {
+    "RevC_45_mesh_glb": "d0eb9c255882fe97af54f26f7ee1332b4c80236e55fa7cf685ef0e7d0cbb0b1d",
+    "RevX_zip": "bbd28a1105c3714ae3fdf54902e83781573e52a7190491f2704f81a919aa5384"
+  },
+  "physical_robot_release": "NO_GO",
+  "revision": "CANO R1-V2 REV Y — dual 625 unpowered support layout",
+  "robot_energization_authorized": false,
+  "source_belt_load_handbook": "https://sdp-si.com/D820/PDFS/Technical-Section.pdf",
+  "unresolved": [
+    "OEM motor spline/horn CAD and true coupling",
+    "GT2 involute/tooth profile verified CAD and purchased matched belt",
+    "positive torque path from yaw pulley to supported yaw spindle",
+    "independent dual-shaft bearing fit and measured axial retention",
+    "housing fastening and 3D printed strength/creep",
+    "actual belt pretension, runout, and tooth skipping",
+    "full moving robot CAD belt cable clearance",
+    "continuous motor torque thermal qualification",
+    "independent power loss pitch fall arrest and dual-channel E-stop",
+    "physical measurement and fatigue test"
+  ],
+  "upstream_force_cases_used": 16
+}

@@ -1,0 +1,23 @@
+{
+  "real_robot_release": "NO_GO",
+  "revision": "Rev Z",
+  "suites": {
+    "Rev X": {
+      "exit_code": 0,
+      "failed": 0,
+      "tests_passed": 33
+    },
+    "Rev Y": {
+      "exit_code": 0,
+      "failed": 0,
+      "tests_passed": 44
+    },
+    "Rev Z": {
+      "exit_code": 0,
+      "failed": 0,
+      "tests_passed": 41
+    }
+  },
+  "total_distinct_passed": 118,
+  "upstream_SHA256": "79bca20e72e48cc649ffaa67ceb9a70e028211b1ccd92d540da51d449c9a0a14"
+}
