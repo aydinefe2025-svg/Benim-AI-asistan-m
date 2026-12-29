@@ -443,6 +443,17 @@ class NeonJobStore:
             row = cur.fetchone()
         return Job(row[0], row[1]) if row else None
 
+    def enqueue_next_cycle(self) -> bool:
+        """Call only the reviewed owner-bound RPC; never grant table INSERT."""
+        with self._connect() as conn, conn.cursor() as cur:
+            cur.execute("SELECT cano_native_queue.enqueue_next_cycle(%s)",
+                        (self.owner_key,))
+            row = cur.fetchone()
+            if (not isinstance(row, (tuple, list)) or len(row) != 1
+                    or type(row[0]) is not bool):
+                raise RuntimeError("Unverifiable next-cycle receipt")
+            return row[0]
+
     def stale_running_one(self) -> Job | None:
         """Read one old unfinished job; never changes attempts or reclaims it."""
         with self._connect() as conn, conn.cursor() as cur:
@@ -888,6 +899,12 @@ def main() -> int:
             return 1
         stage = "queued_job_claim"
         job = db.claim_one()
+        if (job is None and os.getenv("GITHUB_EVENT_NAME") == "schedule"
+                and os.getenv("CANO_AUTODEV_NEXT_CYCLE_ENABLED") == "true"):
+            stage = "owner_bound_next_cycle"
+            if db.enqueue_next_cycle():
+                stage = "queued_job_claim"
+                job = db.claim_one()
         if job is None:
             print("CANO draft worker: no queued job")
             return 0
