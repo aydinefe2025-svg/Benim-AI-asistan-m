@@ -1,0 +1,253 @@
+name: J0740 gauge-decoupled connection RHS adjustment
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-native-gamma-damping.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {label: reference, damping: '0'}
+          - {label: weak, damping: '0.001'}
+          - {label: strong, damping: '0.01'}
+    env:
+      LABEL: ${{ matrix.label }}
+      DAMPING: ${{ matrix.damping }}
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Recover exact t120 projected state and native engine
+        if: matrix.label != 'reference'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/incoming evidence/run evidence/checkpoints engine
+          for pair in '15177726961 source' '15313662609 engine' '15315263009 diag'; do
+              read -r id name <<< "$pair"
+              gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$id"/zip > "$name.zip"
+          done
+          printf '%s\n' 'c34ef2530dad60bd22e0009b0aa7f298909371023ec94cdde88bfef892d63073  source.zip' '5f204eab0e25787ea42a68b457e69298b2793e62ab586dee3b15067bb0a90c2a  engine.zip' '154b969f4e708cfc4ba1d73590aa2d5fff76d842077f8bb54b509642de81dc15  diag.zip' > evidence/input.sha256
+          id=15314862997
+          digest=ffc4a11bd30802e56f4b78630dc8b850d206bef77291f4e91560cca817fca738
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$id"/zip > endpoint.zip
+          echo "$digest  endpoint.zip" >> evidence/input.sha256
+          sha256sum -c evidence/input.sha256
+          unzip -q source.zip control.par model_rnsid_crust.rns mpa1_eos_omni_fixed.dat image-digest.txt -d evidence
+          unzip -q engine.zip -d engine
+          (cd engine && sha256sum -c SHA256SUMS)
+          cmp evidence/image-digest.txt engine/image-digest.txt
+          cp engine/cactus_sim evidence/cactus_sim
+          chmod +x evidence/cactus_sim
+          python3 -m pip install numpy h5py
+          python3 - <<'PY'
+          import pathlib,zipfile,shutil,json,os,re,h5py
+          d=pathlib.Path('evidence');label=os.environ['LABEL']
+          with zipfile.ZipFile('diag.zip') as z:
+              for name,target in [('segment.json','previous.json'),('continue.par','previous.par')]:
+                  n=[n for n in z.namelist() if pathlib.PurePosixPath(n).name==name];assert len(n)==1,n
+                  (d/target).write_bytes(z.read(n[0]))
+          p=json.loads((d/'previous.json').read_text());assert p['label']=='projected' and p['datasets']==860
+          assert p['det_rms']<1.1e-10
+          with zipfile.ZipFile('endpoint.zip') as z:
+              n=[n for n in z.namelist() if pathlib.PurePosixPath(n).name=='checkpoint.it_163840.h5']
+              assert len(n)==1,n
+              dst=d/'incoming/checkpoint.it_163840.h5'
+              with z.open(n[0]) as r,dst.open('wb') as w:shutil.copyfileobj(r,w,1024*1024)
+          with h5py.File(dst,'r') as f:
+              names=[];f.visititems(lambda n,o:names.append(n) if isinstance(o,h5py.Dataset) else None)
+              assert len(names)==860
+              assert all(sum(bool(re.search(r'::'+q+r'(\s|$|\[)',n,re.I)) for n in names)==9 for q in ('H','M1','M2','M3'))
+          s=(d/'previous.par').read_text()
+          vals={'Cactus::cctk_final_time':'121.5','IO::out_dir':'"/evidence/run"','IO::checkpoint_dir':'"/evidence/checkpoints"','IO::recover_dir':'"/evidence/incoming"','IO::recover':'"auto"','IO::recover_and_remove':'no'}
+          for k,v in vals.items():
+              s,n=re.subn(r'^\s*'+re.escape(k)+r'\s*=.*$',lambda _:k+' = '+v,s,flags=re.M);assert n==1,(k,n)
+          (d/'continue.par').write_text(s)
+          PY
+          sha256sum evidence/incoming/checkpoint.it_163840.h5 > evidence/checkpoint_inputs.sha256
+          rm source.zip engine.zip endpoint.zip diag.zip
+      - name: Rebuild determinant-fixed engine with native connection damping
+        if: matrix.label != 'reference'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/prior-build
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15222628882/zip > build.zip
+          echo '0424042a07641e84bc3b2eb955dfe15c73ac4a50033202485f8ad05af9f35695  build.zip' | sha256sum -c -
+          unzip -q build.zip -d evidence/prior-build
+          docker pull "$(cat evidence/image-digest.txt)"
+          cp research/j0740/native_gamma_damping.py evidence/
+          cat > evidence/rebuild_det.sh <<'SH'
+          set -euo pipefail
+          archive=/usr/etuser/Cactus.tar.gz
+          echo "cd6732c89e286b0ab9c857168348c4ecc444a751ebd1a1a37656e255dbb020dc  $archive" | sha256sum -c -
+          mkdir -p /tmp/et-control
+          tar -xzf "$archive" -C /tmp/et-control
+          root=/tmp/et-control/Cactus
+          exe="$root/exe/cactus_sim"
+          echo "123cf4abcda285d777b86ce895184b0c5e0473cbcef035f2768d9007a9338f15  $exe" | sha256sum -c -
+          b=/evidence/prior-build
+          for f in EOS_Omni_SingleVarCalls.F90 EOS_Omni_MultiVarCalls.F90; do
+            patch --batch --fuzz=0 "$root/arrangements/EinsteinEOS/EOS_Omni/src/$f" "$b/$f.patch"
+          done
+          rns="$root/arrangements/EinsteinInitialData/Hydro_RNSID/src/rnsid.c"
+          patch --batch --fuzz=0 "$rns" "$b/rnsid_atmosphere.patch"
+          patch --batch --fuzz=0 "$rns" "$b/rnsid_cold_projection.patch"
+          patch --batch --fuzz=0 "$root/arrangements/EinsteinEvolve/GRHydro/src/GRHydro_Con2Prim.F90" "$b/c2p_bracket.patch"
+          git config --global --add safe.directory "$root/cactusjar.git/.git"
+          export DET_SRC="$root/arrangements/McLachlan/ML_BSSN/src/ML_BSSN_EnforceEverywhere.cc"
+          python3 - <<'PY'
+          import pathlib,hashlib,os,difflib,json
+          p=pathlib.Path(os.environ['DET_SRC']);raw=p.read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=='d14325231f3250491f7afb4d45834b2b147a2fcd4c5159c933379d647c26f702'
+          s=raw.decode()
+          # Same determinant expression emitted by native InitialADMBase2Interior
+          # for the physical metric, with the six conformal metric components.
+          expr='kmadd(ToReal(2),kmul(gt12L,kmul(gt13L,gt23L)),knmsub(gt33L,kmul(gt12L,gt12L),kmsub(gt22L,kmsub(gt11L,gt33L,kmul(gt13L,gt13L)),kmul(gt11L,kmul(gt23L,gt23L)))))'
+          first='CCTK_REAL_VEC detgt CCTK_ATTRIBUTE_UNUSED = ToReal(1);'
+          second='    detgt = ToReal(1);'
+          assert s.count(first)==s.count(second)==1
+          t=s.replace(first,'CCTK_REAL_VEC detgt CCTK_ATTRIBUTE_UNUSED = '+expr+';').replace(second,'    detgt = '+expr+';')
+          assert t.count(expr)==2
+          d=pathlib.Path('/evidence')
+          (d/'native_determinant.patch').write_text(''.join(difflib.unified_diff(s.splitlines(True),t.splitlines(True),fromfile=p.name,tofile=p.name+'.fixed')))
+          p.write_text(t)
+          (d/'det_source.json').write_text(json.dumps({'original_sha256':hashlib.sha256(raw).hexdigest(),'patched_sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'modified':'two actual determinant evaluations in existing MoL_PostStepModify enforcement; native diagnostic formulas unchanged'}))
+          PY
+          export GAMMA_SRC="$root/arrangements/McLachlan/ML_BSSN/src/ML_BSSN_EvolutionInterior.cc"
+          python3 /evidence/native_gamma_damping.py
+          make -C "$root" -j2 sim 2>&1 | tee /evidence/rebuild.log
+          cp /evidence/cactus_sim /evidence/cactus_sim.original
+          cp "$exe" /evidence/cactus_sim
+          sha256sum /evidence/cactus_sim* > /evidence/executable.sha256
+          ! cmp -s /evidence/cactus_sim /evidence/cactus_sim.original
+          SH
+          docker run --rm --user 0:0 --entrypoint /bin/bash -e DAMPING="$DAMPING" -v "$PWD/evidence:/evidence" "$(cat evidence/image-digest.txt)" /evidence/rebuild_det.sh
+          rm -f evidence/cactus_sim.original
+      - name: Evolve unchanged checkpoint using native per-stage repair
+        if: matrix.label != 'reference'
+        run: |
+          set -euo pipefail
+          docker pull "$(cat evidence/image-digest.txt)"
+          docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$(cat evidence/image-digest.txt)" -c 'set -euo pipefail; export OMP_NUM_THREADS=2 OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1; cd /evidence; ./cactus_sim /evidence/continue.par 2>&1 | tee /evidence/native.log'
+          grep -F 'Recovering parameters from checkpoint file' evidence/native.log
+          grep -F 'checkpoint.it_163840.h5' evidence/native.log
+          test -s evidence/checkpoints/checkpoint.it_165888.h5
+          if grep -Eq 'NaN/Inf value\(s\) found|scheduling graceful termination of Cactus|count > GRHydro_countmax|Setting the point to atmosphere|Could not solve quadratic equation' evidence/native.log; then exit 8; fi
+          sha256sum -c evidence/checkpoint_inputs.sha256
+      - name: Recover completed reference instead of repeating it
+        if: matrix.label == 'reference'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/checkpoints
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15317715744/zip > diag.zip
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15318170153/zip > endpoint.zip
+          printf '%s\n' 'd8da6facd2df5d320ca1d1ad28de1fd1a1e53d9b8b076872c4b68a566ed48126  diag.zip' 'cb44cef388c5f4e5ec07b792522335eb59991abfad52b7bf5b86f39b5a3f6326  endpoint.zip' | sha256sum -c -
+          unzip -q diag.zip -d evidence
+          unzip -q endpoint.zip -d evidence/checkpoints
+          python3 -m pip install numpy h5py
+      - name: Verify seam and endpoint inventory
+        run: |
+          python3 - <<'PY'
+          import pathlib,json,numpy as np,h5py,re,os
+          d=pathlib.Path('evidence');label=os.environ['LABEL'];old=json.loads((d/'previous.json').read_text());out={}
+          for token,red in [('ham','norm2'),('mom','norm2'),('rho','maximum'),('dens','sum')]:
+              files=[p for p in (d/'run').rglob('*.asc') if token in p.name.lower() and red in p.name.lower()]
+              assert len(files)==1,(token,files)
+              a=np.array([list(map(float,l.split())) for l in files[0].read_text().splitlines() if l.strip() and not l.lstrip().startswith('#')])
+              assert np.isfinite(a).all() and a[:,0].tolist()==list(range(163840,165889,128)),(token,a[:,0])
+              p=np.asarray(old['histories'][token]['rows'][-1])
+              assert np.array_equal(p[:2],a[0,:2]) and a[-1,1]==121.5
+              seam=float(np.max(abs(p[2:]-a[0,2:])/np.maximum(abs(p[2:]),1e-30)))
+              assert seam<=1e-10,(label,token,seam)
+              out[token]={'rows':a[1:].tolist(),'seam':seam}
+          with h5py.File(d/'checkpoints/checkpoint.it_165888.h5','r') as f:
+              names=[];f.visititems(lambda n,o:names.append(n) if isinstance(o,h5py.Dataset) else None)
+              assert len(names)==860
+              assert all(sum(bool(re.search(r'::'+q+r'(\s|$|\[)',n,re.I)) for n in names)==9 for q in ('H','M1','M2','M3'))
+              fields={}
+              for k in ('gt11','gt12','gt13','gt22','gt23','gt33'):
+                  n=[n for n in names if n.lower()==f'ml_bssn::{k} it=165888 tl=0 rl=2'];assert len(n)==1
+                  fields[k]=f[n[0]][...]
+          a,b,c,e,f,g=[fields[k] for k in ('gt11','gt12','gt13','gt22','gt23','gt33')]
+          det=a*e*g+2*b*c*f-a*f*f-e*c*c-g*b*b
+          assert np.isfinite(det).all() and np.min(det)>0
+          det_rms=float(np.sqrt(np.mean((det[4:-4,4:-4,4:-4]-1)**2)))
+          (d/'segment.json').write_text(json.dumps({'label':label,'histories':out,'datasets':len(names),'det_rms':det_rms},allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-gamma-decoupled-diag-${{ matrix.label }}
+          path: |
+            evidence/input.sha256
+            evidence/checkpoint_inputs.sha256
+            evidence/previous.json
+            evidence/gamma_source.json
+            evidence/native_gamma.patch
+            evidence/det_source.json
+            evidence/native_determinant.patch
+            evidence/rebuild.log
+            evidence/executable.sha256
+            evidence/continue.par
+            evidence/native.log
+            evidence/run/*.asc
+            evidence/segment.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-gamma-decoupled-endpoint-${{ matrix.label }}
+          path: evidence/checkpoints/checkpoint.it_165888.h5
+          if-no-files-found: warn
+  accept:
+    needs: evolve
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: j0740-gamma-decoupled-diag-*
+          path: inputs
+      - name: Strict native comparison
+        run: |
+          python3 -m pip install numpy
+          python3 - <<'PY'
+          import pathlib,json,numpy as np
+          root=pathlib.Path('inputs')
+          m={r['label']:r for p in root.rglob('segment.json') for r in [json.loads(p.read_text())]}
+          assert set(m)=={'reference','weak','strong'}
+          hashes=[p.read_text().split()[0] for p in root.rglob('checkpoint_inputs.sha256')]
+          assert len(hashes)==3 and len(set(hashes))==1
+          out={}
+          for label in ('weak','strong'):
+              stats={}
+              for q in ('ham','mom','rho','dens'):
+                  b,c=[np.asarray(m[l]['histories'][q]['rows']) for l in ('reference',label)]
+                  assert np.array_equal(b[:,:2],c[:,:2])
+                  ratio=abs(c[:,2:])/np.maximum(abs(b[:,2:]),1e-30)
+                  stats[q]={'passing':int(np.count_nonzero(ratio<=1)),'total':ratio.size,'worst':ratio.max(axis=0).tolist(),'final':ratio[-1].tolist()}
+              n=sum(stats[q]['passing'] for q in ('ham','mom'));total=sum(stats[q]['total'] for q in ('ham','mom'));assert total==64
+              out[label]={'passing':n,'total':total,'histories':stats,'det_rms':m[label]['det_rms'],'reference_det_rms':m['reference']['det_rms'],'changed':any(not np.array_equal(np.asarray(m[label]['histories'][q]['rows']),np.asarray(m['reference']['histories'][q]['rows'])) for q in ('ham','mom'))}
+          accepted=[l for l,r in out.items() if r['passing']==r['total'] and r['det_rms']<1e-8 and r['changed']]
+          result={'candidates':out,'accepted':accepted,'physical_stability_certified':False}
+          pathlib.Path('acceptance.json').write_text(json.dumps(result,allow_nan=False));print('GAMMA_NATIVE_RESULT',json.dumps(result),flush=True)
+          assert accepted,'no native candidate passed all 64 comparisons'
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-gamma-decoupled-acceptance
+          path: acceptance.json
+          if-no-files-found: error
