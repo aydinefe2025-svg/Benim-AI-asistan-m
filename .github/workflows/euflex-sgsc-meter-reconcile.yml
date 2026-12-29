@@ -1,0 +1,71 @@
+name: EU-Flex SGSC public meter reconciliation
+on:
+  pull_request:
+    paths:
+      - 'research/euflex/sgsc_meter_reconcile.py'
+      - 'research/euflex/sgsc_baseline_study.py'
+      - '.github/workflows/euflex-sgsc-meter-reconcile.yml'
+permissions:
+  contents: read
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Run bounded local guard tests
+        run: |
+          python3 research/euflex/sgsc_meter_reconcile.py --self-test
+          python3 research/euflex/sgsc_baseline_study.py --self-test
+      - name: Verify public source bytes and stream meter rows
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d "${RUNNER_TEMP}/sgsc.XXXXXX")"
+          trap 'rm -rf "$work"' EXIT
+          base="https://data.gov.au/data/dataset/4e21dea3-9b87-4610-94c7-15a8a77907ef/resource"
+          fetch_small() {
+            local url="$1" target="$2" expected="$3" suffix
+            for suffix in '?download=1' '' '?v=20261213'; do
+              if curl --fail --location --retry 2 --retry-all-errors --connect-timeout 20 --max-time 60 --silent --show-error "$url$suffix" -o "$target.part" &&
+                 echo "$expected  $target.part" | md5sum -c; then
+                mv "$target.part" "$target"
+                return 0
+              fi
+              rm -f "$target.part"
+            done
+            return 1
+          }
+          fetch_small "$base/2ea70e4e-da2a-42d8-94dc-c12b801d45b7/download/sgsc-ctpeak-event-response.csv" "$work/response.csv" d66d7fc6acab479544e0b8655eed599e
+          fetch_small "$base/e45517ea-189a-4d61-b02d-bd7d85b0f156/download/sgsc-ctpeak-events.csv" "$work/events.csv" 6da6ec5a25ae91ea73f468b3db3e265b
+          meter_url="$base/b71eb954-196a-4901-82fd-69b17f88521e/download/cdintervalreadingallnoquotes.csv.7z"
+          : > "$work/meter.7z"
+          fetch_range() {
+            local start="$1" end="$2" expected="$3" suffix status
+            for suffix in '?download=1' '' '?v=20261213'; do
+              if status=$(curl --fail --location --retry 1 --retry-all-errors --connect-timeout 20 --max-time 150 --silent --show-error --range "$start-$end" --max-filesize "$((end-start+1))" -w '%{http_code}' "$meter_url$suffix" -o "$work/range.part") &&
+                 test "$status" = 206 &&
+                 test "$(stat -c %s "$work/range.part")" = "$((end-start+1))" &&
+                 echo "$expected  $work/range.part" | sha256sum -c; then
+                cat "$work/range.part" >> "$work/meter.7z"
+                rm "$work/range.part"
+                return 0
+              fi
+              rm -f "$work/range.part"
+            done
+            return 1
+          }
+          fetch_range 0 402653183 fd88ee204501b8e9421a2992e15cebcd7e51dc82efd86d08eec287a9a6d20adb
+          fetch_range 402653184 805306367 72948e4a2c110077744eeb82e6d729d291e6d4dfb001385419f4f80ca6ff414d
+          fetch_range 805306368 1207959551 6f68d9751d7ca610b3dad8f4c4720722d231d589a409c2cfd0d6cadd469686f4
+          fetch_range 1207959552 1610612735 c4a2ab1458a36b7acd2e5c21fb96665110b9546a7dc221169ddbff1a723c0b7b
+          fetch_range 1610612736 1710859209 d073e37d038b41e30c5f138765253aa51efd306c2b656bcba21db81744a99193
+          test "$(stat -c %s "$work/meter.7z")" = 1710859210
+          echo "6ab7591d6183cb91f5abe6c9122d8a9c  $work/meter.7z" | md5sum -c
+          echo "51a29ae353c0ac7bc88edc6dd610b49d6c4caa5603ff68cf81e753ba7048c45e  $work/meter.7z" | sha256sum -c
+          7z x -so "$work/meter.7z" | python3 research/euflex/sgsc_baseline_study.py --response "$work/response.csv" --events "$work/events.csv" --out "$work/receipt.json"
+          echo 'Australian Government SGSC Customer Trial Data — CC BY 3.0 AU' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Actual residual classification and eight baseline hypotheses; not original tariff, actual payments, or commercial acceptance.' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
+          cat "$work/receipt.json" >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
