@@ -1,0 +1,414 @@
+name: J0740 t252 joint transverse and Hamilton signed native response
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-t252-signed-response.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  probes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {label: d0p, vector: '[1,0,1,0,0,0,0,0]'}
+          - {label: d0m, vector: '[-1,0,-1,0,0,0,0,0]'}
+          - {label: d1p, vector: '[0,1,0,1,0,0,0,0]'}
+          - {label: d1m, vector: '[0,-1,0,-1,0,0,0,0]'}
+          - {label: d2p, vector: '[0,0,0,0,4,0,0,0]'}
+          - {label: d2m, vector: '[0,0,0,0,-4,0,0,0]'}
+          - {label: d3p, vector: '[0,0,0,0,0,4,0,0]'}
+          - {label: d3m, vector: '[0,0,0,0,0,-4,0,0]'}
+    env:
+      LABEL: corrected
+      PROBE_LABEL: ${{ matrix.label }}
+      PROBE_VECTOR: ${{ matrix.vector }}
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 06d078224491b3b36f342c523821e1eb128d7c69
+          persist-credentials: false
+      - name: Recover immutable accepted seam and determinant-fixed native engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/incoming evidence/run evidence/checkpoints engine
+          for pair in '15177726961 source' '15313662609 engine' '15405839254 previous'; do
+              read -r id name <<< "$pair"
+              gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$id"/zip > "$name.zip"
+          done
+          printf '%s\n' 'c34ef2530dad60bd22e0009b0aa7f298909371023ec94cdde88bfef892d63073  source.zip' '5f204eab0e25787ea42a68b457e69298b2793e62ab586dee3b15067bb0a90c2a  engine.zip' '9c5010216b32e1d3d241a8230c634b224fec71e8781b2f7275d8d22345c1f850  previous.zip' > evidence/input.sha256
+          endpoint_id=15405184841
+          endpoint_sha=14cd4e8e9f204e3b67bbc10ec2dc948a4a4f63cb7d606c8f5a105997efa981c7
+          diag_id=15406939259
+          diag_sha=c441213de8fc34761e01002a70a9f533999a45fe9fadefb7fe1a53bc4f018174
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$endpoint_id"/zip > endpoint.zip
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$diag_id"/zip > diag.zip
+          printf '%s  %s\n' "$endpoint_sha" endpoint.zip "$diag_sha" diag.zip >> evidence/input.sha256
+          sha256sum -c evidence/input.sha256
+          unzip -q source.zip control.par model_rnsid_crust.rns mpa1_eos_omni_fixed.dat image-digest.txt -d evidence
+          unzip -q engine.zip -d engine
+          (cd engine && sha256sum -c SHA256SUMS)
+          cmp evidence/image-digest.txt engine/image-digest.txt
+          cp engine/cactus_sim evidence/cactus_sim
+          sha256sum evidence/cactus_sim evidence/model_rnsid_crust.rns evidence/mpa1_eos_omni_fixed.dat > evidence/common-inputs.sha256
+          chmod +x evidence/cactus_sim
+          python3 -m pip install numpy scipy h5py
+          python3 - <<'PY'
+          import pathlib,zipfile,shutil,json,os,re,h5py
+          d=pathlib.Path('evidence');label=os.environ['LABEL']
+          def extract(archive,name,target):
+              with zipfile.ZipFile(archive) as z:
+                  n=[n for n in z.namelist() if pathlib.PurePosixPath(n).name==name];assert len(n)==1,n
+                  with z.open(n[0]) as r,(d/target).open('wb') as f:shutil.copyfileobj(r,f,1024*1024)
+          extract('previous.zip','continuation_result.json','previous.json')
+          extract('diag.zip','continue.par','previous.par')
+          extract('diag.zip','common-inputs.sha256','previous-inputs.sha256')
+          assert (d/'common-inputs.sha256').read_bytes()==(d/'previous-inputs.sha256').read_bytes()
+          p=json.loads((d/'previous.json').read_text())
+          assert p['passing_count']==p['comparison_count']==76 and p['continued_pointwise_non_growth']
+          assert p['end_time']==252.0 and p['selected_scale']=='bound4' and p['projection_amplitude']==0.0007117167878655962
+          assert p['candidate']['core_delta']==.03 and p['physical_stability_certified'] is False
+          dst=d/'incoming/checkpoint.it_344064.h5'
+          extract('endpoint.zip',dst.name,'incoming/'+dst.name)
+          with h5py.File(dst,'r') as f:
+              names=[];f.visititems(lambda n,o:names.append(n) if isinstance(o,h5py.Dataset) else None)
+              assert len(names)==860
+              assert all(sum(bool(re.search(r'::'+q+r'(\s|$|\[)',n,re.I)) for n in names)==9 for q in ('H','M1','M2','M3'))
+          s=(d/'previous.par').read_text()
+          vals={'Cactus::cctk_final_time':'253.78125','IO::out_dir':'"/evidence/run"','IO::checkpoint_dir':'"/evidence/checkpoints"','IO::recover_dir':'"/evidence/incoming"','IO::recover':'"auto"','IO::recover_and_remove':'no'}
+          for k,v in vals.items():
+              s,n=re.subn(r'^\s*'+re.escape(k)+r'\s*=.*$',lambda _:k+' = '+v,s,flags=re.M);assert n==1,(k,n)
+          (d/'continue.par').write_text(s)
+          PY
+          sha256sum evidence/incoming/checkpoint.it_344064.h5 > evidence/checkpoint_inputs.sha256
+          rm source.zip engine.zip previous.zip endpoint.zip diag.zip
+      - name: Construct signed independent curvature response
+        run: |
+          set -euo pipefail
+          test "$(git hash-object research/j0740/coupled_projection.py)" = c78579ed21fa46fec867787c313bef71b2cbe5f5
+          sed -e 's/341632/344064/g' -e 's/250.21875/252/g' research/j0740/t25021875_extrapolated_vector.py > research/j0740/t252_response_vector.py
+          python3 -m py_compile research/j0740/t252_response_vector.py
+          python3 research/j0740/t252_response_vector.py
+          sha256sum -c evidence/checkpoint_inputs.sha256
+          mv evidence/incoming/checkpoint.it_344064.h5 evidence/original.h5
+          mv evidence/candidate.h5 evidence/incoming/checkpoint.it_344064.h5
+          sha256sum evidence/incoming/checkpoint.it_344064.h5 > evidence/checkpoint_inputs.sha256
+      - name: Evolve isolated curvature candidate through t253.78125
+        run: |
+          set -euo pipefail
+          docker pull "$(cat evidence/image-digest.txt)"
+          docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$(cat evidence/image-digest.txt)" -c 'set -euo pipefail; export OMP_NUM_THREADS=2 OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1; cd /evidence; ./cactus_sim /evidence/continue.par 2>&1 | tee /evidence/native.log'
+          grep -F 'Recovering parameters from checkpoint file' evidence/native.log
+          grep -F 'checkpoint.it_344064.h5' evidence/native.log
+          test -s evidence/checkpoints/checkpoint.it_346496.h5
+          if grep -Eq 'NaN/Inf value\(s\) found|scheduling graceful termination of Cactus|count > GRHydro_countmax|Setting the point to atmosphere|Could not solve quadratic equation' evidence/native.log; then exit 8; fi
+          sha256sum -c evidence/checkpoint_inputs.sha256 evidence/common-inputs.sha256
+      - name: Verify seam and endpoint inventory
+        run: |
+          python3 - <<'PY'
+          import pathlib,json,numpy as np,h5py,re,os
+          d=pathlib.Path('evidence');label=os.environ['LABEL'];old=json.loads((d/'previous.json').read_text());out={}
+          for token,red in [('ham','norm2'),('mom','norm2'),('rho','maximum'),('dens','sum')]:
+              files=[p for p in (d/'run').rglob('*.asc') if token in p.name.lower() and red in p.name.lower()]
+              assert len(files)==1,(token,files)
+              a=np.array([list(map(float,l.split())) for l in files[0].read_text().splitlines() if l.strip() and not l.lstrip().startswith('#')])
+              assert np.isfinite(a).all() and a[:,0].tolist()==list(range(344064,346497,128)),(token,a[:,0])
+              p=np.asarray(old['histories'][token][label][-1])
+              assert np.array_equal(p[:2],a[0,:2]) and a[-1,1]==253.78125
+              seam=float(np.max(abs(p[2:]-a[0,2:])/np.maximum(abs(p[2:]),1e-30)))
+              assert seam<=1e-10,(label,token,seam)
+              out[token]={'rows':a[1:].tolist(),'seam':seam}
+          with h5py.File(d/'checkpoints/checkpoint.it_346496.h5','r') as f:
+              names=[];f.visititems(lambda n,o:names.append(n) if isinstance(o,h5py.Dataset) else None)
+              assert len(names)==860
+              assert all(sum(bool(re.search(r'::'+q+r'(\s|$|\[)',n,re.I)) for n in names)==9 for q in ('H','M1','M2','M3'))
+          (d/'segment.json').write_text(json.dumps({'label':os.environ['PROBE_LABEL'],'candidate':old['candidate'],'projection_amplitude':old['projection_amplitude'],'histories':out,'datasets':len(names)},allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-t252-response-diag-${{ matrix.label }}
+          path: |
+            evidence/input.sha256
+            evidence/checkpoint_inputs.sha256
+            evidence/common-inputs.sha256
+            evidence/previous.json
+            evidence/continue.par
+            evidence/native.log
+            evidence/run/*.asc
+            evidence/segment.json
+            evidence/projection.json
+          if-no-files-found: error
+  fit:
+    needs: probes
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.fit.outputs.matrix }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: j0740-t252-response-diag-*
+          path: inputs
+      - name: Measure signed response and fit joint bounded candidate
+        id: fit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15408564105/zip > reference.zip
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15407982684/zip > baseline-diag.zip
+          printf '%s\n' 'd1cf75d27b2c3abaca0606eaa70d9f6b1145e891a38f6189a6ea0d583b1c9cf1  reference.zip' '589b0ada43e53332a69beae24feb6828c14cebfa89058bfdb797a4ae0736bc29  baseline-diag.zip' | sha256sum -c -
+          python3 -m pip install numpy scipy
+          python3 - <<'PY'
+          import pathlib,json,zipfile,numpy as np,os
+          def member(path,name):
+              with zipfile.ZipFile(path) as z:
+                  n=[n for n in z.namelist() if pathlib.PurePosixPath(n).name==name];assert len(n)==1
+                  return z.read(n[0])
+          ref=json.loads(member('reference.zip','continuation_result.json'))
+          assert ref['passing_count']==38 and ref['comparison_count']==76 and ref['end_time']==253.78125
+          baseline=json.loads(member('baseline-diag.zip','segment.json'))
+          for q in ('ham','mom','rho','dens'):
+              assert np.array_equal(np.asarray(baseline['histories'][q]['rows']),np.asarray(ref['histories'][q]['baseline']))
+          hashes=list(pathlib.Path('inputs').rglob('common-inputs.sha256'))
+          assert hashes and all(x.read_bytes()==member('baseline-diag.zip','common-inputs.sha256') for x in hashes)
+          def excess(row):
+              parts=[]
+              for q in ('ham','mom'):
+                  b=np.asarray(ref['histories'][q]['baseline']);c=np.asarray(row['histories'][q]['rows'])
+                  assert np.array_equal(b[:,:2],c[:,:2])
+                  parts.append((abs(c[:,2:])/np.maximum(abs(b[:,2:]),1e-30)-1).ravel()*1e6)
+              x=np.concatenate(parts);assert x.shape==(76,) and np.isfinite(x).all()
+              return x
+          rows={r['label']:r for p in pathlib.Path('inputs').rglob('segment.json') for r in [json.loads(p.read_text())]}
+          from scipy.optimize import linprog,minimize
+          assert set(rows)=={f'd{i}{s}' for i in range(4) for s in ('p','m')} and len(hashes)==8
+          zero=excess({'histories':{q:{'rows':ref['histories'][q]['corrected']} for q in ('ham','mom')}})
+          assert int(np.count_nonzero(zero<=0))==38
+          plus=np.stack([excess(rows[f'd{i}p']) for i in range(4)],axis=1)
+          minus=np.stack([excess(rows[f'd{i}m']) for i in range(4)],axis=1)
+          L=(plus-minus)/2; Q=(plus+minus)/2-zero[:,None]
+          B=np.array([[1,0,1,0,0,0,0,0],[0,1,0,1,0,0,0,0],[0,0,0,0,4,0,0,0],[0,0,0,0,0,4,0,0]],float)
+          lp=linprog([0,0,0,0,1],A_ub=np.column_stack((L,-np.ones(76))),b_ub=-zero,bounds=[(-1,1)]*4+[(None,None)],method='highs')
+          assert lp.success,lp.message
+          def predict(x):return zero+L@x+Q@(x*x)
+          options=[]
+          for start in [lp.x[:4],np.zeros(4),*np.eye(4),*-np.eye(4)]:
+              opt=minimize(lambda x:x[-1],np.r_[start,predict(start).max()],bounds=[(-1,1)]*4+[(None,None)],constraints=[{'type':'ineq','fun':lambda x:x[-1]-predict(x[:4])}],method='SLSQP',options={'maxiter':500,'ftol':1e-10})
+              if np.isfinite(opt.x).all():options.append(np.clip(opt.x[:4],-1,1))
+          assert options
+          x=min(options,key=lambda v:predict(v).max())
+          matrix=[]
+          for label,v in [('linear',lp.x[:4]),('quadratic',x)]:
+              coeff=v@B
+              if np.max(abs(coeff))>1e-12:matrix.append({'label':label,'vector':json.dumps(coeff.tolist())})
+          assert matrix
+          report={'zero_excess_ppm':zero.tolist(),'plus':plus.tolist(),'minus':minus.tolist(),'linear_response':L.tolist(),'quadratic_response':Q.tolist(),'basis':B.tolist(),'probe_counts':{k:int(np.count_nonzero(excess(v)<=0)) for k,v in rows.items()},'predicted_worst_ppm':{'linear':float((zero+L@lp.x[:4]).max()),'quadratic':float(predict(x).max())},'matrix':matrix,'physical_stability_certified':False}
+          pathlib.Path('response_fit.json').write_text(json.dumps(report,allow_nan=False))
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('matrix='+json.dumps(matrix,separators=(',',':'))+'\n')
+          print('SIGNED_RESPONSE_FIT',json.dumps({k:report[k] for k in ('probe_counts','predicted_worst_ppm','matrix')}))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: j0740-t252-response-fit
+          path: response_fit.json
+  verify:
+    needs: fit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.fit.outputs.matrix) }}
+    env:
+      LABEL: corrected
+      PROBE_LABEL: ${{ matrix.label }}
+      PROBE_VECTOR: ${{ matrix.vector }}
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 06d078224491b3b36f342c523821e1eb128d7c69
+          persist-credentials: false
+      - name: Recover immutable accepted seam and determinant-fixed native engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/incoming evidence/run evidence/checkpoints engine
+          for pair in '15177726961 source' '15313662609 engine' '15405839254 previous'; do
+              read -r id name <<< "$pair"
+              gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$id"/zip > "$name.zip"
+          done
+          printf '%s\n' 'c34ef2530dad60bd22e0009b0aa7f298909371023ec94cdde88bfef892d63073  source.zip' '5f204eab0e25787ea42a68b457e69298b2793e62ab586dee3b15067bb0a90c2a  engine.zip' '9c5010216b32e1d3d241a8230c634b224fec71e8781b2f7275d8d22345c1f850  previous.zip' > evidence/input.sha256
+          endpoint_id=15405184841
+          endpoint_sha=14cd4e8e9f204e3b67bbc10ec2dc948a4a4f63cb7d606c8f5a105997efa981c7
+          diag_id=15406939259
+          diag_sha=c441213de8fc34761e01002a70a9f533999a45fe9fadefb7fe1a53bc4f018174
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$endpoint_id"/zip > endpoint.zip
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$diag_id"/zip > diag.zip
+          printf '%s  %s\n' "$endpoint_sha" endpoint.zip "$diag_sha" diag.zip >> evidence/input.sha256
+          sha256sum -c evidence/input.sha256
+          unzip -q source.zip control.par model_rnsid_crust.rns mpa1_eos_omni_fixed.dat image-digest.txt -d evidence
+          unzip -q engine.zip -d engine
+          (cd engine && sha256sum -c SHA256SUMS)
+          cmp evidence/image-digest.txt engine/image-digest.txt
+          cp engine/cactus_sim evidence/cactus_sim
+          sha256sum evidence/cactus_sim evidence/model_rnsid_crust.rns evidence/mpa1_eos_omni_fixed.dat > evidence/common-inputs.sha256
+          chmod +x evidence/cactus_sim
+          python3 -m pip install numpy scipy h5py
+          python3 - <<'PY'
+          import pathlib,zipfile,shutil,json,os,re,h5py
+          d=pathlib.Path('evidence');label=os.environ['LABEL']
+          def extract(archive,name,target):
+              with zipfile.ZipFile(archive) as z:
+                  n=[n for n in z.namelist() if pathlib.PurePosixPath(n).name==name];assert len(n)==1,n
+                  with z.open(n[0]) as r,(d/target).open('wb') as f:shutil.copyfileobj(r,f,1024*1024)
+          extract('previous.zip','continuation_result.json','previous.json')
+          extract('diag.zip','continue.par','previous.par')
+          extract('diag.zip','common-inputs.sha256','previous-inputs.sha256')
+          assert (d/'common-inputs.sha256').read_bytes()==(d/'previous-inputs.sha256').read_bytes()
+          p=json.loads((d/'previous.json').read_text())
+          assert p['passing_count']==p['comparison_count']==76 and p['continued_pointwise_non_growth']
+          assert p['end_time']==252.0 and p['selected_scale']=='bound4' and p['projection_amplitude']==0.0007117167878655962
+          assert p['candidate']['core_delta']==.03 and p['physical_stability_certified'] is False
+          dst=d/'incoming/checkpoint.it_344064.h5'
+          extract('endpoint.zip',dst.name,'incoming/'+dst.name)
+          with h5py.File(dst,'r') as f:
+              names=[];f.visititems(lambda n,o:names.append(n) if isinstance(o,h5py.Dataset) else None)
+              assert len(names)==860
+              assert all(sum(bool(re.search(r'::'+q+r'(\s|$|\[)',n,re.I)) for n in names)==9 for q in ('H','M1','M2','M3'))
+          s=(d/'previous.par').read_text()
+          vals={'Cactus::cctk_final_time':'253.78125','IO::out_dir':'"/evidence/run"','IO::checkpoint_dir':'"/evidence/checkpoints"','IO::recover_dir':'"/evidence/incoming"','IO::recover':'"auto"','IO::recover_and_remove':'no'}
+          for k,v in vals.items():
+              s,n=re.subn(r'^\s*'+re.escape(k)+r'\s*=.*$',lambda _:k+' = '+v,s,flags=re.M);assert n==1,(k,n)
+          (d/'continue.par').write_text(s)
+          PY
+          sha256sum evidence/incoming/checkpoint.it_344064.h5 > evidence/checkpoint_inputs.sha256
+          rm source.zip engine.zip previous.zip endpoint.zip diag.zip
+      - name: Construct signed independent curvature response
+        run: |
+          set -euo pipefail
+          test "$(git hash-object research/j0740/coupled_projection.py)" = c78579ed21fa46fec867787c313bef71b2cbe5f5
+          sed -e 's/341632/344064/g' -e 's/250.21875/252/g' research/j0740/t25021875_extrapolated_vector.py > research/j0740/t252_response_vector.py
+          python3 -m py_compile research/j0740/t252_response_vector.py
+          python3 research/j0740/t252_response_vector.py
+          sha256sum -c evidence/checkpoint_inputs.sha256
+          mv evidence/incoming/checkpoint.it_344064.h5 evidence/original.h5
+          mv evidence/candidate.h5 evidence/incoming/checkpoint.it_344064.h5
+          sha256sum evidence/incoming/checkpoint.it_344064.h5 > evidence/checkpoint_inputs.sha256
+      - name: Evolve isolated curvature candidate through t253.78125
+        run: |
+          set -euo pipefail
+          docker pull "$(cat evidence/image-digest.txt)"
+          docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$(cat evidence/image-digest.txt)" -c 'set -euo pipefail; export OMP_NUM_THREADS=2 OMPI_ALLOW_RUN_AS_ROOT=1 OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1; cd /evidence; ./cactus_sim /evidence/continue.par 2>&1 | tee /evidence/native.log'
+          grep -F 'Recovering parameters from checkpoint file' evidence/native.log
+          grep -F 'checkpoint.it_344064.h5' evidence/native.log
+          test -s evidence/checkpoints/checkpoint.it_346496.h5
+          if grep -Eq 'NaN/Inf value\(s\) found|scheduling graceful termination of Cactus|count > GRHydro_countmax|Setting the point to atmosphere|Could not solve quadratic equation' evidence/native.log; then exit 8; fi
+          sha256sum -c evidence/checkpoint_inputs.sha256 evidence/common-inputs.sha256
+      - name: Verify seam and endpoint inventory
+        run: |
+          python3 - <<'PY'
+          import pathlib,json,numpy as np,h5py,re,os
+          d=pathlib.Path('evidence');label=os.environ['LABEL'];old=json.loads((d/'previous.json').read_text());out={}
+          for token,red in [('ham','norm2'),('mom','norm2'),('rho','maximum'),('dens','sum')]:
+              files=[p for p in (d/'run').rglob('*.asc') if token in p.name.lower() and red in p.name.lower()]
+              assert len(files)==1,(token,files)
+              a=np.array([list(map(float,l.split())) for l in files[0].read_text().splitlines() if l.strip() and not l.lstrip().startswith('#')])
+              assert np.isfinite(a).all() and a[:,0].tolist()==list(range(344064,346497,128)),(token,a[:,0])
+              p=np.asarray(old['histories'][token][label][-1])
+              assert np.array_equal(p[:2],a[0,:2]) and a[-1,1]==253.78125
+              seam=float(np.max(abs(p[2:]-a[0,2:])/np.maximum(abs(p[2:]),1e-30)))
+              assert seam<=1e-10,(label,token,seam)
+              out[token]={'rows':a[1:].tolist(),'seam':seam}
+          with h5py.File(d/'checkpoints/checkpoint.it_346496.h5','r') as f:
+              names=[];f.visititems(lambda n,o:names.append(n) if isinstance(o,h5py.Dataset) else None)
+              assert len(names)==860
+              assert all(sum(bool(re.search(r'::'+q+r'(\s|$|\[)',n,re.I)) for n in names)==9 for q in ('H','M1','M2','M3'))
+          (d/'segment.json').write_text(json.dumps({'label':os.environ['PROBE_LABEL'],'candidate':old['candidate'],'projection_amplitude':old['projection_amplitude'],'histories':out,'datasets':len(names)},allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-t252-joint-diag-${{ matrix.label }}
+          path: |
+            evidence/input.sha256
+            evidence/checkpoint_inputs.sha256
+            evidence/common-inputs.sha256
+            evidence/previous.json
+            evidence/continue.par
+            evidence/native.log
+            evidence/run/*.asc
+            evidence/segment.json
+            evidence/projection.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-t252-joint-endpoint-${{ matrix.label }}
+          path: evidence/checkpoints/checkpoint.it_346496.h5
+          if-no-files-found: warn
+  accept:
+    needs: verify
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: j0740-t252-joint-diag-*
+          path: inputs
+      - name: Strict comparison of every candidate with original native reference
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15408564105/zip > reference.zip
+          echo 'd1cf75d27b2c3abaca0606eaa70d9f6b1145e891a38f6189a6ea0d583b1c9cf1  reference.zip' | sha256sum -c -
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15407982684/zip > baseline-diag.zip
+          echo '589b0ada43e53332a69beae24feb6828c14cebfa89058bfdb797a4ae0736bc29  baseline-diag.zip' | sha256sum -c -
+          python3 -m pip install numpy
+          python3 - <<'PY'
+          import pathlib,json,zipfile,numpy as np
+          with zipfile.ZipFile('reference.zip') as z:
+              n=[n for n in z.namelist() if pathlib.PurePosixPath(n).name=='continuation_result.json'];assert len(n)==1
+              ref=json.loads(z.read(n[0]))
+          assert ref['passing_count']==38 and ref['comparison_count']==76
+          with zipfile.ZipFile('baseline-diag.zip') as z:
+              n=[n for n in z.namelist() if pathlib.PurePosixPath(n).name=='common-inputs.sha256'];assert len(n)==1
+              expected=z.read(n[0])
+          hashes=list(pathlib.Path('inputs').rglob('common-inputs.sha256'));assert hashes and all(p.read_bytes()==expected for p in hashes)
+          reports={}
+          for p in pathlib.Path('inputs').rglob('segment.json'):
+              row=json.loads(p.read_text());out={}
+              for q in ('ham','mom','rho','dens'):
+                  b=np.asarray(ref['histories'][q]['baseline']);c=np.asarray(row['histories'][q]['rows'])
+                  assert np.array_equal(b[:,:2],c[:,:2])
+                  ratio=abs(c[:,2:])/np.maximum(abs(b[:,2:]),1e-30)
+                  out[q]={'baseline':b.tolist(),'corrected':c.tolist(),'passing_count':int(np.count_nonzero(ratio<=1)),'comparison_count':ratio.size,'worst_pointwise_relative':ratio.max(axis=0).tolist(),'final_relative':ratio[-1].tolist(),'absolute_end':c[-1,2:].tolist(),'first_worse_iteration':[int(b[idx[0],0]) if len(idx:=np.flatnonzero(ratio[:,i]>1)) else None for i in range(ratio.shape[1])]}
+              n=sum(out[q]['passing_count'] for q in ('ham','mom'));total=sum(out[q]['comparison_count'] for q in ('ham','mom'));assert total==76
+              reports[row['label']]={'passing_count':n,'comparison_count':total,'continued_pointwise_non_growth':n==total,'candidate':row['candidate'],'projection_amplitude':row['projection_amplitude'],'end_time':253.78125,'histories':out,'physical_stability_certified':False}
+          winners=[k for k,v in reports.items() if v['continued_pointwise_non_growth']]
+          result={'candidate_counts':{k:v['passing_count'] for k,v in reports.items()},'winners':winners,'physical_stability_certified':False}
+          pathlib.Path('repair_report.json').write_text(json.dumps({'summary':result,'candidates':reports},allow_nan=False))
+          print('T252_JOINT_NATIVE_RESULT',json.dumps(result),flush=True)
+          assert winners,'joint vector did not pass all 76 native comparisons'
+          best=min(winners,key=lambda k:max(max(reports[k]['histories'][q]['worst_pointwise_relative']) for q in ('ham','mom')))
+          pathlib.Path('continuation_result.json').write_text(json.dumps({**reports[best],'selected_scale':best},allow_nan=False))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-t252-joint-acceptance
+          path: |
+            repair_report.json
+            continuation_result.json
+          if-no-files-found: warn
