@@ -1,0 +1,42 @@
+name: J0740 paired native response spatial budget
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-t120-response-localization.yml','research/j0740/t120_response_localization.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  budget:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {label: trace_plus, id: '15320175102', sha: 'de35853b756130bb4d053292d9cbfd8a9a70c7bd8d158a3edcc3d6d2fbce19d7', it: '165888'}
+          - {label: connection_weak, id: '15320084080', sha: '6b87a7cf4d43ec411e6f21cd7a5b143b670a104b12301fa1a91ade9db78b5623', it: '165888'}
+          - {label: time_start, id: '15314862997', sha: 'ffc4a11bd30802e56f4b78630dc8b850d206bef77291f4e91560cca817fca738', it: '163840'}
+    env:
+      LABEL: ${{ matrix.label }}
+      CANDIDATE_IT: ${{ matrix.it }}
+      GH_TOKEN: ${{ github.token }}
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate signed partition and pin original archives
+        run: |
+          set -euo pipefail
+          python3 -m pip install numpy h5py
+          python3 research/j0740/t120_response_localization.py --preflight
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15318170153/zip > reference.zip
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/${{ matrix.id }}/zip > candidate.zip
+          printf '%s\n' 'cb44cef388c5f4e5ec07b792522335eb59991abfad52b7bf5b86f39b5a3f6326  reference.zip' '${{ matrix.sha }}  candidate.zip' | sha256sum -c -
+      - name: Measure actual native endpoint cell contributions
+        run: python3 research/j0740/t120_response_localization.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: j0740-paired-budget-${{ matrix.label }}
+          path: budget.json
+          if-no-files-found: error
