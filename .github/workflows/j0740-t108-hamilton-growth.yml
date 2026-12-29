@@ -1,0 +1,57 @@
+name: J0740 late evolution Hamiltonian growth and algebraic constraints
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-t108-hamilton-growth.yml','research/j0740/hamilton_term_budget.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  localization:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - iteration: 131072
+            label: common_t96
+            artifact: 15293720891
+            digest: 482200d5266ce8375afde6a71497f54f0272fae5afbdf864f3ad4e4909348670
+          - iteration: 147456
+            label: reference_t108
+            artifact: 15308373469
+            digest: dd1aae0ad41173becdf3e912546494e9e360c2848d12f4b3164267ab57b8ae04
+          - iteration: 147456
+            label: projected_t108
+            artifact: 15309032232
+            digest: 9b4f3476c06cb58fecc5282016abccf9a0d2969f89eaf5725def8a8c7b2b9782
+    env:
+      LABEL: ${{ matrix.label }}
+      ITERATION: ${{ matrix.iteration }}
+      ARTIFACT: ${{ matrix.artifact }}
+      DIGEST: ${{ matrix.digest }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Run controls before downloading scientific data
+        run: |
+          python3 -m pip install numpy scipy h5py
+          python3 research/j0740/hamilton_term_budget.py --preflight
+      - name: Recover immutable checkpoint archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          gh api repos/${{ github.repository }}/actions/artifacts/"$ARTIFACT"/zip > source.zip
+          printf '%s  source.zip\n' "$DIGEST" > evidence/source.sha256
+          sha256sum -c evidence/source.sha256
+      - name: Localize actual native H and momentum fields
+        run: python3 research/j0740/hamilton_term_budget.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-hamilton-budget-${{ matrix.label }}
+          path: evidence/
+          if-no-files-found: warn
