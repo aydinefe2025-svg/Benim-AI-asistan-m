@@ -1,0 +1,65 @@
+name: J0740 native constraint term replay
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/j0740-z4c-term-replay.yml'
+      - 'research/j0740/z4c_term_replay.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Restore immutable spatial audit implementation and test algebra
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin 9b7bd1ca1fa91ec945948a108ac6d74671fe2aa8
+          git show FETCH_HEAD:research/j0740/spatial_audit.py > research/j0740/spatial_audit.py
+          python3 -m venv /tmp/j0740-replay
+          /tmp/j0740-replay/bin/pip install numpy==2.2.6
+          /tmp/j0740-replay/bin/python research/j0740/z4c_term_replay.py --selftest
+      - name: Restore verified baseline archive and exact dependency provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          curl --fail --silent --show-error --location --retry 4 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/15544041535/zip" -o /tmp/native.zip
+          echo '21dc8fb08435d0a82ea555e8d5c9e3835fbc428fedb05be41932170e83f6c0ec  /tmp/native.zip' | sha256sum -c | tee evidence/archive-sha.txt
+          python3 - <<'PY'
+          import json,zipfile,pathlib,re
+          with zipfile.ZipFile('/tmp/native.zip') as z:
+              names=[n for n in z.namelist() if n.endswith('actual-dependencies.json')]
+              assert names,names
+              d=json.loads(z.read(names[0]))
+              matches=[v for k,v in d.items() if 'spacetimex' in k.lower()]
+              assert len(set(matches))==1 and re.fullmatch('[0-9a-f]{40}',matches[0]),matches
+              pathlib.Path('evidence/dependency.json').write_text(json.dumps(d,indent=2))
+              pathlib.Path('evidence/spacetime-sha.txt').write_text(matches[0])
+          PY
+          git init /tmp/spacetime
+          git -C /tmp/spacetime fetch --depth=1 https://github.com/lwJi/SpacetimeX.git "$(cat evidence/spacetime-sha.txt)"
+          git -C /tmp/spacetime show FETCH_HEAD:Z4c/src/z4c_vars.hxx > evidence/z4c_vars.hxx
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('evidence/z4c_vars.hxx').read_text()
+          for anchor in ['MtC([&](int a)', 'dAtu(a, x)(x)', 'Gammat(a)(x, y) * Atu(x, y)', 'dKh(x) + 2 * dTheta(x)', 'Atu(a, x) * dchi(x) / (1 + chi)', '8 * T(M_PI)', 'eTti(a)', 'betaG(x) * eTij(a, x)', 'calc_inv(delta3 + gammat, T(1))']:
+              assert anchor in s,anchor
+          print('Pinned source formula anchors verified')
+          PY
+      - name: Independently replay native momentum constraint at initial and final times
+        run: |
+          set -euo pipefail
+          OPENBLAS_NUM_THREADS=2 /tmp/j0740-replay/bin/python research/j0740/z4c_term_replay.py /tmp/native.zip 4 | tee evidence/term-replay.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: j0740-term-replay
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 30
