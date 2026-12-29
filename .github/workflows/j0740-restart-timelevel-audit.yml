@@ -1,0 +1,86 @@
+name: J0740 exact checkpoint timelevel and regression audit
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/j0740-restart-timelevel-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Read exact native restart and time stepping source without modification
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          image='einsteintoolkit/et-notebook@sha256:3bdd9860d69aaa7b6c42f3ac5094772edb50587b5462744913257bbb1caebd66'
+          docker pull "$image"
+          docker run --rm --user 0:0 --entrypoint /bin/bash -v "$PWD/evidence:/evidence" "$image" -c '
+            set -euo pipefail
+            echo "cd6732c89e286b0ab9c857168348c4ecc444a751ebd1a1a37656e255dbb020dc  /usr/etuser/Cactus.tar.gz" | sha256sum -c -
+            mkdir -p /tmp/et-audit
+            tar -xzf /usr/etuser/Cactus.tar.gz -C /tmp/et-audit
+            cd /tmp/et-audit/Cactus
+            # Cactus arrangements often contain symlinks into checked-out repositories.
+            find -L arrangements -type f \( -path "*/Time/param.ccl" -o -path "*/Time/src/*" -o -path "*/IOUtil/src/CheckpointRecovery.cc" -o -path "*/Carpet/src/*" -o -path "*/CarpetIOHDF5/src/*" \) | sort -u > /evidence/source_paths.txt
+            if ! test -s /evidence/source_paths.txt; then
+              find -L . -type f \( -path "*/Time/param.ccl" -o -path "*/Time/src/*" -o -name CheckpointRecovery.cc -o -path "*/Carpet/src/*" -o -path "*/CarpetIOHDF5/src/*" \) | sort -u > /evidence/source_paths.txt
+            fi
+            wc -l /evidence/source_paths.txt
+            cat /evidence/source_paths.txt
+            grep -E "/Time/param.ccl$" /evidence/source_paths.txt
+            grep -E "/CheckpointRecovery.cc$" /evidence/source_paths.txt
+            tar -hczf /evidence/restart-source.tar.gz -T /evidence/source_paths.txt
+            xargs -d "\n" grep -nEi "dtfac|steerable|cctk_delta_time|timelevel|recover.*time|time.*recover" < /evidence/source_paths.txt > /evidence/restart_matches.txt || test "$?" = 1
+            test -s /evidence/restart_matches.txt
+            grep -i "dtfac" /evidence/restart_matches.txt | head -30 || true
+            sha256sum /evidence/restart-source.tar.gz > /evidence/source.sha256
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: j0740-restart-exact-source
+          path: evidence/
+          if-no-files-found: error
+  compare:
+    needs: source
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Reuse immutable successful field metadata from original run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p inputs
+          for spec in 'baseline 15378753596 879138d1568d69dad0597b1e79628b87739803c8bada1c39b4a3b944aa5d6558' 'corrected 15378489063 9196d150da3766bacd7b84f18e60c8a50b63c97b32bda94db8f82d43d8439bfc'; do
+            read -r label id sha <<< "$spec"
+            gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/"$id"/zip > "$label.zip"
+            echo "$sha  $label.zip" | sha256sum -c -
+            unzip -q "$label.zip" -d "inputs/j0740-restart-fields-$label"
+            test -s "inputs/j0740-restart-fields-$label/checkpoint-228.json"
+            test -s "inputs/j0740-restart-fields-$label/checkpoint-252.json"
+          done
+      - name: Rank changed constraint regions and preserve exact metadata
+        run: |
+          python3 - <<'PY'
+          import json,pathlib
+          out={}
+          for t in (228,252):
+              b,c=[json.loads(pathlib.Path(f'inputs/j0740-restart-fields-{l}/checkpoint-{t}.json').read_text()) for l in ('baseline','corrected')]
+              assert b['constraints'].keys()==c['constraints'].keys()
+              rows=[]
+              for k,x in b['constraints'].items():
+                  y=c['constraints'][k];assert x['shape']==y['shape']
+                  rows.append({'dataset':k,'component':x['component'],'delta_sum2':y['sum2']-x['sum2'],'delta_interior_sum2':y.get('interior_sum2',0)-x.get('interior_sum2',0),'delta_edge_sum2':y.get('edge_sum2',0)-x.get('edge_sum2',0)})
+              out[str(t)]=sorted(rows,key=lambda r:abs(r['delta_sum2']),reverse=True)
+          report={'scope':'read-only exact source and checkpoint inventory; per-dataset unweighted norms include overlap/timelevels; no timestep steering or physical certification','regions':out,'physical_stability_certified':False}
+          pathlib.Path('regression_regions.json').write_text(json.dumps(report,allow_nan=False))
+          print('REGRESSION_REGIONS',json.dumps({k:v[:8] for k,v in out.items()}),flush=True)
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: j0740-restart-regression-regions
+          path: regression_regions.json
+          if-no-files-found: error
