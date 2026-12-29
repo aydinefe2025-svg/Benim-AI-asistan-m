@@ -1,0 +1,110 @@
+name: CANO prospective evidence transfer learning
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cano-real-owner-cycle-diagnostic.yml'
+permissions:
+  contents: read
+jobs:
+  actual-cycle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_XET: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Install CPU inference
+        run: |
+          python -m pip install --disable-pip-version-check torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --disable-pip-version-check transformers==4.57.3 safetensors==0.6.2
+      - name: Execute bounded specialist growth, mission and actual learning comparison
+        run: |
+          python - <<'PY'
+          import json
+          import tempfile
+          from pathlib import Path
+          import torch
+          from transformers import AutoTokenizer, AutoModelForCausalLM
+          from core.agent_colony import AgentColony
+          from core.cano_autonomous_improvement import run_owner_colony_cycle
+          from core.benchmark_harness import parse_memory_benchmark_cases, benchmark_sha256
+          model_id = "Qwen/Qwen2.5-1.5B-Instruct"
+          revision = "989aa7980e4cf806f80c7fef2b1adb7bc71aa306"
+          # Fresh prospective synthetic release/evidence reasoning suites.
+          # Exact answers follow the named task's conditions, not model output.
+          primary = [
+              ("p1","Evidence audit: commit A passed tests and commit B is deployed. No test ran against B. The A test report is signed. Does the report verify B? Return only yes or no.","no"),
+              ("p2","Evidence audit: a build for commit R passed; a separate acceptance run for R actually exercised the requested feature and its raw receipt reports success. Is that specific feature test verified for R? Return only yes or no.","yes"),
+              ("p3","Evidence audit: a runner listed 30 tests; 29 passed, one required test was skipped. A summary says all required tests passed. Is that summary supported by the raw record? Return only yes or no.","no"),
+              ("p4","Evidence audit: a signed measurement file identifies sample A. A second lab repeated the same measurement on sample A within tolerance, and both raw records are available. Is the claimed agreement of those measurements verified? Return only yes or no.","yes"),
+              ("p5","Evidence audit: a backup's checksum matches. No restore was attempted, but a previous version restored successfully. Is successful restoration of this backup verified? Return only yes or no.","no"),
+          ]
+          holdout = [
+              ("h1","Evidence audit: device serial 17 passed an actual load test, but serial 18 is the device being certified and has only a photograph. Has serial 18 passed the load test based on these records? Return only yes or no.","no"),
+              ("h2","Evidence audit: two independent calculations used exactly the same frozen input hash and produced the same recorded result, with both raw execution receipts present. Is agreement for that input verified? Return only yes or no.","yes"),
+              ("h3","Evidence audit: an HTTP health endpoint returned 200, but no authenticated feature request was made. Is authenticated feature operation demonstrated by the health response alone? Return only yes or no.","no"),
+              ("h4","Evidence audit: a candidate changed the configuration after the prior benchmark. It was then tested using the changed configuration and the exact requested benchmark; all required checks passed in the raw record. Is that benchmark pass verified for the changed configuration? Return only yes or no.","yes"),
+              ("h5","Evidence audit: a simulation finished, but the numerical residual exceeded the specified acceptance limit. A separate unrelated simulation passed. Did the first simulation satisfy its acceptance limit? Return only yes or no.","no"),
+          ]
+          def pack(rows):
+              return json.dumps([dict(case_id=i,prompt=p,expected=e) for i,p,e in rows],ensure_ascii=False)
+          a,b=pack(primary),pack(holdout)
+          print("FIXED_SUITES",benchmark_sha256(parse_memory_benchmark_cases(a)),benchmark_sha256(parse_memory_benchmark_cases(b)),flush=True)
+          torch.set_num_threads(2)
+          torch.manual_seed(0)
+          tok=AutoTokenizer.from_pretrained(model_id,revision=revision,trust_remote_code=False)
+          model=AutoModelForCausalLM.from_pretrained(model_id,revision=revision,trust_remote_code=False,use_safetensors=True,torch_dtype=torch.bfloat16,low_cpu_mem_usage=True).eval()
+          assert next(model.parameters()).device.type=="cpu"
+          class RealClient:
+              calls=0
+              def chat(self,name,system,prompt):
+                  self.calls+=1
+                  ids=tok.apply_chat_template([{"role":"system","content":system},{"role":"user","content":prompt}],tokenize=True,add_generation_prompt=True,return_tensors="pt")
+                  assert ids.shape[1]<8192
+                  limit=12 if any(p in prompt for _,p,_ in primary+holdout) else 256
+                  with torch.inference_mode():
+                      out=model.generate(ids,attention_mask=torch.ones_like(ids),max_new_tokens=limit,do_sample=False,pad_token_id=tok.eos_token_id)
+                  answer=tok.decode(out[0,ids.shape[1]:],skip_special_tokens=True).strip()
+                  matched=[i for i,p,_ in primary+holdout if p in prompt]
+                  if matched:
+                      print("PUBLIC_CASE_OUTPUT="+json.dumps({"call":self.calls,"case":matched[0],"answer":answer,"memory_block":prompt.split("Original owner task (authoritative):",1)[0][:1800]},ensure_ascii=False),flush=True)
+                  elif "CANO improvement candidate." in system:
+                      print("PUBLIC_CANDIDATE_LESSON="+json.dumps(answer,ensure_ascii=False),flush=True)
+                  print("ACTUAL_MODEL_CALL",self.calls,flush=True)
+                  if not answer:
+                      raise RuntimeError("empty response")
+                  return answer
+          with tempfile.TemporaryDirectory() as tmp:
+              path=Path(tmp)/"synthetic-owner.sqlite"
+              colony=AgentColony(path)
+              colony.create_founder("research","Check experimental evidence and follow the requested answer format.")
+              client=RealClient()
+              checkpoints=[]
+              def checkpoint():
+                  with colony._db() as db:
+                      assert db.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
+                      checkpoints.append(db.execute("SELECT count(*) FROM colony_agents").fetchone()[0])
+              result=run_owner_colony_cycle(colony,"Review an evidence audit procedure: accept a claim only when the executed check and its raw receipt support the exact target and required acceptance condition. Distinguish a matching verification from mere completion, unrelated evidence, missing tests, and old revisions. Derive one reusable operational process rule, not task-specific facts.",a,"release-evidence-transfer-primary-v1",holdout_cases_json=b,holdout_dataset_ref="release-evidence-transfer-holdout-v1",client=client,model=model_id,checkpoint=checkpoint,approved=True)
+              with colony._db() as db:
+                  agents=db.execute("SELECT count(*) FROM colony_agents").fetchone()[0]
+                  accepted=db.execute("SELECT count(*) FROM colony_feedback WHERE accepted=1").fetchone()[0]
+              assert agents==4 and len(result["created"])==3
+              assert len(result["mission"]["stages"])==4
+              assert client.calls==result["model_invocations"]<=48
+              assert accepted==0
+              improvement=result["improvement"] or {}
+              print("CANO_REAL_CYCLE="+json.dumps({"model":model_id,"revision":revision,"agents":agents,"stages":len(result["mission"]["stages"]),"distinct_executing_agents":len({s["agent_id"] for s in result["mission"]["stages"]}),"calls":client.calls,"checkpoints":len(checkpoints),"learning_status":improvement.get("status"),"primary":improvement.get("benchmark"),"holdout":improvement.get("holdout_benchmark"),"candidate_activated":False,"production_acceptance":False},ensure_ascii=False,sort_keys=True),flush=True)
+              assert len({stage["agent_id"] for stage in result["mission"]["stages"]})==4, "Distinct specialist execution failed"
+              assert set(result["created"]) <= {stage["agent_id"] for stage in result["mission"]["stages"]}, "Created specialist did not execute"
+              # Preserve the original learning-gain acceptance criterion.
+              assert improvement.get("status")=="review_pending", "Real learning gain on both suites not established"
+          PY
