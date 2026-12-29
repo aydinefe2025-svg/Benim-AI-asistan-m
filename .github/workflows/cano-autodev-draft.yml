@@ -1,7 +1,9 @@
 name: CANO bounded draft development worker
 
 on:
-  # Manual opt-in only until real owner-scoped end-to-end acceptance.
+  # The existing manual worker may also run on a separately enabled schedule.
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
     inputs:
       diagnostic_only:
@@ -20,7 +22,12 @@ concurrency:
 
 jobs:
   one-draft:
-    if: vars.CANO_AUTODEV_ENABLED == 'true'
+    if: >-
+      vars.CANO_AUTODEV_ENABLED == 'true' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'schedule' &&
+        vars.CANO_AUTODEV_SCHEDULE_ENABLED == 'true'))
     runs-on: ubuntu-24.04
     timeout-minutes: 7
     steps:
@@ -37,7 +44,7 @@ jobs:
       - name: Process at most one Neon code job into a draft PR
         env:
           CANO_AUTODEV_ENABLED: 'true'
-          CANO_AUTODEV_DIAGNOSTIC_ONLY: ${{ inputs.diagnostic_only }}
+          CANO_AUTODEV_DIAGNOSTIC_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.diagnostic_only }}
           CANO_AUTODEV_DATABASE_URL: ${{ secrets.CANO_AUTODEV_DATABASE_URL }}
           CANO_AUTODEV_OWNER_KEY: ${{ secrets.CANO_AUTODEV_OWNER_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
