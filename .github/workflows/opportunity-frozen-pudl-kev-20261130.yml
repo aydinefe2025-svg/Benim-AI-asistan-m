@@ -1,0 +1,104 @@
+name: Opportunity frozen PUDL and KEV Python replay
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/opportunity-frozen-pudl-kev-20261130.yml'
+permissions:
+  contents: read
+jobs:
+  pudl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify pinned PUDL source and independently reconcile namespace collisions
+        run: |
+          python3 - <<'PY'
+          import csv, hashlib, io, json, sqlite3, urllib.request
+          url='https://raw.githubusercontent.com/catalyst-cooperative/pudl/v2026.11.0/src/pudl/package_data/glue/utility_id_pudl.csv'
+          with urllib.request.urlopen(url, timeout=30) as response:
+              b=response.read(2000001)
+          assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()=='a8b30f745b8c244ac0cc831bf23e2cf60959221e'
+          rows=list(csv.DictReader(io.StringIO(b.decode('utf-8-sig'), newline='')))
+          def audit(rows):
+              maps={'FERC1':{},'EIA':{}}
+              for r in rows:
+                  assert r['utility_id_pudl'] and None not in r
+                  for ns,col in [('FERC1','utility_id_ferc1'),('EIA','utility_id_eia')]:
+                      k,v=r[col],r['utility_id_pudl']
+                      if not k: continue
+                      assert maps[ns].get(k,v)==v, ('conflict',ns,k)
+                      maps[ns][k]=v
+              f,e=maps['FERC1'],maps['EIA']
+              overlap=f.keys()&e.keys()
+              bad=sum(f[k]!=e[k] for k in overlap)
+              db=sqlite3.connect(':memory:')
+              db.execute('create table mapping(ns text,id text,pudl text,primary key(ns,id))')
+              db.executemany('insert into mapping values(?,?,?)',[(ns,k,v) for ns,m in maps.items() for k,v in m.items()])
+              assert db.execute("select count(*),coalesce(sum(f.pudl!=e.pudl),0) from mapping f join mapping e on f.id=e.id where f.ns='FERC1' and e.ns='EIA'").fetchone()==(len(overlap),bad)
+              def safe(ns,k):return maps.get(ns,{}).get(k)
+              assert all(safe('FERC1',k) is None for k in e.keys()-f.keys())
+              assert all(safe('EIA',k) is None for k in f.keys()-e.keys())
+              assert all(safe('UNKNOWN',k) is None for k in overlap)
+              return dict(rows=len(rows),ferc=len(f),eia=len(e),overlap=len(overlap),different_entity=bad,ferc_only=len(f.keys()-e.keys()),eia_only=len(e.keys()-f.keys()))
+          result=audit(rows)
+          assert result==dict(rows=17777,ferc=438,eia=17549,overlap=144,different_entity=144,ferc_only=294,eia_only=17405)
+          assert audit(list(reversed(rows)))==result
+          badrow=dict(rows[0])
+          key=next(r for r in rows if r['utility_id_ferc1'])
+          badrow=dict(key,utility_id_pudl='invalid-conflict')
+          try: audit(rows+[badrow])
+          except AssertionError: pass
+          else: raise AssertionError('conflict accepted')
+          print(json.dumps({'result':result,'source_sha256':hashlib.sha256(b).hexdigest(),'reverse_order':'PASS','conflict_rejection':'PASS'}))
+          PY
+  kev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify pinned CISA sources and cross-format change counts
+        run: |
+          python3 - <<'PY'
+          import csv, hashlib, io, json, urllib.request
+          fields=('cveID','vendorProject','product','vulnerabilityName','dateAdded','shortDescription','requiredAction','dueDate','knownRansomwareCampaignUse','forensicTriage','notes','cwes')
+          commits=('9c564f4dfa6dab393748a3b37038cde6a11b3585','2e72167134c741e68926dacbbb632ab543b28f13')
+          blobs=('8a99fd2e5a5d23ca39c03775afed2123ba31f1ae','e9e20734ac2c6afb61db3fae27b8ad91bfd2e84d','605bab62c4453834e61965b3695e774f1ad7a898','6921d899166a6c233ff895444cfa4c4b9a5a7940')
+          def norm(v):return ', '.join(v) if isinstance(v,list) else str(v)
+          def index(rows):
+              out={}
+              for r in rows:
+                  assert all(k in r and r[k] is not None for k in fields)
+                  k=r['cveID']
+                  assert k and k not in out
+                  out[k]=tuple(norm(r[f]) for f in fields)
+              assert len(out)>=1000
+              return out
+          hashes=[]
+          def load(commit,ext,expected):
+              url=f'https://raw.githubusercontent.com/cisagov/kev-data/{commit}/known_exploited_vulnerabilities.{ext}'
+              with urllib.request.urlopen(url,timeout=30) as response:
+                  b=response.read(4000001)
+              assert hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()==expected
+              hashes.append(hashlib.sha256(b).hexdigest())
+              if ext=='json':
+                  doc=json.loads(b)
+                  assert doc['count']==len(doc['vulnerabilities'])
+                  return index(doc['vulnerabilities'])
+              rd=csv.DictReader(io.StringIO(b.decode('utf-8-sig'),newline=''))
+              assert tuple(rd.fieldnames)==fields
+              rows=list(rd)
+              assert all(None not in r for r in rows)
+              return index(rows)
+          a,ac,b,bc=[load(commit,ext,blobs[2*i+j]) for i,commit in enumerate(commits) for j,ext in enumerate(('json','csv'))]
+          assert a==ac and b==bc
+          assert (len(a),len(b))==(1790,1808)
+          def delta(a,b):
+              return (sorted(b.keys()-a.keys()),sorted(a.keys()-b.keys()),[(k,[f for i,f in enumerate(fields) if a[k][i]!=b[k][i]]) for k in sorted(a.keys()&b.keys()) if a[k]!=b[k]])
+          d=delta(a,b)
+          assert d==delta(ac,bc)
+          assert tuple(map(len,d))==(18,0,1)
+          key,changed_fields=d[2][0]
+          assert changed_fields==['knownRansomwareCampaignUse']
+          ix=fields.index(changed_fields[0])
+          assert (a[key][ix],b[key][ix])==('Unknown','Known')
+          print(json.dumps({'counts':[len(a),len(b)],'fields':len(fields),'field_matches':(len(a)+len(b))*len(fields),'added':18,'removed':0,'changed':1,'changed_field':changed_fields[0],'source_sha256':hashes}))
+          PY
