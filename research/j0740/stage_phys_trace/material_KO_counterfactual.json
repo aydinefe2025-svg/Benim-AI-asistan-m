@@ -1,0 +1,26 @@
+{
+  "scope": "Isolated chi-only well-balanced KO counterfactual on an actual RK increment, not a simulator.",
+  "perturbation_retention_pass": true,
+  "regions": {
+    "6": {
+      "old": 0.0047844713401108355,
+      "KO_background_subtracted": 0.0009913368617566424,
+      "opposite_sign_control": 0.009261859026162668
+    },
+    "8": {
+      "old": 0.005992851974234465,
+      "KO_background_subtracted": 0.0013446305014714376,
+      "opposite_sign_control": 0.011574613927928116
+    },
+    "11.5": {
+      "old": 0.005998939664704292,
+      "KO_background_subtracted": 0.0013715076896789196,
+      "opposite_sign_control": 0.011577767177702898
+    },
+    "20": {
+      "old": 0.00604121142556319,
+      "KO_background_subtracted": 0.0015459598073722602,
+      "opposite_sign_control": 0.011599726342672121
+    }
+  }
+}
