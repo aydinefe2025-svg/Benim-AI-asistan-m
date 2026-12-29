@@ -1,0 +1,149 @@
+{
+  "goal_key": "euflex-sgsc-full-meter-ci-receipt-20261213",
+  "source": "https://data.gov.au/data/dataset/smart-grid-smart-city-customer-trial-data/resource/b71eb954-196a-4901-82fd-69b17f88521e",
+  "attribution": "Australian Government Smart Grid Smart City Customer Trial Data, CC BY 3.0 AU",
+  "archive_bytes": 1710859210,
+  "archive_md5": "6ab7591d6183cb91f5abe6c9122d8a9c",
+  "archive_sha256": "51a29ae353c0ac7bc88edc6dd610b49d6c4caa5603ff68cf81e753ba7048c45e",
+  "meter_rows_scanned": 344518791,
+  "pr": "https://github.com/aydinefe2025-svg/Benim-AI-asistan-m/pull/1295",
+  "head_sha": "bba093550f2996e58042e7b64b038e6ca223b68e",
+  "merge_test_sha": "9f0648ab3fc9d14c0383cc6dd026ee0c317f8bb0",
+  "run": 49163043348,
+  "job": 151236194414,
+  "conclusion": "success",
+  "other_ci": [
+    49163043304,
+    49163043353
+  ],
+  "totals": {
+    "target": 7339,
+    "complete": 7300,
+    "exact_end": 4026,
+    "within_0_001_end": 7116,
+    "within_0_001_start": 235,
+    "within_0_001_end_general_plus_controlled": 6471,
+    "missing": 38,
+    "incomplete": 1
+  },
+  "by_event": [
+    {
+      "event": 1000240,
+      "target": 138,
+      "complete": 135,
+      "exact_end": 56,
+      "within_0_001_end": 135,
+      "within_0_001_start": 2,
+      "within_0_001_end_general_plus_controlled": 129,
+      "missing": 3,
+      "incomplete": 0
+    },
+    {
+      "event": 1000241,
+      "target": 155,
+      "complete": 152,
+      "exact_end": 71,
+      "within_0_001_end": 152,
+      "within_0_001_start": 5,
+      "within_0_001_end_general_plus_controlled": 143,
+      "missing": 3,
+      "incomplete": 0
+    },
+    {
+      "event": 1000242,
+      "target": 612,
+      "complete": 605,
+      "exact_end": 273,
+      "within_0_001_end": 516,
+      "within_0_001_start": 29,
+      "within_0_001_end_general_plus_controlled": 488,
+      "missing": 7,
+      "incomplete": 0
+    },
+    {
+      "event": 1000244,
+      "target": 866,
+      "complete": 863,
+      "exact_end": 524,
+      "within_0_001_end": 863,
+      "within_0_001_start": 38,
+      "within_0_001_end_general_plus_controlled": 769,
+      "missing": 2,
+      "incomplete": 1
+    },
+    {
+      "event": 1000245,
+      "target": 901,
+      "complete": 901,
+      "exact_end": 511,
+      "within_0_001_end": 900,
+      "within_0_001_start": 25,
+      "within_0_001_end_general_plus_controlled": 797,
+      "missing": 0,
+      "incomplete": 0
+    },
+    {
+      "event": 1000246,
+      "target": 976,
+      "complete": 976,
+      "exact_end": 497,
+      "within_0_001_end": 971,
+      "within_0_001_start": 25,
+      "within_0_001_end_general_plus_controlled": 869,
+      "missing": 0,
+      "incomplete": 0
+    },
+    {
+      "event": 1000248,
+      "target": 1010,
+      "complete": 1010,
+      "exact_end": 573,
+      "within_0_001_end": 1004,
+      "within_0_001_start": 31,
+      "within_0_001_end_general_plus_controlled": 900,
+      "missing": 0,
+      "incomplete": 0
+    },
+    {
+      "event": 1000250,
+      "target": 928,
+      "complete": 928,
+      "exact_end": 367,
+      "within_0_001_end": 926,
+      "within_0_001_start": 23,
+      "within_0_001_end_general_plus_controlled": 864,
+      "missing": 0,
+      "incomplete": 0
+    },
+    {
+      "event": 1000251,
+      "target": 929,
+      "complete": 929,
+      "exact_end": 431,
+      "within_0_001_end": 926,
+      "within_0_001_start": 27,
+      "within_0_001_end_general_plus_controlled": 866,
+      "missing": 0,
+      "incomplete": 0
+    },
+    {
+      "event": 1000266,
+      "target": 824,
+      "complete": 801,
+      "exact_end": 723,
+      "within_0_001_end": 723,
+      "within_0_001_start": 30,
+      "within_0_001_end_general_plus_controlled": 646,
+      "missing": 23,
+      "incomplete": 0
+    }
+  ],
+  "outside_tolerance_complete": 184,
+  "not_accepted_total": 223,
+  "limitations": [
+    "Aggregate transcription from raw GitHub job log, not a copy of all raw logs or customer records.",
+    "Exact match is 4026; 7116 is within an absolute 0.001 kWh tolerance.",
+    "No original baseline formula or actual payment statement verified; no production integration, pilot, or permanent raw archive.",
+    "First successful head only; later baseline candidate commit must be verified separately."
+  ]
+}
