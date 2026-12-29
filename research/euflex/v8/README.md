@@ -1,0 +1,2 @@
+Research-only exact V8 replay, using public NESO Open Data Licence v1.0. Supported by National Energy SO Open Data. https://www.neso.energy/data-portal/neso-open-licence
+Frozen connector-extracted copies, not wire bytes. No customer data, credentials, production deployment, or verified invoice/financial payment. Source resource IDs and expected hashes in engine V6 receipt. Prior source replay remains distinct.
